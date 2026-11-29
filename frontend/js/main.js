@@ -519,14 +519,15 @@ function hideUndo() {
     alts = null;
 }
 
-// Fällt heute etwas weg, schlägt der Toast Aufgaben vor, die in die frei gewordene Zeit passen.
-// Mehrere lassen sich nacheinander wählen, solange das Tagesbudget reicht.
+// Fällt heute etwas weg, schlägt der Toast fällige Aufgaben vor (bis heute, nichts von morgen).
+// Beliebig viele lassen sich dazunehmen, der Hinweis zählt nur mit.
 const ALTS_MS = 20000;
 const REPLACE_ACTIONS = ['not-today', 'tomorrow', 'next-week'];
-let alts = null;   // { left, timer }
+let alts = null;   // { count, minutes }
 
 function altsText() {
-    return `Noch ${Math.max(0, alts.left)} min frei`;
+    if (!alts.count) return 'Keine dazugenommen';
+    return `${alts.count} dazu` + (alts.minutes ? ` · ${alts.minutes} min` : '');
 }
 
 function restartToastBar(ms) {
@@ -536,36 +537,21 @@ function restartToastBar(ms) {
     $t.addClass('run');
 }
 
-function markFit() {
-    $('#undo-alts button').each(function () {
-        const d = Number($(this).attr('data-duration')) || 0;
-        $(this).toggleClass('nofit', !$(this).hasClass('taken') && d > alts.left);
-    });
-}
-
 function offerReplacements(task) {
     const forPending = pending;
-    // Frei ist, was vom Tagesbudget nach Erledigtem und noch Offenem übrig ist, nicht die Dauer der
-    // verschobenen Aufgabe. Die konnte schon über dem Budget liegen, weil Festhängendes immer reinkommt.
-    const p = readRaw(profileKey()) || {};
-    const open = (readCache('today') || []).reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
-    const budget = p.budgetToday != null ? Number(p.budgetToday) : (Number(task.duration) || 15) + open;
-    const freed = Math.max(0, budget - (Number(p.doneToday) || 0) - open);
-    if (freed <= 0) return;
     $.ajax({
         url: apiPrefix + `user/${$.cookie('user_id')}/tasks/replacements`,
-        data: { minutes: freed, exclude: task.id },
+        data: { exclude: task.id },
         dataType: 'json',
     }).then(list => {
         if (pending !== forPending || !list || !list.length) return;
-        alts = { left: freed, timer: null };
+        alts = { count: 0, minutes: 0 };
         const $alts = $('#undo-alts').empty().append('<span class="alts-label">Stattdessen:</span>');
         list.forEach(a => $alts.append(
             $('<button type="button">').attr({ 'data-id': a.id, 'data-duration': a.duration || 0 })
                 .text(a.name).append(a.duration ? `<span class="mono">${a.duration}'</span>` : '')
         ));
         $alts.prop('hidden', false);
-        markFit();
         // Mehr Zeit zum Lesen und Auswählen
         clearTimeout(pending.timer);
         pending.timer = setTimeout(commitPending, ALTS_MS);
@@ -582,14 +568,9 @@ function takeReplacement(button) {
         sendTaskAction('not-today', [String($b.attr('data-id'))]);
         $b.removeClass('taken').find('.bi-check2').remove();
         if (d) $b.append(`<span class="mono">${d}'</span>`);
-        alts.left += d;
+        alts.count -= 1;
+        alts.minutes -= d;
         $('#undo-text').text(altsText());
-        markFit();
-        return;
-    }
-    if (d > alts.left) {
-        $('#undo-text').text(`Passt nicht mehr, ${altsText().toLowerCase()}`);
-        $b.removeClass('shake'); void button.offsetWidth; $b.addClass('shake');
         return;
     }
     // Die Verschiebung jetzt abschicken, der Hinweis bleibt für weitere Ersatz-Aufgaben stehen
@@ -597,6 +578,7 @@ function takeReplacement(button) {
         const p = pending;
         pending = null;
         clearTimeout(p.timer);
+        addDoneLocally(p.doneMinutes);
         sendTaskAction(p.action, p.ids);
         // Ab jetzt bleibt der Hinweis stehen, bis "Fertig" kommt
         $('#undo-btn').prop('hidden', true);
@@ -606,9 +588,9 @@ function takeReplacement(button) {
     sendTaskAction('to-today', [String($b.attr('data-id'))]);
     $b.addClass('taken').find('.mono').remove();
     $b.prepend('<i class="bi bi-check2"></i> ');
-    alts.left -= d;
+    alts.count += 1;
+    alts.minutes += d;
     $('#undo-text').text(altsText());
-    markFit();
 }
 
 function commitPending() {
@@ -617,6 +599,7 @@ function commitPending() {
     pending = null;
     clearTimeout(p.timer);
     hideUndo();
+    addDoneLocally(p.doneMinutes);
     sendTaskAction(p.action, p.ids);
 }
 
@@ -639,6 +622,7 @@ function flushPendingOnHide() {
     pending = null;
     clearTimeout(p.timer);
     hideUndo();
+    addDoneLocally(p.doneMinutes);
     const config = TASK_ACTIONS[p.action];
     p.ids.forEach(id => {
         try {
@@ -658,7 +642,6 @@ function flushPendingOnHide() {
 
 // Ändert Cache und Oberfläche sofort
 function applyTaskAction(action, taskIds) {
-    if (action === 'done') countDoneLocally(taskIds);
     // In Heute und Arbeit verschwindet ein Task bei jeder Aktion, in Alle nur beim Löschen
     if (isDayView(currentView) || action === 'delete') {
         taskIds.forEach(id => $(`.row[data-id="${id}"]`).addClass('leaving').delay(180).queue(function () { $(this).remove(); }));
@@ -707,8 +690,9 @@ function runTaskAction(action, taskIds) {
     commitPending();
     const task = findTask(taskIds[0]);
     const snapshot = snapshotCaches();
+    const doneMinutes = action === 'done' ? privateMinutes(taskIds) : 0;
     applyTaskAction(action, taskIds);
-    pending = { action, ids: taskIds, snapshot, timer: setTimeout(commitPending, UNDO_MS) };
+    pending = { action, ids: taskIds, snapshot, doneMinutes, timer: setTimeout(commitPending, UNDO_MS) };
     showUndo(`${UNDO_LABELS[action]}: ${task ? task.name : ''}`);
     if (task && currentView === 'today' && taskIds.length === 1 && REPLACE_ACTIONS.includes(action)) {
         offerReplacements(task);
@@ -997,6 +981,12 @@ function loadBudget() {
         method: 'GET',
         dataType: 'json',
         success: function (p) {
+            // Kurz nach einem eigenen Haken kann die Antwort älter sein als der lokale Stand.
+            // Der Zähler steigt im Lauf des Tages nur, also gilt dann der größere Wert.
+            const local = readRaw(profileKey()) || {};
+            if (Date.now() - lastLocalDone < 30000) {
+                p.doneToday = Math.max(Number(p.doneToday) || 0, Number(local.doneToday) || 0);
+            }
             storeJson(profileKey(), p);
             renderBudget();
         }
@@ -1016,28 +1006,39 @@ function renderVacation() {
         : `Urlaub ab ${fmt(p.vacationFrom)} bis ${fmt(p.vacationTo)}`);
 }
 
+// Erledigt von erledigt plus offen. Was gerade auf Rückgängig wartet, zählt schon so,
+// als wäre es abgeschickt, egal ob der Cache vom Server es noch als offen führt.
+// So springt der Balken nicht, wenn zwischendurch neu geladen wird.
 function renderBudget() {
     renderVacation();
     const p = readRaw(profileKey()) || {};
     const openMinutes = (readRaw(`quarto_today_privat_${$.cookie('user_id')}`) || [])
+        .filter(t => !isPending(t.id))
         .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
-    // Einfach das, was heute wirklich anliegt: erledigt von erledigt plus offen
-    const done = Number(p.doneToday) || 0;
+    const done = (Number(p.doneToday) || 0) + (pending ? pending.doneMinutes || 0 : 0);
     const total = done + openMinutes;
-    $('#budget-line, #side-budget-value').text(`${done} / ${total} min`);
+    const text = `${done} / ${total} min`;
+    if ($('#budget-line').text() !== text) $('#budget-line, #side-budget-value').text(text);
     $('.bar .fill').css('width', (total ? Math.min(100, done / total * 100) : 0) + '%');
     $('.bar .carry').css('width', '0%');
 }
 
-// Erledigte Minuten sofort zählen, der Server bestätigt beim nächsten Laden
-function countDoneLocally(taskIds) {
-    const p = readRaw(profileKey());
-    if (!p) return;
-    const minutes = taskIds.map(findTask)
+let lastLocalDone = 0;
+
+// Minuten privater Aufgaben, die mit diesem Haken erledigt werden
+function privateMinutes(taskIds) {
+    return taskIds.map(findTask)
         .filter(t => t && !t.longTerm && (t.kontext || 'privat') === 'privat')
         .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
+}
+
+// Beim Abschicken lokal zählen, der Server bestätigt beim nächsten Laden
+function addDoneLocally(minutes) {
     if (!minutes) return;
+    const p = readRaw(profileKey());
+    if (!p) return;
     p.doneToday = (Number(p.doneToday) || 0) + minutes;
+    lastLocalDone = Date.now();
     storeJson(profileKey(), p);
 }
 

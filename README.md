@@ -502,7 +502,7 @@ Eigene Seite für Filme und Serien, die man sehen will. Sie ist bewusst getrennt
 
 ### Fortschritt
 
-Der Balken auf der Heute-Seite zeigt, was heute wirklich anliegt: erledigte private Minuten von erledigt plus noch offen, zum Beispiel `12 / 26 min`. Morgens steht er bei 0, mit jedem Haken wächst er, und sind alle Aufgaben mit Dauer erledigt, ist er voll. Das Budget steuert nur, wie viel der Collector auf heute legt, und taucht im Balken nicht auf. Liegt mehr auf heute, etwa durch eine festhängende Aufgabe, wächst die Gesamtzahl einfach mit.
+Der Balken auf der Heute-Seite zeigt, was heute wirklich anliegt: erledigte private Minuten von erledigt plus noch offen, zum Beispiel `12 / 26 min`. Morgens steht er bei 0, mit jedem Haken wächst er, und sind alle Aufgaben mit Dauer erledigt, ist er voll. Das Budget steuert nur, wie viel der Collector auf heute legt, und taucht im Balken nicht auf. Liegt mehr auf heute, etwa durch eine festhängende Aufgabe, wächst die Gesamtzahl einfach mit. Was gerade auf Rückgängig wartet, zählt schon als erledigt bzw. weg, auch wenn zwischendurch neu geladen wird und der Server es noch als offen führt. Lokal gezählte Minuten werden 30 Sekunden lang nicht von einer älteren Server-Antwort überschrieben. Die Breite zieht in 0,7 Sekunden weich nach.
 
 `done_minutes` im Profil zählt die erledigten privaten Minuten pro Tag und liefert den erledigten Teil des Balkens. Die App zählt beim Abhaken lokal mit, damit der Balken sofort reagiert.
 
@@ -619,9 +619,9 @@ Erledigt, Nicht heute, Morgen, Nächste Woche und Auf heute wirken sofort in der
 
 ### Ersatz statt verschobener Aufgabe
 
-Wird in Heute eine einzelne Aufgabe auf Nicht heute, Morgen oder Nächste Woche gesetzt, zeigt der Hinweis darunter bis zu fünf Aufgaben unter „Stattdessen:“, und der Balken läuft dann 20 statt 5 Sekunden. Ein Tipp schickt die Verschiebung ab und holt die gewählte Aufgabe auf heute. Danach bleibt der Hinweis ohne Zeitlimit stehen, bis „Fertig“ kommt, und zeigt „Noch X min frei“. Ein zweiter Tipp auf eine gewählte Aufgabe nimmt sie wieder von heute, weitere Aufgaben lassen sich dazunehmen, solange sie ins Tagesbudget passen. Frei ist, was vom Budget nach Erledigtem und noch Offenem übrig ist, nicht die Dauer der verschobenen Aufgabe, die wegen festhängender Aufgaben schon über dem Budget liegen konnte. Ist nichts frei, kommen keine Vorschläge. Was nicht mehr passt, wird blass, ein Tipp darauf wackelt und sagt „Passt nicht mehr“. Gedacht für Tage, an denen etwas gerade nicht geht, etwa eine Aufgabe draußen.
+Wird in Heute eine einzelne Aufgabe auf Nicht heute, Morgen oder Nächste Woche gesetzt, zeigt der Hinweis darunter bis zu zehn Aufgaben unter „Stattdessen:“, und der Balken läuft 20 statt 5 Sekunden. Vorgeschlagen wird nur, was heute oder früher fällig ist, nie etwas von morgen oder später, und ohne Zeitgrenze: Es lassen sich beliebig viele dazunehmen. Ein Tipp schickt die Verschiebung ab und holt die Aufgabe auf heute, ein zweiter nimmt sie wieder runter. Danach bleibt der Hinweis ohne Zeitlimit stehen, bis „Fertig“ kommt, und zählt mit, etwa „2 dazu · 25 min“.
 
-`GET /user/{userId}/tasks/replacements?minutes=<frei>&exclude=<id>` sucht unter den privaten Aufgaben, die nicht auf heute stehen, ohne Einmalige, Evergreens und Spontane. Passen muss die Dauer in `minutes`, die freien Minuten im Tagesbudget, die die App mitschickt. Fällige zuerst, nach Priorität und Datum, danach was demnächst ansteht, frühestes zuerst.
+`GET /user/{userId}/tasks/replacements?exclude=<id>` sucht unter den privaten Aufgaben mit Fälligkeit bis heute, die nicht auf heute stehen, ohne Einmalige, Evergreens und Spontane. Sortiert nach Priorität, dann ältestes Datum zuerst.
 
 ### Drag & Drop
 

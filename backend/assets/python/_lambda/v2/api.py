@@ -226,18 +226,12 @@ def list_tasks(p, body, mode="all"):
 
 
 def replacements(p, body):
-    """Bis zu fünf private Aufgaben, die in frei gewordene Minuten passen, wenn heute etwas wegfällt.
-    Erst Fälliges nach Priorität und Datum, dann was demnächst ansteht, frühestes zuerst."""
+    """Bis zu zehn private Aufgaben, die heute oder früher fällig sind und nicht auf heute stehen,
+    als Ersatz, wenn heute etwas wegfällt. Ohne Zeitgrenze, nach Priorität, dann ältestes zuerst."""
     user_id = p["userId"]
     profile = get_profile(user_id)
     if profile is None:
         return 404, {"message": "User not found"}
-    try:
-        minutes = int(p.get("minutes") or 0)
-    except ValueError:
-        minutes = 0
-    # minutes ist, was vom Tagesbudget noch frei ist, die App rechnet es aus
-    limit = minutes or int(profile.get("default_duration", 15))
     now = today().isoformat()
     tasks = [
         t
@@ -249,17 +243,11 @@ def replacements(p, body):
         and not t.get("long_term")
         and not t.get("evergreen")
         and t.get("due_date")
+        and t["due_date"] <= now
         and str(t["id"]) != str(p.get("exclude"))
-        and int(t.get("duration") or 0) <= limit
     ]
-    tasks.sort(
-        key=lambda t: (
-            t["due_date"] > now,
-            int(t.get("priority") or NO_VALUE) if t["due_date"] <= now else 0,
-            t["due_date"],
-        )
-    )
-    return 200, [to_dto(t, user_id, profile) for t in tasks[:5]]
+    tasks.sort(key=lambda t: (int(t.get("priority") or NO_VALUE), t["due_date"]))
+    return 200, [to_dto(t, user_id, profile) for t in tasks[:10]]
 
 
 def planta_connect(p, body):
