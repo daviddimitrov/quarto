@@ -423,7 +423,7 @@ Jede Aufgabe hat einen Kontext.
 - **Privat:** mit Dauer, Priorität und Zeitbudget, an allen sieben Tagen.
 - **Arbeit:** ohne Dauer, Priorität und Budget. An Werktagen (Mo–Fr) kommt alles Fällige auf die Arbeit-Liste, am Wochenende nichts. Beispiele: Outlook aufräumen alle 7 Tage, Snapshot alle 30 Tage, Staffit und Core Weekly.
 
-Heute und Einmalig zeigen Privat und Arbeit gemeinsam, Arbeit nur Montag bis Freitag (`kontext=alle`, gefiltert im Backend über `visible_today`). Arbeitsaufgaben tragen dort ein blaues **A**, in Einmalig steht zusätzlich bei privaten ein graues **P**. Alle hat weiter einen Umschalter Privat/Arbeit und zeigt Arbeit immer. Im Einmalig-Feld macht `a:` oder `Arbeit:` vorn eine Arbeitsaufgabe daraus, etwa `a: Folien bis fr`. Siri und die Zahl am App-Icon zählen ebenso: Privat immer, Arbeit werktags.
+Heute und Einmalig zeigen Privat und Arbeit gemeinsam, Arbeit nur Montag bis Freitag (`kontext=alle`, gefiltert im Backend über `visible_today`). Der Aufgabentext ist dort farbig: Privat pink, Arbeit blau. Alle hat weiter einen Umschalter Privat/Arbeit und zeigt Arbeit immer. Im Einmalig-Feld macht `a:` oder `Arbeit:` vorn eine Arbeitsaufgabe daraus, etwa `a: Folien bis fr`. Siri und die Zahl am App-Icon zählen ebenso: Privat immer, Arbeit werktags.
 
 ### Erledigen
 
@@ -565,7 +565,7 @@ Alle Werte stehen als CSS-Variablen in `:root`.
 
 ### Ansichten
 
-- **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit **A** markiert, darunter bzw. daneben Einmalig mit **P**/**A**, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
+- **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Text pink für Privat und blau für Arbeit, darunter bzw. daneben Einmalig mit denselben Farben, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
 - **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt. Der Umschalter Privat/Arbeit wird gemerkt. Bei Privat folgt darunter die Sektion Evergreens mit eigenem Eingabefeld. Menü: Heute, Umbenennen, Löschen; ein Tipp auf den Namen benennt um.
 - **Konto:** Limits, heutiges Budget und Bedarf, dazu Logout.
 

@@ -1150,20 +1150,6 @@ kbd {
 
 .keybox input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 16px; outline: none; }
 
-/* Kennzeichen Privat/Arbeit in Heute und Einmalig */
-.kx {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-}
-
-.kx-p { color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); }
-.kx-a { color: #7DB4FF; background: rgba(96, 165, 250, 0.12); border: 1px solid rgba(96, 165, 250, 0.45); }
+/* Kontext in Heute und Einmalig über die Textfarbe */
+.name.kx-privat { color: #F5A3C7; }
+.name.kx-arbeit { color: #8DB8FF; }

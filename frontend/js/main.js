@@ -167,10 +167,10 @@ function splitKontext(text) {
     return { kontext: 'privat', text: text };
 }
 
-function kontextLabel(item, showPrivate) {
-    const work = (item.kontext || 'privat') === 'arbeit';
-    if (!work && !showPrivate) return '';
-    return `<span class="kx ${work ? 'kx-a' : 'kx-p'}" title="${work ? 'Arbeit' : 'Privat'}">${work ? 'A' : 'P'}</span>`;
+// In Heute und Einmalig zeigt die Textfarbe den Kontext: Privat pink, Arbeit blau
+function kontextClass(item, view) {
+    if (view === 'all') return '';
+    return (item.kontext || 'privat') === 'arbeit' ? ' kx-arbeit' : ' kx-privat';
 }
 
 function setAllKontext(kontext) {
@@ -379,8 +379,7 @@ function buildRow(item, view, long = false) {
             <button type="button" class="check${item.spontan ? ' spontan' : ''}" aria-label="Erledigt"><i class="bi bi-check"></i></button>
             <div class="row-main">
                 <div class="row-line">
-                    ${view === 'all' ? '' : kontextLabel(item, long)}
-                    <span class="name">${escapeHtml(item.name)}</span>
+                    <span class="name${kontextClass(item, view)}">${escapeHtml(item.name)}</span>
                     ${badges}
                 </div>
                 ${detail}
