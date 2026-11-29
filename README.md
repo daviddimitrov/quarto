@@ -502,7 +502,7 @@ Eigene Seite für Filme und Serien, die man sehen will. Sie ist bewusst getrennt
 
 ### Fortschritt
 
-Der Balken auf der Heute-Seite zeigt, was heute wirklich anliegt: erledigte private Minuten von erledigt plus noch offen, zum Beispiel `12 / 26 min`. Morgens steht er bei 0, mit jedem Haken wächst er, und sind alle Aufgaben mit Dauer erledigt, ist er voll. Das Budget steuert nur, wie viel der Collector auf heute legt, und taucht im Balken nicht auf. Liegt mehr auf heute, etwa durch eine festhängende Aufgabe, wächst die Gesamtzahl einfach mit. Was gerade auf Rückgängig wartet, zählt schon als erledigt bzw. weg, auch wenn zwischendurch neu geladen wird und der Server es noch als offen führt. Lokal gezählte Minuten werden 30 Sekunden lang nicht von einer älteren Server-Antwort überschrieben. Die Breite zieht in 0,7 Sekunden weich nach.
+Der Balken auf der Heute-Seite zählt Aufgaben, nicht Minuten: erledigt von allem, was heute ansteht, Privat und (werktags) Arbeit, etwa `3 / 7 erledigt`. Kommt eine Aufgabe dazu oder fällt weg, ändert sich die Gesamtzahl. Heute Erledigtes bleibt durchgestrichen und ausgegraut unter den offenen stehen, auch einmalige, die direkt aus Einmalig abgehakt wurden. Dafür legt `set_done` pro Haken ein Item `SK = DONE#<datum>#<task-id>` mit Name und Kontext an, `GET /user/{userId}/tasks/done` liefert die von heute, und der Collector löscht nachts ältere. Was auf Rückgängig wartet, steht schon in der Erledigt-Liste.
 
 `done_minutes` im Profil zählt die erledigten privaten Minuten pro Tag und liefert den erledigten Teil des Balkens. Die App zählt beim Abhaken lokal mit, damit der Balken sofort reagiert.
 

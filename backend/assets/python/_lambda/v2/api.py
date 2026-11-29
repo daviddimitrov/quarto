@@ -592,11 +592,37 @@ def count_done(user_id, item):
     )
 
 
+def record_done(user_id, item):
+    """Merkt sich, was heute erledigt wurde, für die durchgestrichenen Zeilen und den Balken in Heute.
+    Der Collector räumt ältere Einträge nachts weg."""
+    day = today().isoformat()
+    table.put_item(
+        Item={
+            "PK": f"USER#{user_id}",
+            "SK": f"DONE#{day}#{item['id']}",
+            "task_id": str(item["id"]),
+            "name": item.get("name", ""),
+            "kontext": item.get("kontext", "privat"),
+            "done_at": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(),
+        }
+    )
+
+
+def done_today(p, body):
+    """Heute Erledigtes in der Reihenfolge des Abhakens, Arbeit nur werktags wie in Heute."""
+    user_id = p["userId"]
+    prefix = f"DONE#{today().isoformat()}#"
+    items = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith(prefix) and visible_today(i)]
+    items.sort(key=lambda i: i.get("done_at", ""))
+    return 200, [{"id": i["task_id"], "name": i["name"], "kontext": i.get("kontext", "privat")} for i in items]
+
+
 def set_done(p, body):
     item = get_item(p["userId"], p["taskId"])
     if item is None:
         return 404, {"message": "Task not found"}
     count_done(p["userId"], item)
+    record_done(p["userId"], item)
     if item.get("planta_key"):
         try:
             planta.complete(p["userId"], item)
@@ -907,6 +933,7 @@ ROUTES = {
     "DELETE /user/{userId}/planta": planta_disconnect,
     "POST /user/{userId}/planta/sync": planta_sync,
     "GET /user/{userId}/tasks/replacements": replacements,
+    "GET /user/{userId}/tasks/done": done_today,
     "POST /task": create_task,
     "GET /user/{userId}/task/{taskId}": get_task,
     "PUT /user/{userId}/task/{taskId}": update_task,

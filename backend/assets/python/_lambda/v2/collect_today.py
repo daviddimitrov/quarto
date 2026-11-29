@@ -104,6 +104,9 @@ def collect_for_user(user_id, nightly):
     base = int(profile.get("default_duration", 15))
     maximum = int(profile.get("max_duration", 30))
     if nightly:
+        # Erledigt-Einträge von gestern und älter braucht niemand mehr
+        for old in (i for i in items if i["SK"].startswith("DONE#") and i["SK"][5:15] < today):
+            table.delete_item(Key={"PK": pk, "SK": old["SK"]})
         # Offen gebliebene private Minuten von gestern wandern auf heute, gedeckelt
         open_minutes = sum(
             int(t.get("duration") or 0)
