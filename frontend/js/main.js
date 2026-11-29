@@ -306,6 +306,7 @@ function renderTable(items, view) {
         renderBudget();
         renderChips();
     }
+    window.Focus?.refresh();   // Fokus-Modus, siehe js/focus.js
 }
 
 // ---------- Zeilen ----------

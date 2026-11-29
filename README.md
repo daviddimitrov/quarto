@@ -617,6 +617,12 @@ Erledigt, Nicht heute, Morgen, Nächste Woche und Auf heute wirken sofort in der
 - Solange eine Aktion offen ist, pausiert der Sync, sonst käme die Aufgabe vom Server kurz zurück.
 - Löschen hat schon eine Rückfrage und geht sofort raus.
 
+### Fokus-Modus (abschaltbar)
+
+Für den Einstieg in eine Aufgabe: Ist er im Konto unter „Fokus-Modus“ eingeschaltet (pro Gerät, `localStorage.quarto_focus`), steht in Heute unter dem Balken ein Knopf „Jetzt“. Er öffnet eine Vollbild-Karte mit genau einer Aufgabe, ASAP zuerst, dann die kürzeste. „Andere“ springt zur nächsten, ohne etwas zu verschieben. „Start“ lässt die geschätzte Dauer als schrumpfenden Balken ablaufen, danach zählt die Zeit ruhig mit „+m:ss“ weiter, ohne Alarm. Der Bildschirm bleibt an, wo der Browser die Wake-Lock-API kann. „Fertig“ hakt normal ab (mit Rückgängig) und zeigt die nächste. Weicht die echte Zeit um mindestens 2 Minuten und 20 % ab, fragt die Karte „Dauer künftig auf X min setzen?“, Ja ändert die Dauer der Aufgabe.
+
+Alles steckt in `js/focus.js` und `css/focus.css`. Zum endgültigen Entfernen diese beiden Dateien, ihre zwei Tags in `index.html` und die Zeile `window.Focus?.refresh()` in `main.js` löschen. Das Backend kennt den Modus nicht.
+
 ### Ersatz statt verschobener Aufgabe
 
 Wird in Heute eine einzelne Aufgabe auf Nicht heute, Morgen oder Nächste Woche gesetzt, zeigt der Hinweis darunter bis zu zehn Aufgaben unter „Stattdessen:“, und der Balken läuft 20 statt 5 Sekunden. Vorgeschlagen wird nur, was heute oder früher fällig ist, nie etwas von morgen oder später, und ohne Zeitgrenze: Es lassen sich beliebig viele dazunehmen. Ein Tipp schickt die Verschiebung ab und holt die Aufgabe auf heute, ein zweiter nimmt sie wieder runter. Danach bleibt der Hinweis ohne Zeitlimit stehen, bis „Fertig“ kommt, und zählt mit, etwa „2 dazu · 25 min“.
