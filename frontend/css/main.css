@@ -1161,6 +1161,13 @@ kbd {
 /* Heute erledigt: bleibt durchgestrichen und ausgegraut stehen */
 #done-list:empty { display: none; }
 .row.done-row { cursor: default; }
-.row.done-row .name { text-decoration: line-through; color: var(--faint); }
-.row.done-row .check { border-color: var(--faint); background: transparent; }
-.row.done-row .check i { opacity: 1; color: var(--faint); }
+/* Nur blass, ohne Kästchen und Durchstreichen, eingerückt wie die offenen Namen */
+.row.done-row .row-main { padding-left: 26px; }
+.row.done-row .name { color: var(--faint); }
+
+#view-count { margin-left: -4px; }
+
+/* Handy: keine Punkte an den Zeilen, das Menü kommt per Wischen nach links */
+@media (hover: none) and (pointer: coarse) {
+    .row .more { display: none; }
+}

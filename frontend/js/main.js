@@ -246,7 +246,7 @@ function loadView(view) {
     $('#account-section').prop('hidden', !isAccount);
     $('#media-section').prop('hidden', !isMedia);
     $('#lists').prop('hidden', isAccount || isMedia);
-    $('#budget').prop('hidden', view !== 'today');
+    $('#view-count').prop('hidden', view !== 'today');
     $('#kontext-toggle').prop('hidden', view !== 'all');
     // Liegt außerhalb von #lists, muss also auch im Konto ausgeblendet werden
     $('#evergreen-bar').prop('hidden', view !== 'today');
@@ -444,7 +444,8 @@ function openMenu(button) {
         `<button type="button" data-action="${action}" class="${action === 'delete' ? 'danger' : ''}"><i class="bi ${icon}"></i>${label}</button>`
     ).join('')).prop('hidden', false);
 
-    const r = button.getBoundingClientRect();
+    // Auf dem Handy sind die Punkte ausgeblendet, das Menü kommt per Wischen und hängt dann an der Zeile
+    const r = (button.offsetParent ? button : $row[0]).getBoundingClientRect();
     const mw = $menu.outerWidth(), mh = $menu.outerHeight();
     let top = r.bottom + 4;
     if (top + mh > window.innerHeight - 8) top = r.top - mh - 4;
@@ -1017,7 +1018,6 @@ function renderDone() {
     const items = readCache('done') || [];
     $('#done-list').html(items.map(d => `
         <div class="row done-row" data-done="${escapeHtml(String(d.id))}">
-            <span class="check" aria-hidden="true"><i class="bi bi-check"></i></span>
             <div class="row-main"><div class="row-line">
                 <span class="name${kontextClass(d, 'today')}">${escapeHtml(d.name)}</span>
             </div></div>
@@ -1061,9 +1061,10 @@ function renderLong(items) {
     initSortable(currentView);
 }
 
+let longToggledByHand = false;
+
 function setLongCollapsed(collapsed) {
     $('#long-section').toggleClass('collapsed', collapsed);
-    try { localStorage.setItem('quarto_long_collapsed', collapsed ? '1' : ''); } catch { /* Speicher kann voll oder gesperrt sein, die App läuft dann ohne */ }
 }
 
 // ---------- Budget ----------
@@ -1111,10 +1112,10 @@ function renderBudget() {
     const open = (readCache('today') || []).filter(t => !hiddenWhilePending(t, 'today')).length;
     const done = (readCache('done') || []).length;
     const total = done + open;
-    const text = `${done} / ${total} erledigt`;
-    if ($('#budget-line').text() !== text) $('#budget-line, #side-budget-value').text(text);
-    $('.bar .fill').css('width', (total ? Math.min(100, done / total * 100) : 0) + '%');
-    $('.bar .carry').css('width', '0%');
+    // Nur eine kleine Zählung neben dem Datum, die Zeilen selbst zeigen den Fortschritt
+    $('#view-count').text(total ? `· ${done} von ${total}` : '');
+    // Einmalig bleibt zu, solange Heute noch Offenes hat, außer man klappt es selbst auf
+    if (!longToggledByHand) $('#long-section').toggleClass('collapsed', open > 0);
 }
 
 let lastLocalDone = 0;
@@ -2096,7 +2097,6 @@ function escapeHtml(text) {
 
 function initUi() {
     void syncDevice();
-    setLongCollapsed(localStorage.getItem('quarto_long_collapsed') === '1');
     updateCounts();
 
     $(document).on('click', '[data-view]', function (event) {
@@ -2123,6 +2123,7 @@ function initUi() {
     });
 
     $('#long-toggle').on('click', function () {
+        longToggledByHand = true;
         setLongCollapsed(!$('#long-section').hasClass('collapsed'));
     });
 
@@ -2229,6 +2230,29 @@ function initUi() {
     $(document).on('click', '.row:not(.done-row) .check', function (event) {
         event.stopPropagation();
         completeTask($(this).closest('.row')[0]);
+    });
+    // Handy: nach links wischen öffnet das Menü einer Zeile (statt der Punkte).
+    // Langes Drücken bleibt fürs Verschieben.
+    let swipe = null;
+    $(document).on('touchstart', '.row', function (e) {
+        if (!$(this).find('.more').length) return;
+        const t = e.originalEvent.touches[0];
+        swipe = { row: this, x: t.clientX, y: t.clientY, dx: 0, horizontal: null };
+    });
+    $(document).on('touchmove', '.row', function (e) {
+        if (!swipe || swipe.row !== this) return;
+        const t = e.originalEvent.touches[0];
+        const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+        if (swipe.horizontal === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) swipe.horizontal = Math.abs(dx) > Math.abs(dy);
+        if (!swipe.horizontal) return;
+        swipe.dx = Math.min(0, dx);
+        this.style.transform = `translateX(${Math.max(-48, swipe.dx)}px)`;
+    });
+    $(document).on('touchend touchcancel', '.row', function () {
+        if (!swipe || swipe.row !== this) return;
+        this.style.transform = '';
+        if (swipe.horizontal && swipe.dx < -50) openMenu($(this).find('.more')[0]);
+        swipe = null;
     });
     $(document).on('click', '.row .more', function (event) {
         event.stopPropagation();
