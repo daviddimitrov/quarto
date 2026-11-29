@@ -41,6 +41,13 @@ def today():
     return datetime.now(ZoneInfo("Europe/Berlin")).date()
 
 
+def visible_today(t, day=None):
+    """Privates immer, Arbeit nur Montag bis Freitag. Gilt für Heute, Einmalig, Siri und die Zahl am Icon."""
+    if t.get("kontext", "privat") == "privat":
+        return True
+    return (day or today()).weekday() < 5
+
+
 def to_json(o):
     if isinstance(o, Decimal):
         return int(o) if o == int(o) else float(o)
@@ -206,7 +213,12 @@ def list_tasks(p, body, mode="all"):
         return 404, {"message": "User not found"}
     tasks = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith("TASK#")]
     wanted = p.get("kontext") or "privat"
-    tasks = [t for t in tasks if t.get("kontext", "privat") == wanted]
+    if wanted == "alle":
+        # Heute und Einmalig zeigen beides, Arbeit nur werktags
+        day = today()
+        tasks = [t for t in tasks if visible_today(t, day)]
+    else:
+        tasks = [t for t in tasks if t.get("kontext", "privat") == wanted]
     if mode == "today":
         tasks = [t for t in tasks if t.get("today") == 1]
         tasks.sort(key=lambda t: t.get("ordnung", NO_VALUE))
@@ -300,6 +312,16 @@ MONTHS = {
     "november": 11,
     "dezember": 12,
 }
+
+
+def split_kontext(text):
+    """„Arbeit …“, „Arbeit: …“ oder „a: …“ vorn macht eine Arbeitsaufgabe daraus."""
+    lower = text.lower()
+    if lower.startswith("a:"):
+        return "arbeit", text[2:].strip()
+    if lower.startswith("arbeit") and (len(text) == 6 or not text[6].isalnum()):
+        return "arbeit", text[6:].lstrip(" \t:,.-").strip()
+    return "privat", text
 
 
 def parse_deadline(text, today_date):
@@ -410,7 +432,7 @@ def join_names(names):
 
 def open_today(tasks):
     return sorted(
-        [t for t in tasks if t.get("today") == 1 and t.get("kontext", "privat") == "privat"],
+        [t for t in tasks if t.get("today") == 1 and visible_today(t)],
         key=lambda t: (int(t.get("priority") or NO_VALUE), t.get("ordnung", NO_VALUE)),
     )
 
@@ -463,7 +485,7 @@ def quick_add(event):
     if re.search(DONE_PATTERN, plain):
         query = re.sub(r"\s+", " ", re.sub(DONE_WORDS, " ", plain)).strip()
         candidates = open_today(tasks) + [
-            t for t in tasks if t.get("long_term") and t.get("today") != 1 and t.get("kontext", "privat") == "privat"
+            t for t in tasks if t.get("long_term") and t.get("today") != 1 and visible_today(t)
         ]
         match, other = best_match(query, candidates)
         if match is None:
@@ -489,8 +511,7 @@ def quick_add(event):
 
     # Sonst: einmalige Aufgabe
     kontext = "privat"
-    if text.lower().startswith("arbeit") and (len(text) == 6 or not text[6].isalnum()):
-        kontext, text = "arbeit", text[6:].lstrip(" \t:,.-").strip()
+    kontext, text = split_kontext(text)
     if not text:
         return 400, "Ich habe nichts verstanden."
     name, deadline = parse_deadline(text, today())

@@ -222,7 +222,7 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `due_date` | String | nächste Fälligkeit, ISO |
 | `rhythm` | Zahl | Intervall in Tagen, wenn der Rhythmus eine Zahl ist |
 | `regel` | String | Kalenderregel statt Intervall, siehe unten |
-| `today` | Zahl | 1 = steht auf der Heute- bzw. Arbeit-Liste |
+| `today` | Zahl | 1 = steht auf der Heute-Liste |
 | `ordnung` | Zahl | Sortierschlüssel für Drag & Drop |
 | `spontan` | Bool | To-do nur für heute, entsteht aus einem Evergreen |
 | `long_term` | Bool | einmalige Aufgabe (in der Oberfläche „Einmalig“, technisch weiter `long_term`) |
@@ -371,7 +371,7 @@ Ein PUT ändert nur die mitgeschickten Felder. Das Frontend schickt beim Abhaken
 | „Was steht heute an?“, „Was ist noch offen?“ | Fragewort am Anfang, „steht an“, „noch offen“, „noch zu tun“ | nichts | offene private Aufgaben von heute, ASAP zuerst |
 | „Küche erledigt“, „Hake Flur saugen ab“, „Toilette fertig“ | „erledigt“, „fertig“, „gemacht“, „abhaken“, „hake … ab“ | hakt die passende Aufgabe ab | „Küche saugen ist erledigt. Noch 2: …“ |
 | „Einkaufen“, „Wäsche heute“, „Müll auf heute“ | Name eines Evergreens, allein oder mit „heute“, „auf heute“, „dazu“, „hinzufügen“ | Evergreen kommt als spontanes To-do auf heute | „Einkaufen steht jetzt auf heute.“ |
-| alles andere, „Arbeit …“ für Arbeit | | einmalige Aufgabe, optional mit `bis …` | „Steuer steht unter Einmalig, bis 31.7.“ |
+| alles andere, „Arbeit …“ oder „a: …“ für Arbeit | | einmalige Aufgabe, optional mit `bis …` | „Steuer steht unter Einmalig, bis 31.7.“ |
 
 - **Abhaken:** Gesucht wird unter den offenen privaten Aufgaben von heute, danach unter den einmaligen. Verglichen wird ohne Groß- und Kleinschreibung, Umlaute und Füllwörter. Ein Teilwort reicht, „Küche“ findet „Küche saugen“. Passen zwei Aufgaben gleich gut („Saugen erledigt“), fragt Siri nach, statt zu raten. Abgehakt wird wie in der App, mit nächster Fälligkeit und gezählten Minuten, aber ohne Rückgängig.
 - **Deadlines:** wie im Einmalig-Feld `bis …`, zusätzlich Diktatformen wie „bis zum 3. Dezember“ und „bis 15. März 2027“. Satzzeichen, die Siri anhängt, werden entfernt.
@@ -423,7 +423,7 @@ Jede Aufgabe hat einen Kontext.
 - **Privat:** mit Dauer, Priorität und Zeitbudget, an allen sieben Tagen.
 - **Arbeit:** ohne Dauer, Priorität und Budget. An Werktagen (Mo–Fr) kommt alles Fällige auf die Arbeit-Liste, am Wochenende nichts. Beispiele: Outlook aufräumen alle 7 Tage, Snapshot alle 30 Tage, Staffit und Core Weekly.
 
-Die Listen sind komplett getrennt: Heute zeigt nur Privates, Arbeit nur Arbeit, Alle hat einen Umschalter.
+Heute und Einmalig zeigen Privat und Arbeit gemeinsam, Arbeit nur Montag bis Freitag (`kontext=alle`, gefiltert im Backend über `visible_today`). Arbeitsaufgaben tragen dort ein blaues **A**, in Einmalig steht zusätzlich bei privaten ein graues **P**. Alle hat weiter einen Umschalter Privat/Arbeit und zeigt Arbeit immer. Im Einmalig-Feld macht `a:` oder `Arbeit:` vorn eine Arbeitsaufgabe daraus, etwa `a: Folien bis fr`. Siri und die Zahl am App-Icon zählen ebenso: Privat immer, Arbeit werktags.
 
 ### Erledigen
 
@@ -463,7 +463,7 @@ Nichts gilt als erledigt, nur die Fälligkeiten rücken. Bei Wochentags- und Mon
 
 Auf der Konto-Seite trägt man Urlaub von–bis ein. Er gilt für Privat und Arbeit.
 
-- **Während des Urlaubs** setzt der Collector jede Nacht alle Aufgaben auf `today = 0`. Heute und Arbeit bleiben leer, Deadlines werden nicht hochgeholt, es gibt keinen Übertrag. Heute und Arbeit zeigen einen Hinweis mit dem Enddatum, schon vor dem Urlaub einen mit dem Zeitraum.
+- **Während des Urlaubs** setzt der Collector jede Nacht alle Aufgaben auf `today = 0`. Heute bleibt leer, Deadlines werden nicht hochgeholt, es gibt keinen Übertrag. Heute zeigt einen Hinweis mit dem Enddatum, schon vor dem Urlaub einen mit dem Zeitraum.
 - **In der ersten Nacht danach** rückt `shift_after_vacation` alles nach hinten, was bis zum letzten Urlaubstag fällig war. Intervall-Aufgaben rücken um die Urlaubstage, Wochentagsregeln um volle Wochen, damit der Wochentag stimmt. Monatsregeln bleiben und stehen danach höchstens einmal überfällig da. Deadlines einmaliger Aufgaben bleiben, das sind echte Termine. Danach wird der Urlaub aus dem Profil gelöscht.
 - **Früher zurück:** Enddatum auf gestern setzen, dann wird in der nächsten Nacht um die tatsächlichen Tage verschoben. Wird der Urlaub ganz gelöscht, wird nichts verschoben.
 
@@ -527,7 +527,7 @@ Liegt der Bedarf über dem Tageslimit, wächst der Rückstand zwangsläufig. Dan
    - **Dann der Rest:** sortiert nach Priorität, Fälligkeit und Rhythmus (kurzer Rhythmus zuerst). Jede Aufgabe, die noch ins Budget passt, kommt rein. Danach wird weitergesucht, sodass kleine Aufgaben übrige Minuten auffüllen.
 5. **Urlaub:** Läuft ein Urlaub, bleibt die Auswahl für Privat, Arbeit und Deadlines leer.
 6. **Arbeit:** an Werktagen alle fälligen Arbeitsaufgaben, ohne Budget.
-7. **Deadlines:** langfristige Aufgaben mit Deadline in höchstens zwei Tagen. Private immer, Arbeit nur an Werktagen, beide ohne Budget.
+7. **Deadlines:** einmalige Aufgaben am Tag der Deadline oder danach. Private immer, Arbeit nur an Werktagen (freitags auch fürs Wochenende), beide ohne Budget.
 8. **Schreiben:** Für jede nicht spontane Aufgabe wird `today` auf 1 oder 0 gesetzt, aber nur wenn sich der Wert ändert. Spontane behalten ihr `today`.
 
 Rückgabe: Anzahl ausgewählter Aufgaben, verplante Minuten, Budget, Anzahl Arbeit und Deadline.
@@ -560,13 +560,12 @@ Alle Werte stehen als CSS-Variablen in `:root`.
 
 ### Layout
 
-- **iPhone (unter 900 px):** oben eine Umschaltleiste Heute / Arbeit / Alle und ein Konto-Knopf, darunter Budgetzeile, die Liste, die einklappbare Einmalig-Liste und ganz unten die Evergreen-Chips (nur Heute). Zeilen sind 44 px hoch, Eingabefelder nutzen 16 px Schrift, damit Safari nicht zoomt. Safe-Area-Abstände für Notch und Home-Indicator sind eingerechnet.
+- **iPhone (unter 900 px):** oben eine Umschaltleiste Heute / Alle / Kino und ein Konto-Knopf, darunter Budgetzeile, die Liste, die einklappbare Einmalig-Liste und ganz unten die Evergreen-Chips (nur Heute). Zeilen sind 44 px hoch, Eingabefelder nutzen 16 px Schrift, damit Safari nicht zoomt. Safe-Area-Abstände für Notch und Home-Indicator sind eingerechnet.
 - **Mac (ab 900 px):** links eine Seitenleiste mit Navigation, Zählern, Budget und Konto. Rechts Heute und Einmalig nebeneinander, Einmalig als eigenes Panel. Zeilen sind 40 px hoch, „⋯“ und Griff erscheinen beim Überfahren, Unteraufgaben stehen in zwei Spalten.
 
 ### Ansichten
 
-- **Heute:** private Aufgaben mit `today = 1`, darunter bzw. daneben Einmalig, ganz unten die Evergreen-Chips.
-- **Arbeit:** Arbeitsaufgaben mit `today = 1`, darunter bzw. daneben die einmaligen Arbeitsaufgaben.
+- **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit **A** markiert, darunter bzw. daneben Einmalig mit **P**/**A**, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
 - **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt. Der Umschalter Privat/Arbeit wird gemerkt. Bei Privat folgt darunter die Sektion Evergreens mit eigenem Eingabefeld. Menü: Heute, Umbenennen, Löschen; ein Tipp auf den Namen benennt um.
 - **Konto:** Limits, heutiges Budget und Bedarf, dazu Logout.
 
@@ -597,9 +596,9 @@ Jede Aufgabe ist eine Zeile mit Kästchen, Name, Infos rechts und „⋯“-Men�
 - **Kästchen:** Ein Tipp hakt sofort ab, das Kästchen wird grün und die Zeile gleitet raus. Spontane Aufgaben haben ein gestricheltes Kästchen.
 - **Rechts:** Überfälligkeit in Tagen (orange, `-4d`), Deadline-Chip (orange ab zwei Tagen vorher), Dauer (`3m`). In Alle zusätzlich Fälligkeit, Rhythmus und Prioritätspunkt.
 - **Neben dem Namen:** Fortschritt der Unteraufgaben (`2/9`) und ein Symbol, wenn es eine Notiz gibt.
-- **Name:** Hat die Aufgabe Unteraufgaben oder Notiz, klappt ein Tipp sie auf: Fortschrittslinie, abhakbare Unteraufgaben, Notiz mit klickbaren Links. Aufgeklappte bleiben über Neuladen hinweg offen. Ohne Details öffnet ein Tipp den Details-Dialog (Heute, Arbeit) bzw. den Bearbeiten-Dialog (Alle).
+- **Name:** Hat die Aufgabe Unteraufgaben oder Notiz, klappt ein Tipp sie auf: Fortschrittslinie, abhakbare Unteraufgaben, Notiz mit klickbaren Links. Aufgeklappte bleiben über Neuladen hinweg offen. Ohne Details öffnet ein Tipp den Details-Dialog (Heute) bzw. den Bearbeiten-Dialog (Alle).
 - **„⋯“-Menü:**
-  - Heute und Arbeit: Nicht heute, Morgen, Nächste Woche, Details
+  - Heute: Nicht heute, Morgen, Nächste Woche, Details
   - Einmalig: Heute, Details, Löschen
   - Alle: Bearbeiten, Morgen, Nächste Woche, Löschen
   - Evergreens: Heute, Umbenennen, Löschen
@@ -648,7 +647,7 @@ In Alle ist Ziehen aus, dort wird nach Fälligkeit sortiert.
 Native `<dialog>`-Elemente, ein Klick auf den Hintergrund schließt sie.
 
 - **Neue Aufgabe / Bearbeiten:** Name, Fälligkeit, Rhythmus (mit Info zur Syntax), Priorität, Dauer, Unteraufgaben (eine pro Zeile), Notiz. Bei Arbeit sind Priorität und Dauer ausgeblendet.
-- **Details:** nur Unteraufgaben und Notiz, für Heute, Arbeit und Einmalig.
+- **Details:** nur Unteraufgaben und Notiz, für Heute und Einmalig.
 - **Löschen:** Rückfrage mit Namen.
 
 Beim Bearbeiten der Unteraufgaben als Text behalten unveränderte Zeilen ihr Häkchen.
@@ -657,7 +656,7 @@ Beim Bearbeiten der Unteraufgaben als Text behalten unveränderte Zeilen ihr Hä
 
 | Taste | Wirkung |
 |---|---|
-| `N` oder `L` | in Heute/Arbeit ins Einmalig-Feld, in Alle (nur `N`) neue Aufgabe |
+| `N` oder `L` | in Heute ins Einmalig-Feld, in Alle (nur `N`) neue Aufgabe |
 | `⌘Z` | letzte Aktion rückgängig, solange der Hinweis sichtbar ist |
 | `Esc` | Menü und Popover schließen, Feld verlassen |
 

@@ -31,7 +31,6 @@
             <div class="brand">Quarto</div>
             <nav class="side-nav">
                 <button type="button" class="side-link" data-view="today"><i class="bi bi-sun"></i><span>Heute</span><span class="count mono" id="count-today"></span></button>
-                <button type="button" class="side-link" data-view="work"><i class="bi bi-briefcase"></i><span>Arbeit</span><span class="count mono" id="count-work"></span></button>
                 <button type="button" class="side-link" data-view="all"><i class="bi bi-list-ul"></i><span>Alle</span></button>
                 <button type="button" class="side-link" data-view="media"><i class="bi bi-film"></i><span>Kino &amp; TV</span><span class="count mono" id="count-media"></span></button>
             </nav>
@@ -48,7 +47,6 @@
             <header class="topbar">
                 <div class="seg" role="tablist">
                     <button type="button" data-view="today">Heute</button>
-                    <button type="button" data-view="work">Arbeit</button>
                     <button type="button" data-view="all">Alle</button>
                     <button type="button" data-view="media">Kino</button>
                 </div>
@@ -107,7 +105,7 @@
                         <i class="bi bi-plus-lg"></i>
                         <input id="longInput" type="text" aria-label="Neue einmalige Aufgabe" placeholder="Einmalig: Steuer bis 31.7." enterkeyhint="done">
                         <kbd class="key-hint">N</kbd>
-                        <button type="button" class="info-btn" data-info="Mehrere To-dos mit Komma trennen.<br>Deadline mit <b>bis</b>: bis morgen, bis fr, bis 3.12., bis 3.12.2027<br>Ab zwei Tagen vorher wird sie orange." aria-label="Hilfe"><i class="bi bi-info-circle"></i></button>
+                        <button type="button" class="info-btn" data-info="Mehrere To-dos mit Komma trennen.<br>Deadline mit <b>bis</b>: bis morgen, bis fr, bis 3.12., bis 3.12.2027<br>Ab zwei Tagen vorher wird sie orange, am Tag selbst kommt sie auf Heute.<br>Mit <b>a:</b> oder <b>Arbeit:</b> vorn wird es Arbeit, etwa <b>a: Folien bis fr</b>. Arbeit ist nur Mo–Fr zu sehen." aria-label="Hilfe"><i class="bi bi-info-circle"></i></button>
                     </form>
                     <div class="drag-hint key-hint">nach links ziehen = heute</div>
                 </section>
@@ -163,7 +161,7 @@
                             <input type="date" id="vacationFrom">
                         </label>
                         <label class="field">
-                            <span>Urlaub bis <button type="button" class="info-btn" data-info="Im Urlaub bleiben Heute und Arbeit leer.<br>In der ersten Nacht danach rücken alle Fälligkeiten um die Urlaubstage nach hinten, Wochentage um volle Wochen. Monatsregeln und Deadlines bleiben.<br>Früher zurück? Enddatum auf gestern setzen." aria-label="Hilfe"><i class="bi bi-info-circle"></i></button></span>
+                            <span>Urlaub bis <button type="button" class="info-btn" data-info="Im Urlaub bleibt Heute leer.<br>In der ersten Nacht danach rücken alle Fälligkeiten um die Urlaubstage nach hinten, Wochentage um volle Wochen. Monatsregeln und Deadlines bleiben.<br>Früher zurück? Enddatum auf gestern setzen." aria-label="Hilfe"><i class="bi bi-info-circle"></i></button></span>
                             <input type="date" id="vacationTo">
                         </label>
                     </div>
@@ -223,7 +221,7 @@
 
                 <div class="panel" id="siri">
                     <div class="demand-head"><i class="bi bi-mic"></i><span>Siri-Kurzbefehl</span></div>
-                    <p class="muted small">„Hey Siri, Quarto“, dann sagen:<br><span class="mono">Was steht heute an?</span> liest die offenen Aufgaben vor<br><span class="mono">Küche erledigt</span> hakt ab<br><span class="mono">Einkaufen</span> holt den Evergreen auf heute<br><span class="mono">Steuer bis Freitag</span> landet unter Einmalig, mit <span class="mono">Arbeit …</span> bei Arbeit</p>
+                    <p class="muted small">„Hey Siri, Quarto“, dann sagen:<br><span class="mono">Was steht heute an?</span> liest die offenen Aufgaben vor<br><span class="mono">Küche erledigt</span> hakt ab<br><span class="mono">Einkaufen</span> holt den Evergreen auf heute<br><span class="mono">Steuer bis Freitag</span> landet unter Einmalig, mit <span class="mono">Arbeit …</span> als Arbeit</p>
                     <button type="button" class="btn" id="quickKeyButton">Schlüssel erzeugen</button>
                     <div id="quickKeyResult" hidden>
                         <p class="small">Schlüssel, nur jetzt sichtbar. Ein neuer macht den alten ungültig.</p>
@@ -337,7 +335,7 @@
         $(document).ready(function () {
             checkAuth();
             initUi();
-            setView({'#alle': 'all', '#arbeit': 'work', '#konto': 'account', '#kino': 'media'}[location.hash] || 'today');
+            setView({'#alle': 'all', '#konto': 'account', '#kino': 'media'}[location.hash] || 'today');
         });
     </script>
 </body>

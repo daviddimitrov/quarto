@@ -160,3 +160,21 @@ def test_fehler_im_handler_wird_500(profile, monkeypatch):
 
     monkeypatch.setitem(api.ROUTES, "GET /user/{userId}/tasks", boom)
     assert call("GET /user/{userId}/tasks")[0] == 500
+
+
+def test_heute_und_einmalig_gemeinsam_arbeit_nur_werktags(profile, db, monkeypatch):
+    from datetime import date
+
+    add_task(db, "p", today=1, ordnung=1)
+    add_task(db, "a", today=1, ordnung=2, kontext="arbeit")
+    add_task(db, "lp", long_term=True)
+    add_task(db, "la", long_term=True, kontext="arbeit")
+    monkeypatch.setattr(api, "today", lambda: date(2026, 11, 30))  # Montag
+    heute = call("GET /user/{userId}/tasks/today", query={"kontext": "alle"})[1]
+    assert [(t["id"], t["kontext"]) for t in heute] == [("p", "privat"), ("a", "arbeit")]
+    assert {t["id"] for t in call("GET /user/{userId}/tasks/long", query={"kontext": "alle"})[1]} == {"lp", "la"}
+    monkeypatch.setattr(api, "today", lambda: date(2026, 11, 29))  # Sonntag
+    assert [t["id"] for t in call("GET /user/{userId}/tasks/today", query={"kontext": "alle"})[1]] == ["p"]
+    assert [t["id"] for t in call("GET /user/{userId}/tasks/long", query={"kontext": "alle"})[1]] == ["lp"]
+    # Alle zeigt Arbeit immer
+    assert [t["id"] for t in call("GET /user/{userId}/tasks", query={"kontext": "arbeit"})[1]] == ["a"]
