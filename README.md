@@ -615,6 +615,7 @@ Erledigt, Nicht heute, Morgen, Nächste Woche und Auf heute wirken sofort in der
 - Wechselt die Ansicht oder geht die App in den Hintergrund, wird die offene Aktion sofort gesendet. Beim Schließen läuft das über `fetch` mit `keepalive`, damit der Request das Schließen überlebt.
 - Solange eine Aktion offen ist, pausiert der Sync, sonst käme die Aufgabe vom Server kurz zurück.
 - Löschen hat schon eine Rückfrage und geht sofort raus.
+- Während der 5 Sekunden zeigt die Oberfläche schon das Ergebnis: Auf heute gesetzte einmalige Aufgaben stehen unten in Heute, mit „Nicht heute“ gehen einmalige zurück nach Einmalig, alles andere verschwindet aus Heute. In Alle bleibt die Zeile stehen: erledigt erscheint durchgestrichen, Morgen und Nächste Woche zeigen sofort die neue Fälligkeit.
 
 ### Ersatz statt verschobener Aufgabe
 
