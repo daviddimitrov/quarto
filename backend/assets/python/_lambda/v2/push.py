@@ -136,10 +136,12 @@ def device_id(endpoint):
 
 
 def open_today_count(items):
+    """Zahl am App-Icon: wie Heute, also Privates immer und Arbeit nur werktags."""
+    weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday() < 5
     return sum(
         1
         for i in items
-        if i["SK"].startswith("TASK#") and i.get("today") == 1 and i.get("kontext", "privat") == "privat"
+        if i["SK"].startswith("TASK#") and i.get("today") == 1 and (i.get("kontext", "privat") == "privat" or weekday)
     )
 
 

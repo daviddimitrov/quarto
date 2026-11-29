@@ -75,3 +75,11 @@ def test_parse_deadline_varianten():
     assert api.parse_deadline("Brief bis 5. Januar 27", today) == ("Brief", date(2027, 1, 5))
     assert api.parse_deadline("bis morgen", today) == ("bis morgen", None)
     assert api.parse_deadline("Termin bis 31.2.", today) == ("Termin bis 31.2.", None)
+
+
+def test_split_kontext():
+    assert api.split_kontext("a: Folien bauen") == ("arbeit", "Folien bauen")
+    assert api.split_kontext("Arbeit: Bericht") == ("arbeit", "Bericht")
+    assert api.split_kontext("arbeit Bericht") == ("arbeit", "Bericht")
+    assert api.split_kontext("Arbeitsvertrag lesen") == ("privat", "Arbeitsvertrag lesen")
+    assert api.split_kontext("Ab: nein") == ("privat", "Ab: nein")

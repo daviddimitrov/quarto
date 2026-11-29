@@ -1149,3 +1149,7 @@ kbd {
 }
 
 .keybox input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 16px; outline: none; }
+
+/* Kontext in Heute und Einmalig über die Textfarbe */
+.name.kx-privat { color: #F5A3C7; }
+.name.kx-arbeit { color: #8DB8FF; }

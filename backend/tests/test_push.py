@@ -79,7 +79,8 @@ def test_abo_speichern_und_abgelaufene_loeschen(profile, db, monkeypatch):
     assert remaining == ["https://b"]
 
 
-def test_nachrichten(profile, db):
+def test_nachrichten(profile, db, monkeypatch):
+    monkeypatch.setattr(push, "datetime", Saturday730)
     today = "2026-11-28"
     items = [
         add_task(db, "a", name="Ofen", priority=1, today=1, duration=10),
@@ -133,3 +134,17 @@ def test_lambda_handler_im_urlaub_still(profile, db, no_network, monkeypatch):
     add_task(db, "a", name="Ofen", priority=1, today=1)
     push.lambda_handler({}, None)
     assert not no_network
+
+
+class Monday(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 30, 8, 0, tzinfo=tz)
+
+
+def test_icon_zahl_mit_arbeit_nur_werktags(profile, db, monkeypatch):
+    items = [add_task(db, "p", today=1), add_task(db, "a", today=1, kontext="arbeit")]
+    monkeypatch.setattr(push, "datetime", Saturday730)
+    assert push.open_today_count(items) == 1
+    monkeypatch.setattr(push, "datetime", Monday)
+    assert push.open_today_count(items) == 2

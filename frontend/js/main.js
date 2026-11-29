@@ -1,7 +1,7 @@
 /* exported checkAuth, login, initUi */
 const apiPrefix = "https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/";
 
-// Aktuelle Ansicht: 'today', 'work', 'all' oder 'account'
+// Aktuelle Ansicht: 'today', 'all', 'media' oder 'account'
 let currentView = 'today';
 
 const TASK_ACTIONS = {
@@ -147,14 +147,30 @@ function logout() {
 let allKontext = localStorage.getItem('quarto_all_kontext') === 'arbeit' ? 'arbeit' : 'privat';
 
 function isDayView(view) {
-    return view === 'today' || view === 'work';
+    return view === 'today';
 }
 
+// Heute und Einmalig zeigen Privat und Arbeit gemeinsam (Arbeit nur werktags, filtert der Server),
+// Alle zeigt je nach Umschalter das eine oder das andere
 function kontextFor(view) {
-    if (view === 'work') return 'arbeit';
     if (view === 'all') return allKontext;
-    if (view === 'long') return currentView === 'work' ? 'arbeit' : 'privat';
-    return 'privat';
+    return 'alle';
+}
+
+// „a:“, „Arbeit:“ oder „Arbeit “ vorn macht eine Arbeitsaufgabe daraus
+function splitKontext(text) {
+    const lower = text.toLowerCase();
+    if (lower.startsWith('a:')) return { kontext: 'arbeit', text: text.slice(2).trim() };
+    if (lower.startsWith('arbeit') && (text.length === 6 || !/[\p{L}\p{N}]/u.test(text[6]))) {
+        return { kontext: 'arbeit', text: text.slice(6).replace(/^[\s:,.-]+/, '').trim() };
+    }
+    return { kontext: 'privat', text: text };
+}
+
+// In Heute und Einmalig zeigt die Textfarbe den Kontext: Privat pink, Arbeit blau
+function kontextClass(item, view) {
+    if (view === 'all') return '';
+    return (item.kontext || 'privat') === 'arbeit' ? ' kx-arbeit' : ' kx-privat';
 }
 
 function setAllKontext(kontext) {
@@ -168,7 +184,6 @@ function setAllKontext(kontext) {
 
 const VIEWS = {
     today:   { title: 'Heute',  hash: '#heute' },
-    work:    { title: 'Arbeit', hash: '#arbeit' },
     all:     { title: 'Alle',   hash: '#alle' },
     account: { title: 'Konto',  hash: '#konto' },
     media:   { title: 'Kino & TV', hash: '#kino' },
@@ -251,7 +266,6 @@ function loadView(view) {
     $('#kontext-toggle button').each(function () {
         $(this).toggleClass('active', this.getAttribute('data-kontext') === allKontext);
     });
-    $('#longInput').attr('placeholder', view === 'work' ? 'Einmalig: Diagramm bis fr' : 'Einmalig: Steuer bis 31.7.');
 
     const cached = readCache(view);
     if (cached) {
@@ -315,7 +329,7 @@ function buildRow(item, view, long = false) {
     const done = subs.filter(s => s.done).length;
     const hasDetail = subs.length > 0 || !!item.notiz;
     const open = hasDetail && openTasks.has(String(item.id));
-    const isWork = (long ? kontextFor('long') : kontextFor(view)) === 'arbeit';
+    const isWork = (item.kontext || kontextFor(view)) === 'arbeit';
 
     const badges = (subs.length ? `<span class="mono muted sub-count">${done}/${subs.length}</span>` : '')
         + (item.notiz ? '<i class="bi bi-journal-text muted"></i>' : '');
@@ -365,7 +379,7 @@ function buildRow(item, view, long = false) {
             <button type="button" class="check${item.spontan ? ' spontan' : ''}" aria-label="Erledigt"><i class="bi bi-check"></i></button>
             <div class="row-main">
                 <div class="row-line">
-                    <span class="name">${escapeHtml(item.name)}</span>
+                    <span class="name${kontextClass(item, view)}">${escapeHtml(item.name)}</span>
                     ${badges}
                 </div>
                 ${detail}
@@ -1012,8 +1026,8 @@ function renderVacation() {
 function renderBudget() {
     renderVacation();
     const p = readRaw(profileKey()) || {};
-    const openMinutes = (readRaw(`quarto_today_privat_${$.cookie('user_id')}`) || [])
-        .filter(t => !isPending(t.id))
+    const openMinutes = (readCache('today') || [])
+        .filter(t => !isPending(t.id) && (t.kontext || 'privat') === 'privat')
         .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
     const done = (Number(p.doneToday) || 0) + (pending ? pending.doneMinutes || 0 : 0);
     const total = done + openMinutes;
@@ -1046,10 +1060,8 @@ function addDoneLocally(minutes) {
 
 function updateCounts() {
     const uid = $.cookie('user_id');
-    const today = readRaw(`quarto_today_privat_${uid}`);
-    const work = readRaw(`quarto_work_arbeit_${uid}`);
+    const today = readRaw(`quarto_today_alle_${uid}`);
     $('#count-today').text(today && today.length ? today.length : '');
-    $('#count-work').text(work && work.length ? work.length : '');
     updateBadge(today ? today.length : null);
 }
 
@@ -1585,8 +1597,13 @@ function createQuick(kind, names) {
     const cached = readCache(key) || [];
     const maxOrder = cached.reduce((m, t) => Math.max(m, t.ordnung || 0), 0);
     const created = names
-        .map(raw => kind === 'long' ? parseDeadline(raw) : { name: raw, deadline: null })
-        .map(({ name, deadline }, i) => ({
+        .map(raw => {
+            const { kontext, text } = kind === 'long' ? splitKontext(raw) : { kontext: 'privat', text: raw };
+            return { kontext, ...(kind === 'long' ? parseDeadline(text) : { name: text, deadline: null }) };
+        })
+        .filter(({ name }) => name)
+        .map(({ kontext, name, deadline }, i) => ({
+            kontext: kontext,
             deadline: deadline,
             id: `tmp-${Date.now()}-${i}`,
             name: name,
@@ -1615,7 +1632,7 @@ function createQuick(kind, names) {
             spontan: t.spontan,
             longTerm: t.longTerm,
             deadline: t.deadline,
-            kontext: kontextFor(key === 'long' ? 'long' : currentView),
+            kontext: t.kontext,
             ordnung: t.ordnung,
         }),
     }));
@@ -1649,7 +1666,7 @@ function evergreens() {
 }
 
 function todayNames() {
-    return new Set((readRaw(`quarto_today_privat_${$.cookie('user_id')}`) || []).map(t => t.name.trim().toLowerCase()));
+    return new Set((readRaw(`quarto_today_alle_${$.cookie('user_id')}`) || []).map(t => t.name.trim().toLowerCase()));
 }
 
 // Chips unter dem Spontan-Feld, grau solange der Evergreen schon auf heute steht
@@ -1687,7 +1704,7 @@ function evergreenToToday(id) {
         createQuick('today', [ev.name]);
         return;
     }
-    const key = `quarto_today_privat_${$.cookie('user_id')}`;
+    const key = `quarto_today_alle_${$.cookie('user_id')}`;
     const today = readRaw(key) || [];
     today.push({ id: `tmp-${Date.now()}`, name: ev.name, spontan: true, today: 1, priorityLevel: { id: null, name: null } });
     storeJson(key, today);
