@@ -1161,9 +1161,9 @@ kbd {
 /* Heute erledigt: bleibt durchgestrichen und ausgegraut stehen */
 #done-list:empty { display: none; }
 .row.done-row { cursor: default; }
-/* Nur blass, ohne Kästchen und Durchstreichen, eingerückt wie die offenen Namen */
-.row.done-row .row-main { padding-left: 26px; }
-.row.done-row .name { color: var(--faint); }
+/* Ein einziges Signal: grünes Häkchen statt Kästchen, Text leicht gedämpft, nicht durchgestrichen */
+.row.done-row .tick { flex: none; width: 16px; margin-top: 13px; text-align: center; color: var(--accent); font-size: 15px; line-height: 1; }
+.row.done-row .name { color: var(--muted); }
 
 #view-count { margin-left: -4px; }
 

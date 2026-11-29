@@ -1018,6 +1018,7 @@ function renderDone() {
     const items = readCache('done') || [];
     $('#done-list').html(items.map(d => `
         <div class="row done-row" data-done="${escapeHtml(String(d.id))}">
+            <span class="tick" aria-label="erledigt"><i class="bi bi-check-lg"></i></span>
             <div class="row-main"><div class="row-line">
                 <span class="name${kontextClass(d, 'today')}">${escapeHtml(d.name)}</span>
             </div></div>
