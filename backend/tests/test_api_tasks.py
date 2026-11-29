@@ -178,3 +178,21 @@ def test_heute_und_einmalig_gemeinsam_arbeit_nur_werktags(profile, db, monkeypat
     assert [t["id"] for t in call("GET /user/{userId}/tasks/long", query={"kontext": "alle"})[1]] == ["lp"]
     # Alle zeigt Arbeit immer
     assert [t["id"] for t in call("GET /user/{userId}/tasks", query={"kontext": "arbeit"})[1]] == ["a"]
+
+
+def test_heute_erledigt_liste_und_aufraeumen(profile, db):
+    import collect_today
+
+    add_task(db, "a", name="Bad", today=1, duration=5)
+    add_task(db, "w", name="Bericht", today=1, kontext="arbeit")
+    call("PATCH /user/{userId}/task/{taskId}/done", path={"taskId": "a"})
+    call("PATCH /user/{userId}/task/{taskId}/done", path={"taskId": "w"})
+    done = call("GET /user/{userId}/tasks/done")[1]
+    names = [d["name"] for d in done]
+    assert names[0] == "Bad"
+    assert ("Bericht" in names) == (api.today().weekday() < 5)
+    db.put_item(Item={"PK": f"USER#{USER}", "SK": "DONE#2000-01-01#x", "task_id": "x", "name": "alt"})
+    collect_today.collect_for_user(USER, nightly=True)
+    keys = [i["SK"] for i in collect_today.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")]
+    assert "DONE#2000-01-01#x" not in keys
+    assert len(keys) == 2

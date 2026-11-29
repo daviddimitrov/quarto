@@ -250,6 +250,7 @@ function loadView(view) {
     $('#kontext-toggle').prop('hidden', view !== 'all');
     // Liegt außerhalb von #lists, muss also auch im Konto ausgeblendet werden
     $('#evergreen-bar').prop('hidden', view !== 'today');
+    $('#done-list').prop('hidden', view !== 'today');
     if (isAccount) {
         loadAccount();
         return;
@@ -297,6 +298,7 @@ function loadView(view) {
     if (view === 'today') {
         loadBudget();
         loadEvergreens();
+        loadDone();
     }
 }
 
@@ -517,7 +519,7 @@ function hiddenWhilePending(task, list) {
 }
 
 function snapshotCaches() {
-    const keys = [currentView, 'long', 'evergreen'].map(cacheKey).concat([profileKey()]);
+    const keys = [currentView, 'long', 'evergreen', 'done'].map(cacheKey).concat([profileKey()]);
     return keys.map(k => [k, localStorage.getItem(k)]);
 }
 
@@ -689,6 +691,17 @@ function applyTaskAction(action, taskIds) {
             writeCache('long', (readCache('long') || []).concat(back));
             renderLong(readCache('long'));
         }
+    } else if (isDayView(currentView) && action === 'done') {
+        // Erledigtes wandert durchgestrichen nach unten statt zu verschwinden
+        const all = (readCache('today') || []).concat(readCache('long') || []);
+        const finished = taskIds.map(id => all.find(t => String(t.id) === id)).filter(Boolean)
+            .map(t => ({ id: String(t.id), name: t.name, kontext: t.kontext || 'privat' }));
+        ['today', 'long', 'evergreen'].forEach(view => {
+            writeCache(view, (readCache(view) || []).filter(t => !has(t)));
+        });
+        writeCache('done', (readCache('done') || []).concat(finished));
+        rerenderLists();
+        renderDone();
     } else if (isDayView(currentView) || action === 'delete') {
         fadeOut();
         [currentView, 'long', 'evergreen'].forEach(view => {
@@ -978,6 +991,39 @@ function onDrop(evt) {
     });
 }
 
+// ---------- Heute erledigt ----------
+
+function loadDone() {
+    renderDone();
+    $.ajax({
+        url: apiPrefix + 'user/' + $.cookie('user_id') + '/tasks/done',
+        method: 'GET',
+        dataType: 'json',
+        success: function (response) {
+            // Was gerade auf Rückgängig wartet, kennt der Server noch nicht
+            const local = (readCache('done') || []).filter(d => isPending(d.id));
+            const merged = response.concat(local.filter(d => !response.some(r => String(r.id) === String(d.id))));
+            writeCache('done', merged);
+            renderDone();
+            renderBudget();
+        },
+        error: function (xhr, status, error) {
+            console.error('Error fetching done tasks:', status, error);
+        }
+    });
+}
+
+function renderDone() {
+    const items = readCache('done') || [];
+    $('#done-list').html(items.map(d => `
+        <div class="row done-row" data-done="${escapeHtml(String(d.id))}">
+            <span class="check" aria-hidden="true"><i class="bi bi-check"></i></span>
+            <div class="row-main"><div class="row-line">
+                <span class="name${kontextClass(d, 'today')}">${escapeHtml(d.name)}</span>
+            </div></div>
+        </div>`).join(''));
+}
+
 // ---------- Langfristige Liste ----------
 
 function loadLong() {
@@ -1058,18 +1104,14 @@ function renderVacation() {
         : `Urlaub ab ${fmt(p.vacationFrom)} bis ${fmt(p.vacationTo)}`);
 }
 
-// Erledigt von erledigt plus offen. Was gerade auf Rückgängig wartet, zählt schon so,
-// als wäre es abgeschickt, egal ob der Cache vom Server es noch als offen führt.
-// So springt der Balken nicht, wenn zwischendurch neu geladen wird.
+// Aufgaben statt Minuten: erledigt von allem, was heute ansteht, Privat und Arbeit.
+// Kommt eine Aufgabe dazu oder fällt weg, ändert sich die Gesamtzahl mit.
 function renderBudget() {
     renderVacation();
-    const p = readRaw(profileKey()) || {};
-    const openMinutes = (readCache('today') || [])
-        .filter(t => !hiddenWhilePending(t, 'today') && (t.kontext || 'privat') === 'privat')
-        .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
-    const done = (Number(p.doneToday) || 0) + (pending ? pending.doneMinutes || 0 : 0);
-    const total = done + openMinutes;
-    const text = `${done} / ${total} min`;
+    const open = (readCache('today') || []).filter(t => !hiddenWhilePending(t, 'today')).length;
+    const done = (readCache('done') || []).length;
+    const total = done + open;
+    const text = `${done} / ${total} erledigt`;
     if ($('#budget-line').text() !== text) $('#budget-line, #side-budget-value').text(text);
     $('.bar .fill').css('width', (total ? Math.min(100, done / total * 100) : 0) + '%');
     $('.bar .carry').css('width', '0%');
@@ -1142,7 +1184,10 @@ const openTasks = new Set();
 
 function rerenderLists() {
     renderTable(readCache(currentView) || [], currentView);
-    if (isDayView(currentView)) renderLong(readCache('long') || []);
+    if (isDayView(currentView)) {
+        renderLong(readCache('long') || []);
+        renderDone();
+    }
 }
 
 function updateCachedTask(id, change) {
@@ -2181,7 +2226,7 @@ function initUi() {
     });
 
     // Zeilen: Häkchen, Menü, Unteraufgaben, Aufklappen
-    $(document).on('click', '.row .check', function (event) {
+    $(document).on('click', '.row:not(.done-row) .check', function (event) {
         event.stopPropagation();
         completeTask($(this).closest('.row')[0]);
     });
@@ -2200,7 +2245,7 @@ function initUi() {
         rerenderLists();
     });
     // Ohne Details öffnet ein Tipp auf den Namen das Bearbeiten
-    $(document).on('click', '.row:not(.has-detail) .row-main', function () {
+    $(document).on('click', '.row:not(.has-detail):not(.done-row) .row-main', function () {
         const $row = $(this).closest('.row');
         const id = $row.attr('data-id');
         if (String(id).startsWith('tmp-')) return;
