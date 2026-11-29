@@ -64,3 +64,38 @@ def test_lambda_handler_nacht_und_manuell(profile, db, monkeypatch):
     resp = collect_today.lambda_handler({"pathParameters": {"userId": USER}}, None)
     assert resp["statusCode"] == 202
     assert collect_today.lambda_handler({"pathParameters": {"userId": "nix"}}, None)["statusCode"] == 404
+
+
+def at(monkeypatch, y, m, d):
+    from datetime import datetime
+
+    class Fixed(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(y, m, d, 4, 0, tzinfo=tz)
+
+    monkeypatch.setattr(collect_today, "datetime", Fixed)
+
+
+def test_einmalige_erst_am_tag_der_deadline(profile, db, monkeypatch):
+    at(monkeypatch, 2026, 11, 28)  # Samstag
+    add_task(db, "heute", long_term=True, deadline="2026-11-28")
+    add_task(db, "morgen", long_term=True, deadline="2026-11-29")
+    add_task(db, "verpasst", long_term=True, deadline="2026-11-20")
+    add_task(db, "arbeit", long_term=True, deadline="2026-11-28", kontext="arbeit")
+    collect_today.collect_for_user(USER, nightly=True)
+    assert {t: get(db, t)["today"] for t in ("heute", "morgen", "verpasst", "arbeit")} == {
+        "heute": 1,
+        "morgen": 0,
+        "verpasst": 1,
+        "arbeit": 0,
+    }
+
+
+def test_arbeit_freitags_auch_fuers_wochenende(profile, db, monkeypatch):
+    at(monkeypatch, 2026, 11, 27)  # Freitag
+    add_task(db, "sonntag", long_term=True, deadline="2026-11-29", kontext="arbeit")
+    add_task(db, "montag", long_term=True, deadline="2026-11-30", kontext="arbeit")
+    collect_today.collect_for_user(USER, nightly=True)
+    assert get(db, "sonntag")["today"] == 1
+    assert get(db, "montag")["today"] == 0
