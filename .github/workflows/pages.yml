@@ -25,8 +25,8 @@ jobs:
       - name: Cache-Version setzen
         run: |
           v=${GITHUB_SHA::7}
-          sed -i -E "s/((main|focus)\.(js|css))\?v=[^\"]*/\1?v=$v/g" frontend/index.html frontend/login.html
-          grep -oE '(main|focus)\.[a-z]*\?v=[0-9a-f]*' frontend/index.html
+          sed -i -E "s/(main\.(js|css))\?v=[^\"]*/\1?v=$v/g" frontend/index.html frontend/login.html
+          grep -o 'main\.[a-z]*?v=[0-9a-f]*' frontend/index.html
       - name: Nur App-Dateien ausliefern
         run: rm -rf frontend/package.json frontend/package-lock.json frontend/eslint.config.js frontend/node_modules frontend/bump.sh
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
