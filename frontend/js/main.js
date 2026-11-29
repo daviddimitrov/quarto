@@ -305,7 +305,7 @@ function renderTable(items, view) {
     $list.empty();
     $list.toggleClass('all-view', view === 'all');
 
-    if (isDayView(view)) items = items.filter(t => !isPending(t.id));
+    if (isDayView(view)) items = items.filter(t => !hiddenWhilePending(t, 'today'));
     if (view === 'all') {
         if (allKontext === 'privat') renderEvergreens(items.filter(t => t.evergreen));
         items = items.filter(t => !t.evergreen);
@@ -316,6 +316,9 @@ function renderTable(items, view) {
         items.forEach(item => $list.append(buildRow(item, view)));
     }
     initSortable(view);
+    if (view === 'all' && pending && pending.action === 'done') {
+        pending.ids.forEach(id => $(`.row[data-id="${id}"]`).addClass('pending-done'));
+    }
     if (view === 'today') {
         renderBudget();
         renderChips();
@@ -504,6 +507,15 @@ function isPending(id) {
     return !!pending && pending.ids.includes(String(id));
 }
 
+// Soll eine Aufgabe, deren Aktion noch auf Rückgängig wartet, in dieser Liste fehlen?
+// Wer auf heute gesetzt wird, steht schon in Heute und fehlt nur in Einmalig, und umgekehrt.
+function hiddenWhilePending(task, list) {
+    if (!isPending(task.id)) return false;
+    if (pending.action === 'to-today') return list === 'long';
+    if (pending.action === 'not-today' && task.longTerm) return list === 'today';
+    return true;
+}
+
 function snapshotCaches() {
     const keys = [currentView, 'long', 'evergreen'].map(cacheKey).concat([profileKey()]);
     return keys.map(k => [k, localStorage.getItem(k)]);
@@ -655,18 +667,44 @@ function flushPendingOnHide() {
 }
 
 // Ändert Cache und Oberfläche sofort
+// Zeigt das Ergebnis einer Aktion sofort so, wie es nach dem Abschicken aussehen wird.
+// Was umzieht, zieht sichtbar um, statt zu verschwinden. Rückgängig stellt den Cache wieder her.
 function applyTaskAction(action, taskIds) {
-    // In Heute und Arbeit verschwindet ein Task bei jeder Aktion, in Alle nur beim Löschen
-    if (isDayView(currentView) || action === 'delete') {
-        taskIds.forEach(id => $(`.row[data-id="${id}"]`).addClass('leaving').delay(180).queue(function () { $(this).remove(); }));
+    const has = t => taskIds.includes(String(t.id));
+    const fadeOut = () => taskIds.forEach(id => $(`.row[data-id="${id}"]`).addClass('leaving').delay(180).queue(function () { $(this).remove(); }));
+
+    if (isDayView(currentView) && action === 'to-today') {
+        // Aus Einmalig nach Heute: unten an Heute anhängen
+        const long = readCache('long') || [];
+        writeCache('long', long.filter(t => !has(t)));
+        writeCache('today', (readCache('today') || []).concat(long.filter(has).map(t => ({ ...t, today: 1 }))));
+        rerenderLists();
+    } else if (isDayView(currentView) && action === 'not-today') {
+        // Einmalige gehen zurück nach Einmalig, alles andere verschwindet aus Heute
+        const today = readCache('today') || [];
+        const back = today.filter(t => has(t) && t.longTerm).map(t => ({ ...t, today: 0 }));
+        fadeOut();
+        writeCache('today', today.filter(t => !has(t)));
+        if (back.length) {
+            writeCache('long', (readCache('long') || []).concat(back));
+            renderLong(readCache('long'));
+        }
+    } else if (isDayView(currentView) || action === 'delete') {
+        fadeOut();
         [currentView, 'long', 'evergreen'].forEach(view => {
-            const remaining = (readCache(view) || []).filter(t => !taskIds.includes(String(t.id)));
-            writeCache(view, remaining);
+            writeCache(view, (readCache(view) || []).filter(t => !has(t)));
         });
-    }
-    // In Alle bleibt die Zeile stehen, nur das Menü muss danach "Nicht heute" anbieten
-    if (!isDayView(currentView) && (action === 'to-today' || action === 'not-today')) {
+    } else if (action === 'to-today' || action === 'not-today') {
+        // In Alle bleibt die Zeile stehen, nur das Menü muss danach "Nicht heute" anbieten
         taskIds.forEach(id => updateCachedTask(id, t => { t.today = action === 'to-today' ? 1 : 0; }));
+    } else if (action === 'tomorrow' || action === 'next-week') {
+        // In Alle sofort die neue Fälligkeit zeigen
+        const due = isoDate(addDays(startOfToday(), action === 'tomorrow' ? 1 : 7));
+        taskIds.forEach(id => updateCachedTask(id, t => { t.dueDate = due; t.today = 0; }));
+        renderTable(readCache('all') || [], 'all');
+    } else if (action === 'done') {
+        // In Alle bleibt die Zeile bis zum Abschicken stehen, aber sichtbar als erledigt
+        taskIds.forEach(id => $(`.row[data-id="${id}"]`).addClass('pending-done'));
     }
     if (currentView === 'today') setTimeout(renderBudget, 0);
 }
@@ -965,7 +1003,7 @@ function loadLong() {
 }
 
 function renderLong(items) {
-    items = items.filter(t => !isPending(t.id));
+    items = items.filter(t => !hiddenWhilePending(t, 'long'));
     const $list = $('#long-list');
     $list.empty();
     $('#long-count').text(items.length || '');
@@ -1027,7 +1065,7 @@ function renderBudget() {
     renderVacation();
     const p = readRaw(profileKey()) || {};
     const openMinutes = (readCache('today') || [])
-        .filter(t => !isPending(t.id) && (t.kontext || 'privat') === 'privat')
+        .filter(t => !hiddenWhilePending(t, 'today') && (t.kontext || 'privat') === 'privat')
         .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
     const done = (Number(p.doneToday) || 0) + (pending ? pending.doneMinutes || 0 : 0);
     const total = done + openMinutes;
