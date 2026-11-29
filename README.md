@@ -408,7 +408,7 @@ Fällige Pflanzenaufgaben aus der Planta-App (`planta.py`, öffentliche API `pub
 
 **Spontan:** Entsteht nur noch per Tipp auf einen Evergreen-Chip, ein eigenes Eingabefeld gibt es nicht mehr. Steht sofort auf heute (`today = 1`), hat keine Dauer und keinen Rhythmus und verfällt nachts, ob erledigt oder nicht. Ältere spontane Aufgaben auf Arbeit bleiben, bis sie erledigt sind.
 
-**Einmalig:** Wird über das Einmalig-Feld angelegt, optional mit Deadline. Im Code und in der Datenbank heißt das weiterhin `long_term` bzw. „langfristig“. Steht in der eigenen Liste unter Heute und hat keine Fälligkeit. Per Drag & Drop wandert sie auf heute und zurück. Zwei Tage vor der Deadline holt der Collector sie automatisch auf heute.
+**Einmalig:** Wird über das Einmalig-Feld angelegt, optional mit Deadline. Im Code und in der Datenbank heißt das weiterhin `long_term` bzw. „langfristig“. Steht in der eigenen Liste unter Heute und hat keine Fälligkeit. Per Drag & Drop wandert sie auf heute und zurück. Am Tag der Deadline holt der Collector sie automatisch auf heute, vorher bleibt sie unter Einmalig mit der Markierung „in 1d“ usw. Arbeit nur an Werktagen, freitags auch das, was am Wochenende fällig wäre.
 
 **Evergreen:** Vorlage für Dinge ohne Termin, die immer wieder anfallen: Einkaufen, Wäsche, Gießen, Müll, Duschen. Evergreens werden in Alle (Privat) in einer eigenen Sektion gepflegt. Auf der Heute-Seite stehen sie als Chips ganz unten, unter Heute und Einmalig. Ein Tipp legt ein spontanes To-do mit demselben Namen an, ohne Dauer. Wie jedes private spontane To-do verfällt es nachts, die Vorlage bleibt. Der Chip ist grau, solange ein To-do mit diesem Namen auf heute steht. Der Collector ignoriert Evergreens.
 

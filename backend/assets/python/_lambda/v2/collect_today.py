@@ -169,12 +169,19 @@ def collect_for_user(user_id, nightly):
     work = [t for t in tasks if kontext(t) == "arbeit" and is_due(t)] if workday else []
     chosen.update(t["SK"] for t in work)
 
-    # Langfristige Tasks zwei Tage vor der Deadline nach oben holen, ohne Budget
-    soon = (now.date() + timedelta(days=2)).isoformat()
+    # Einmalige Aufgaben erst am Tag der Deadline (oder danach) auf heute holen, ohne Budget.
+    # Arbeit nur an Werktagen, freitags auch, was am Wochenende fällig wäre.
+    today_iso = now.date().isoformat()
+    weekend_end = (now.date() + timedelta(days=2)).isoformat() if now.weekday() == 4 else today_iso
     deadline_tasks = [
         t
         for t in tasks
-        if t.get("long_term") and t.get("deadline") and t["deadline"] <= soon and (kontext(t) == "privat" or workday)
+        if t.get("long_term")
+        and t.get("deadline")
+        and (
+            (kontext(t) == "privat" and t["deadline"] <= today_iso)
+            or (kontext(t) == "arbeit" and workday and t["deadline"] <= weekend_end)
+        )
     ]
     chosen.update(t["SK"] for t in deadline_tasks)
 
