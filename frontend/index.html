@@ -34,11 +34,6 @@
                 <button type="button" class="side-link" data-view="all"><i class="bi bi-list-ul"></i><span>Alle</span></button>
                 <button type="button" class="side-link" data-view="media"><i class="bi bi-film"></i><span>Kino &amp; TV</span><span class="count mono" id="count-media"></span></button>
             </nav>
-            <div class="side-budget" id="side-budget">
-                <div class="label">Budget heute</div>
-                <div class="mono value" id="side-budget-value">–</div>
-                <div class="bar"><span class="fill"></span><span class="carry"></span></div>
-            </div>
             <button type="button" class="side-link side-account" data-view="account"><i class="bi bi-person-circle"></i><span>Konto</span></button>
         </aside>
 
@@ -56,15 +51,12 @@
             <div class="page-head">
                 <h1 id="view-title">Heute</h1>
                 <span class="mono muted" id="view-date"></span>
+                <span class="mono muted" id="view-count"></span>
             </div>
 
             <!-- Budget, nur in Heute -->
             <div class="banner" id="vacation-banner" hidden><i class="bi bi-sun"></i><span id="vacation-text"></span></div>
 
-            <div class="budget" id="budget" hidden>
-                <div class="mono budget-line" id="budget-line"></div>
-                <div class="bar"><span class="fill"></span><span class="carry"></span></div>
-            </div>
 
             <!-- Umschalter Privat/Arbeit, nur in Alle -->
             <div class="seg seg-small" id="kontext-toggle" hidden>
