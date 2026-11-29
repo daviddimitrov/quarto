@@ -84,10 +84,13 @@ def test_ersatz_vorschlaege(profile, db):
     add_task(db, "zu_lang", due_date=iso(-1), duration=60)
     add_task(db, "heute", due_date=iso(), duration=5, today=1)
     add_task(db, "ever", due_date=iso(-3), duration=5, evergreen=True)
-    status, body = call("GET /user/{userId}/tasks/replacements", query={"minutes": "10", "exclude": "x"})
+    add_task(db, "heute_faellig", due_date=iso(), duration=5)
+    status, body = call("GET /user/{userId}/tasks/replacements", query={"exclude": "heute_faellig"})
     assert status == 200
-    assert [t["id"] for t in body] == ["faellig", "spaeter"]
-    assert call("GET /user/{userId}/tasks/replacements", query={"minutes": "abc"})[0] == 200
+    # Nur bis heute fällig, ohne Zeitgrenze, nach Priorität
+    assert [t["id"] for t in body] == ["faellig", "zu_lang"]
+    alle = call("GET /user/{userId}/tasks/replacements")[1]
+    assert [t["id"] for t in alle] == ["faellig", "zu_lang", "heute_faellig"]
 
 
 def test_neu_verteilen(profile, db):
