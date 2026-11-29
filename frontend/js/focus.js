@@ -10,7 +10,10 @@
 (function () {
     const FLAG = 'quarto_focus';
     const ASAP = 1;
+    const REOPEN_AFTER_MS = 15 * 60 * 1000;   // nach so langer Pause im Hintergrund wieder mit der Karte starten
     let state = null;   // { task, skipped: Set, startedAt, tick, wakeLock }
+    let autoOpened = false;
+    let hiddenSince = null;
 
     const enabled = () => localStorage.getItem(FLAG) === '1';
 
@@ -19,13 +22,13 @@
         refresh();
     }
 
-    // ASAP zuerst, dann die kürzeste, damit der Einstieg leicht fällt
+    // Die leichteste zuerst: kürzeste Dauer, bei Gleichstand ASAP vorn, dann Reihenfolge der Liste
     function candidates() {
         return (readCache('today') || [])
             .filter(t => !isPending(t.id) && !String(t.id).startsWith('tmp-'))
             .sort((a, b) => {
                 const asap = (b.priorityLevel?.id === ASAP) - (a.priorityLevel?.id === ASAP);
-                return asap || (Number(a.duration) || 0) - (Number(b.duration) || 0) || (a.ordnung || 0) - (b.ordnung || 0);
+                return (Number(a.duration) || 0) - (Number(b.duration) || 0) || asap || (a.ordnung || 0) - (b.ordnung || 0);
             });
     }
 
@@ -46,7 +49,7 @@
         );
         $('<div class="panel" id="focus-settings">').append(
             '<div class="demand-head"><i class="bi bi-bullseye"></i><span>Fokus-Modus</span></div>',
-            '<p class="muted small">Ein Knopf „Jetzt“ in Heute zeigt eine einzige Aufgabe groß, ASAP und Kurzes zuerst. Start lässt die geschätzte Dauer als Balken ablaufen. Gilt nur auf diesem Gerät.</p>',
+            '<p class="muted small">Die App startet mit einer einzigen Aufgabe statt der Liste, die leichteste zuerst. Start lässt die geschätzte Dauer als Balken ablaufen, das X führt zur Liste, „Jetzt“ in Heute wieder zur Karte. Gilt nur auf diesem Gerät.</p>',
             $('<label class="focus-switch">').append(
                 $('<input type="checkbox" id="focus-enabled">').prop('checked', enabled()),
                 '<span>Eingeschaltet</span>',
@@ -85,10 +88,25 @@
         refresh();
     }
 
+    // Ist der Modus an, startet die App direkt mit der Karte statt mit der Liste.
+    // Einmal pro Start, und wieder nach längerer Pause im Hintergrund. Schließen führt zur Liste.
     function refresh() {
         const show = enabled() && currentView === 'today' && candidates().length > 0;
         $('#focus-open').prop('hidden', !show);
+        if (show && !autoOpened && !state) {
+            autoOpened = true;
+            open();
+        }
     }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            hiddenSince = Date.now();
+        } else if (hiddenSince && Date.now() - hiddenSince > REOPEN_AFTER_MS && !state?.startedAt) {
+            autoOpened = false;
+            if (state) close();
+        }
+    });
 
     function show(task) {
         stopTimer();
