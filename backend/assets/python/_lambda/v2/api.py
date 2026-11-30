@@ -37,8 +37,12 @@ FIELDS = {
 }
 
 
+# Wer nach Mitternacht noch abhakt, meint meist den Vortag: der Tag endet erst um 2 Uhr
+DAY_START_HOUR = 2
+
+
 def today():
-    return datetime.now(ZoneInfo("Europe/Berlin")).date()
+    return (datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=DAY_START_HOUR)).date()
 
 
 def visible_today(t, day=None):

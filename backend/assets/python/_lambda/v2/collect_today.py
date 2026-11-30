@@ -89,7 +89,8 @@ def collect_for_user(user_id, nightly):
     profile = next((i for i in items if i["SK"] == "PROFILE"), None)
     if profile is None:
         return None
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    # Gleiche Tagesgrenze wie api.today(): bis 2 Uhr gilt noch der Vortag
+    now = datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=2)
     today = now.date().isoformat()
     workday = now.weekday() < 5
     tasks = [i for i in items if i["SK"].startswith("TASK#")]
