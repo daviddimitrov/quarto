@@ -195,7 +195,7 @@ function setView(view) {
     $('[data-view]').removeClass('active');
     $(`[data-view="${view}"]`).addClass('active');
     $('#view-title').text(VIEWS[view].title);
-    $('#view-date').text(new Date().toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }));
+    $('#view-date').text(startOfToday().toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }));
     $('body').attr('data-current', view);
     closeMenu();
     // Ansicht in der URL merken, damit ein Reload auf derselben Seite bleibt
@@ -1671,8 +1671,11 @@ function saveAccount() {
 
 const WEEKDAY_SHORT = { so: 0, mo: 1, di: 2, mi: 3, do: 4, fr: 5, sa: 6 };
 
+// Der Tag endet erst um 2 Uhr, wie im Backend (DAY_START_HOUR)
+const DAY_START_HOUR = 2;
+
 function startOfToday() {
-    const d = new Date();
+    const d = new Date(Date.now() - DAY_START_HOUR * 3600000);
     d.setHours(0, 0, 0, 0);
     return d;
 }

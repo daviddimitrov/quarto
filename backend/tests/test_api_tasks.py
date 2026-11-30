@@ -206,3 +206,27 @@ def test_verschobene_evergreen_kopie_unter_einmalig(profile, db):
     assert [t["id"] for t in long] == ["weg"]
     assert long[0]["spontan"] is True
     assert long[0]["dueDate"] == "2099-01-01"
+
+
+def test_abhaken_nach_mitternacht_zaehlt_zum_vortag(profile, db, monkeypatch):
+    from datetime import datetime
+
+    class Nacht(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 1, 0, 32, tzinfo=tz)
+
+    monkeypatch.setattr(api, "datetime", Nacht)
+    assert str(api.today()) == "2026-11-30"
+    add_task(db, "zahnseide", today=1, duration=2, rhythm=1, due_date="2026-11-29")
+    call("PATCH /user/{userId}/task/{taskId}/done", path={"taskId": "zahnseide"})
+    assert api.get_item(USER, "zahnseide")["due_date"] == "2026-12-01"
+    assert [d["name"] for d in call("GET /user/{userId}/tasks/done")[1]] == ["zahnseide"]
+
+    class Morgen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 1, 2, 0, tzinfo=tz)
+
+    monkeypatch.setattr(api, "datetime", Morgen)
+    assert str(api.today()) == "2026-12-01"
