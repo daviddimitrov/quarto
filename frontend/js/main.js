@@ -1018,6 +1018,7 @@ function renderDone() {
     const items = readCache('done') || [];
     $('#done-list').html(items.map(d => `
         <div class="row done-row" data-done="${escapeHtml(String(d.id))}">
+            <span class="grip" aria-hidden="true"></span>
             <span class="tick" aria-label="erledigt"><i class="bi bi-check-lg"></i></span>
             <div class="row-main"><div class="row-line">
                 <span class="name${kontextClass(d, 'today')}">${escapeHtml(d.name)}</span>
@@ -1170,6 +1171,44 @@ document.addEventListener('visibilitychange', function () {
 });
 window.addEventListener('pagehide', flushPendingOnHide);
 window.addEventListener('focus', safeRefresh);
+
+// ---------- Neue Version ----------
+// Läuft die App lange (Dock-App am Mac, PWA im Hintergrund am iPhone), bekäme sie Deploys sonst
+// erst nach einem Neustart mit. Sie fragt deshalb beim Zurückkommen und alle 5 Minuten die
+// index.html ab und lädt neu, sobald dort eine andere Version steht und gerade nichts offen ist.
+const APP_VERSION = (document.querySelector('script[src*="main.js"]')?.src.match(/[?&]v=([^&]+)/) || [])[1];
+let newVersionWaiting = false;
+
+function idleForReload() {
+    return !pending && $('#row-menu').prop('hidden') && !$('dialog[open]').length && !$('.sortable-chosen').length
+        && !$(document.activeElement).is('input, textarea, select') && $('#undo').prop('hidden');
+}
+
+function reloadIfIdle() {
+    if (newVersionWaiting && idleForReload()) location.reload();
+}
+
+function checkForNewVersion() {
+    if (!APP_VERSION || !isAppPage()) return;
+    fetch(`./index.html?check=${Date.now()}`, { cache: 'no-store' })
+        .then(r => r.ok ? r.text() : '')
+        .then(html => {
+            const live = (html.match(/main\.js\?v=([0-9a-zA-Z]+)/) || [])[1];
+            if (live && live !== APP_VERSION) {
+                newVersionWaiting = true;
+                reloadIfIdle();
+            }
+        })
+        .catch(() => {});
+}
+
+document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkForNewVersion();
+});
+window.addEventListener('focus', checkForNewVersion);
+// Wartet eine neue Version, bei der nächsten ruhigen Gelegenheit neu laden
+document.addEventListener('click', () => setTimeout(reloadIfIdle, 6000));
+setInterval(checkForNewVersion, 5 * 60 * 1000);
 
 setInterval(function () {
     if (!document.hidden) safeRefresh();
