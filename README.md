@@ -406,7 +406,7 @@ Fällige Pflanzenaufgaben aus der Planta-App (`planta.py`, öffentliche API `pub
 
 **Wiederkehrend:** der Normalfall im Haushalt. Hat Fälligkeit, Rhythmus, Dauer und Priorität. Der Collector holt sie auf die Heute-Liste, wenn sie fällig sind und ins Budget passen.
 
-**Spontan:** Entsteht nur noch per Tipp auf einen Evergreen-Chip, ein eigenes Eingabefeld gibt es nicht mehr. Steht sofort auf heute (`today = 1`), hat keine Dauer und keinen Rhythmus und bleibt auf heute, bis es erledigt ist. Der Nachtlauf löscht nichts mehr.
+**Spontan:** Entsteht nur noch per Tipp auf einen Evergreen-Chip, ein eigenes Eingabefeld gibt es nicht mehr. Steht sofort auf heute (`today = 1`), hat keine Dauer und keinen Rhythmus und bleibt auf heute, bis es erledigt ist. Der Nachtlauf löscht nichts mehr. Mit Morgen oder Nächste Woche lässt es sich verschieben: Es bekommt das Datum, verschwindet von Heute und steht dann in Alle. Am Zieltag holt der Nachtlauf es zurück auf heute (Arbeit nur werktags), abgehakte Unteraufgaben bleiben abgehakt.
 
 **Einmalig:** Wird über das Einmalig-Feld angelegt, optional mit Deadline. Im Code und in der Datenbank heißt das weiterhin `long_term` bzw. „langfristig“. Steht in der eigenen Liste unter Heute und hat keine Fälligkeit. Per Drag & Drop wandert sie auf heute und zurück. Am Tag der Deadline holt der Collector sie automatisch auf heute, vorher bleibt sie unter Einmalig mit der Markierung „in 1d“ usw. Arbeit nur an Werktagen, freitags auch das, was am Wochenende fällig wäre.
 
