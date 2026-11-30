@@ -344,6 +344,9 @@ function buildRow(item, view, long = false) {
     } else if (view === 'all' && item.dueDate) {
         const days = daysUntil(item.dueDate);
         meta += `<span class="mono${days < 0 ? ' overdue' : ' muted'}">${shortDays(days)}</span>`;
+    } else if (long && item.spontan && item.dueDate) {
+        // Verschobene Evergreen-Kopie: wann sie wieder auf Heute kommt
+        meta += `<span class="chip">${shortDays(daysUntil(item.dueDate))}</span>`;
     } else if (!long && item.dueDate && daysUntil(item.dueDate) < 0) {
         meta += `<span class="mono overdue">${daysUntil(item.dueDate)}d</span>`;
     }
@@ -765,6 +768,12 @@ function runTaskAction(action, taskIds) {
 function completeTask(row) {
     const id = row.getAttribute('data-id');
     if (String(id).startsWith('tmp-')) return;
+    // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
+    const open = ((findTask(id) || {}).subtasks || []).filter(s => !s.done);
+    if (open.length) {
+        const what = open.length === 1 ? `Noch 1 Schritt offen (${open[0].name})` : `Noch ${open.length} Schritte offen`;
+        if (!confirm(`${what}. Trotzdem erledigt?`)) return;
+    }
     $(row).addClass('checked');
     setTimeout(() => runTaskAction('done', [id]), 220);
 }

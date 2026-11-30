@@ -196,3 +196,13 @@ def test_heute_erledigt_liste_und_aufraeumen(profile, db):
     keys = [i["SK"] for i in collect_today.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")]
     assert "DONE#2000-01-01#x" not in keys
     assert len(keys) == 2
+
+
+def test_verschobene_evergreen_kopie_unter_einmalig(profile, db):
+    add_task(db, "weg", spontan=True, today=0, due_date="2099-01-01")
+    add_task(db, "heute", spontan=True, today=1)
+    add_task(db, "ohne", spontan=True, today=0)
+    long = call("GET /user/{userId}/tasks/long")[1]
+    assert [t["id"] for t in long] == ["weg"]
+    assert long[0]["spontan"] is True
+    assert long[0]["dueDate"] == "2099-01-01"

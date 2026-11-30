@@ -223,7 +223,10 @@ def list_tasks(p, body, mode="all"):
         tasks = [t for t in tasks if t.get("today") == 1]
         tasks.sort(key=lambda t: t.get("ordnung", NO_VALUE))
     elif mode == "long":
-        tasks = [t for t in tasks if t.get("long_term") and t.get("today") != 1]
+        # Verschobene Evergreen-Kopien stehen bis zum Zieltag mit unter Einmalig
+        tasks = [
+            t for t in tasks if t.get("today") != 1 and (t.get("long_term") or (t.get("spontan") and t.get("due_date")))
+        ]
         tasks.sort(key=lambda t: t.get("ordnung", NO_VALUE))
     else:
         tasks = [t for t in tasks if not t.get("long_term")]
