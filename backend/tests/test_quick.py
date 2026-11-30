@@ -57,6 +57,18 @@ def test_evergreen_auf_heute(profile, db):
     assert "schon auf heute" in quick("Einkaufen heute", key)[1]
 
 
+def test_evergreen_arbeit_mit_unteraufgaben(profile, db):
+    key = make_key(profile)
+    subs = [{"id": "s1", "name": "Hotel buchen", "done": True}, {"id": "s2", "name": "Concur", "done": False}]
+    add_task(db, "o", name="Onsite", evergreen=True, kontext="arbeit", subtasks=subs)
+    assert quick("Onsite heute", key)[0] == 201
+    copy = next(t for t in all_tasks() if t.get("spontan"))
+    assert copy["kontext"] == "arbeit"
+    assert copy["today"] == 1
+    assert [s["name"] for s in copy["subtasks"]] == ["Hotel buchen", "Concur"]
+    assert not any(s["done"] for s in copy["subtasks"])
+
+
 def test_einmalig_mit_frist_und_arbeit(profile):
     key = make_key(profile)
     status, text = quick("steuer bis 31.7.", key)

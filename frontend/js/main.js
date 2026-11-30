@@ -262,7 +262,7 @@ function loadView(view) {
     }
 
     $('#addTaskButton').prop('hidden', view !== 'all');
-    $('#evergreen-section').prop('hidden', !(view === 'all' && allKontext === 'privat'));
+    $('#evergreen-section').prop('hidden', view !== 'all');
     $('#long-section').prop('hidden', !isDayView(view));
     $('#kontext-toggle button').each(function () {
         $(this).toggleClass('active', this.getAttribute('data-kontext') === allKontext);
@@ -281,9 +281,6 @@ function loadView(view) {
         success: function (response) {
             const changed = JSON.stringify(response) !== JSON.stringify(cached);
             writeCache(view, response);
-            if (view === 'all' && allKontext === 'privat') {
-                writeCache('evergreen', response.filter(t => t.evergreen));
-            }
             if (currentView === view && changed) {
                 renderTable(response, view);
             }
@@ -309,7 +306,7 @@ function renderTable(items, view) {
 
     if (isDayView(view)) items = items.filter(t => !hiddenWhilePending(t, 'today'));
     if (view === 'all') {
-        if (allKontext === 'privat') renderEvergreens(items.filter(t => t.evergreen));
+        renderEvergreens(items.filter(t => t.evergreen));
         items = items.filter(t => !t.evergreen);
     }
     if (items.length === 0) {
@@ -400,7 +397,7 @@ function menuItems(id, isLong, isEvergreen) {
     if (isEvergreen) {
         return [
             ['ev-today', 'Heute', 'bi-sun'],
-            ['ev-rename', 'Umbenennen', 'bi-pencil'],
+            ['ev-edit', 'Bearbeiten', 'bi-pencil'],
             ['delete', 'Löschen', 'bi-trash'],
         ];
     }
@@ -463,7 +460,7 @@ function runMenuAction(action, id) {
     else if (action === 'edit') taskEdit(id);
     else if (action === 'delete') startTaskDelete([id]);
     else if (action === 'ev-today') evergreenToToday(id);
-    else if (action === 'ev-rename') renameEvergreen(id);
+    else if (action === 'ev-edit') taskEdit(id);
     else runTaskAction(action, [id]);
 }
 
@@ -802,10 +799,13 @@ function closeDialog(sel) {
 let editingSubtasks = [];
 
 function prepareTaskForm() {
-    // Arbeit braucht weder Priorität noch Dauer
-    const workForm = kontextFor('all') === 'arbeit';
+    // Arbeit braucht weder Priorität noch Dauer, Evergreens auch keinen Termin
+    const evergreen = $('#editEvergreen').val() === '1';
+    const workForm = evergreen || kontextFor('all') === 'arbeit';
     $('#taskModal .private-only').prop('hidden', workForm);
+    $('#taskModal .schedule-fields').prop('hidden', evergreen);
     $('#selectPriority, #inputDuration').prop('required', !workForm);
+    $('#pickDueDate, #inputFrequency').prop('required', !evergreen);
 }
 
 function openNewTask() {
@@ -825,6 +825,8 @@ function taskEdit(taskId) {
             emptyForm();
             $('#taskModalTitle').text('Aufgabe bearbeiten');
             $('#editTaskId').val(item.id);
+            $('#editEvergreen').val(item.evergreen ? '1' : '');
+            if (item.evergreen) $('#taskModalTitle').text('Evergreen bearbeiten');
             $('#inputTask').val(item.name);
             $('#inputNote').val(item.notiz || '');
             editingSubtasks = item.subtasks || [];
@@ -849,7 +851,11 @@ function submitTaskForm() {
 function saveTaskEdit() {
     const taskId = $('#editTaskId').val();
     const isWork = kontextFor('all') === 'arbeit';
-    const task = {
+    const task = $('#editEvergreen').val() === '1' ? {
+        name: $('#inputTask').val(),
+        notiz: $('#inputNote').val().trim(),
+        subtasks: linesToSubtasks($('#inputSubtasks').val(), editingSubtasks),
+    } : {
         priorityLevel: { id: isWork ? null : Number.parseInt($('#selectPriority').val(), 10) },
         name: $('#inputTask').val(),
         notiz: $('#inputNote').val().trim(),
@@ -909,7 +915,7 @@ function addTask() {
 }
 
 function emptyForm() {
-    $('#editTaskId').val('');
+    $('#editTaskId, #editEvergreen').val('');
     $('#inputTask, #inputNote, #inputSubtasks, #pickDueDate, #inputFrequency, #inputDuration').val('');
     $('#selectPriority').val('4');
     editingSubtasks = [];
@@ -1774,8 +1780,9 @@ function createQuick(kind, names) {
 
 function loadEvergreens() {
     renderChips();
+    // „alle“ liefert Arbeitsvorlagen nur werktags, die Chips folgen damit automatisch
     $.ajax({
-        url: apiPrefix + 'user/' + $.cookie('user_id') + '/tasks?kontext=privat',
+        url: apiPrefix + 'user/' + $.cookie('user_id') + '/tasks?kontext=alle',
         method: 'GET',
         dataType: 'json',
         success: function (response) {
@@ -1789,6 +1796,14 @@ function evergreens() {
     return (readCache('evergreen') || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
+function findEvergreen(id) {
+    for (const key of ['evergreen', 'all']) {
+        const ev = (readCache(key) || []).find(t => t.evergreen && String(t.id) === String(id));
+        if (ev) return ev;
+    }
+    return null;
+}
+
 function todayNames() {
     return new Set((readRaw(`quarto_today_alle_${$.cookie('user_id')}`) || []).map(t => t.name.trim().toLowerCase()));
 }
@@ -1799,7 +1814,7 @@ function renderChips() {
     const onToday = todayNames();
     $('#evergreen-chips').html(items.map(t => {
         const used = onToday.has(t.name.trim().toLowerCase());
-        return `<button type="button" class="chip-btn${used ? ' used' : ''}" data-name="${escapeHtml(t.name)}"${used ? ' disabled' : ''}>`
+        return `<button type="button" class="chip-btn${used ? ' used' : ''}" data-id="${escapeHtml(String(t.id))}"${used ? ' disabled' : ''}>`
             + `${used ? '<i class="bi bi-check"></i>' : '<i class="bi bi-plus"></i>'}${escapeHtml(t.name)}</button>`;
     }).join(''));
     $('#evergreen-bar').toggleClass('empty-chips', items.length === 0);
@@ -1811,69 +1826,77 @@ function renderEvergreens(items) {
     $('#evergreen-count').text(items.length || '');
     $('#evergreen-list').html(items.length === 0
         ? '<div class="empty">Noch keine Evergreens</div>'
-        : items.map(t => `
+        : items.map(t => {
+            const subs = (t.subtasks || []).length;
+            return `
             <div class="row ev-row" data-id="${t.id}" data-name="${escapeHtml(t.name)}">
                 <span class="ev-icon"><i class="bi bi-arrow-repeat"></i></span>
                 <div class="row-main"><div class="row-line"><span class="name">${escapeHtml(t.name)}</span></div></div>
-                <div class="meta">${onToday.has(t.name.trim().toLowerCase()) ? '<span class="chip">heute</span>' : ''}</div>
+                <div class="meta">${subs ? `<span class="mono muted">${subs} Schritte</span>` : ''}${onToday.has(t.name.trim().toLowerCase()) ? '<span class="chip">heute</span>' : ''}</div>
                 <button type="button" class="more" aria-label="Mehr"><i class="bi bi-three-dots"></i></button>
-            </div>`).join(''));
+            </div>`;
+        }).join(''));
 }
 
-// Legt aus einem Evergreen ein spontanes To-do für heute an
+// Legt aus einem Evergreen eine Kopie für heute an, mit Kontext und offenen Unteraufgaben
 function evergreenToToday(id) {
-    const ev = (readCache('evergreen') || []).find(t => String(t.id) === String(id));
+    const ev = findEvergreen(id);
     if (!ev) return;
-    if (currentView === 'today') {
-        createQuick('today', [ev.name]);
-        return;
-    }
+    const copy = {
+        name: ev.name,
+        kontext: ev.kontext || 'privat',
+        subtasks: (ev.subtasks || []).map(s => ({ id: s.id, name: s.name, done: false })),
+    };
     const key = `quarto_today_alle_${$.cookie('user_id')}`;
     const today = readRaw(key) || [];
-    today.push({ id: `tmp-${Date.now()}`, name: ev.name, spontan: true, today: 1, priorityLevel: { id: null, name: null } });
+    const maxOrder = today.reduce((m, t) => Math.max(m, t.ordnung || 0), 0);
+    today.push({
+        ...copy, id: `tmp-${Date.now()}`, spontan: true, today: 1, ordnung: maxOrder + 1000,
+        dueDate: null, priorityLevel: { id: null, name: null },
+    });
     storeJson(key, today);
-    updateCounts();
-    renderEvergreens(readCache('evergreen') || []);
+    if (currentView === 'today') {
+        renderTable(today, 'today');
+        renderChips();
+    } else {
+        updateCounts();
+        renderEvergreens((readCache('all') || []).filter(t => t.evergreen));
+    }
     $.ajax({
         url: apiPrefix + 'task',
         method: 'POST',
         contentType: 'application/json',
-        data: JSON.stringify({ user_id: $.cookie('user_id'), name: ev.name, spontan: true, kontext: 'privat' }),
+        data: JSON.stringify({ user_id: $.cookie('user_id'), ...copy, spontan: true, ordnung: maxOrder + 1000 }),
         error: function () { alert('Konnte nicht auf heute gesetzt werden.'); },
+        complete: function () { if (currentView === 'today') reloadCurrentView(); },
     });
 }
 
+// „a:“ vorn macht eine Arbeitsvorlage; steht Alle auf Arbeit, ist das der Standard
 function addEvergreens() {
-    const names = $('#evergreenInput').val().split(',').map(s => s.trim()).filter(Boolean);
-    if (names.length === 0) return;
+    const fallback = allKontext === 'arbeit' ? 'arbeit' : 'privat';
+    const entries = $('#evergreenInput').val().split(',').map(s => s.trim()).filter(Boolean).map(raw => {
+        const { kontext, text } = splitKontext(raw);
+        return { name: text, kontext: kontext === 'arbeit' ? 'arbeit' : fallback };
+    }).filter(e => e.name);
+    if (entries.length === 0) return;
     $('#evergreenInput').val('');
-    const created = names.map((name, i) => ({ id: `tmp-${Date.now()}-${i}`, name: name, evergreen: true }));
-    const items = (readCache('evergreen') || []).concat(created);
-    writeCache('evergreen', items);
-    renderEvergreens(items);
+    const created = entries.map((e, i) => ({ id: `tmp-${Date.now()}-${i}`, ...e, evergreen: true }));
+    const visible = created.filter(e => e.kontext === allKontext);
+    const items = (readCache('all') || []).concat(visible);
+    writeCache('all', items);
+    renderEvergreens(items.filter(t => t.evergreen));
 
-    const requests = names.map(name => $.ajax({
+    const requests = entries.map(e => $.ajax({
         url: apiPrefix + 'task',
         method: 'POST',
         contentType: 'application/json',
-        data: JSON.stringify({ user_id: $.cookie('user_id'), name: name, evergreen: true, kontext: 'privat' }),
+        data: JSON.stringify({ user_id: $.cookie('user_id'), name: e.name, evergreen: true, kontext: e.kontext }),
     }));
     Promise.allSettled(requests).then(results => {
         if (results.some(r => r.status === 'rejected')) alert('Nicht alle Evergreens konnten angelegt werden.');
         reloadCurrentView();
     }).catch(err => console.error(err));
-}
-
-function renameEvergreen(id) {
-    const items = readCache('evergreen') || [];
-    const ev = items.find(t => String(t.id) === String(id));
-    if (!ev || String(id).startsWith('tmp-')) return;
-    const name = (window.prompt('Neuer Name', ev.name) || '').trim();
-    if (!name || name === ev.name) return;
-    ev.name = name;
-    writeCache('evergreen', items);
-    renderEvergreens(items);
-    putTask(id, { name: name });
 }
 
 // ---------- Kino & TV ----------
@@ -2159,7 +2182,7 @@ function initUi() {
     });
     $('#evergreen-chips').on('click', '.chip-btn:not(.used)', function () {
         $(this).addClass('used').prop('disabled', true);
-        createQuick('today', [this.getAttribute('data-name')]);
+        evergreenToToday(this.getAttribute('data-id'));
     });
 
     $('#long-toggle').on('click', function () {
@@ -2313,10 +2336,6 @@ function initUi() {
         const $row = $(this).closest('.row');
         const id = $row.attr('data-id');
         if (String(id).startsWith('tmp-')) return;
-        if ($row.hasClass('ev-row')) {
-            renameEvergreen(id);
-            return;
-        }
         if (currentView === 'all') taskEdit(id); else openNote(id);
     });
 

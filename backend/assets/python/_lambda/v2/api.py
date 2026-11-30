@@ -505,7 +505,7 @@ def quick_add(event):
     if match is not None and (wants_today or normalize(match["name"]) == query):
         if any(t.get("today") == 1 and normalize(t["name"]) == normalize(match["name"]) for t in tasks):
             return 200, f"{match['name']} steht schon auf heute."
-        create_task({}, {"user_id": user_id, "name": match["name"], "spontan": True, "kontext": "privat"})
+        create_task({}, evergreen_copy(user_id, match))
         notify_others(user_id, {})
         return 201, f"{match['name']} steht jetzt auf heute."
 
@@ -533,6 +533,17 @@ def quick_add(event):
     where = "Arbeit" if kontext == "arbeit" else "Einmalig"
     when = f", bis {deadline.day}.{deadline.month}." if deadline else "."
     return 201, f"{name} steht unter {where}{when}"
+
+
+def evergreen_copy(user_id, ev):
+    """Spontane Kopie eines Evergreens für heute, mit Kontext und offenen Unteraufgaben."""
+    return {
+        "user_id": user_id,
+        "name": ev["name"],
+        "spontan": True,
+        "kontext": ev.get("kontext", "privat"),
+        "subtasks": [{**s, "done": False} for s in ev.get("subtasks") or []],
+    }
 
 
 def create_task(p, body):

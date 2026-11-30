@@ -81,8 +81,8 @@
                         <div id="evergreen-list" class="list"></div>
                         <form id="evergreen-add" class="quick dashed" autocomplete="off">
                             <i class="bi bi-plus-lg"></i>
-                            <input id="evergreenInput" type="text" aria-label="Neuer Evergreen" placeholder="Evergreen: duschen, müll" enterkeyhint="done">
-                            <button type="button" class="info-btn" data-info="Dinge ohne Termin, die immer wieder anfallen.<br>Ein Tipp auf den Chip in <b>Heute</b> setzt sie auf heute. Unerledigt verfallen sie nachts, der Evergreen bleibt.<br>Mehrere mit Komma trennen." aria-label="Hilfe"><i class="bi bi-info-circle"></i></button>
+                            <input id="evergreenInput" type="text" aria-label="Neuer Evergreen" placeholder="Evergreen: duschen, a: Onsite" enterkeyhint="done">
+                            <button type="button" class="info-btn" data-info="Dinge ohne Termin, die immer wieder anfallen.<br>Ein Tipp auf den Chip in <b>Heute</b> setzt eine Kopie auf heute, mit allen Unteraufgaben. Die bleibt, bis sie erledigt ist.<br>Antippen zum Bearbeiten und für Unteraufgaben.<br><b>a:</b> vorn macht eine Arbeitsvorlage daraus, die nur Mo–Fr erscheint.<br>Mehrere mit Komma trennen." aria-label="Hilfe"><i class="bi bi-info-circle"></i></button>
                         </form>
                     </section>
                 </section>
@@ -283,11 +283,12 @@
         <form id="task-form">
             <h2 id="taskModalTitle">Neue Aufgabe</h2>
             <input type="hidden" id="editTaskId">
+            <input type="hidden" id="editEvergreen">
             <label class="field">
                 <span>Aufgabe</span>
                 <input required type="text" id="inputTask" placeholder="Hamster waschen">
             </label>
-            <div class="grid2">
+            <div class="grid2 schedule-fields">
                 <label class="field">
                     <span>Fällig am</span>
                     <input required type="date" id="pickDueDate">
