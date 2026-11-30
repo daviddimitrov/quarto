@@ -48,7 +48,7 @@ button {
 }
 
 a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+@media (hover: hover) { a:hover { text-decoration: underline; } }
 
 .mono { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .muted { color: var(--faint); }
@@ -249,7 +249,7 @@ kbd {
     line-height: 1;
 }
 
-.info-btn:hover { color: var(--muted); }
+@media (hover: hover) { .info-btn:hover { color: var(--muted); } }
 
 /* ---------- Listen ---------- */
 
@@ -321,7 +321,7 @@ kbd {
 }
 
 .check i { font-size: 13px; color: var(--bg); opacity: 0; }
-.check:hover { border-color: var(--accent); }
+@media (hover: hover) { .check:hover { border-color: var(--accent); } }
 .check.spontan { border-style: dashed; }
 
 .row.checked .check { background: var(--accent); border-color: var(--accent); }
@@ -391,7 +391,7 @@ kbd {
     flex: none;
 }
 
-.more:hover { color: var(--text); }
+@media (hover: hover) { .more:hover { color: var(--text); } }
 
 /* Aufgeklappt: Unteraufgaben und Notiz */
 .detail {
@@ -490,7 +490,7 @@ kbd {
     font-size: 13px;
 }
 
-.ghost-btn:hover { color: var(--text); border-color: #3A3D43; }
+@media (hover: hover) { .ghost-btn:hover { color: var(--text); border-color: #3A3D43; } }
 
 /* Evergreens */
 .chips {
@@ -517,11 +517,11 @@ kbd {
 }
 
 .chip-btn i { font-size: 13px; color: var(--faint); }
-.chip-btn:hover { color: var(--text); border-color: #3A3D43; background: var(--surface); }
+@media (hover: hover) { .chip-btn:hover { color: var(--text); border-color: #3A3D43; background: var(--surface); } }
 .chip-btn:active { background: var(--hover); }
 .chip-btn.used { opacity: .45; cursor: default; }
 .chip-btn.used i { color: var(--accent); }
-.chip-btn.used:hover { background: none; border-color: var(--border); color: var(--muted); }
+@media (hover: hover) { .chip-btn.used:hover { background: none; border-color: var(--border); color: var(--muted); } }
 
 .evergreens { margin-top: 26px; }
 
@@ -559,7 +559,7 @@ kbd {
 }
 
 .media-result:last-child { border-bottom: 0; }
-.media-result:hover { background: var(--hover); }
+@media (hover: hover) { .media-result:hover { background: var(--hover); } }
 .media-result img, .media-result .media-poster { width: 32px; height: 48px; border-radius: 4px; object-fit: cover; flex: none; }
 .media-result-title { flex: 1; min-width: 0; font-size: 14px; }
 
@@ -651,7 +651,7 @@ kbd {
 }
 
 .menu button i { color: var(--faint); font-size: 13px; width: 14px; }
-.menu button:hover { background: var(--hover); }
+@media (hover: hover) { .menu button:hover { background: var(--hover); } }
 .menu button.danger, .menu button.danger i { color: var(--danger); }
 
 .pop {
@@ -717,7 +717,7 @@ kbd {
     gap: 8px;
 }
 
-#undo-btn:hover, #alts-done:hover { background: var(--hover); }
+@media (hover: hover) { #undo-btn:hover, #alts-done:hover { background: var(--hover); } }
 
 #alts-done {
     height: 36px;
@@ -766,7 +766,7 @@ kbd {
     text-overflow: ellipsis;
 }
 
-#undo-alts button:hover { background: var(--hover); }
+@media (hover: hover) { #undo-alts button:hover { background: var(--hover); } }
 #undo-alts button .mono { color: var(--muted); margin-left: 4px; }
 #undo-alts button.taken { color: var(--accent); border-color: var(--accent); }
 
@@ -866,9 +866,9 @@ kbd {
     font-weight: 500;
 }
 
-.btn:hover { background: var(--hover); }
+@media (hover: hover) { .btn:hover { background: var(--hover); } }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #07140C; }
-.btn.primary:hover { filter: brightness(1.08); }
+@media (hover: hover) { .btn.primary:hover { filter: brightness(1.08); } }
 .btn.danger { color: var(--danger); border-color: rgba(240, 106, 106, 0.4); }
 
 /* ---------- Konto ---------- */
@@ -950,7 +950,7 @@ kbd {
     color: var(--muted);
     line-height: 1.5;
 }
-.link-btn:hover { text-decoration: underline; }
+@media (hover: hover) { .link-btn:hover { text-decoration: underline; } }
 
 .demand-row {
     display: flex;
@@ -1071,7 +1071,7 @@ kbd {
 
     .side-link i { font-size: 14px; }
     .side-link span:nth-child(2) { flex: 1; }
-    .side-link:hover { background: #131417; color: var(--text); }
+    @media (hover: hover) { .side-link:hover { background: #131417; color: var(--text); } }
     .side-link.active { background: var(--hover); color: var(--text); }
     .side-link .count { color: var(--faint); }
 
@@ -1118,11 +1118,11 @@ kbd {
     .more { height: 40px; opacity: 0; }
     .check { margin-top: 12px; }
     .grip { display: block; padding-top: 11px; visibility: hidden; }
-    .row:hover { background: #121316; }
-    .row.open:hover { background: var(--surface-2); }
-    .row:hover .more, .row.open .more { opacity: 1; }
-    .media-row:hover .more { opacity: 1; }
-    .row:hover .grip { visibility: visible; }
+    @media (hover: hover) { .row:hover { background: #121316; } }
+    @media (hover: hover) { .row.open:hover { background: var(--surface-2); } }
+    @media (hover: hover) { .row:hover .more, .row.open .more { opacity: 1; } }
+    @media (hover: hover) { .media-row:hover .more { opacity: 1; } }
+    @media (hover: hover) { .row:hover .grip { visibility: visible; } }
     body[data-current="all"] .grip { display: none; }
     .ev-icon { padding-top: 11px; }
 
@@ -1171,3 +1171,6 @@ kbd {
 @media (hover: none) and (pointer: coarse) {
     .row .more { display: none; }
 }
+
+/* Hover-Stile gelten nur mit Maus. Auf dem iPhone bliebe sonst nach einem Tipp der Hover am Element
+   hängen, das danach unter dem Finger landet, etwa das Kästchen der nächsten Aufgabe. */
