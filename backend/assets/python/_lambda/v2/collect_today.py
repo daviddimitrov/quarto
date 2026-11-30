@@ -194,6 +194,23 @@ def collect_for_user(user_id, nightly):
                 UpdateExpression="SET today = :v",
                 ExpressionAttributeValues={":v": new},
             )
+    # Per Morgen / Nächste Woche verschobene Evergreen-Kopien kommen am Zieltag zurück,
+    # Arbeit nur werktags. Erledigte Unteraufgaben bleiben abgehakt.
+    if not on_vacation:
+        for t in tasks:
+            due = t.get("due_date")
+            if (
+                t.get("spontan")
+                and t.get("today") != 1
+                and due
+                and due <= today
+                and (kontext(t) == "privat" or workday)
+            ):
+                table.update_item(
+                    Key={"PK": pk, "SK": t["SK"]},
+                    UpdateExpression="SET today = :v REMOVE due_date",
+                    ExpressionAttributeValues={":v": 1},
+                )
     return {
         "selected": len(chosen),
         "minutes": total,

@@ -100,3 +100,25 @@ def test_arbeit_freitags_auch_fuers_wochenende(profile, db, monkeypatch):
     collect_today.collect_for_user(USER, nightly=True)
     assert get(db, "sonntag")["today"] == 1
     assert get(db, "montag")["today"] == 0
+
+
+def test_verschobene_evergreen_kopie_kommt_zurueck(profile, db, monkeypatch):
+    at(monkeypatch, 2026, 12, 7)  # Montag
+    subs = [{"id": "s1", "name": "Hotel buchen", "done": True}, {"id": "s2", "name": "Concur", "done": False}]
+    add_task(db, "onsite", spontan=True, today=0, due_date="2026-12-07", kontext="arbeit", subtasks=subs)
+    add_task(db, "spaeter", spontan=True, today=0, due_date="2026-12-08")
+    collect_today.collect_for_user(USER, nightly=True)
+    onsite = get(db, "onsite")
+    assert onsite["today"] == 1
+    assert "due_date" not in onsite
+    assert onsite["subtasks"][0]["done"] is True
+    assert get(db, "spaeter")["today"] == 0
+
+
+def test_verschobene_arbeitskopie_wartet_aufs_wochenende_nicht(profile, db, monkeypatch):
+    at(monkeypatch, 2026, 12, 5)  # Samstag
+    add_task(db, "onsite", spontan=True, today=0, due_date="2026-12-05", kontext="arbeit")
+    add_task(db, "privat", spontan=True, today=0, due_date="2026-12-05")
+    collect_today.collect_for_user(USER, nightly=True)
+    assert get(db, "onsite")["today"] == 0
+    assert get(db, "privat")["today"] == 1
