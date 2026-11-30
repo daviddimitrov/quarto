@@ -936,7 +936,12 @@ function initSortable(view) {
             filter: '.check, .more, .subtask, a',
             preventOnFilter: false,
             ghostClass: 'ghost',
-            onEnd: onDrop,
+            // Beim Ziehen klappt die Erledigt-Liste weg, damit Einmalig direkt unter Heute liegt
+            onStart: () => document.body.classList.add('dragging'),
+            onEnd: evt => {
+                document.body.classList.remove('dragging');
+                onDrop(evt);
+            },
         };
         sortables = [
             Sortable.create(document.getElementById('task-list'), {
@@ -2294,13 +2299,14 @@ function initUi() {
         event.stopPropagation();
         completeTask($(this).closest('.row')[0]);
     });
-    // Handy: nach links wischen öffnet das Menü einer Zeile (statt der Punkte).
-    // Langes Drücken bleibt fürs Verschieben.
+    // Handy: nach links wischen öffnet das Menü einer Zeile (statt der Punkte),
+    // nach rechts wischen holt eine einmalige Aufgabe auf heute. Langes Drücken bleibt fürs Verschieben.
     let swipe = null;
     $(document).on('touchstart', '.row', function (e) {
         if (!$(this).find('.more').length) return;
         const t = e.originalEvent.touches[0];
-        swipe = { row: this, x: t.clientX, y: t.clientY, dx: 0, horizontal: null };
+        const toToday = this.closest('#long-list') !== null;
+        swipe = { row: this, x: t.clientX, y: t.clientY, dx: 0, horizontal: null, toToday: toToday };
     });
     $(document).on('touchmove', '.row', function (e) {
         if (!swipe || swipe.row !== this) return;
@@ -2308,13 +2314,16 @@ function initUi() {
         const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
         if (swipe.horizontal === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) swipe.horizontal = Math.abs(dx) > Math.abs(dy);
         if (!swipe.horizontal) return;
-        swipe.dx = Math.min(0, dx);
-        this.style.transform = `translateX(${Math.max(-48, swipe.dx)}px)`;
+        swipe.dx = swipe.toToday ? dx : Math.min(0, dx);
+        this.style.transform = `translateX(${Math.max(-48, Math.min(64, swipe.dx))}px)`;
+        this.classList.toggle('swipe-today', swipe.dx > 50);
     });
     $(document).on('touchend touchcancel', '.row', function () {
         if (!swipe || swipe.row !== this) return;
         this.style.transform = '';
+        this.classList.remove('swipe-today');
         if (swipe.horizontal && swipe.dx < -50) openMenu($(this).find('.more')[0]);
+        else if (swipe.horizontal && swipe.toToday && swipe.dx > 50) runMenuAction('to-today', this.getAttribute('data-id'));
         swipe = null;
     });
     $(document).on('click', '.row .more', function (event) {

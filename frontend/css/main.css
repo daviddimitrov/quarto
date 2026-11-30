@@ -1160,6 +1160,9 @@ kbd {
 
 /* Heute erledigt: bleibt durchgestrichen und ausgegraut stehen */
 #done-list:empty { display: none; }
+body.dragging #done-list { display: none; }
+/* Einmalig nach rechts gewischt: grüner Rand zeigt „auf heute“ an */
+.row.swipe-today { box-shadow: inset 3px 0 0 var(--accent); }
 .row.done-row { cursor: default; }
 /* Ein einziges Signal: grünes Häkchen statt Kästchen, Text leicht gedämpft, nicht durchgestrichen */
 .row.done-row .tick { flex: none; width: 16px; margin-top: 13px; text-align: center; color: var(--accent); font-size: 15px; line-height: 1; }
