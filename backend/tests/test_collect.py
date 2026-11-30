@@ -27,7 +27,7 @@ def test_unbekannter_nutzer():
     assert collect_today.collect_for_user("nix", nightly=True) is None
 
 
-def test_nacht_sammelt_faelliges_und_raeumt_auf(profile, db):
+def test_nacht_sammelt_faelliges_und_behaelt_spontanes(profile, db):
     add_task(db, "faellig", due_date=iso(-1), duration=5, rhythm=7)
     add_task(db, "zukunft", due_date=iso(5), duration=5, rhythm=7)
     add_task(db, "null", due_date=iso(), duration=0, rhythm=7)
@@ -38,7 +38,8 @@ def test_nacht_sammelt_faelliges_und_raeumt_auf(profile, db):
     assert get(db, "faellig")["today"] == 1
     assert get(db, "zukunft")["today"] == 0
     assert get(db, "null")["today"] == 1
-    assert get(db, "spontan") is None
+    assert get(db, "spontan")["today"] == 1
+    assert get(db, "ever")["today"] == 0
     assert get(db, "pflanze")["today"] == 1
 
 

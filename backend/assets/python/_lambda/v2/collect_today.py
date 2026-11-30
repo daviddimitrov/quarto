@@ -122,14 +122,6 @@ def collect_for_user(user_id, nightly):
     else:
         budget = min(maximum, max(base, int(profile.get("budget", base))))
 
-    # Private spontane To-dos verfallen nachts, ASAP-Tasks auf Arbeit bleiben bis erledigt
-    if nightly:
-        expired = [t for t in tasks if t.get("spontan") and kontext(t) == "privat"]
-        with table.batch_writer() as batch:
-            for t in expired:
-                batch.delete_item(Key={"PK": pk, "SK": t["SK"]})
-        tasks = [t for t in tasks if t not in expired]
-
     def is_due(t):
         return (
             not t.get("spontan")

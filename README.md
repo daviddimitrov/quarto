@@ -60,7 +60,7 @@ Apple / Google Push-Dienst ──► Service Worker (sw.js) ──► Mitteilung
 
 - **Frontend:** statische Seite auf GitHub Pages, ohne Build-Schritt.
 - **Backend:** AWS CDK Stack in eu-central-1 mit HTTP API, zwei Python-Lambdas, einer DynamoDB-Tabelle und einem Cognito User Pool.
-- **Nachtlauf:** Der Collector stellt jede Nacht die Heute-Liste neu zusammen, berechnet das Budget und räumt die per Evergreen angelegten To-dos auf.
+- **Nachtlauf:** Der Collector stellt jede Nacht die Heute-Liste neu zusammen, und berechnet das Budget. Per Evergreen angelegte To-dos bleiben stehen, bis sie erledigt sind.
 - **Benachrichtigungen:** `push.py` schickt zu den eingestellten Uhrzeiten per Web Push eine Mitteilung, morgens etwa mit ASAP-Aufgaben und Deadlines, abends mit dem, was noch offen ist.
 
 ## Repository
@@ -224,7 +224,7 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `regel` | String | Kalenderregel statt Intervall, siehe unten |
 | `today` | Zahl | 1 = steht auf der Heute-Liste |
 | `ordnung` | Zahl | Sortierschlüssel für Drag & Drop |
-| `spontan` | Bool | To-do nur für heute, entsteht aus einem Evergreen |
+| `spontan` | Bool | Kopie eines Evergreens auf heute, bleibt bis erledigt |
 | `long_term` | Bool | einmalige Aufgabe (in der Oberfläche „Einmalig“, technisch weiter `long_term`) |
 | `deadline` | String | Deadline einmaliger Aufgaben, ISO |
 | `notiz` | String | Freitext, Links werden im Frontend klickbar |
@@ -370,7 +370,7 @@ Ein PUT ändert nur die mitgeschickten Felder. Das Frontend schickt beim Abhaken
 |---|---|---|---|
 | „Was steht heute an?“, „Was ist noch offen?“ | Fragewort am Anfang, „steht an“, „noch offen“, „noch zu tun“ | nichts | offene private Aufgaben von heute, ASAP zuerst |
 | „Küche erledigt“, „Hake Flur saugen ab“, „Toilette fertig“ | „erledigt“, „fertig“, „gemacht“, „abhaken“, „hake … ab“ | hakt die passende Aufgabe ab | „Küche saugen ist erledigt. Noch 2: …“ |
-| „Einkaufen“, „Wäsche heute“, „Müll auf heute“ | Name eines Evergreens, allein oder mit „heute“, „auf heute“, „dazu“, „hinzufügen“ | Evergreen kommt als spontanes To-do auf heute | „Einkaufen steht jetzt auf heute.“ |
+| „Einkaufen“, „Wäsche heute“, „Müll auf heute“ | Name eines Evergreens, allein oder mit „heute“, „auf heute“, „dazu“, „hinzufügen“ | Evergreen kommt als spontanes To-do auf heute, mit Kontext und offenen Unteraufgaben | „Einkaufen steht jetzt auf heute.“ |
 | alles andere, „Arbeit …“ oder „a: …“ für Arbeit | | einmalige Aufgabe, optional mit `bis …` | „Steuer steht unter Einmalig, bis 31.7.“ |
 
 - **Abhaken:** Gesucht wird unter den offenen privaten Aufgaben von heute, danach unter den einmaligen. Verglichen wird ohne Groß- und Kleinschreibung, Umlaute und Füllwörter. Ein Teilwort reicht, „Küche“ findet „Küche saugen“. Passen zwei Aufgaben gleich gut („Saugen erledigt“), fragt Siri nach, statt zu raten. Abgehakt wird wie in der App, mit nächster Fälligkeit und gezählten Minuten, aber ohne Rückgängig.
@@ -406,11 +406,11 @@ Fällige Pflanzenaufgaben aus der Planta-App (`planta.py`, öffentliche API `pub
 
 **Wiederkehrend:** der Normalfall im Haushalt. Hat Fälligkeit, Rhythmus, Dauer und Priorität. Der Collector holt sie auf die Heute-Liste, wenn sie fällig sind und ins Budget passen.
 
-**Spontan:** Entsteht nur noch per Tipp auf einen Evergreen-Chip, ein eigenes Eingabefeld gibt es nicht mehr. Steht sofort auf heute (`today = 1`), hat keine Dauer und keinen Rhythmus und verfällt nachts, ob erledigt oder nicht. Ältere spontane Aufgaben auf Arbeit bleiben, bis sie erledigt sind.
+**Spontan:** Entsteht nur noch per Tipp auf einen Evergreen-Chip, ein eigenes Eingabefeld gibt es nicht mehr. Steht sofort auf heute (`today = 1`), hat keine Dauer und keinen Rhythmus und bleibt auf heute, bis es erledigt ist. Der Nachtlauf löscht nichts mehr.
 
 **Einmalig:** Wird über das Einmalig-Feld angelegt, optional mit Deadline. Im Code und in der Datenbank heißt das weiterhin `long_term` bzw. „langfristig“. Steht in der eigenen Liste unter Heute und hat keine Fälligkeit. Per Drag & Drop wandert sie auf heute und zurück. Am Tag der Deadline holt der Collector sie automatisch auf heute, vorher bleibt sie unter Einmalig mit der Markierung „in 1d“ usw. Arbeit nur an Werktagen, freitags auch das, was am Wochenende fällig wäre.
 
-**Evergreen:** Vorlage für Dinge ohne Termin, die immer wieder anfallen: Einkaufen, Wäsche, Gießen, Müll, Duschen. Evergreens werden in Alle (Privat) in einer eigenen Sektion gepflegt. Auf der Heute-Seite stehen sie als Chips ganz unten, unter Heute und Einmalig. Ein Tipp legt ein spontanes To-do mit demselben Namen an, ohne Dauer. Wie jedes private spontane To-do verfällt es nachts, die Vorlage bleibt. Der Chip ist grau, solange ein To-do mit diesem Namen auf heute steht. Der Collector ignoriert Evergreens.
+**Evergreen:** Vorlage für Dinge ohne Termin, die immer wieder anfallen: Einkaufen, Wäsche, Gießen, Müll, Duschen. Evergreens gibt es für Privat und Arbeit. Sie werden in Alle in einer eigenen Sektion gepflegt, je nach Umschalter. Im Eingabefeld macht `a:` vorn eine Arbeitsvorlage daraus; steht der Umschalter auf Arbeit, ist Arbeit der Standard. Ein Tipp auf einen Evergreen öffnet den Bearbeiten-Dialog mit Name, Unteraufgaben und Notiz, ohne Termin, Rhythmus, Priorität und Dauer. Beispiel: ONSITE mit Hinzug buchen, Rückzug buchen, Hotel buchen, Concur. Auf der Heute-Seite stehen Evergreens als Chips ganz unten, Arbeitsvorlagen nur Montag bis Freitag. Ein Tipp legt eine spontane Kopie an: gleicher Name, gleicher Kontext, alle Unteraufgaben offen, ohne Dauer. Die Kopie bleibt, bis sie erledigt ist. Der Chip ist grau, solange ein To-do mit diesem Namen auf heute steht. Der Collector ignoriert Evergreens.
 
 ### Priorität
 
@@ -566,7 +566,7 @@ Alle Werte stehen als CSS-Variablen in `:root`.
 ### Ansichten
 
 - **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit gedämpft blauem Text, darunter bzw. daneben Einmalig ebenso, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
-- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt. Der Umschalter Privat/Arbeit wird gemerkt. Bei Privat folgt darunter die Sektion Evergreens mit eigenem Eingabefeld. Menü: Heute, Umbenennen, Löschen; ein Tipp auf den Namen benennt um.
+- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
 - **Konto:** Limits, heutiges Budget und Bedarf, dazu Logout.
 
 Die Ansicht steht im URL-Hash (`#heute`, `#arbeit`, `#alle`, `#konto`), ein Reload bleibt also auf derselben Seite.
@@ -601,7 +601,7 @@ Jede Aufgabe ist eine Zeile mit Kästchen, Name, Infos rechts und „⋯“-Men�
   - Heute: Nicht heute, Morgen, Nächste Woche, Details
   - Einmalig: Heute, Details, Löschen
   - Alle: Bearbeiten, Morgen, Nächste Woche, Löschen
-  - Evergreens: Heute, Umbenennen, Löschen
+  - Evergreens: Heute, Bearbeiten, Löschen
 
 ### Auf heute aus Alle
 
@@ -635,7 +635,7 @@ In Alle ist Ziehen aus, dort wird nach Fälligkeit sortiert.
 
 ### Schnelleingabe
 
-- **Evergreen-Chips:** ein Tipp setzt den Evergreen als spontanes To-do auf heute.
+- **Evergreen-Chips:** ein Tipp setzt eine Kopie des Evergreens mit offenen Unteraufgaben auf heute.
 - **Einmalig-Feld:** Text eingeben, Enter. Mehrere To-dos mit Komma trennen, optional mit Deadline nach `bis`:
   - `bis heute`, `bis morgen`, `bis übermorgen`
   - `bis fr` oder `bis freitag`: nächster Freitag, heute zählt mit
@@ -701,7 +701,7 @@ Typischer Tag:
 
 1. Morgens die App öffnen. Die Heute-Liste ist schon gefüllt, der Balken steht bei 0.
 2. Aufgaben abhaken, der Balken wächst.
-3. Kleinigkeiten wie Einkaufen oder Wäsche per Evergreen-Chip auf heute holen. Sie verschwinden über Nacht von selbst.
+3. Kleinigkeiten wie Einkaufen oder Wäsche per Evergreen-Chip auf heute holen. Sie bleiben stehen, bis sie abgehakt sind.
 4. Passt eine Aufgabe heute nicht: „⋯“, Morgen oder Nächste Woche.
 5. Alles Einmalige ins Einmalig-Feld, bei Bedarf mit `bis …`, oder unterwegs per „Hey Siri, Quarto“. Wenn Zeit ist, auf Heute ziehen.
 6. Beim Haushalt mit Kopfhörern: „Hey Siri, Quarto“ und dann „Was steht heute an?“, „Küche erledigt“ oder „Einkaufen“.
