@@ -717,6 +717,10 @@ Neue wiederkehrende Aufgaben legt man in Alle an, Rhythmus und Dauer ehrlich sch
 - Python 3 (lokaler Testserver, optional `backend/.venv` mit boto3 für Skripte)
 - Git mit Push-Rechten auf `daviddimitrov/quarto`
 
+### Neue Versionen ohne Neustart
+
+Die App merkt sich beim Laden ihre Version (`main.js?v=<commit>`). Beim Zurückkommen in die App, beim Fokus und alle 5 Minuten lädt sie `index.html` ohne Cache und vergleicht. Steht dort eine andere Version, lädt sie neu, sobald nichts offen ist: kein Rückgängig-Hinweis, kein Menü, kein Dialog, kein Eingabefeld im Fokus, kein Ziehen. Sonst versucht sie es 6 Sekunden nach dem nächsten Klick wieder.
+
 ### Qualität und Quality Gates
 
 Jeder PR und jeder Push auf main läuft durch `.github/workflows/ci.yml`. Der Branch-Schutz verlangt, dass alle Jobs grün sind, bevor gemergt werden kann.
