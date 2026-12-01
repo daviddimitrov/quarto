@@ -12,11 +12,13 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from boto3.dynamodb.conditions import Attr
 
 from collect_today import query_all, table
+from ordering import slot
 
 API = "https://public.planta-api.com/v1"
 AUTH_SK = "PLANTA"
@@ -131,12 +133,14 @@ def sync_user(user_id):
     wanted = {k: (label, pid, action) for k, label, pid, action in due_actions(plants(auth), today())}
     tasks = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith("TASK#")]
     existing = {t["planta_key"]: t for t in tasks if t.get("planta_key")}
-    max_order = max((int(t.get("ordnung", 0)) for t in tasks), default=0)
+    # Pflanzen sind Serien und kommen in die Mitte, vor das Einmalige
+    on_today = [t for t in tasks if t.get("today") == 1 and not t.get("evergreen")]
     created = refreshed = removed = 0
     for k, (label, pid, action) in wanted.items():
         t = existing.get(k)
         if t is None:
-            max_order += 1000
+            order = slot(on_today, 1)
+            on_today.append({"ordnung": order})
             task_id = uuid.uuid4().hex
             table.put_item(
                 Item={
@@ -150,7 +154,7 @@ def sync_user(user_id):
                     "today": 1,
                     "spontan": False,
                     "long_term": False,
-                    "ordnung": max_order,
+                    "ordnung": Decimal(str(order)),
                     "planta_key": k,
                     "planta_plant": pid,
                     "planta_action": action,

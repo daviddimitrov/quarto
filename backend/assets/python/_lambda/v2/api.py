@@ -14,6 +14,7 @@ import media
 import planta
 import push
 from collect_today import NO_VALUE, collect_for_user, interval_days, query_all, table
+from ordering import group, slot
 
 PRIORITIES = {1: "ASAP", 2: "HIGH", 3: "MEDIUM", 4: "LOW"}
 FIELDS = {
@@ -565,9 +566,11 @@ def create_task(p, body):
     max_order = max((i.get("ordnung", 0) for i in existing), default=0)
     task_id = uuid.uuid4().hex
     item = {"today": 0, "spontan": False, "long_term": False, **data, **key(user_id, task_id), "id": task_id}
-    item.setdefault("ordnung", max_order + 1000)
     if item["spontan"]:
         item["today"] = 1
+    if item.get("ordnung") is None:
+        on_today = [i for i in existing if i.get("today") == 1 and not i.get("evergreen")]
+        item["ordnung"] = Decimal(str(slot(on_today, group(item)) if item["today"] == 1 else max_order + 1000))
     item = {k: v for k, v in item.items() if v is not None}
     table.put_item(Item=item)
     return 201, {"message": "Task created successfully", "task": to_dto(item, user_id, profile)}
@@ -672,9 +675,13 @@ def toggle_today(p, body):
     if item is None:
         return 404, {"message": "Task not found"}
     new = 0 if item.get("today") == 1 else 1
-    table.update_item(
-        Key=key(p["userId"], p["taskId"]), UpdateExpression="SET today = :v", ExpressionAttributeValues={":v": new}
-    )
+    expr, values = "SET today = :v", {":v": new}
+    if new == 1:
+        # Auf heute geholt: ans Ende der eigenen Gruppe, Einmaliges also ganz unten
+        tasks = [i for i in query_all(f"USER#{p['userId']}") if i["SK"].startswith("TASK#")]
+        on_today = [t for t in tasks if t.get("today") == 1 and not t.get("evergreen")]
+        expr, values[":o"] = expr + ", ordnung = :o", Decimal(str(slot(on_today, group(item))))
+    table.update_item(Key=key(p["userId"], p["taskId"]), UpdateExpression=expr, ExpressionAttributeValues=values)
     return 202, {"message": f"Task today set to {new} successfully"}
 
 
