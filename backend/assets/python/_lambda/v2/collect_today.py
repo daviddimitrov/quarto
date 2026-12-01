@@ -7,6 +7,8 @@ import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.config import Config
 
+from ordering import renumber
+
 # Feste Timeouts, damit ein hängender Aufruf nicht die ganze Lambda-Laufzeit frisst
 AWS_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"max_attempts": 3, "mode": "standard"})
 table = boto3.resource("dynamodb", config=AWS_CONFIG).Table(os.environ.get("TABLE_NAME", "quarto"))
@@ -81,6 +83,18 @@ def shift_after_vacation(pk, tasks, vac_from, vac_to):
         UpdateExpression="REMOVE vacation_from, vacation_to",
     )
     return shifted
+
+
+def renumber_today(pk):
+    fresh = [i for i in query_all(pk) if i["SK"].startswith("TASK#")]
+    on_today = [t for t in fresh if t.get("today") == 1 and not t.get("evergreen")]
+    for t, order in renumber(on_today):
+        if t.get("ordnung") != order:
+            table.update_item(
+                Key={"PK": pk, "SK": t["SK"]},
+                UpdateExpression="SET ordnung = :o",
+                ExpressionAttributeValues={":o": order},
+            )
 
 
 def collect_for_user(user_id, nightly):
@@ -212,6 +226,9 @@ def collect_for_user(user_id, nightly):
                     UpdateExpression="SET today = :v REMOVE due_date",
                     ExpressionAttributeValues={":v": 1},
                 )
+    # Morgens Standardreihenfolge: Evergreens oben, Serien in der Mitte, Einmaliges unten
+    if nightly and not on_vacation:
+        renumber_today(pk)
     return {
         "selected": len(chosen),
         "minutes": total,

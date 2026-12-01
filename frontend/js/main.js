@@ -299,12 +299,33 @@ function loadView(view) {
     }
 }
 
+// Standardreihenfolge auf Heute wie im Backend (ordering.py):
+// Evergreens und Spontanes oben, Serien in der Mitte, Einmaliges unten
+function orderGroup(t) {
+    if (t.spontan) return 0;
+    return t.longTerm ? 2 : 1;
+}
+
+// Ordnung für eine neue Aufgabe: ans Ende ihrer Gruppe, vor die nächste
+function slotOrdnung(list, group) {
+    const lo = list.filter(t => orderGroup(t) <= group && t.ordnung != null).map(t => t.ordnung);
+    const hi = list.filter(t => orderGroup(t) > group && t.ordnung != null).map(t => t.ordnung);
+    if (!lo.length && !hi.length) return 1000;
+    if (!lo.length) return Math.min(...hi) - 1000;
+    if (!hi.length) return Math.max(...lo) + 1000;
+    const low = Math.max(...lo), high = Math.min(...hi);
+    return low < high ? (low + high) / 2 : low + 1;
+}
+
 function renderTable(items, view) {
     const $list = $('#task-list');
     $list.empty();
     $list.toggleClass('all-view', view === 'all');
 
-    if (isDayView(view)) items = items.filter(t => !hiddenWhilePending(t, 'today'));
+    if (isDayView(view)) {
+        items = items.filter(t => !hiddenWhilePending(t, 'today'))
+            .sort((a, b) => (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity));
+    }
     if (view === 'all') {
         renderEvergreens(items.filter(t => t.evergreen));
         items = items.filter(t => !t.evergreen);
@@ -677,10 +698,12 @@ function applyTaskAction(action, taskIds) {
     const fadeOut = () => taskIds.forEach(id => $(`.row[data-id="${id}"]`).addClass('leaving').delay(180).queue(function () { $(this).remove(); }));
 
     if (isDayView(currentView) && action === 'to-today') {
-        // Aus Einmalig nach Heute: unten an Heute anhängen
+        // Aus Einmalig nach Heute: ans Ende der eigenen Gruppe, Einmaliges also ganz unten
         const long = readCache('long') || [];
+        const today = (readCache('today') || []).slice();
+        long.filter(has).forEach(t => today.push({ ...t, today: 1, ordnung: slotOrdnung(today, orderGroup(t)) }));
         writeCache('long', long.filter(t => !has(t)));
-        writeCache('today', (readCache('today') || []).concat(long.filter(has).map(t => ({ ...t, today: 1 }))));
+        writeCache('today', today);
         rerenderLists();
     } else if (isDayView(currentView) && action === 'not-today') {
         // Einmalige gehen zurück nach Einmalig, alles andere verschwindet aus Heute
@@ -1743,6 +1766,7 @@ function createQuick(kind, names) {
     const key = kind === 'long' ? 'long' : currentView;
     const cached = readCache(key) || [];
     const maxOrder = cached.reduce((m, t) => Math.max(m, t.ordnung || 0), 0);
+    const placed = cached.slice();
     const created = names
         .map(raw => {
             const { kontext, text } = kind === 'long' ? splitKontext(raw) : { kontext: 'privat', text: raw };
@@ -1759,8 +1783,13 @@ function createQuick(kind, names) {
             today: kind === 'today' ? 1 : 0,
             spontan: kind === 'today',
             longTerm: kind === 'long',
-            ordnung: maxOrder + 1000 * (i + 1),
+            ordnung: kind === 'today' ? null : maxOrder + 1000 * (i + 1),
         }));
+    // Spontanes landet oben bei den Evergreens, das Backend rechnet genauso
+    created.forEach(t => {
+        if (kind === 'today') t.ordnung = slotOrdnung(placed, 0);
+        placed.push(t);
+    });
     const updated = cached.concat(created);
     writeCache(key, updated);
     if (kind === 'long') {
@@ -1780,7 +1809,7 @@ function createQuick(kind, names) {
             longTerm: t.longTerm,
             deadline: t.deadline,
             kontext: t.kontext,
-            ordnung: t.ordnung,
+            ...(kind === 'today' ? {} : { ordnung: t.ordnung }),
         }),
     }));
 
@@ -1866,9 +1895,8 @@ function evergreenToToday(id) {
     };
     const key = `quarto_today_alle_${$.cookie('user_id')}`;
     const today = readRaw(key) || [];
-    const maxOrder = today.reduce((m, t) => Math.max(m, t.ordnung || 0), 0);
     today.push({
-        ...copy, id: `tmp-${Date.now()}`, spontan: true, today: 1, ordnung: maxOrder + 1000,
+        ...copy, id: `tmp-${Date.now()}`, spontan: true, today: 1, ordnung: slotOrdnung(today, 0),
         dueDate: null, priorityLevel: { id: null, name: null },
     });
     storeJson(key, today);
@@ -1883,7 +1911,7 @@ function evergreenToToday(id) {
         url: apiPrefix + 'task',
         method: 'POST',
         contentType: 'application/json',
-        data: JSON.stringify({ user_id: $.cookie('user_id'), ...copy, spontan: true, ordnung: maxOrder + 1000 }),
+        data: JSON.stringify({ user_id: $.cookie('user_id'), ...copy, spontan: true }),
         error: function () { alert('Konnte nicht auf heute gesetzt werden.'); },
         complete: function () { if (currentView === 'today') reloadCurrentView(); },
     });

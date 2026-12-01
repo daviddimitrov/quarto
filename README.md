@@ -280,7 +280,9 @@ Bei Zahlen zählt das Intervall ab dem Tag des Erledigens, eine verspätet erled
 
 ### Ordnung
 
-`ordnung` ist ein Gleitkommaschlüssel (Fractional Indexing). Wird eine Aufgabe zwischen zwei andere gezogen, bekommt sie den Mittelwert der Nachbarn, am Rand Nachbar ± 1000. Es muss also immer nur die verschobene Aufgabe gespeichert werden. Neue Aufgaben landen mit höchster Ordnung + 1000 am Ende.
+`ordnung` ist ein Gleitkommaschlüssel (Fractional Indexing). Wird eine Aufgabe zwischen zwei andere gezogen, bekommt sie den Mittelwert der Nachbarn, am Rand Nachbar ± 1000. Es muss also immer nur die verschobene Aufgabe gespeichert werden. Neue Aufgaben außerhalb von Heute landen mit höchster Ordnung + 1000 am Ende.
+
+Auf Heute gibt es eine Standardreihenfolge in drei Gruppen (`ordering.py`, im Frontend `orderGroup`/`slotOrdnung`): Evergreens und Spontanes oben, Serien (inklusive Pflanzen) in der Mitte, Einmaliges unten. Der Nachtlauf nummeriert Heute danach neu (1000, 2000, …), innerhalb einer Gruppe bleibt die Handreihenfolge vom Vortag erhalten. Kommt tagsüber etwas dazu (Evergreen-Chip, Siri, Planta, Einmalig per Menü oder Wischen), landet es am Ende seiner Gruppe. Per Hand umsortieren geht jederzeit und hält bis zum nächsten Morgen. Wer eine Einmalig-Aufgabe gezielt zwischen andere zieht, behält diese Stelle.
 
 ## API
 
