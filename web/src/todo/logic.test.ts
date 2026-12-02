@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+
+import { addDays, daysUntil, formatDay, isoDate, parseIso, shortDays, startOfToday } from "./dates";
+import {
+  hasDetail,
+  isWork,
+  linkParts,
+  openStepsQuestion,
+  orderGroup,
+  progressText,
+  slotOrdnung,
+  sortByOrdnung,
+  subProgress,
+  toDoneItem,
+  todayMeta,
+  vacationText,
+} from "./logic";
+import type { Task } from "./types";
+
+// Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
+const NOW = new Date(2026, 11, 3, 10).getTime();
+const task = (extra: Partial<Task> = {}): Task => ({ id: "1", name: "Küche", ...extra });
+
+describe("dates", () => {
+  it("lets the day end at 2 am", () => {
+    expect(isoDate(startOfToday(NOW))).toBe("2026-12-03");
+    expect(isoDate(startOfToday(new Date(2026, 11, 4, 1, 30).getTime()))).toBe("2026-12-03");
+    expect(isoDate(startOfToday(new Date(2026, 11, 4, 2, 0).getTime()))).toBe("2026-12-04");
+    expect(isoDate(addDays(parseIso("2026-12-31"), 1))).toBe("2027-01-01");
+  });
+
+  it("counts days and writes them short", () => {
+    expect(daysUntil("2026-12-03", NOW)).toBe(0);
+    expect(daysUntil("2026-12-10T00:00:00", NOW)).toBe(7);
+    expect(daysUntil("2026-11-29", NOW)).toBe(-4);
+    expect([0, 1, -1, 5, -3].map(shortDays)).toEqual(["heute", "morgen", "gestern", "in 5d", "-3d"]);
+    expect(formatDay(parseIso("2026-12-03"))).toMatch(/3\. Dez/);
+  });
+});
+
+describe("logic", () => {
+  it("orders like the backend", () => {
+    expect([task({ spontan: true }), task(), task({ longTerm: true })].map(orderGroup)).toEqual([0, 1, 2]);
+    const list = [task({ id: "a", spontan: true, ordnung: 1000 }), task({ id: "b", ordnung: 2000 }), task({ id: "c", longTerm: true, ordnung: 3000 })];
+    expect(slotOrdnung(list, 1)).toBe(2500);
+    expect(slotOrdnung(list, 2)).toBe(4000);
+    expect(slotOrdnung([], 1)).toBe(1000);
+    expect(slotOrdnung([task({ longTerm: true, ordnung: 500 })], 0)).toBe(-500);
+    expect(slotOrdnung([task({ ordnung: 3000 }), task({ longTerm: true, ordnung: 2000 })], 1)).toBe(3001);
+    expect(sortByOrdnung([task({ id: "x" }), task({ id: "y", ordnung: 5 })]).map((t) => t.id)).toEqual(["y", "x"]);
+  });
+
+  it("shows deadline, overdue days and duration on the right", () => {
+    expect(todayMeta(task({ deadline: "2026-12-04", duration: 5 }), NOW)).toEqual([
+      { text: "morgen", kind: "chip-hot" },
+      { text: "5m", kind: "muted" },
+    ]);
+    expect(todayMeta(task({ deadline: "2026-12-20" }), NOW)).toEqual([{ text: "in 17d", kind: "chip" }]);
+    expect(todayMeta(task({ dueDate: "2026-11-29" }), NOW)).toEqual([{ text: "-4d", kind: "overdue" }]);
+    expect(todayMeta(task({ dueDate: "2026-12-03", duration: 10, kontext: "arbeit" }), NOW)).toEqual([]);
+  });
+
+  it("knows work, details and subtask progress", () => {
+    expect(isWork({ kontext: "arbeit" })).toBe(true);
+    expect(isWork({})).toBe(false);
+    expect(hasDetail(task())).toBe(false);
+    expect(hasDetail(task({ notiz: "x" }))).toBe(true);
+    expect(subProgress()).toEqual({ done: 0, total: 0, pct: 0 });
+    expect(subProgress([{ id: "1", name: "a", done: true }, { id: "2", name: "b", done: false }, { id: "3", name: "c", done: false }])).toEqual({
+      done: 1,
+      total: 3,
+      pct: 33,
+    });
+  });
+
+  it("counts progress next to the date", () => {
+    expect(progressText(0, 0)).toBe("");
+    expect(progressText(4, 3)).toBe("· 3 von 7");
+  });
+
+  it("explains vacations", () => {
+    expect(vacationText(null, NOW)).toBeNull();
+    expect(vacationText({ vacationFrom: "2026-11-01", vacationTo: "2026-11-10" }, NOW)).toBeNull();
+    expect(vacationText({ vacationFrom: "2026-12-01", vacationTo: "2026-12-05" }, NOW)).toMatch(/^Urlaub bis .*5\. Dez.*um 5 Tage$/);
+    expect(vacationText({ vacationFrom: "2026-12-20", vacationTo: "2026-12-27" }, NOW)).toMatch(/^Urlaub ab .*20\. Dez.* bis .*27\. Dez/);
+  });
+
+  it("asks before finishing a task with open steps", () => {
+    expect(openStepsQuestion(task())).toBeNull();
+    expect(openStepsQuestion(task({ subtasks: [{ id: "1", name: "Spülen", done: false }] }))).toBe("Noch 1 Schritt offen (Spülen). Trotzdem erledigt?");
+    expect(
+      openStepsQuestion(task({ subtasks: [{ id: "1", name: "a", done: false }, { id: "2", name: "b", done: false }, { id: "3", name: "c", done: true }] })),
+    ).toBe("Noch 2 Schritte offen. Trotzdem erledigt?");
+  });
+
+  it("turns tasks into done items and links into parts", () => {
+    expect(toDoneItem(task({ id: 5 as unknown as string }))).toEqual({ id: "5", name: "Küche", kontext: "privat" });
+    expect(linkParts("Siehe https://a.de/x und mehr")).toEqual([
+      { text: "Siehe " },
+      { text: "https://a.de/x", href: "https://a.de/x" },
+      { text: " und mehr" },
+    ]);
+    expect(linkParts("https://a.de")).toEqual([{ text: "https://a.de", href: "https://a.de" }]);
+  });
+});

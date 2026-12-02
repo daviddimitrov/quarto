@@ -157,6 +157,17 @@ export async function accessToken(config: AppConfig, { force = false } = {}): Pr
   return refreshing;
 }
 
+/** Gültiges ID-Token. Die To-Do-API liest den Benutzernamen aus `cognito:username`, das steht nur im ID-Token. */
+export async function idToken(config: AppConfig, { force = false } = {}): Promise<string | null> {
+  if (!(await accessToken(config, { force }))) return null;
+  return readTokens()?.id_token ?? null;
+}
+
+/** ID-Token ohne Erneuerung, für Anfragen beim Schließen der App (keepalive), die nicht warten können. */
+export function storedIdToken(): string | null {
+  return readTokens()?.id_token ?? null;
+}
+
 export function userName(): string | null {
   const tokens = readTokens();
   if (!tokens) return null;
