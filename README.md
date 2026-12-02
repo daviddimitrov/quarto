@@ -103,6 +103,7 @@ Alles steht in `todo/backend/lib/eleven-minutes-stack.ts`. Der Stack läuft in e
 - Partition Key `PK` (String), Sort Key `SK` (String)
 - On-Demand-Abrechnung, also keine Kosten ohne Zugriffe
 - `RemovalPolicy.RETAIN`: Die Tabelle bleibt erhalten, auch wenn der Stack gelöscht wird
+- Löschschutz und Point-in-Time-Recovery (Wiederherstellung bis 35 Tage zurück) sind an
 
 ### Lambdas
 
