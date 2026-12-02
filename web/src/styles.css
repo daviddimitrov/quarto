@@ -622,12 +622,6 @@ a { color: var(--accent); text-decoration: none; }
 @media (hover: hover) { .tab:hover { text-decoration: none; color: var(--text); } }
 .shell .main { padding-bottom: calc(env(safe-area-inset-bottom) + 88px); }
 
-.moving { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 24px; }
-.moving > i { font-size: 28px; color: var(--accent); }
-.moving h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
-.moving p { margin: 0 0 8px; }
-.moving .btn { text-decoration: none; }
-
 .side-section { display: none; }
 
 @media (min-width: 900px) {

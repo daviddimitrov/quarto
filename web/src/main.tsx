@@ -2,9 +2,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { Api } from "./finanzen/api";
-import { accessToken, forgetOldLogin, type AppConfig } from "./auth";
+import { accessToken, forgetOldLogin, userName, type AppConfig } from "./auth";
 import { Login } from "./Login";
 import { Shell } from "./Shell";
+import { TodoApi } from "./todo/api";
+import { TodoStore } from "./todo/store";
 import "./styles.css";
 
 async function start() {
@@ -23,7 +25,7 @@ async function start() {
     }
     root.render(
       <StrictMode>
-        <Shell api={new Api(config)} />
+        <Shell api={new Api(config)} todo={new TodoStore(new TodoApi(config, userName), `quarto.todo.${userName() ?? ""}`)} />
       </StrictMode>,
     );
   } catch (err) {

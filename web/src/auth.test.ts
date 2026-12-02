@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accessToken, AuthError, forgetOldLogin, isLoggedIn, login, logout, userName } from "./auth";
+import { accessToken, AuthError, forgetOldLogin, idToken, isLoggedIn, login, logout, storedIdToken, userName } from "./auth";
 
 const config = { region: "eu-central-1", userPoolClientId: "client" };
 
@@ -119,6 +119,14 @@ describe("auth", () => {
     expect(await accessToken(config)).toBeNull();
     store.setItem("quarto.auth", JSON.stringify({ access_token: "nope", id_token: "x", expires_at: Date.now() + 3_600_000 }));
     expect(userName()).toBeNull();
+  });
+
+  it("hands out the id token for the to-do api", async () => {
+    expect(await idToken(config)).toBeNull();
+    expect(storedIdToken()).toBeNull();
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "a", id_token: "id-1", refresh_token: "r", expires_at: Date.now() + 3_600_000 }));
+    expect(await idToken(config)).toBe("id-1");
+    expect(storedIdToken()).toBe("id-1");
   });
 
   it("logs out and forgets the old hosted-ui login", () => {
