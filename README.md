@@ -2,7 +2,7 @@
 
 Quarto ist meine persönliche To-do-App und der einzige Ort für alle Aufgaben: Haushalt, Arbeit, Einmaliges und Kleinigkeiten, die immer wieder anfallen. Sie ersetzt Telegram-Bot, Microsoft To-Do und die alte Postgres-Version von Quarto.
 
-> **Umbau zum Monorepo:** Quarto wird zur einen App für den Alltag mit den Bereichen To-Do, Finanzen und später Einkauf. Das frühere Repo `haushaltsgeld` liegt jetzt mit Historie unter [`finanzen/`](finanzen/README.md), Quarto selbst unter `todo/`. Beide Bereiche laufen vorerst weiter als eigene Apps mit eigenem Stack; dieses README beschreibt den Bereich To-Do.
+> **Umbau zum Monorepo:** Quarto wird zur einen App für den Alltag mit den Bereichen To-Do, Finanzen und später Einkauf. Das frühere Repo `haushaltsgeld` liegt jetzt mit Historie unter [`finanzen/`](finanzen/README.md), Quarto selbst unter `todo/`. Die gemeinsame React-App liegt unter [`web/`](#gemeinsame-app-web), erreichbar unter https://quarto.daviddimitrov.de. Finanzen läuft dort schon, To-Do zieht als Nächstes um und läuft bis dahin weiter als eigene App auf GitHub Pages; dieses README beschreibt vor allem den Bereich To-Do.
 
 Die Leitidee kommt vom Vorgänger „Eleven Minutes“: Jeden Tag stellt Quarto eine kleine Liste privater Aufgaben zusammen, die in ein festes Zeitbudget passt. Wer jeden Tag ein paar Minuten investiert, hält den Haushalt sauber, ohne jemals einen Putzmarathon zu brauchen. Dazu kommen die Arbeitsaufgaben, Evergreens, die man mit einem Tipp auf den Tag holt, und eine Liste einmaliger Aufgaben mit optionaler Deadline.
 
@@ -73,6 +73,8 @@ quarto/
 ├── README.md                     diese Datei
 ├── .github/workflows/pipeline.yml  Quality Gates und Deploy für alle Bereiche
 ├── finanzen/                     früheres Repo haushaltsgeld, siehe finanzen/README.md
+├── web/                          gemeinsame React-App (Vite, TypeScript), Bereiche To-Do und Finanzen
+├── web-infra/                    CDK (Python), Stack QuartoWeb: CloudFront, Zertifikat, DNS
 └── todo/
     ├── frontend/
     │   ├── index.html            die App
@@ -753,8 +755,9 @@ Jeder PR und jeder Push auf main läuft durch `.github/workflows/pipeline.yml`, 
 | Frontend | ESLint (`todo/frontend/eslint.config.js`), keine Warnungen erlaubt |
 | Infrastruktur | `tsc --noEmit`, CDK-Tests mit Jest (`todo/backend/test`), `cdk synth` inklusive Layer-Build, `npm audit` ab high |
 | Finanzen Backend | Ruff, pytest mit moto, mindestens 85 % Abdeckung |
-| Finanzen Frontend | ESLint, `tsc`, vitest mit Abdeckung, Build, `npm audit` ab high |
+| Web | ESLint, `tsc`, vitest mit Abdeckung, Build, `npm audit` ab high (`web/`) |
 | Finanzen Infrastruktur | Ruff, Stack-Tests, `cdk synth` |
+| Web Infrastruktur | Ruff, Stack-Tests, `cdk synth` (`web-infra/`) |
 | CodeQL | Python, JavaScript/TypeScript, GitHub Actions, Abfragen `security-and-quality`, auch wöchentlich |
 | SonarQube Cloud | ein Projekt für alles, Analyse mit Abdeckung aus den Python-Jobs und vitest, wartet auf das Quality Gate. Ohne `SONAR_TOKEN` übersprungen mit Warnung |
 | Abhängigkeiten | Dependency Review auf PRs, bricht bei neuen Abhängigkeiten mit Schwachstellen ab high ab |
@@ -774,6 +777,27 @@ pytest --cov
 Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Planta und TMDB sind gemockt, nichts geht ins Netz. `conftest.py` stellt `call(route, body, path, query)` bereit, das den Lambda-Handler wie das HTTP-API mit Cognito-Claims aufruft.
 
 **SonarQube Cloud einrichten (einmalig):** Auf sonarcloud.io mit GitHub anmelden, das Repo importieren, unter Administration → Analysis Method die automatische Analyse ausschalten, einen Token erzeugen und als Repository-Secret `SONAR_TOKEN` hinterlegen. Projektschlüssel und Organisation stehen in `sonar-project.properties`.
+
+### Gemeinsame App (web/)
+
+`web/` ist die neue React-App für alle Bereiche. Eine Shell zeigt die Bereiche links in der Seitenleiste und am iPhone als Tab-Leiste unten; der Bereich steht im Hash (`#todo`, `#finanzen`). Login über den Quarto-Pool wie in Finanzen.
+
+Der Stack `QuartoWeb` (`web-infra/`) stellt eine CloudFront-Verteilung auf `quarto.daviddimitrov.de` bereit:
+
+| Pfad | Ziel |
+|---|---|
+| `/` | S3-Bucket mit `web/dist` und `config.json` (Client-ID aus SSM) |
+| `/api/todo/*` | HTTP API des To-Do-Stacks, das Präfix `/api/todo` entfernt eine CloudFront Function |
+| `/api/finanzen/*` | HTTP API des Finanz-Stacks, die Lambda versteht `/api/finanzen/...` direkt |
+
+Die API-Adressen schreiben die beiden Bereichs-Stacks nach SSM (`/quarto/todo/api-host`, `/quarto/finanzen/api-host`). Das Zertifikat liegt in us-east-1 und wird per DNS in der Hosted Zone `daviddimitrov.de` bestätigt. Der Job `Deploy Web` läuft nach To-Do und Finanzen.
+
+Lokal:
+
+```sh
+(cd web && npm ci && npx eslint . && npx tsc --noEmit && npx vitest run --coverage && npm run build)
+(cd web-infra && pip install -r requirements-dev.txt && pytest)
+```
 
 ### Frontend lokal testen
 

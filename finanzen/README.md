@@ -20,12 +20,13 @@ Schritt für Schritt durch den Abschluss:
 
 ```
 backend/   Python 3.12 Lambda (reine Domain-Logik in haushalt/domain.py, Tests mit moto)
-frontend/  React + Vite + TypeScript
 infra/     AWS CDK (Python): DynamoDB, S3, Cognito, HTTP API, CloudFront
 scripts/   seed.py lädt Stammdaten + Historie in DynamoDB
 ```
 
-Frontend und API laufen über dieselbe CloudFront-Domain (`/api/*` → HTTP API).
+Das Frontend liegt seit Schritt 4 in der gemeinsamen App unter `web/src/finanzen/` (siehe Haupt-README)
+und ruft die API unter `/api/finanzen/*` auf. Die alte CloudFront-Domain dieses Stacks liefert
+dieselbe App weiter aus, bis die neue Adresse `quarto.daviddimitrov.de` sich bewährt hat.
 
 **Login:** über das Quarto-Konto, also den User Pool aus dem To-Do-Stack. Name und Passwort gehen
 direkt an Cognito (`USER_PASSWORD_AUTH`), der Refresh-Token gilt 365 Tage. Pool-ID und Client-ID
@@ -37,7 +38,7 @@ noch im Stack, wird aber nicht mehr benutzt.
 ## Pipeline
 
 Läuft über die gemeinsame Pipeline im Repo-Wurzelverzeichnis (`.github/workflows/pipeline.yml`):
-Jobs `Finanzen Backend`, `Finanzen Frontend` und `Finanzen Infrastruktur`, dazu CodeQL und
+Jobs `Finanzen Backend`, `Web` und `Finanzen Infrastruktur`, dazu CodeQL und
 SonarQube Cloud für das ganze Repo. Nach allen Gates deployt `Deploy Finanzen` auf `main`,
 wenn sich etwas unter `finanzen/` geändert hat, per OIDC mit der Rolle `quarto-github-deploy`,
 danach Smoke-Test (API ohne Token → 401).

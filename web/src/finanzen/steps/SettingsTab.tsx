@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { accountLabel, type Api, type IncomeLine, type Settings } from "../api";
-import { logout, userName } from "../auth";
+import { logout, userName } from "../../auth";
 import { eur, monthLabel, monthToClose, parseAmount, shiftMonth } from "../format";
 import { AmountInput, PageHead, SectionHead, useAsync } from "../ui";
 

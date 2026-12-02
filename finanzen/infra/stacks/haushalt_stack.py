@@ -20,6 +20,9 @@ from constructs import Construct
 
 ROOT = Path(__file__).resolve().parents[2]
 COGNITO_PREFIX = "hhgeld-daviddimitrov"
+# Gemeinsame App (Stack QuartoWeb), braucht Upload-Zugriff auf den Docs-Bucket
+APP_ORIGIN = "https://quarto.daviddimitrov.de"
+API_HOST_PARAM = "/quarto/finanzen/api-host"
 
 # Login läuft über den User Pool von Quarto (Stack ElevenMinutesStack), der Pool-ID und Client-ID in SSM ablegt.
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
@@ -79,7 +82,7 @@ class HaushaltStack(Stack):
             cors=[
                 s3.CorsRule(
                     allowed_methods=[s3.HttpMethods.PUT, s3.HttpMethods.GET],
-                    allowed_origins=[site_url, "http://localhost:5173"],
+                    allowed_origins=[site_url, APP_ORIGIN, "http://localhost:5173"],
                     allowed_headers=["*"],
                     max_age=3000,
                 )
@@ -181,11 +184,12 @@ class HaushaltStack(Stack):
         )
 
         # ---- Frontend-Deploy -----------------------------------------------
-        dist = ROOT / "frontend" / "dist"
+        # Die alte Adresse liefert bis zum Aufräumen dieselbe gemeinsame App aus
+        dist = ROOT.parent / "web" / "dist"
         site_source = (
             s3deploy.Source.asset(str(dist))
             if dist.exists()
-            else s3deploy.Source.data("index.html", "Frontend wurde nicht gebaut: npm run build in frontend/")
+            else s3deploy.Source.data("index.html", "Frontend wurde nicht gebaut: npm run build in web/")
         )
         s3deploy.BucketDeployment(
             self,
@@ -203,6 +207,14 @@ class HaushaltStack(Stack):
             ],
             distribution=distribution,
             distribution_paths=["/*"],
+        )
+
+        # Für CloudFront im Stack QuartoWeb
+        ssm.StringParameter(
+            self,
+            "ApiHostParam",
+            parameter_name=API_HOST_PARAM,
+            string_value=f"{http_api.api_id}.execute-api.{self.region}.amazonaws.com",
         )
 
         CfnOutput(self, "SiteUrl", value=site_url)

@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { Api } from "./api";
-import { App } from "./App";
+import { Api } from "./finanzen/api";
 import { accessToken, forgetOldLogin, type AppConfig } from "./auth";
 import { Login } from "./Login";
+import { Shell } from "./Shell";
 import "./styles.css";
 
 async function start() {
@@ -23,7 +23,7 @@ async function start() {
     }
     root.render(
       <StrictMode>
-        <App api={new Api(config)} />
+        <Shell api={new Api(config)} />
       </StrictMode>,
     );
   } catch (err) {

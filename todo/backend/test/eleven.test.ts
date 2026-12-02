@@ -57,4 +57,5 @@ test('Nur /quick ist ohne Cognito erreichbar', () => {
 test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/cognito/user-pool-id', Type: 'String' });
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/cognito/web-client-id', Type: 'String' });
+  template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/todo/api-host', Type: 'String' });
 });

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { accountLabel, Api } from "./api";
 
-vi.mock("./auth", () => ({
+vi.mock("../auth", () => ({
   accessToken: vi.fn(async () => "tok"),
   logout: vi.fn(),
 }));
 
-import * as auth from "./auth";
+import * as auth from "../auth";
 
 const config = { region: "eu-central-1", userPoolClientId: "c" };
 
@@ -25,7 +25,7 @@ describe("Api", () => {
     const fetch = mockFetch(200, { month: "2026-11" });
     const result = await new Api(config).close("2026-11");
     expect(result.month).toBe("2026-11");
-    expect(fetch).toHaveBeenCalledWith("/api/months/2026-11/close", {
+    expect(fetch).toHaveBeenCalledWith("/api/finanzen/months/2026-11/close", {
       method: "GET",
       headers: { authorization: "Bearer tok", "content-type": "application/json" },
       body: undefined,
@@ -51,7 +51,7 @@ describe("Api", () => {
     await api.saveDebt({ id: "d", person: "X", amount: 1, direction: "we_owe" });
     await api.deleteDebt("d");
     const calls = fetch.mock.calls as unknown as [string, { method: string; body?: string }][];
-    expect(calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
+    expect(calls.map(([url, init]) => `${init.method} ${url.replace("/finanzen", "")}`)).toEqual([
       "PUT /api/months/2026-11",
       "PUT /api/budgets/2026-12",
       "POST /api/check-up",

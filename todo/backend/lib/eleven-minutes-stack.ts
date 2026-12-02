@@ -225,6 +225,12 @@ export class ElevenMinutesStack extends cdk.Stack {
       targets: [new targets.LambdaFunction(collectFn)],
     });
 
+    // Für CloudFront im Stack QuartoWeb (/api/todo/*)
+    new ssm.StringParameter(this, 'ApiHostParam', {
+      parameterName: '/quarto/todo/api-host',
+      stringValue: `${api.apiId}.execute-api.${this.region}.amazonaws.com`,
+    });
+
     new cdk.CfnOutput(this, 'ApiUrl', { value: api.apiEndpoint });
 
     new cdk.CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
