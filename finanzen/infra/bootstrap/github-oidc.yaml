@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Einmalig: GitHub-OIDC-Provider und Deploy-Rolle für daviddimitrov/haushaltsgeld.
+  Die Rolle darf nur die CDK-Bootstrap-Rollen übernehmen und nur aus dem
+  GitHub-Environment "production" heraus.
+
+Parameters:
+  Subject:
+    Type: String
+    # Neue Repos bekommen den Claim mit Owner- und Repo-ID: repo:<owner>@<id>/<repo>@<id>:environment:<env>
+    Default: repo:daviddimitrov@28340387/haushaltsgeld@1479491700:environment:production
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: '"false", wenn der Provider token.actions.githubusercontent.com im Account schon existiert.'
+
+Conditions:
+  CreateProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: haushaltsgeld-github-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref Subject
+      Policies:
+        - PolicyName: assume-cdk-roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/cdk-hnb659fds-*-${AWS::AccountId}-eu-central-1
+
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt DeployRole.Arn

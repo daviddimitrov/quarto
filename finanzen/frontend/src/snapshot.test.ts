@@ -1,0 +1,51 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("modern-screenshot", () => ({ domToBlob: vi.fn(async () => new Blob(["png"], { type: "image/png" })) }));
+
+import { renderImage, shareImage } from "./snapshot";
+
+describe("snapshot", () => {
+  let click: ReturnType<typeof vi.fn>;
+  const file = new File(["png"], "a.png", { type: "image/png" });
+
+  beforeEach(() => {
+    click = vi.fn();
+    vi.stubGlobal("document", { createElement: () => ({ click }) });
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("renders a png file", async () => {
+    const rendered = await renderImage({} as HTMLElement, "x.png");
+    expect(rendered.name).toBe("x.png");
+    expect(rendered.type).toBe("image/png");
+  });
+
+  it("opens the share sheet", async () => {
+    const share = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { canShare: () => true, share });
+    expect(await shareImage(file)).toBe("shared");
+    expect(share).toHaveBeenCalledWith({ files: [file] });
+  });
+
+  it("treats closing the share sheet as cancelled", async () => {
+    vi.stubGlobal("navigator", { canShare: () => true, share: vi.fn(async () => Promise.reject(new DOMException("x", "AbortError"))) });
+    expect(await shareImage(file)).toBe("cancelled");
+    vi.stubGlobal("navigator", { canShare: () => true, share: vi.fn(async () => Promise.reject(new Error("boom"))) });
+    await expect(shareImage(file)).rejects.toThrow("boom");
+  });
+
+  it("copies when sharing is not available", async () => {
+    const write = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { clipboard: { write } });
+    vi.stubGlobal("ClipboardItem", function ClipboardItem() {});
+    expect(await shareImage(file)).toBe("copied");
+    expect(write).toHaveBeenCalledOnce();
+  });
+
+  it("downloads as last resort", async () => {
+    vi.stubGlobal("navigator", {});
+    expect(await shareImage(file)).toBe("downloaded");
+    expect(click).toHaveBeenCalledOnce();
+  });
+});

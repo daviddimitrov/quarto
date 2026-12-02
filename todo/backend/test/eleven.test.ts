@@ -18,6 +18,17 @@ test('Tabelle mit PK/SK bleibt beim Löschen des Stacks erhalten', () => {
   });
 });
 
+test('Tabelle hat Point-in-Time-Recovery und Löschschutz', () => {
+  template.hasResourceProperties('AWS::DynamoDB::GlobalTable', {
+    Replicas: [
+      Match.objectLike({
+        DeletionProtectionEnabled: true,
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true },
+      }),
+    ],
+  });
+});
+
 test('Alle Lambdas laufen mit Python 3.13 auf ARM', () => {
   const fns = template.findResources('AWS::Lambda::Function', {
     Properties: { Runtime: 'python3.13' },
