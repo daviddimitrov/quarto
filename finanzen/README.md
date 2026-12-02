@@ -1,4 +1,7 @@
-# Haushaltsgeld
+# Haushaltsgeld (Bereich Finanzen)
+
+> Früher das eigene Repo `haushaltsgeld`, jetzt mit Historie Teil des Monorepos `quarto`
+> unter `finanzen/`. Stack-Name `Haushaltsgeld` und Ressourcen bleiben unverändert.
 
 Monatsabschluss fürs Haushaltsgeld als Web-App. Löst die Google Sheet ab und führt
 Schritt für Schritt durch den Abschluss:
@@ -27,22 +30,18 @@ Frontend und API laufen über dieselbe CloudFront-Domain (`/api/*` → HTTP API)
 
 ## Pipeline
 
-`.github/workflows/pipeline.yml`, auf jedem Push und PR:
-
-| Job | Gate |
-|---|---|
-| backend | `ruff check`, `ruff format --check`, `pytest` (Coverage ≥ 85 %) |
-| frontend | `eslint`, `tsc`, `vitest` mit Coverage, `vite build` |
-| infra | `ruff`, CDK-Stack-Tests, `cdk synth` |
-| codeql | Python, TypeScript, Actions (`security-and-quality`) |
-| sonar | SonarQube Cloud, wartet auf das Quality Gate |
-| deploy | nur `main`, nach allen Gates: `cdk deploy` über OIDC, Smoke-Test |
+Läuft über die gemeinsame Pipeline im Repo-Wurzelverzeichnis (`.github/workflows/pipeline.yml`):
+Jobs `Finanzen Backend`, `Finanzen Frontend` und `Finanzen Infrastruktur`, dazu CodeQL und
+SonarQube Cloud für das ganze Repo. Nach allen Gates deployt `Deploy Finanzen` auf `main`,
+wenn sich etwas unter `finanzen/` geändert hat, per OIDC mit der Rolle `quarto-github-deploy`,
+danach Smoke-Test (API ohne Token → 401).
 
 ## Einrichtung (einmalig)
 
 1. **CDK-Bootstrap** im AWS-Account (falls noch nicht geschehen):
    `npx aws-cdk@2 bootstrap aws://<ACCOUNT_ID>/eu-central-1`
-2. **Deploy-Rolle für GitHub** anlegen:
+2. **Deploy-Rolle für GitHub:** Seit dem Umzug ins Monorepo deployt die Pipeline mit der Rolle
+   `quarto-github-deploy` (siehe Haupt-README). Die alte Rolle aus diesem Schritt wird nicht mehr gebraucht:
    ```
    aws cloudformation deploy --region eu-central-1 \
      --template-file infra/bootstrap/github-oidc.yaml \
@@ -51,8 +50,7 @@ Frontend und API laufen über dieselbe CloudFront-Domain (`/api/*` → HTTP API)
    Existiert der GitHub-OIDC-Provider schon im Account: `--parameter-overrides CreateOidcProvider=false`.
    Die Ausgabe `DeployRoleArn` als Repo-Variable `AWS_DEPLOY_ROLE_ARN` hinterlegen,
    Environment `production` anlegen.
-3. **SonarQube Cloud**: Repo auf sonarcloud.io importieren (Organisation `daviddimitrov`),
-   „Automatic Analysis“ ausschalten, Token als Secret `SONAR_TOKEN` hinterlegen.
+3. **SonarQube Cloud**: läuft über das Projekt `daviddimitrov_quarto` (siehe Haupt-README).
 4. **Nutzer anlegen** (nach dem ersten Deploy, `UserPoolId` aus den Stack-Outputs):
    ```
    aws cognito-idp admin-create-user --user-pool-id <POOL_ID> --username <mail>

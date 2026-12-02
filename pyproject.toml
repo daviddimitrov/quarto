@@ -1,7 +1,7 @@
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-src = ["backend/assets/python/_lambda/v2"]
+src = ["todo/backend/assets/python/_lambda/v2"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "C4", "RUF", "PL", "N", "PT"]
@@ -9,9 +9,11 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "C4", "RUF", "PL", "N", "PT
 ignore = ["PLR2004", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
-"backend/tests/**" = ["S101", "S105", "S106", "PLC0415", "PLR0904"]
+"todo/backend/tests/**" = ["S101", "S105", "S106", "PLC0415", "PLR0904"]
 # Der DynamoDB-Mock muss vor dem Import der Lambda-Module starten
-"backend/tests/conftest.py" = ["S101", "E402"]
+"todo/backend/tests/conftest.py" = ["S101", "E402"]
+# boto3 erst in main(), damit das Seed-Skript ohne AWS-SDK importierbar bleibt
+"finanzen/scripts/**" = ["PLC0415"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["api", "collect_today", "media", "planta", "push", "conftest"]
@@ -20,12 +22,12 @@ known-first-party = ["api", "collect_today", "media", "planta", "push", "conftes
 quote-style = "double"
 
 [tool.pytest.ini_options]
-testpaths = ["backend/tests"]
-pythonpath = ["backend/assets/python/_lambda/v2"]
+testpaths = ["todo/backend/tests"]
+pythonpath = ["todo/backend/assets/python/_lambda/v2"]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["backend/assets/python/_lambda/v2"]
+source = ["todo/backend/assets/python/_lambda/v2"]
 branch = true
 relative_files = true
 

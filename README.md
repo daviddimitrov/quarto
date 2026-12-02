@@ -2,6 +2,8 @@
 
 Quarto ist meine persönliche To-do-App und der einzige Ort für alle Aufgaben: Haushalt, Arbeit, Einmaliges und Kleinigkeiten, die immer wieder anfallen. Sie ersetzt Telegram-Bot, Microsoft To-Do und die alte Postgres-Version von Quarto.
 
+> **Umbau zum Monorepo:** Quarto wird zur einen App für den Alltag mit den Bereichen To-Do, Finanzen und später Einkauf. Das frühere Repo `haushaltsgeld` liegt jetzt mit Historie unter [`finanzen/`](finanzen/README.md), Quarto selbst unter `todo/`. Beide Bereiche laufen vorerst weiter als eigene Apps mit eigenem Stack; dieses README beschreibt den Bereich To-Do.
+
 Die Leitidee kommt vom Vorgänger „Eleven Minutes“: Jeden Tag stellt Quarto eine kleine Liste privater Aufgaben zusammen, die in ein festes Zeitbudget passt. Wer jeden Tag ein paar Minuten investiert, hält den Haushalt sauber, ohne jemals einen Putzmarathon zu brauchen. Dazu kommen die Arbeitsaufgaben, Evergreens, die man mit einem Tipp auf den Tag holt, und eine Liste einmaliger Aufgaben mit optionaler Deadline.
 
 Anforderungen, an denen sich alle Entscheidungen messen:
@@ -35,7 +37,7 @@ iPhone (PWA) / Mac (Dock-App)
         │
         │  HTTPS, statische Dateien
         ▼
-GitHub Pages ── frontend/ (HTML, CSS, jQuery)
+GitHub Pages ── todo/frontend/ (HTML, CSS, jQuery)
         │
         │  fetch mit Cognito-ID-Token
         ▼
@@ -69,29 +71,31 @@ Apple / Google Push-Dienst ──► Service Worker (sw.js) ──► Mitteilung
 ```
 quarto/
 ├── README.md                     diese Datei
-├── .github/workflows/pages.yml   Deployment des Frontends auf GitHub Pages
-├── frontend/
-│   ├── index.html                die App
-│   ├── login.html                Login-Seite
-│   ├── js/main.js                gesamte Frontend-Logik
-│   ├── css/main.css              Design „Dicht & dunkel“
-│   ├── assets/images/            Favicon, Logo, Apple-Touch-Icon
-│   └── bump.sh                   setzt die Cache-Version in den HTML-Dateien
-└── backend/
-    ├── bin/eleven-minutes.ts     CDK-App, instanziiert den Stack
-    ├── lib/eleven-minutes-stack.ts  gesamte Infrastruktur
-    ├── assets/python/_lambda/v2/
-    │   ├── api.py                REST-API
-    │   └── collect_today.py      Collector (Nachtlauf und manuell)
-    ├── cdk.json, package.json, tsconfig.json
-    └── .venv/                    lokale Python-Umgebung mit boto3 (nicht im Git)
+├── .github/workflows/pipeline.yml  Quality Gates und Deploy für alle Bereiche
+├── finanzen/                     früheres Repo haushaltsgeld, siehe finanzen/README.md
+└── todo/
+    ├── frontend/
+    │   ├── index.html            die App
+    │   ├── login.html            Login-Seite
+    │   ├── js/main.js            gesamte Frontend-Logik
+    │   ├── css/main.css          Design „Dicht & dunkel“
+    │   ├── assets/images/        Favicon, Logo, Apple-Touch-Icon
+    │   └── bump.sh               setzt die Cache-Version in den HTML-Dateien
+    └── backend/
+        ├── bin/eleven-minutes.ts CDK-App, instanziiert den Stack
+        ├── lib/eleven-minutes-stack.ts  gesamte Infrastruktur
+        ├── assets/python/_lambda/v2/
+        │   ├── api.py            REST-API
+        │   └── collect_today.py  Collector (Nachtlauf und manuell)
+        ├── cdk.json, package.json, tsconfig.json
+        └── .venv/                lokale Python-Umgebung mit boto3 (nicht im Git)
 ```
 
-Das Backend stammt aus dem früheren Repo `eleven-minutes`. Es wurde per Subtree nach `backend/` übernommen, das alte Repo ist auf GitHub archiviert. Daher heißen Stack und CDK-Dateien noch `ElevenMinutesStack` bzw. `eleven-minutes-*`. Ein Umbenennen würde den Stack in CloudFormation neu anlegen und lohnt sich nicht.
+Das Backend stammt aus dem früheren Repo `eleven-minutes`. Es wurde per Subtree nach `backend/` übernommen (heute `todo/backend/`), das alte Repo ist auf GitHub archiviert. Daher heißen Stack und CDK-Dateien noch `ElevenMinutesStack` bzw. `eleven-minutes-*`. Ein Umbenennen würde den Stack in CloudFormation neu anlegen und lohnt sich nicht.
 
 ## Infrastruktur
 
-Alles steht in `backend/lib/eleven-minutes-stack.ts`. Der Stack läuft in eu-central-1 (Frankfurt).
+Alles steht in `todo/backend/lib/eleven-minutes-stack.ts`. Der Stack läuft in eu-central-1 (Frankfurt).
 
 ### DynamoDB
 
@@ -731,7 +735,7 @@ Neue wiederkehrende Aufgaben legt man in Alle an, Rhythmus und Dauer ehrlich sch
 
 - Node.js und npm für CDK
 - AWS CLI mit Zugriff auf das Konto, Region eu-central-1
-- Python 3 (lokaler Testserver, optional `backend/.venv` mit boto3 für Skripte)
+- Python 3 (lokaler Testserver, optional `todo/backend/.venv` mit boto3 für Skripte)
 - Git mit Push-Rechten auf `daviddimitrov/quarto`
 
 ### Neue Versionen ohne Neustart
@@ -740,64 +744,68 @@ Die App merkt sich beim Laden ihre Version (`main.js?v=<commit>`). Beim Zurückk
 
 ### Qualität und Quality Gates
 
-Jeder PR und jeder Push auf main läuft durch `.github/workflows/ci.yml`. Der Branch-Schutz verlangt, dass alle Jobs grün sind, bevor gemergt werden kann.
+Jeder PR und jeder Push auf main läuft durch `.github/workflows/pipeline.yml`, eine Pipeline für To-Do und Finanzen. Der Branch-Schutz (`main-ruleset.json`) verlangt, dass alle Gate-Jobs grün sind, bevor gemergt werden kann. Deployt wird erst danach, nur auf main und nur, was sich geändert hat.
 
 | Job | Prüft |
 |---|---|
 | Python | Ruff Lint und Format (`pyproject.toml`), pytest mit mindestens 85 % Zeilen- und Zweigabdeckung, pip-audit für Layer und Dev-Abhängigkeiten |
-| Frontend | ESLint (`frontend/eslint.config.js`), keine Warnungen erlaubt |
-| Infrastruktur | `tsc --noEmit`, CDK-Tests mit Jest (`backend/test`), `cdk synth` inklusive Layer-Build, `npm audit` ab high |
-| SonarQube Cloud | Analyse mit Abdeckung aus dem Python-Job, wartet auf das Quality Gate. Ohne `SONAR_TOKEN` übersprungen mit Warnung |
+| Frontend | ESLint (`todo/frontend/eslint.config.js`), keine Warnungen erlaubt |
+| Infrastruktur | `tsc --noEmit`, CDK-Tests mit Jest (`todo/backend/test`), `cdk synth` inklusive Layer-Build, `npm audit` ab high |
+| Finanzen Backend | Ruff, pytest mit moto, mindestens 85 % Abdeckung |
+| Finanzen Frontend | ESLint, `tsc`, vitest mit Abdeckung, Build, `npm audit` ab high |
+| Finanzen Infrastruktur | Ruff, Stack-Tests, `cdk synth` |
+| CodeQL | Python, JavaScript/TypeScript, GitHub Actions, Abfragen `security-and-quality`, auch wöchentlich |
+| SonarQube Cloud | ein Projekt für alles, Analyse mit Abdeckung aus den Python-Jobs und vitest, wartet auf das Quality Gate. Ohne `SONAR_TOKEN` übersprungen mit Warnung |
 | Abhängigkeiten | Dependency Review auf PRs, bricht bei neuen Abhängigkeiten mit Schwachstellen ab high ab |
 
-Dazu `codeql.yml` (Python, JavaScript/TypeScript, GitHub Actions, Abfragen `security-and-quality`, auch wöchentlich) und `.github/dependabot.yml` (wöchentlich gruppierte Updates für Actions, pip und npm). Alle Actions sind auf Commit-SHAs gepinnt, Dependabot hält sie aktuell. Fremde Skripte im Frontend haben Subresource-Integrity-Hashes.
+Dazu `.github/dependabot.yml` (wöchentlich gruppierte Updates für Actions, pip und npm). Alle Actions sind auf Commit-SHAs gepinnt, Dependabot hält sie aktuell. Fremde Skripte im Frontend haben Subresource-Integrity-Hashes.
 
 Lokal:
 
 ```sh
-pip install -r backend/requirements-dev.txt
+pip install -r todo/backend/requirements-dev.txt
 ruff check . && ruff format --check .
 pytest --cov
-cd frontend && npm ci && npx eslint .
-cd backend && npx tsc --noEmit && npx jest
+(cd todo/frontend && npm ci && npx eslint .)
+(cd todo/backend && npx tsc --noEmit && npx jest)
 ```
 
-Die Python-Tests (`backend/tests`) laufen gegen DynamoDB aus moto, Push, Planta und TMDB sind gemockt, nichts geht ins Netz. `conftest.py` stellt `call(route, body, path, query)` bereit, das den Lambda-Handler wie das HTTP-API mit Cognito-Claims aufruft.
+Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Planta und TMDB sind gemockt, nichts geht ins Netz. `conftest.py` stellt `call(route, body, path, query)` bereit, das den Lambda-Handler wie das HTTP-API mit Cognito-Claims aufruft.
 
 **SonarQube Cloud einrichten (einmalig):** Auf sonarcloud.io mit GitHub anmelden, das Repo importieren, unter Administration → Analysis Method die automatische Analyse ausschalten, einen Token erzeugen und als Repository-Secret `SONAR_TOKEN` hinterlegen. Projektschlüssel und Organisation stehen in `sonar-project.properties`.
 
 ### Frontend lokal testen
 
 ```sh
-cd frontend && python3 -m http.server 8000
+cd todo/frontend && python3 -m http.server 8000
 ```
 
 Dann `http://localhost:8000` öffnen. Localhost hat eigene Cookies und eigenen `localStorage`, man loggt sich dort einmal separat ein. Der lokale Server spricht mit der echten API, Änderungen an Daten sind also echt.
 
 ### Frontend deployen
 
-Ein Push auf `main` mit Änderungen in `frontend/` oder am Workflow startet `.github/workflows/pages.yml`. Der Job `build` setzt im ausgelieferten HTML die Cache-Version (`?v=`) von `main.js` und `main.css` auf den Commit-Hash und lädt `frontend/` als Pages-Artefakt hoch, `deploy` veröffentlicht es. `concurrency` bricht ältere Läufe ab. Nach ein bis zwei Minuten ist die neue Version live.
+Ein Push auf `main` mit Änderungen in `todo/frontend/` oder an der Pipeline startet nach grünen Gates den Job `Deploy To-Do Frontend`. Er setzt im ausgelieferten HTML die Cache-Version (`?v=`) von `main.js` und `main.css` auf den Commit-Hash, lädt `todo/frontend/` als Pages-Artefakt hoch und veröffentlicht es. `concurrency` bricht ältere Läufe ab. Nach ein bis zwei Minuten ist die neue Version live.
 
 `bump.sh` setzt die Version lokal und ist nur noch für Tests auf localhost interessant.
 
 ### Backend deployen
 
-Ein Push auf `main` mit Änderungen in `backend/` oder am Workflow startet `.github/workflows/backend.yml`. Der Workflow meldet sich per OIDC bei AWS an, ohne gespeicherte Schlüssel, installiert die Abhängigkeiten und führt `npx cdk deploy --require-approval never` aus. Den `CryptoLayer` baut CDK dabei mit dem Python des Runners. Über „Run workflow“ in GitHub lässt er sich auch von Hand starten.
+Ein Push auf `main` mit Änderungen in `todo/backend/` oder an der Pipeline startet nach grünen Gates den Job `Deploy To-Do Backend`. Er meldet sich per OIDC bei AWS an, ohne gespeicherte Schlüssel, installiert die Abhängigkeiten und führt `npx cdk deploy --require-approval never` aus. Den `CryptoLayer` baut CDK dabei mit dem Python des Runners. Über „Run workflow“ in GitHub lässt sich die Pipeline auch von Hand starten, dann deployt sie alle Bereiche.
 
 Weil der Workflow nicht nachfragt, gehen auch IAM-Änderungen ohne Bestätigung raus. Wer Backend-Änderungen merged, deployt sie also.
 
 Einmalige Einrichtung in AWS, lokal mit Admin-Zugang:
 
 ```sh
-sh backend/scripts/setup-github-deploy.sh
+sh todo/backend/scripts/setup-github-deploy.sh
 ```
 
-Das Skript legt den OIDC-Provider für GitHub an, falls es ihn im Konto noch nicht gibt, und die Rolle `quarto-github-deploy`. Annehmen kann sie nur ein Workflow aus `main` von `daviddimitrov/quarto`, und sie darf nichts außer die Rollen übernehmen, die `cdk bootstrap` angelegt hat. Das Skript lässt sich gefahrlos mehrfach ausführen.
+Das Skript legt den OIDC-Provider für GitHub an, falls es ihn im Konto noch nicht gibt, und die Rolle `quarto-github-deploy`. Annehmen kann sie nur ein Workflow aus `main` von `daviddimitrov/quarto`, und sie darf nichts außer die Rollen übernehmen, die `cdk bootstrap` angelegt hat. Auch der Finanz-Stack wird mit dieser Rolle deployt. Das Skript lässt sich gefahrlos mehrfach ausführen.
 
 Lokal deployen geht weiterhin:
 
 ```sh
-cd backend && JSII_SILENCE_WARNING_UNTESTED_NODE_VERSION=1 npx cdk deploy
+cd todo/backend && JSII_SILENCE_WARNING_UNTESTED_NODE_VERSION=1 npx cdk deploy
 ```
 
 Bei IAM-Änderungen fragt CDK lokal mit `y/n` nach. Die Ausgabe dabei nicht durch `grep` filtern, sonst sieht man die Frage nicht. Ein `cdk diff` zeigt manchmal Änderungen an der Lambda, nur weil `__pycache__` entstanden ist. Das ist harmlos.
