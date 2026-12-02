@@ -331,8 +331,10 @@ jobs:
 
   deploy-finanzen:
     name: Deploy Finanzen
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-frontend, finanzen-infra, codeql, sonar]
-    if: needs.changes.outputs.finanzen == 'true'
+    # Nach To-Do, weil der Finanz-Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest.
+    # Ein übersprungener To-Do-Deploy blockiert nicht, ein fehlgeschlagener schon.
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-frontend, finanzen-infra, codeql, sonar, deploy-todo-backend]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.finanzen == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -360,7 +362,14 @@ jobs:
       - run: pip install -r finanzen/infra/requirements.txt
       - name: cdk deploy
         working-directory: finanzen/infra
+        env:
+          FINANZEN_USERS: ${{ vars.FINANZEN_USERS || secrets.FINANZEN_USERS }}
         run: |
+          # Ohne erlaubte Nutzer käme niemand mehr an die Finanzen
+          if [ -z "$FINANZEN_USERS" ]; then
+            echo "::error::Repository-Variable oder -Secret FINANZEN_USERS fehlt (Quarto-Benutzername, mehrere mit Komma)"
+            exit 1
+          fi
           export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
           npx --yes aws-cdk@2 deploy --all --require-approval never --outputs-file cdk-outputs.json
       - name: Smoke-Test (API ohne Token muss 401 liefern)

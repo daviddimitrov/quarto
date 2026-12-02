@@ -1,9 +1,7 @@
-from pathlib import Path
-
 import aws_cdk as cdk
 from aws_cdk.assertions import Match, Template
 
-from stacks.haushalt_stack import COGNITO_PREFIX, HaushaltStack
+from stacks.haushalt_stack import QUARTO_CLIENT_PARAM, QUARTO_POOL_PARAM, HaushaltStack
 
 
 def template() -> Template:
@@ -49,7 +47,26 @@ def test_lambda_runtime():
     )
 
 
-def test_cognito_domain_matches_frontend():
-    auth_ts = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "auth.ts").read_text()
-    template().has_resource_properties("AWS::Cognito::UserPoolDomain", {"Domain": COGNITO_PREFIX})
-    assert f"https://{COGNITO_PREFIX}.auth.eu-central-1.amazoncognito.com" in auth_ts
+def test_api_checks_quarto_pool_tokens():
+    t = template()
+    t.has_resource_properties(
+        "AWS::ApiGatewayV2::Authorizer",
+        {
+            "AuthorizerType": "JWT",
+            "JwtConfiguration": {
+                "Issuer": Match.object_like({"Fn::Join": Match.any_value()}),
+                "Audience": [Match.object_like({"Ref": Match.string_like_regexp("SsmParameterValue.*webclientid")})],
+            },
+        },
+    )
+    params = t.to_json()["Parameters"]
+    defaults = {p.get("Default") for p in params.values()}
+    assert {QUARTO_POOL_PARAM, QUARTO_CLIENT_PARAM} <= defaults
+
+
+def test_lambda_gets_allowed_users(monkeypatch):
+    monkeypatch.setenv("FINANZEN_USERS", "jemand")
+    template().has_resource_properties(
+        "AWS::Lambda::Function",
+        {"Environment": {"Variables": Match.object_like({"ALLOWED_USERS": "jemand"})}},
+    )

@@ -1,4 +1,8 @@
-/** Login über die Cognito Hosted UI (Authorization Code + PKCE). */
+/**
+ * Login über den gemeinsamen User Pool von Quarto: Name und Passwort direkt an Cognito
+ * (USER_PASSWORD_AUTH), Refresh-Token 365 Tage. So bleibt man als App auf dem Homescreen
+ * dauerhaft angemeldet, ohne Weiterleitung auf eine fremde Login-Seite.
+ */
 
 export interface AppConfig {
   region: string;
@@ -12,9 +16,12 @@ interface Tokens {
   expires_at: number;
 }
 
-const TOKEN_KEY = "hh.tokens";
-const VERIFIER_KEY = "hh.pkce";
-const RETRY_KEY = "hh.retry";
+/** Fehler, die Cognito bewusst meldet (falsches Passwort, Token abgelehnt), im Gegensatz zu Netzfehlern. */
+export class AuthError extends Error {}
+
+const TOKEN_KEY = "quarto.auth";
+// Tokens aus dem alten Hosted-UI-Login, werden beim ersten Start entfernt
+const OLD_KEYS = ["hh.tokens", "hh.pkce", "hh.retry"];
 
 // localStorage statt sessionStorage: als App auf dem Homescreen bleibt man sonst nicht angemeldet.
 function storage(): Storage | null {
@@ -43,104 +50,107 @@ function writeTokens(tokens: Tokens | null): void {
   }
 }
 
-function base64url(bytes: ArrayBuffer | Uint8Array): string {
-  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let text = "";
-  arr.forEach((b) => (text += String.fromCharCode(b)));
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+export function forgetOldLogin(): void {
+  for (const key of OLD_KEYS) storage()?.removeItem(key);
 }
 
-const redirectUri = () => `${window.location.origin}/`;
+const MESSAGES: Record<string, string> = {
+  NotAuthorizedException: "Name oder Passwort falsch",
+  UserNotFoundException: "Name oder Passwort falsch",
+  PasswordResetRequiredException: "Passwort muss zurückgesetzt werden",
+  TooManyRequestsException: "Zu viele Versuche, bitte kurz warten",
+};
 
-/** Fest im Code, nicht aus config.json: dorthin wird beim Login weitergeleitet. Muss zur CDK-Domain passen. */
-export const AUTH_ORIGIN = "https://hhgeld-daviddimitrov.auth.eu-central-1.amazoncognito.com";
-
-export function authUrl(path: "/oauth2/authorize" | "/oauth2/token" | "/logout"): URL {
-  return new URL(path, AUTH_ORIGIN);
+interface AuthResult {
+  AccessToken: string;
+  IdToken: string;
+  RefreshToken?: string;
+  ExpiresIn: number;
 }
 
-export async function login(config: AppConfig): Promise<void> {
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
-  const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-  storage()?.setItem(VERIFIER_KEY, verifier);
-  const params = new URLSearchParams({
-    response_type: "code",
-    client_id: config.userPoolClientId,
-    redirect_uri: redirectUri(),
-    scope: "openid email",
-    code_challenge_method: "S256",
-    code_challenge: challenge,
-  });
-  const url = authUrl("/oauth2/authorize");
-  url.search = params.toString();
-  window.location.assign(url.href);
-}
-
-export function logout(config: AppConfig): void {
-  writeTokens(null);
-  const params = new URLSearchParams({ client_id: config.userPoolClientId, logout_uri: redirectUri() });
-  const url = authUrl("/logout");
-  url.search = params.toString();
-  window.location.assign(url.href);
-}
-
-async function tokenRequest(config: AppConfig, body: Record<string, string>): Promise<Tokens> {
-  const res = await fetch(authUrl("/oauth2/token"), {
+async function initiateAuth(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResult> {
+  const res = await fetch(`https://cognito-idp.${config.region}.amazonaws.com/`, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: config.userPoolClientId, ...body }),
+    headers: {
+      "content-type": "application/x-amz-json-1.1",
+      "x-amz-target": "AWSCognitoIdentityProviderService.InitiateAuth",
+    },
+    body: JSON.stringify({ AuthFlow: flow, ClientId: config.userPoolClientId, AuthParameters: params }),
   });
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const detail = await res.json().catch(() => ({}));
-    throw new Error(`Login fehlgeschlagen (${res.status}${detail.error ? `: ${detail.error}` : ""})`);
+    const type = String(data.__type ?? "").split("#").pop() ?? "";
+    throw new AuthError(MESSAGES[type] ?? `Anmeldung fehlgeschlagen (${res.status})`);
   }
-  const data = await res.json();
-  return { ...data, expires_at: Date.now() + data.expires_in * 1000 };
+  if (!data.AuthenticationResult) {
+    throw new AuthError(`Anmeldung nicht abgeschlossen (${data.ChallengeName ?? "unbekannt"})`);
+  }
+  return data.AuthenticationResult as AuthResult;
 }
 
-/** Nach dem Redirect: Code gegen Tokens tauschen. */
-export async function handleRedirect(config: AppConfig): Promise<void> {
-  const url = new URL(window.location.href);
-  const code = url.searchParams.get("code");
-  if (!code) return;
-  const verifier = storage()?.getItem(VERIFIER_KEY) ?? "";
-  storage()?.removeItem(VERIFIER_KEY);
-  window.history.replaceState({}, "", url.pathname);
+function toTokens(result: AuthResult, refresh?: string): Tokens {
+  return {
+    access_token: result.AccessToken,
+    id_token: result.IdToken,
+    refresh_token: result.RefreshToken ?? refresh,
+    expires_at: Date.now() + result.ExpiresIn * 1000,
+  };
+}
+
+/** Login mit Name und Passwort. Wirft AuthError mit lesbarer Meldung. */
+export async function login(config: AppConfig, username: string, password: string): Promise<void> {
+  const result = await initiateAuth(config, "USER_PASSWORD_AUTH", { USERNAME: username.trim(), PASSWORD: password });
+  writeTokens(toTokens(result));
+}
+
+export function logout(): void {
+  writeTokens(null);
+  window.location.reload();
+}
+
+export function isLoggedIn(): boolean {
+  return readTokens() !== null;
+}
+
+let refreshing: Promise<string | null> | null = null;
+
+async function refresh(config: AppConfig, tokens: Tokens): Promise<string | null> {
   try {
-    writeTokens(
-      await tokenRequest(config, { grant_type: "authorization_code", code, redirect_uri: redirectUri(), code_verifier: verifier }),
-    );
-    storage()?.removeItem(RETRY_KEY);
+    const result = await initiateAuth(config, "REFRESH_TOKEN_AUTH", { REFRESH_TOKEN: tokens.refresh_token ?? "" });
+    const fresh = toTokens(result, tokens.refresh_token);
+    writeTokens(fresh);
+    return fresh.access_token;
   } catch (err) {
-    // Code passt nicht (z. B. alter Login-Versuch aus einer früheren Version): einmal frisch anmelden.
-    const last = Number(storage()?.getItem(RETRY_KEY) ?? 0);
-    if (Date.now() - last < 60_000) throw err;
-    storage()?.setItem(RETRY_KEY, String(Date.now()));
-    await login(config);
+    // Nur ausloggen, wenn Cognito den Refresh-Token ablehnt. Ein Funkloch wirft niemanden raus.
+    if (err instanceof AuthError) {
+      writeTokens(null);
+      return null;
+    }
+    throw err;
   }
 }
 
-export async function accessToken(config: AppConfig): Promise<string | null> {
+/** Gültiges Access-Token, bei Bedarf erneuert. Gleichzeitige Aufrufe teilen sich eine Erneuerung. */
+export async function accessToken(config: AppConfig, { force = false } = {}): Promise<string | null> {
   const tokens = readTokens();
   if (!tokens) return null;
-  if (tokens.expires_at - Date.now() > 60_000) return tokens.access_token;
-  if (!tokens.refresh_token) return null;
-  try {
-    const fresh = await tokenRequest(config, { grant_type: "refresh_token", refresh_token: tokens.refresh_token });
-    writeTokens({ ...fresh, refresh_token: tokens.refresh_token });
-    return fresh.access_token;
-  } catch {
+  if (!force && tokens.expires_at - Date.now() > 5 * 60_000) return tokens.access_token;
+  if (!tokens.refresh_token) {
     writeTokens(null);
     return null;
   }
+  refreshing ??= refresh(config, tokens).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
 }
 
-export function userEmail(): string | null {
+export function userName(): string | null {
   const tokens = readTokens();
   if (!tokens) return null;
   try {
-    const payload = JSON.parse(atob(tokens.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return payload.email ?? null;
+    const payload = JSON.parse(atob(tokens.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.username ?? null;
   } catch {
     return null;
   }

@@ -644,8 +644,22 @@ def match(method: str, path: str) -> tuple[Handler, dict[str, str]] | None:
 _repo: Repo | None = None
 
 
+def username(event: dict[str, Any]) -> str:
+    """Cognito-Benutzername aus dem geprüften Token (Access-Token: username, ID-Token: cognito:username)."""
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    return str(claims.get("username") or claims.get("cognito:username") or "").lower()
+
+
+def allowed(event: dict[str, Any]) -> bool:
+    """Der Login läuft über den gemeinsamen Quarto-Pool, die Finanzen sieht nur, wer in ALLOWED_USERS steht."""
+    users = {u.strip().lower() for u in os.environ.get("ALLOWED_USERS", "").split(",") if u.strip()}
+    return username(event) in users
+
+
 def handler(event: dict[str, Any], context: Any = None, repo: Repo | None = None) -> dict[str, Any]:
     global _repo
+    if not allowed(event):
+        return response(403, {"error": "forbidden"})
     http = event.get("requestContext", {}).get("http", {})
     found = match(http.get("method", ""), event.get("rawPath", ""))
     if found is None:

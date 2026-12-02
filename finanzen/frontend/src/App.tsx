@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import type { Api } from "./api";
-import type { AppConfig } from "./auth";
 import { monthToClose } from "./format";
 import { Abschluss } from "./steps/Abschluss";
 import { CheckUpTab } from "./steps/CheckUpTab";
@@ -27,7 +26,7 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number]["key"] | "einstellungen";
 
-export function App({ api, config }: { api: Api; config: AppConfig }) {
+export function App({ api }: { api: Api }) {
   const [view, setView] = useState<View>("start");
   const [month, setMonth] = useState(() => monthToClose(new Date()));
   const [progress, setProgress] = useState<[number, number] | null>(null);
@@ -118,7 +117,7 @@ export function App({ api, config }: { api: Api; config: AppConfig }) {
           {view === "jahr" && <YearTab api={api} />}
           {view === "historie" && <HistoryTab api={api} />}
           {view === "aussenstaende" && <DebtsTab api={api} />}
-          {view === "einstellungen" && <SettingsTab api={api} config={config} />}
+          {view === "einstellungen" && <SettingsTab api={api} />}
         </div>
       </main>
     </div>

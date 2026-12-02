@@ -25,8 +25,14 @@ infra/     AWS CDK (Python): DynamoDB, S3, Cognito, HTTP API, CloudFront
 scripts/   seed.py lädt Stammdaten + Historie in DynamoDB
 ```
 
-Frontend und API laufen über dieselbe CloudFront-Domain (`/api/*` → HTTP API), Login
-über Cognito Hosted UI (PKCE). Selbstregistrierung ist aus; Nutzer legt man per CLI an.
+Frontend und API laufen über dieselbe CloudFront-Domain (`/api/*` → HTTP API).
+
+**Login:** über das Quarto-Konto, also den User Pool aus dem To-Do-Stack. Name und Passwort gehen
+direkt an Cognito (`USER_PASSWORD_AUTH`), der Refresh-Token gilt 365 Tage. Pool-ID und Client-ID
+liest der Finanz-Stack beim Deploy aus SSM (`/quarto/cognito/user-pool-id`, `/quarto/cognito/web-client-id`).
+Die API lässt nur Benutzernamen aus `ALLOWED_USERS` durch (beim Deploy aus der GitHub-Variable
+`FINANZEN_USERS`, mehrere mit Komma), alle anderen bekommen 403. Der alte Haushaltsgeld-Pool steht
+noch im Stack, wird aber nicht mehr benutzt.
 
 ## Pipeline
 
@@ -51,10 +57,7 @@ danach Smoke-Test (API ohne Token → 401).
    Die Ausgabe `DeployRoleArn` als Repo-Variable `AWS_DEPLOY_ROLE_ARN` hinterlegen,
    Environment `production` anlegen.
 3. **SonarQube Cloud**: läuft über das Projekt `daviddimitrov_quarto` (siehe Haupt-README).
-4. **Nutzer anlegen** (nach dem ersten Deploy, `UserPoolId` aus den Stack-Outputs):
-   ```
-   aws cognito-idp admin-create-user --user-pool-id <POOL_ID> --username <mail>
-   ```
+4. **Zugriff:** Benutzername des Quarto-Kontos als Repository-Variable `FINANZEN_USERS` hinterlegen.
 5. **Daten übernehmen**: `python scripts/seed.py seed.json --table <TableName>`.
    Die `seed.json` enthält echte Finanzdaten und ist per `.gitignore` ausgeschlossen.
 
