@@ -128,7 +128,7 @@ Regel `NightlyCollect` mit `cron(0 3 * * ? *)`, also täglich 03:00 UTC. Das ist
 
 ### EventBridge Scheduler
 
-Schedule `MorningPush` (der Name stammt noch aus der Zeit mit nur einer Uhrzeit) mit `cron(0/15 * * * ? *)` in der Zeitzone `Europe/Berlin`. `push.py` prüft bei jedem Lauf, welche Nutzer für diese Viertelstunde eine Benachrichtigung eingestellt haben. Die Uhrzeiten gelten also immer in deutscher Zeit, auch über die Zeitumstellung hinweg. Ziel ist `PushFn`, der Scheduler ruft sie über die Rolle `MorningPushRole` auf.
+Schedule `MorningPush` (der Name stammt noch aus der Zeit mit nur einer Uhrzeit) mit `cron(0/5 * * * ? *)` in der Zeitzone `Europe/Berlin`. `push.py` schickt bei jedem Lauf die Aufbruch-Schritte dieses 5-Minuten-Fensters und prüft im ersten Lauf jeder Viertelstunde, welche Nutzer dafür eine Benachrichtigung eingestellt haben. Die Uhrzeiten gelten also immer in deutscher Zeit, auch über die Zeitumstellung hinweg. Ziel ist `PushFn`, der Scheduler ruft sie über die Rolle `MorningPushRole` auf.
 
 Schedule `MediaDaily` mit `cron(0 9 * * ? *)` in `Europe/Berlin` ruft täglich um 9 Uhr `MediaFn` auf, über dieselbe Rolle.
 
@@ -262,6 +262,12 @@ Dazu `SK = MEDIA_NO#<movie|tv>-<tmdb-id>` für weggeklickte Vorschläge mit ihre
 
 Ein Eintrag pro Gerät. Antwortet der Push-Dienst mit 404 oder 410, ist das Abo abgelaufen und wird gelöscht.
 
+### Aufbruch
+
+`PK = USER#<id>`, `SK = AUFBRUCH#PLAN`: der aktuelle Plan mit `date`, `arrival` (HH:MM) und `steps` in zeitlicher Reihenfolge. Jeder Schritt hat `name`, `start` (HH:MM), `fixed` (feste Startzeit wie die Bahn) und optional `minutes`. Ist der Tag vorbei, liefert die API keinen Plan mehr.
+
+`SK = AUFBRUCH#VORLAGE`: die Schrittnamen (`steps` mit Standarddauer und `fixed`) und `history`, die letzten 10 Pläne, einer pro Datum. Daraus berechnet `aufbruch.suggestions` die zuletzt benutzte Dauer je Schritt und je Schritt die üblichen Vorgänger.
+
 Leere Werte werden nicht gespeichert, das Attribut fehlt dann einfach.
 
 ### Rhythmus und Regeln
@@ -322,6 +328,10 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PATCH /user/{userId}/task/{taskId}/today` | `toggle_today` | Heute-Markierung umschalten |
 | `PATCH /user/{userId}/task/{taskId}/tomorrow` | `shift(1)` | fällig morgen, runter von heute |
 | `PATCH /user/{userId}/task/{taskId}/next-week` | `shift(7)` | fällig in 7 Tagen, runter von heute |
+| `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
+| `PUT /user/{userId}/aufbruch` | `aufbruch_put` | Plan speichern, aktualisiert den Verlauf |
+| `DELETE /user/{userId}/aufbruch` | `aufbruch_delete` | Plan verwerfen |
+| `PUT /user/{userId}/aufbruch/steps` | `aufbruch_steps` | Schrittvorlage ersetzen |
 
 `kontext` ist `privat` (Standard) oder `arbeit`.
 
@@ -437,6 +447,10 @@ Heute und Einmalig zeigen Privat und Arbeit gemeinsam, Arbeit nur Montag bis Fre
 3. Wiederkehrende bekommen die nächste Fälligkeit, `today = 0` und alle Unteraufgaben wieder auf offen.
 
 Unteraufgaben werden nie automatisch erledigt, auch wenn alle abgehakt sind. Die Hauptaufgabe hakt man selbst ab.
+
+### Aufbruch
+
+Für Tage, an denen man früh irgendwo sein muss. Man gibt Tag (Standard morgen) und Ankunft an und baut den Plan rückwärts: „Was kommt davor?“ zeigt die Schritte als Chips, die üblichen Vorgänger des frühesten Schritts zuerst. Jeder Schritt hat eine Dauer (startet dann so, dass er beim nächsten endet) oder eine feste Startzeit wie die Bahn, mit optionaler Dauer. Vorgeschlagen ist die zuletzt benutzte Dauer, ein Tipp auf eine andere ändert sie. Mit „Neu“ kommen eigene Schritte dazu und landen in der Vorlage. Ist Aufstehen gesetzt, steht die Uhrzeit groß oben. Zwischen Schritten zeigt der Plan „x min frei“ oder „x min zu knapp“. Antippen ändert oder löscht einen Schritt, Ändern einer Dauer verschiebt alles davor. Am Tag des Plans steht oben auf Heute eine Leiste mit dem nächsten Schritt, und zu jedem Schritt kommt eine Mitteilung („06:45 Kaffee – Danach Losgehen um 06:55“), im 5-Minuten-Raster also bis zu 4 Minuten früher.
 
 ### Nicht heute, morgen, nächste Woche
 

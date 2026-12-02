@@ -110,7 +110,7 @@ def test_notify_status(profile, db, no_network):
 class Saturday730(datetime):
     @classmethod
     def now(cls, tz=None):
-        return datetime(2026, 11, 28, 7, 35, tzinfo=tz)
+        return datetime(2026, 11, 28, 7, 32, tzinfo=tz)
 
 
 def test_lambda_handler_schickt_zur_eingestellten_zeit(profile, db, no_network, monkeypatch):
