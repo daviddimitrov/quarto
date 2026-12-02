@@ -43,5 +43,8 @@ def test_strip_function_only_touches_todo_prefix(template):
 def test_bucket_is_private(template):
     template.has_resource_properties(
         "AWS::S3::Bucket",
-        {"PublicAccessBlockConfiguration": Match.object_like({"BlockPublicPolicy": True})},
+        {
+            "PublicAccessBlockConfiguration": Match.object_like({"BlockPublicPolicy": True}),
+            "VersioningConfiguration": {"Status": "Enabled"},
+        },
     )

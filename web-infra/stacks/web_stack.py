@@ -61,6 +61,7 @@ class QuartoWebStack(Stack):
             self,
             "SiteBucket",
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            versioned=True,
             encryption=s3.BucketEncryption.S3_MANAGED,
             enforce_ssl=True,
             removal_policy=RemovalPolicy.DESTROY,
