@@ -68,8 +68,19 @@ interface AuthResult {
   ExpiresIn: number;
 }
 
+// Feste Liste statt die URL aus config.json zusammenzusetzen: Tokens und Passwort gehen nur an Cognito.
+const COGNITO_ENDPOINTS: Record<string, string> = {
+  "eu-central-1": "https://cognito-idp.eu-central-1.amazonaws.com/",
+};
+
+function cognitoEndpoint(region: string): string {
+  const endpoint = COGNITO_ENDPOINTS[region];
+  if (!endpoint) throw new AuthError(`Unbekannte Region ${region}`);
+  return endpoint;
+}
+
 async function initiateAuth(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResult> {
-  const res = await fetch(`https://cognito-idp.${config.region}.amazonaws.com/`, {
+  const res = await fetch(cognitoEndpoint(config.region), {
     method: "POST",
     headers: {
       "content-type": "application/x-amz-json-1.1",

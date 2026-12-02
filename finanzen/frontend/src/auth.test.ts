@@ -131,6 +131,13 @@ describe("auth", () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it("only talks to known cognito endpoints", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    await expect(login({ ...config, region: "evil.example/x" }, "x", "y")).rejects.toThrow("Unbekannte Region");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("works without storage", async () => {
     vi.stubGlobal("window", {
       get localStorage(): Storage {
