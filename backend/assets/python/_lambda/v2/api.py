@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from boto3.dynamodb.conditions import Attr
 
+import aufbruch
 import media
 import planta
 import push
@@ -930,7 +931,33 @@ def media_refresh(p, body):
     return 200, {"changes": media.refresh_user(p["userId"]), "items": media.list_media(p["userId"])}
 
 
+def aufbruch_get(p, body):
+    vorlage = aufbruch.suggestions(aufbruch.get_vorlage(p["userId"]))
+    return 200, {"plan": aufbruch.get_plan(p["userId"], today().isoformat()), **vorlage}
+
+
+def aufbruch_put(p, body):
+    plan, error = aufbruch.clean_plan(body)
+    if error:
+        return 400, {"message": error}
+    aufbruch.save_plan(p["userId"], plan)
+    return 200, {"plan": plan}
+
+
+def aufbruch_delete(p, body):
+    aufbruch.delete_plan(p["userId"])
+    return 200, {"ok": True}
+
+
+def aufbruch_steps(p, body):
+    return 200, {"steps": aufbruch.save_steps(p["userId"], body.get("steps"))}
+
+
 ROUTES = {
+    "GET /user/{userId}/aufbruch": aufbruch_get,
+    "PUT /user/{userId}/aufbruch": aufbruch_put,
+    "DELETE /user/{userId}/aufbruch": aufbruch_delete,
+    "PUT /user/{userId}/aufbruch/steps": aufbruch_steps,
     "GET /user": list_users,
     "GET /user/{userId}/profile": get_profile_route,
     "PUT /user/{userId}/profile": put_profile_route,

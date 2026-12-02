@@ -187,6 +187,7 @@ const VIEWS = {
     all:     { title: 'Alle',   hash: '#alle' },
     account: { title: 'Konto',  hash: '#konto' },
     media:   { title: 'Kino & TV', hash: '#kino' },
+    aufbruch: { title: 'Aufbruch', hash: '#aufbruch' },
 };
 
 function setView(view) {
@@ -242,10 +243,13 @@ function readRaw(key) {
 function loadView(view) {
     const isAccount = view === 'account';
     const isMedia = view === 'media';
+    const isAufbruch = view === 'aufbruch';
     renderVacation();
     $('#account-section').prop('hidden', !isAccount);
     $('#media-section').prop('hidden', !isMedia);
-    $('#lists').prop('hidden', isAccount || isMedia);
+    $('#aufbruch-section').prop('hidden', !isAufbruch);
+    $('#lists').prop('hidden', isAccount || isMedia || isAufbruch);
+    renderAufbruchStrip();
     $('#view-count').prop('hidden', view !== 'today');
     $('#kontext-toggle').prop('hidden', view !== 'all');
     // Liegt außerhalb von #lists, muss also auch im Konto ausgeblendet werden
@@ -260,6 +264,11 @@ function loadView(view) {
         loadSuggestions(false);
         return;
     }
+    if (isAufbruch) {
+        loadAufbruch();
+        return;
+    }
+    if (view === 'today') loadAufbruch();
 
     $('#addTaskButton').prop('hidden', view !== 'all');
     $('#evergreen-section').prop('hidden', view !== 'all');
@@ -1944,6 +1953,272 @@ function addEvergreens() {
     }).catch(err => console.error(err));
 }
 
+// ---------- Aufbruch ----------
+// Plan für einen frühen Termin: Ankunft eingeben, dann rückwärts Schritte davor setzen.
+// Ein Schritt hat entweder eine Dauer (Start = nächster Start minus Dauer)
+// oder eine feste Startzeit wie die Bahn (Dauer dann optional).
+
+let aufbruch = { plan: null, steps: [], before: {} };
+let abEdit = null; // { index: Zahl oder null für neu, name, mode, minutes, fixed }
+const AB_DURATIONS = [5, 10, 15, 20, 30, 45, 60];
+
+function abKey() {
+    return `quarto_aufbruch_${$.cookie('user_id')}`;
+}
+
+function toMin(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    return h * 60 + m;
+}
+
+function fromMin(min) {
+    const m = ((min % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+// Startzeiten neu berechnen, von hinten nach vorn
+function abRecompute(plan) {
+    let next = toMin(plan.arrival);
+    for (let i = plan.steps.length - 1; i >= 0; i--) {
+        const s = plan.steps[i];
+        if (!s.fixed) s.start = fromMin(next - (s.minutes || 0));
+        next = toMin(s.start);
+    }
+    return plan;
+}
+
+function loadAufbruch() {
+    try { aufbruch = JSON.parse(localStorage.getItem(abKey())) || aufbruch; } catch (e) { /* leerer Cache */ }
+    renderAufbruch();
+    $.ajax({
+        url: apiPrefix + 'user/' + $.cookie('user_id') + '/aufbruch',
+        method: 'GET',
+        dataType: 'json',
+        success: function (response) {
+            aufbruch = response;
+            storeJson(abKey(), aufbruch);
+            renderAufbruch();
+        },
+    });
+}
+
+function saveAufbruch() {
+    storeJson(abKey(), aufbruch);
+    renderAufbruch();
+    const plan = aufbruch.plan;
+    $.ajax({
+        url: apiPrefix + 'user/' + $.cookie('user_id') + '/aufbruch',
+        method: plan ? 'PUT' : 'DELETE',
+        contentType: 'application/json',
+        data: plan ? JSON.stringify(plan) : undefined,
+        error: function () { alert('Plan konnte nicht gespeichert werden.'); },
+    });
+}
+
+function renderAufbruch() {
+    renderAufbruchStrip();
+    if (currentView !== 'aufbruch') return;
+    const plan = aufbruch.plan;
+    $('#ab-start').prop('hidden', !!plan);
+    $('#ab-plan').prop('hidden', !plan);
+    if (!plan) {
+        const tomorrow = new Date(startOfToday().getTime() + 86400000);
+        if (!$('#abDate').val()) $('#abDate').val(isoDate(tomorrow));
+        return;
+    }
+    const first = plan.steps[0];
+    $('#ab-hero-label').text(first ? first.name : 'Ankunft');
+    $('#ab-hero-time').text(first ? first.start : plan.arrival);
+    renderAbChips();
+    renderAbTimeline();
+}
+
+// Chips: übliche Vorgänger des frühesten Schritts zuerst, schon geplante fallen weg
+function renderAbChips() {
+    const plan = aufbruch.plan;
+    if (!plan) return;
+    const earliest = plan.steps[0] ? plan.steps[0].name : 'Ankunft';
+    const used = new Set(plan.steps.map(s => s.name.toLowerCase()));
+    const usual = aufbruch.before[earliest] || [];
+    const names = aufbruch.steps.map(s => s.name).filter(n => !used.has(n.toLowerCase()));
+    names.sort((a, b) => {
+        const ia = usual.indexOf(a), ib = usual.indexOf(b);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    const done = earliest === 'Aufstehen';
+    $('#ab-ask').prop('hidden', done || !$('#ab-picker').prop('hidden'));
+    $('#ab-chips').html(names.map(n => `<button type="button" class="chip-btn" data-name="${escapeHtml(n)}"><i class="bi bi-plus"></i>${escapeHtml(n)}</button>`).join('')
+        + '<button type="button" class="chip-btn" data-new="1"><i class="bi bi-pencil"></i>Neu</button>');
+}
+
+function renderAbTimeline() {
+    const plan = aufbruch.plan;
+    if (!plan) return;
+    const chain = plan.steps.map((s, i) => ({ ...s, index: i })).concat([{ name: 'Ankunft', start: plan.arrival, arrival: true }]);
+    const isToday = plan.date === isoDate(startOfToday());
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const nextIdx = isToday ? chain.findIndex(s => toMin(s.start) >= nowMin) : -1;
+    let html = '';
+    chain.forEach((s, i) => {
+        const cls = ['ab-row'];
+        if (s.arrival) cls.push('ab-arrival');
+        if (i === nextIdx) cls.push('ab-next');
+        if (isToday && nextIdx >= 0 && i < nextIdx) cls.push('ab-past');
+        if (isToday && nextIdx < 0) cls.push('ab-past');
+        const dur = s.arrival ? '' : (s.fixed ? (s.minutes ? `fest · ${s.minutes} min` : 'fest') : (s.minutes ? `${s.minutes} min` : ''));
+        html += `<div class="${cls.join(' ')}" data-index="${s.arrival ? 'arrival' : s.index}">
+            <span class="ab-time">${s.start}</span><span class="ab-name">${escapeHtml(s.name)}</span><span class="ab-dur">${dur}</span></div>`;
+        // Lücke oder Überschneidung zum nächsten Schritt
+        if (!s.arrival) {
+            const end = toMin(s.start) + (s.fixed && !s.minutes ? toMin(chain[i + 1].start) - toMin(s.start) : (s.minutes || 0));
+            const gap = toMin(chain[i + 1].start) - end;
+            if (gap > 0) html += `<div class="ab-gap">${gap} min frei</div>`;
+            if (gap < 0) html += `<div class="ab-gap tight">${-gap} min zu knapp</div>`;
+        }
+    });
+    const dateLabel = new Date(plan.date + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'short' });
+    $('#ab-timeline').html(`<div class="muted small">${dateLabel}</div>` + html);
+}
+
+function openAbPicker(edit) {
+    abEdit = edit;
+    $('#abStepName').val(edit.name);
+    $('#abFixedTime').val(edit.fixedTime || '');
+    $('#abSaveStep').text(edit.index == null ? 'Hinzufügen' : 'Speichern');
+    $('#abDeleteStep').prop('hidden', edit.index == null);
+    $('#ab-picker').prop('hidden', false);
+    $('#ab-ask').prop('hidden', true);
+    renderAbPicker();
+    if (!edit.name) $('#abStepName').trigger('focus');
+}
+
+function renderAbPicker() {
+    $('.ab-mode button').each(function () { $(this).toggleClass('active', this.getAttribute('data-mode') === abEdit.mode); });
+    $('#ab-fixed-row').prop('hidden', abEdit.mode !== 'fixed');
+    const options = AB_DURATIONS.includes(abEdit.minutes) || !abEdit.minutes ? AB_DURATIONS : AB_DURATIONS.concat([abEdit.minutes]).sort((a, b) => a - b);
+    $('#ab-durations').html(options.map(m => `<button type="button" class="chip-btn${m === abEdit.minutes ? ' picked' : ''}" data-min="${m}">${m} min</button>`).join('')
+        + '<button type="button" class="chip-btn" data-min="custom">andere</button>');
+}
+
+function closeAbPicker() {
+    abEdit = null;
+    $('#ab-picker').prop('hidden', true);
+    renderAufbruch();
+}
+
+function saveAbStep() {
+    const plan = aufbruch.plan;
+    if (!plan || !abEdit) return;
+    const name = $('#abStepName').val().trim();
+    if (!name) return;
+    const fixed = abEdit.mode === 'fixed';
+    const start = $('#abFixedTime').val();
+    if (fixed && !start) {
+        $('#abFixedTime').trigger('focus');
+        return;
+    }
+    const step = { name: name, fixed: fixed, minutes: abEdit.minutes || 0, start: fixed ? start : '00:00' };
+    if (fixed && !abEdit.minutes) delete step.minutes;
+    if (abEdit.index == null) plan.steps.unshift(step);
+    else plan.steps[abEdit.index] = step;
+    // Neue Namen landen auch lokal gleich in der Vorlage
+    if (!aufbruch.steps.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+        aufbruch.steps.push({ name: name, minutes: step.minutes || 0, fixed: fixed });
+    }
+    abRecompute(plan);
+    abEdit = null;
+    $('#ab-picker').prop('hidden', true);
+    saveAufbruch();
+}
+
+// Leiste oben auf Heute am Tag des Plans: nächster Schritt und der danach
+function renderAufbruchStrip() {
+    const plan = aufbruch.plan;
+    const show = currentView === 'today' && plan && plan.date === isoDate(startOfToday());
+    if (!show) {
+        $('#ab-strip').prop('hidden', true);
+        return;
+    }
+    const chain = plan.steps.concat([{ name: 'Ankunft', start: plan.arrival }]);
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const idx = chain.findIndex(s => toMin(s.start) >= nowMin);
+    if (idx < 0) {
+        $('#ab-strip').prop('hidden', true);
+        return;
+    }
+    const next = chain[idx], after = chain[idx + 1];
+    $('#ab-strip').prop('hidden', false).html(`<i class="bi bi-alarm"></i><span><span class="mono">${next.start}</span> ${escapeHtml(next.name)}</span>`
+        + (after ? `<span class="muted">danach ${escapeHtml(after.name)} ${after.start}</span>` : ''));
+}
+
+function bindAufbruch() {
+    $('#ab-start').on('submit', function (event) {
+        event.preventDefault();
+        aufbruch.plan = { date: $('#abDate').val(), arrival: $('#abArrival').val(), steps: [] };
+        saveAufbruch();
+    });
+    $('#ab-chips').on('click', '.chip-btn', function () {
+        const tpl = aufbruch.steps.find(s => s.name === this.getAttribute('data-name'));
+        openAbPicker({
+            index: null,
+            name: tpl ? tpl.name : '',
+            mode: tpl && tpl.fixed ? 'fixed' : 'dur',
+            minutes: tpl && !tpl.fixed ? tpl.minutes : (tpl ? tpl.minutes || null : 10),
+        });
+    });
+    $('#ab-timeline').on('click', '.ab-row', function () {
+        const plan = aufbruch.plan;
+        const index = this.getAttribute('data-index');
+        if (index === 'arrival') {
+            const time = prompt('Ankunft (HH:MM)', plan.arrival);
+            if (time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+                plan.arrival = time;
+                abRecompute(plan);
+                saveAufbruch();
+            }
+            return;
+        }
+        const s = plan.steps[Number(index)];
+        openAbPicker({ index: Number(index), name: s.name, mode: s.fixed ? 'fixed' : 'dur', minutes: s.minutes || null, fixedTime: s.fixed ? s.start : '' });
+    });
+    $('.ab-mode').on('click', 'button', function () {
+        abEdit.mode = this.getAttribute('data-mode');
+        renderAbPicker();
+    });
+    $('#ab-durations').on('click', '.chip-btn', function () {
+        let min = this.getAttribute('data-min');
+        if (min === 'custom') {
+            min = prompt('Dauer in Minuten', abEdit.minutes || '');
+            if (min == null || !/^\d+$/.test(min.trim())) return;
+        }
+        min = Number(min);
+        // Bei fester Startzeit ist die Dauer optional: nochmal tippen hebt sie auf
+        abEdit.minutes = abEdit.mode === 'fixed' && abEdit.minutes === min ? null : min;
+        renderAbPicker();
+    });
+    $('#abSaveStep').on('click', saveAbStep);
+    $('#abCancelStep').on('click', closeAbPicker);
+    $('#abDeleteStep').on('click', function () {
+        aufbruch.plan.steps.splice(abEdit.index, 1);
+        abRecompute(aufbruch.plan);
+        abEdit = null;
+        $('#ab-picker').prop('hidden', true);
+        saveAufbruch();
+    });
+    $('#abNew').on('click', function () {
+        if (!confirm('Plan verwerfen und neu anfangen?')) return;
+        aufbruch.plan = null;
+        $('#abDate, #abArrival').val('');
+        saveAufbruch();
+    });
+    $('#ab-strip').on('click', () => setView('aufbruch'));
+    // Leiste und „nächster Schritt“ laufen mit der Uhr mit
+    setInterval(() => {
+        renderAufbruchStrip();
+        if (currentView === 'aufbruch' && aufbruch.plan && !abEdit) renderAbTimeline();
+    }, 60000);
+}
+
 // ---------- Kino & TV ----------
 
 function mediaKey() {
@@ -2220,6 +2495,8 @@ function initUi() {
         event.preventDefault();
         addQuick('long', $('#longInput'));
     });
+
+    bindAufbruch();
 
     $('#evergreen-add').on('submit', function (event) {
         event.preventDefault();

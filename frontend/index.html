@@ -33,6 +33,7 @@
                 <button type="button" class="side-link" data-view="today"><i class="bi bi-sun"></i><span>Heute</span><span class="count mono" id="count-today"></span></button>
                 <button type="button" class="side-link" data-view="all"><i class="bi bi-list-ul"></i><span>Alle</span></button>
                 <button type="button" class="side-link" data-view="media"><i class="bi bi-film"></i><span>Kino &amp; TV</span><span class="count mono" id="count-media"></span></button>
+                <button type="button" class="side-link" data-view="aufbruch"><i class="bi bi-alarm"></i><span>Aufbruch</span></button>
             </nav>
             <button type="button" class="side-link side-account" data-view="account"><i class="bi bi-person-circle"></i><span>Konto</span></button>
         </aside>
@@ -44,6 +45,7 @@
                     <button type="button" data-view="today">Heute</button>
                     <button type="button" data-view="all">Alle</button>
                     <button type="button" data-view="media">Kino</button>
+                    <button type="button" data-view="aufbruch">Aufbruch</button>
                 </div>
                 <button type="button" class="icon-btn" data-view="account" aria-label="Konto"><i class="bi bi-person-circle"></i></button>
             </header>
@@ -63,6 +65,8 @@
                 <button type="button" data-kontext="privat">Privat</button>
                 <button type="button" data-kontext="arbeit">Arbeit</button>
             </div>
+
+            <div class="ab-strip" id="ab-strip" hidden></div>
 
             <div class="columns" id="lists">
                 <section class="col-today">
@@ -112,6 +116,45 @@
                     <span class="rule"></span>
                 </div>
                 <div id="evergreen-chips" class="chips"></div>
+            </section>
+
+            <!-- Aufbruch: Plan rückwärts von der Ankunft -->
+            <section id="aufbruch-section" class="aufbruch" hidden>
+                <form id="ab-start" class="ab-start" hidden>
+                    <p class="muted small">Wann musst du wo sein? Von dort aus planst du rückwärts.</p>
+                    <div class="grid2">
+                        <label class="field"><span>Tag</span><input type="date" id="abDate" required></label>
+                        <label class="field"><span>Ankunft</span><input type="time" id="abArrival" required></label>
+                    </div>
+                    <button type="submit" class="btn primary">Planen</button>
+                </form>
+                <div id="ab-plan" hidden>
+                    <div class="ab-hero"><span class="muted small" id="ab-hero-label"></span><span class="mono" id="ab-hero-time"></span></div>
+                    <div class="ab-ask" id="ab-ask">
+                        <div class="section-head static"><span>Was kommt davor?</span><span class="rule"></span></div>
+                        <div class="chips" id="ab-chips"></div>
+                    </div>
+                    <div class="ab-picker" id="ab-picker" hidden>
+                        <div class="ab-picker-head">
+                            <input type="text" id="abStepName" aria-label="Schritt" maxlength="40">
+                            <div class="seg seg-small ab-mode">
+                                <button type="button" data-mode="dur">Dauer</button>
+                                <button type="button" data-mode="fixed">Startet um</button>
+                            </div>
+                        </div>
+                        <div class="ab-fixed-row" id="ab-fixed-row"><input type="time" id="abFixedTime" aria-label="Startzeit"><span class="muted small">Dauer optional</span></div>
+                        <div class="chips" id="ab-durations"></div>
+                        <div class="actions">
+                            <button type="button" class="btn primary" id="abSaveStep">Hinzufügen</button>
+                            <button type="button" class="btn" id="abCancelStep">Abbrechen</button>
+                            <button type="button" class="btn danger" id="abDeleteStep" hidden>Löschen</button>
+                        </div>
+                    </div>
+                    <div class="list ab-timeline" id="ab-timeline"></div>
+                    <div class="actions ab-foot">
+                        <button type="button" class="ghost-btn" id="abNew"><i class="bi bi-arrow-counterclockwise"></i> Neuer Plan</button>
+                    </div>
+                </div>
             </section>
 
             <!-- Konto -->
@@ -330,7 +373,7 @@
         $(document).ready(function () {
             checkAuth();
             initUi();
-            setView({'#alle': 'all', '#konto': 'account', '#kino': 'media'}[location.hash] || 'today');
+            setView({'#alle': 'all', '#konto': 'account', '#kino': 'media', '#aufbruch': 'aufbruch'}[location.hash] || 'today');
         });
     </script>
 </body>

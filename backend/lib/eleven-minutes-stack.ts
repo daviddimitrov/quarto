@@ -178,6 +178,8 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/redistribute', [M.POST]],
       ['/user/{userId}/tasks/replacements', [M.GET]],
       ['/user/{userId}/tasks/done', [M.GET]],
+      ['/user/{userId}/aufbruch', [M.GET, M.PUT, M.DELETE]],
+      ['/user/{userId}/aufbruch/steps', [M.PUT]],
       ['/user/{userId}/planta', [M.POST, M.DELETE]],
       ['/user/{userId}/planta/sync', [M.POST]],
       ['/media/search', [M.GET]],
