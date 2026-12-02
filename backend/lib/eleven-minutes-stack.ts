@@ -119,8 +119,8 @@ export class ElevenMinutesStack extends cdk.Stack {
     });
     pushFn.grantInvoke(schedulerRole);
     new scheduler.CfnSchedule(this, 'MorningPush', {
-      // Alle 5 Minuten (Aufbruch-Schritte), push.py prüft die Uhrzeiten der Nutzer
-      scheduleExpression: 'cron(0/5 * * * ? *)',
+      // Alle 15 Minuten, push.py prüft die Uhrzeiten der Nutzer
+      scheduleExpression: 'cron(0/15 * * * ? *)',
       scheduleExpressionTimezone: 'Europe/Berlin',
       flexibleTimeWindow: { mode: 'OFF' },
       target: { arn: pushFn.functionArn, roleArn: schedulerRole.roleArn },

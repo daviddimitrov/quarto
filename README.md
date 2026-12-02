@@ -128,7 +128,7 @@ Regel `NightlyCollect` mit `cron(0 3 * * ? *)`, also täglich 03:00 UTC. Das ist
 
 ### EventBridge Scheduler
 
-Schedule `MorningPush` (der Name stammt noch aus der Zeit mit nur einer Uhrzeit) mit `cron(0/5 * * * ? *)` in der Zeitzone `Europe/Berlin`. `push.py` schickt bei jedem Lauf die Aufbruch-Schritte dieses 5-Minuten-Fensters und prüft im ersten Lauf jeder Viertelstunde, welche Nutzer dafür eine Benachrichtigung eingestellt haben. Die Uhrzeiten gelten also immer in deutscher Zeit, auch über die Zeitumstellung hinweg. Ziel ist `PushFn`, der Scheduler ruft sie über die Rolle `MorningPushRole` auf.
+Schedule `MorningPush` (der Name stammt noch aus der Zeit mit nur einer Uhrzeit) mit `cron(0/15 * * * ? *)` in der Zeitzone `Europe/Berlin`. `push.py` prüft bei jedem Lauf, welche Nutzer für diese Viertelstunde eine Benachrichtigung eingestellt haben. Die Uhrzeiten gelten also immer in deutscher Zeit, auch über die Zeitumstellung hinweg. Ziel ist `PushFn`, der Scheduler ruft sie über die Rolle `MorningPushRole` auf.
 
 Schedule `MediaDaily` mit `cron(0 9 * * ? *)` in `Europe/Berlin` ruft täglich um 9 Uhr `MediaFn` auf, über dieselbe Rolle.
 
@@ -450,7 +450,7 @@ Unteraufgaben werden nie automatisch erledigt, auch wenn alle abgehakt sind. Die
 
 ### Aufbruch
 
-Für Tage, an denen man früh irgendwo sein muss. Man gibt Tag (Standard morgen) und Ankunft an und baut den Plan rückwärts: „Was kommt davor?“ zeigt die Schritte als Chips, die üblichen Vorgänger des frühesten Schritts zuerst. Jeder Schritt hat eine Dauer (startet dann so, dass er beim nächsten endet) oder eine feste Startzeit wie die Bahn, mit optionaler Dauer. Vorgeschlagen ist die zuletzt benutzte Dauer, ein Tipp auf eine andere ändert sie. Mit „Neu“ kommen eigene Schritte dazu und landen in der Vorlage. Ist Aufstehen gesetzt, steht die Uhrzeit groß oben. Zwischen Schritten zeigt der Plan „x min frei“ oder „x min zu knapp“. Antippen ändert oder löscht einen Schritt, Ändern einer Dauer verschiebt alles davor. Am Tag des Plans steht oben auf Heute eine Leiste mit dem nächsten Schritt, und zu jedem Schritt kommt eine Mitteilung („06:45 Kaffee – Danach Losgehen um 06:55“), im 5-Minuten-Raster also bis zu 4 Minuten früher.
+Für Tage, an denen man früh irgendwo sein muss. Man gibt Tag (Standard morgen) und Ankunft an und baut den Plan rückwärts: „Was kommt davor?“ zeigt die Schritte als Chips, die üblichen Vorgänger des frühesten Schritts zuerst. Jeder Schritt hat eine Dauer (startet dann so, dass er beim nächsten endet) oder eine feste Startzeit wie die Bahn, mit optionaler Dauer. Vorgeschlagen ist die zuletzt benutzte Dauer, ein Tipp auf eine andere ändert sie. Mit „Neu“ kommen eigene Schritte dazu und landen in der Vorlage. Ist Aufstehen gesetzt, steht die Uhrzeit groß oben. Zwischen Schritten zeigt der Plan „x min frei“ oder „x min zu knapp“. Antippen ändert oder löscht einen Schritt, Ändern einer Dauer verschiebt alles davor. Am Tag des Plans steht oben auf Heute eine Leiste mit dem nächsten Schritt. Mitteilungen gibt es bewusst keine.
 
 ### Nicht heute, morgen, nächste Woche
 

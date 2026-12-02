@@ -24,7 +24,6 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-import aufbruch
 from collect_today import AWS_CONFIG, query_all, table
 
 VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
@@ -254,31 +253,16 @@ def build_message(kind, items, today):
     return morning_message(items, today)
 
 
-def send_aufbruch(user_id, today, window):
-    """Aufbruch-Plan: eine Mitteilung pro Schritt, dessen Startzeit in dieses 5-Minuten-Fenster fällt.
-    Kommt auch im Urlaub, der Plan ist ja bewusst angelegt."""
-    plan = aufbruch.get_plan(user_id, today)
-    return [send_to_user(user_id, aufbruch.message(s, plan, APP_URL)) for s in aufbruch.due_steps(plan, today, window)]
-
-
 def lambda_handler(event, context):
-    """Läuft alle 5 Minuten (EventBridge Scheduler, Europe/Berlin). Schickt Aufbruch-Schritte
-    und was ein Nutzer für dieses Viertelstunden-Fenster eingestellt hat."""
+    """Läuft alle 15 Minuten (EventBridge Scheduler, Europe/Berlin) und schickt,
+    was ein Nutzer für dieses Viertelstunden-Fenster eingestellt hat."""
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     slot = f"{now.hour:02d}:{now.minute - now.minute % 15:02d}"
-    window = f"{now.hour:02d}:{now.minute - now.minute % 5:02d}"
-    # Läuft alle 5 Minuten; die eingestellten Mitteilungen nur im ersten Lauf ihres Viertelstunden-Fensters
-    quarter = now.minute % 15 < 5
     today = now.date().isoformat()
     profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
     results = {}
     for profile in profiles:
         user_id = profile["PK"].removeprefix("USER#")
-        aufbruch_sent = send_aufbruch(user_id, today, window)
-        if aufbruch_sent:
-            results[f"{user_id}:aufbruch"] = aufbruch_sent
-        if not quarter:
-            continue
         due = [
             n
             for n in notifications_of(profile)

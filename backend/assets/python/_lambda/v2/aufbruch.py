@@ -119,26 +119,3 @@ def save_steps(user_id, steps):
 
 def delete_plan(user_id):
     table.delete_item(Key={"PK": pk(user_id), "SK": PLAN_SK})
-
-
-def due_steps(plan, today, window_start, window_minutes=5):
-    """Schritte (inklusive Ankunft), deren Startzeit in das Fenster ab window_start fällt."""
-    if not plan or plan.get("date") != today:
-        return []
-    start = minutes_of(window_start)
-    chain = [*plan.get("steps", []), {"name": "Ankunft", "start": plan["arrival"]}]
-    return [s for s in chain if start <= minutes_of(s["start"]) < start + window_minutes]
-
-
-def message(step, plan, app_url):
-    """Mitteilung für einen Schritt, mit dem, was danach kommt."""
-    chain = [*plan.get("steps", []), {"name": "Ankunft", "start": plan["arrival"]}]
-    idx = next(i for i, s in enumerate(chain) if s is step or s == step)
-    nxt = chain[idx + 1] if idx + 1 < len(chain) else None
-    body = f"Danach {nxt['name']} um {nxt['start']}" if nxt else "Du bist da."
-    return {
-        "title": f"{step['start']} {step['name']}",
-        "body": body,
-        "url": app_url + "#aufbruch",
-        "tag": "quarto-aufbruch",
-    }

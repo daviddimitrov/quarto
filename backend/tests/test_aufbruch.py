@@ -1,7 +1,4 @@
-from datetime import datetime
-
 import aufbruch
-import push
 from conftest import USER, call
 
 PLAN = {
@@ -15,15 +12,6 @@ PLAN = {
         {"name": "Bahn", "start": "07:12", "fixed": True},
     ],
 }
-
-
-def at(monkeypatch, hour, minute, day=3):
-    class Fixed(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2026, 12, day, hour, minute, tzinfo=tz)
-
-    monkeypatch.setattr(push, "datetime", Fixed)
 
 
 def test_vorlage_ohne_verlauf(profile, db):
@@ -69,25 +57,3 @@ def test_ungueltiger_plan(profile, db):
 def test_alter_plan_verschwindet(profile, db, monkeypatch):
     aufbruch.save_plan(USER, {**PLAN, "date": "2026-01-01"})
     assert aufbruch.get_plan(USER, "2026-12-03") is None
-
-
-def test_push_pro_schritt(profile, db, no_network, monkeypatch):
-    push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
-    aufbruch.save_plan(USER, aufbruch.clean_plan(PLAN)[0])
-    at(monkeypatch, 6, 20)
-    push.lambda_handler({}, None)
-    assert [m["title"] for m in no_network] == ["06:20 Aufstehen", "06:20 Waschen"]
-    assert no_network[0]["body"] == "Danach Waschen um 06:20"
-    no_network.clear()
-    at(monkeypatch, 7, 10)
-    push.lambda_handler({}, None)
-    assert no_network[-1]["title"] == "07:12 Bahn"
-    assert no_network[-1]["body"] == "Danach Ankunft um 08:30"
-    no_network.clear()
-    at(monkeypatch, 8, 30)
-    push.lambda_handler({}, None)
-    assert no_network[-1]["body"] == "Du bist da."
-    no_network.clear()
-    at(monkeypatch, 6, 20, day=4)
-    push.lambda_handler({}, None)
-    assert not [m for m in no_network if m.get("tag") == "quarto-aufbruch"]
