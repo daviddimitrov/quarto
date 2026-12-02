@@ -3,21 +3,26 @@ import { createRoot } from "react-dom/client";
 
 import { Api } from "./api";
 import { App } from "./App";
-import { accessToken, handleRedirect, login, type AppConfig } from "./auth";
+import { accessToken, forgetOldLogin, type AppConfig } from "./auth";
+import { Login } from "./Login";
 import "./styles.css";
 
 async function start() {
   const root = createRoot(document.getElementById("root") as HTMLElement);
   try {
     const config = (await (await fetch("/config.json")).json()) as AppConfig;
-    await handleRedirect(config);
+    forgetOldLogin();
     if (!(await accessToken(config))) {
-      await login(config);
+      root.render(
+        <StrictMode>
+          <Login config={config} onDone={() => window.location.reload()} />
+        </StrictMode>,
+      );
       return;
     }
     root.render(
       <StrictMode>
-        <App api={new Api(config)} config={config} />
+        <App api={new Api(config)} />
       </StrictMode>,
     );
   } catch (err) {

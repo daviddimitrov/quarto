@@ -1,4 +1,4 @@
-import { accessToken, login, type AppConfig } from "./auth";
+import { accessToken, logout, type AppConfig } from "./auth";
 
 export interface Contract {
   id: string;
@@ -203,19 +203,26 @@ export class Api {
   constructor(private readonly config: AppConfig) {}
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const send = (token: string) =>
+      fetch(`/api${path}`, {
+        method,
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
     const token = await accessToken(this.config);
     if (!token) {
-      await login(this.config);
+      logout();
       throw new Error("Anmeldung erforderlich");
     }
-    const res = await fetch(`/api${path}`, {
-      method,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    let res = await send(token);
     if (res.status === 401) {
-      await login(this.config);
-      throw new Error("Anmeldung abgelaufen");
+      // Einmal erneuern und wiederholen, erst dann zurück zum Login
+      const fresh = await accessToken(this.config, { force: true });
+      if (fresh) res = await send(fresh);
+      if (!fresh || res.status === 401) {
+        logout();
+        throw new Error("Anmeldung abgelaufen");
+      }
     }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`);

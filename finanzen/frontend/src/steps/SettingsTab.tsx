@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 
 import { accountLabel, type Api, type IncomeLine, type Settings } from "../api";
-import { logout, userEmail, type AppConfig } from "../auth";
+import { logout, userName } from "../auth";
 import { eur, monthLabel, monthToClose, parseAmount, shiftMonth } from "../format";
 import { AmountInput, PageHead, SectionHead, useAsync } from "../ui";
 
 const SPLIT_ACCOUNTS = ["hohe_kante", "urlaub", "quatschgeld", "etf"];
 
-export function SettingsTab({ api, config }: { api: Api; config: AppConfig }) {
+export function SettingsTab({ api }: { api: Api }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAsync();
@@ -104,8 +104,8 @@ export function SettingsTab({ api, config }: { api: Api; config: AppConfig }) {
 
       <SectionHead>Konto</SectionHead>
       <div className="actions start">
-        <span className="mono muted">{userEmail()}</span>
-        <button type="button" className="btn" onClick={() => logout(config)}>
+        <span className="mono muted">{userName()}</span>
+        <button type="button" className="btn" onClick={() => logout()}>
           <i className="bi bi-box-arrow-right" /> Abmelden
         </button>
       </div>

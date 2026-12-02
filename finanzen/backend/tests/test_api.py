@@ -9,12 +9,20 @@ from haushalt import api
 from haushalt.repo import Repo
 
 
-def event(method, path, body=None):
+def event(method, path, body=None, user="david"):
     return {
         "rawPath": path,
-        "requestContext": {"http": {"method": method}},
+        "requestContext": {
+            "http": {"method": method},
+            "authorizer": {"jwt": {"claims": {"username": user}}},
+        },
         "body": json.dumps(body) if body is not None else None,
     }
+
+
+@pytest.fixture(autouse=True)
+def allowed_users(monkeypatch):
+    monkeypatch.setenv("ALLOWED_USERS", "David")
 
 
 @pytest.fixture
@@ -359,3 +367,20 @@ def test_year_review_notice_after_december(repo, monkeypatch):
     call(repo, "PUT", "/api/months/2027-12", {"steps": {k: True for k, _ in api.STEPS}})
     _, nxt = call(repo, "GET", "/api/year/2027")
     assert nxt["prev_wealth_plus"] == 200
+
+
+def test_only_allowed_user(repo):
+    assert api.handler(event("GET", "/api/state", user="jemand"), repo=repo)["statusCode"] == 403
+    assert api.handler(event("GET", "/api/state", user="DAVID"), repo=repo)["statusCode"] == 200
+
+
+def test_id_token_claim_is_accepted(repo):
+    ev = event("GET", "/api/state", user=None)
+    ev["requestContext"]["authorizer"]["jwt"]["claims"] = {"cognito:username": "david"}
+    assert api.handler(ev, repo=repo)["statusCode"] == 200
+
+
+def test_nobody_without_allowed_users(repo, monkeypatch):
+    monkeypatch.setenv("ALLOWED_USERS", "")
+    assert api.handler(event("GET", "/api/state"), repo=repo)["statusCode"] == 403
+    assert api.handler({"rawPath": "/api/state", "requestContext": {}}, repo=repo)["statusCode"] == 403

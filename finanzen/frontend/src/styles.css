@@ -570,3 +570,23 @@ a { color: var(--accent); text-decoration: none; }
 .wrapped-foot { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: 11px; color: var(--faint); letter-spacing: .04em; }
 .abo-banners { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 .abo-banners .banner { margin: 0; gap: 8px; }
+
+/* Login mit dem Quarto-Konto */
+.login-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+.login-card {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.login-card .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; margin-bottom: 20px; }
+.login-card .field input { font-size: 16px; }
+.login-card .btn { justify-content: center; margin-top: 6px; }
+.login-card .error { margin: 0 0 8px; font-size: 13px; }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
@@ -14,10 +15,15 @@ from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_s3_deployment as s3deploy
+from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
 ROOT = Path(__file__).resolve().parents[2]
 COGNITO_PREFIX = "hhgeld-daviddimitrov"
+
+# Login läuft über den User Pool von Quarto (Stack ElevenMinutesStack), der Pool-ID und Client-ID in SSM ablegt.
+QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
+QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 
 
 class HaushaltStack(Stack):
@@ -80,7 +86,13 @@ class HaushaltStack(Stack):
             ],
         )
 
-        # ---- Login: nur per CLI angelegte Nutzer ------------------------------
+        # ---- Login -----------------------------------------------------------
+        # Seit dem gemeinsamen Login prüft die API Tokens aus dem Quarto-Pool. Der alte Pool samt
+        # Domain bleibt vorerst stehen (RETAIN) und wird nach der Umstellung von Hand entfernt.
+        quarto_pool_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_POOL_PARAM)
+        quarto_client_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_CLIENT_PARAM)
+
+        # Alter Haushaltsgeld-Pool, nicht mehr für den Login genutzt
         user_pool = cognito.UserPool(
             self,
             "Users",
@@ -97,7 +109,7 @@ class HaushaltStack(Stack):
             # Fest, weil das Frontend die Login-Domain im Code hat (frontend/src/auth.ts, AUTH_ORIGIN).
             cognito_domain=cognito.CognitoDomainOptions(domain_prefix=COGNITO_PREFIX),
         )
-        client = user_pool.add_client(
+        user_pool.add_client(
             "Web",
             generate_secret=False,
             o_auth=cognito.OAuthSettings(
@@ -122,7 +134,13 @@ class HaushaltStack(Stack):
             code=lambda_.Code.from_asset(str(ROOT / "backend" / "src"), exclude=["**/__pycache__", "*.egg-info"]),
             memory_size=256,
             timeout=Duration.seconds(10),
-            environment={"TABLE_NAME": table.table_name, "DOCS_BUCKET": docs_bucket.bucket_name},
+            environment={
+                "TABLE_NAME": table.table_name,
+                "DOCS_BUCKET": docs_bucket.bucket_name,
+                # Cognito-Benutzernamen mit Zugriff auf die Finanzen, beim Deploy aus der GitHub-Variable
+                # FINANZEN_USERS. Leer heißt: niemand kommt durch.
+                "ALLOWED_USERS": os.environ.get("FINANZEN_USERS", ""),
+            },
             log_group=logs.LogGroup(
                 self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY
             ),
@@ -135,7 +153,11 @@ class HaushaltStack(Stack):
             path="/api/{proxy+}",
             methods=[apigw.HttpMethod.ANY],
             integration=integrations.HttpLambdaIntegration("ApiIntegration", fn),
-            authorizer=authorizers.HttpUserPoolAuthorizer("Auth", user_pool, user_pool_clients=[client]),
+            authorizer=authorizers.HttpJwtAuthorizer(
+                "QuartoAuth",
+                f"https://cognito-idp.{self.region}.amazonaws.com/{quarto_pool_id}",
+                jwt_audience=[quarto_client_id],
+            ),
         )
 
         # Authorization-Header muss bei GET im Cache-Key stehen, sonst leitet
@@ -175,7 +197,7 @@ class HaushaltStack(Stack):
                     "config.json",
                     {
                         "region": self.region,
-                        "userPoolClientId": client.user_pool_client_id,
+                        "userPoolClientId": quarto_client_id,
                     },
                 ),
             ],

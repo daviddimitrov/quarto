@@ -156,6 +156,16 @@ export class ElevenMinutesStack extends cdk.Stack {
       refreshTokenValidity: cdk.Duration.days(365),
     });
 
+    // Für den Finanz-Stack: Er prüft Tokens aus diesem Pool und liest die Werte beim Deploy aus SSM
+    new ssm.StringParameter(this, 'UserPoolIdParam', {
+      parameterName: '/quarto/cognito/user-pool-id',
+      stringValue: userPool.userPoolId,
+    });
+    new ssm.StringParameter(this, 'WebClientIdParam', {
+      parameterName: '/quarto/cognito/web-client-id',
+      stringValue: webClient.userPoolClientId,
+    });
+
     const authorizer = new HttpJwtAuthorizer('CognitoAuthorizer', 'https:' + '//cognito-idp.' + this.region + '.amazonaws.com/' + userPool.userPoolId, {
       jwtAudience: [webClient.userPoolClientId],
     });

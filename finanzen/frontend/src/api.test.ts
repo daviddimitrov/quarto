@@ -4,7 +4,7 @@ import { accountLabel, Api } from "./api";
 
 vi.mock("./auth", () => ({
   accessToken: vi.fn(async () => "tok"),
-  login: vi.fn(async () => undefined),
+  logout: vi.fn(),
 }));
 
 import * as auth from "./auth";
@@ -78,12 +78,28 @@ describe("Api", () => {
     await expect(new Api(config).state()).rejects.toThrow("Fehler 500");
   });
 
-  it("redirects to login without token or on 401", async () => {
+  it("logs out without token or on repeated 401", async () => {
     vi.mocked(auth.accessToken).mockResolvedValueOnce(null);
     await expect(new Api(config).state()).rejects.toThrow("Anmeldung erforderlich");
     mockFetch(401, {});
     await expect(new Api(config).state()).rejects.toThrow("Anmeldung abgelaufen");
-    expect(auth.login).toHaveBeenCalledTimes(2);
+    vi.mocked(auth.accessToken).mockResolvedValueOnce("tok").mockResolvedValueOnce(null);
+    await expect(new Api(config).state()).rejects.toThrow("Anmeldung abgelaufen");
+    expect(auth.logout).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries once with a refreshed token after 401", async () => {
+    vi.mocked(auth.logout).mockClear();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ok: 1 }) });
+    vi.stubGlobal("fetch", fetch);
+    vi.mocked(auth.accessToken).mockResolvedValueOnce("old").mockResolvedValueOnce("new");
+    expect(await new Api(config).state()).toEqual({ ok: 1 });
+    expect(vi.mocked(auth.accessToken).mock.calls[1][1]).toEqual({ force: true });
+    expect((fetch.mock.calls[1][1] as { headers: Record<string, string> }).headers.authorization).toBe("Bearer new");
+    expect(auth.logout).not.toHaveBeenCalled();
   });
 
   it("uploads via presigned url", async () => {
