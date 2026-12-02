@@ -230,3 +230,12 @@ def test_abhaken_nach_mitternacht_zaehlt_zum_vortag(profile, db, monkeypatch):
 
     monkeypatch.setattr(api, "datetime", Morgen)
     assert str(api.today()) == "2026-12-01"
+
+
+def test_deadline_nachtraeglich_setzen_und_entfernen(profile, db):
+    add_task(db, "steuer", long_term=True, today=0)
+    status, dto = call("PUT /user/{userId}/task/{taskId}", {"deadline": "2026-12-11"}, path={"taskId": "steuer"})
+    assert status == 200
+    assert dto["deadline"] == "2026-12-11"
+    call("PUT /user/{userId}/task/{taskId}", {"deadline": ""}, path={"taskId": "steuer"})
+    assert "deadline" not in api.get_item(USER, "steuer")
