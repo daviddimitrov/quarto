@@ -224,8 +224,9 @@ export class Api {
         throw new Error("Anmeldung abgelaufen");
       }
     }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`);
+    const data = await res.json().catch(() => ({}));
+    // API Gateway und CloudFront antworten mit "message" statt "error"
+    if (!res.ok) throw new Error(`${data.error ?? data.message ?? "Fehler"} (${res.status} bei ${method} ${path})`);
     return data as T;
   }
 

@@ -75,7 +75,11 @@ describe("Api", () => {
     mockFetch(400, { error: "month must be YYYY-MM" });
     await expect(new Api(config).close("x")).rejects.toThrow("month must be YYYY-MM");
     mockFetch(500, {});
-    await expect(new Api(config).state()).rejects.toThrow("Fehler 500");
+    await expect(new Api(config).state()).rejects.toThrow("Fehler (500 bei GET /state)");
+    mockFetch(400, { message: "Bad Request" });
+    await expect(new Api(config).overview()).rejects.toThrow("Bad Request (400 bei GET /overview)");
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 502, json: async () => Promise.reject(new Error("html")) })));
+    await expect(new Api(config).state()).rejects.toThrow("Fehler (502 bei GET /state)");
   });
 
   it("logs out without token or on repeated 401", async () => {
