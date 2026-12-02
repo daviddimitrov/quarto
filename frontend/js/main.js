@@ -2036,6 +2036,7 @@ function renderAufbruch() {
 // Chips: übliche Vorgänger des frühesten Schritts zuerst, schon geplante fallen weg
 function renderAbChips() {
     const plan = aufbruch.plan;
+    if (!plan) return;
     const earliest = plan.steps[0] ? plan.steps[0].name : 'Ankunft';
     const used = new Set(plan.steps.map(s => s.name.toLowerCase()));
     const usual = aufbruch.before[earliest] || [];
@@ -2052,6 +2053,7 @@ function renderAbChips() {
 
 function renderAbTimeline() {
     const plan = aufbruch.plan;
+    if (!plan) return;
     const chain = plan.steps.map((s, i) => ({ ...s, index: i })).concat([{ name: 'Ankunft', start: plan.arrival, arrival: true }]);
     const isToday = plan.date === isoDate(startOfToday());
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -2106,6 +2108,7 @@ function closeAbPicker() {
 
 function saveAbStep() {
     const plan = aufbruch.plan;
+    if (!plan || !abEdit) return;
     const name = $('#abStepName').val().trim();
     if (!name) return;
     const fixed = abEdit.mode === 'fixed';
