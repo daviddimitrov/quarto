@@ -1241,3 +1241,17 @@ body.dragging #done-list { display: none; }
 .ab-strip i { color: var(--accent); }
 .ab-strip .mono { color: var(--text); }
 .ab-strip .muted { margin-left: auto; font-size: 12px; }
+
+/* Deadline-Kalender für Einmalig */
+.deadline-input {
+    width: 100%;
+    height: 40px;
+    margin: 4px 0 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    padding: 0 10px;
+    font: inherit;
+    color-scheme: dark;
+}

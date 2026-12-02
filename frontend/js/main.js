@@ -437,6 +437,7 @@ function menuItems(id, isLong, isEvergreen) {
     if (isLong) {
         return [
             ['to-today', 'Heute', 'bi-sun'],
+            ['deadline', 'Deadline', 'bi-calendar-event'],
             ['details', 'Details', 'bi-journal-text'],
             ['delete', 'Löschen', 'bi-trash'],
         ];
@@ -491,6 +492,7 @@ function runMenuAction(action, id) {
     closeMenu();
     if (action === 'details') openNote(id);
     else if (action === 'edit') taskEdit(id);
+    else if (action === 'deadline') openDeadline(id);
     else if (action === 'delete') startTaskDelete([id]);
     else if (action === 'ev-today') evergreenToToday(id);
     else if (action === 'ev-edit') taskEdit(id);
@@ -824,6 +826,35 @@ function startTaskDelete(taskIds) {
 }
 
 // ---------- Dialoge ----------
+
+// Deadline einer Einmalig-Aufgabe per Kalender setzen oder entfernen
+let deadlineTaskId = null;
+
+function openDeadline(id) {
+    const task = (readCache('long') || []).find(t => String(t.id) === String(id));
+    if (!task) return;
+    deadlineTaskId = task.id;
+    $('#deadlineTaskName').text(task.name);
+    $('#deadlineInput').val(task.deadline || '');
+    $('#deadlineRemove').prop('hidden', !task.deadline);
+    openDialog('#deadlineModal');
+}
+
+function saveDeadline(value) {
+    const id = deadlineTaskId;
+    closeDialog('#deadlineModal');
+    const long = (readCache('long') || []).map(t => String(t.id) === String(id) ? { ...t, deadline: value || null } : t);
+    writeCache('long', long);
+    renderLong(long);
+    $.ajax({
+        url: apiPrefix + 'user/' + $.cookie('user_id') + '/task/' + id,
+        method: 'PUT',
+        contentType: 'application/json',
+        data: JSON.stringify({ deadline: value || '' }),
+        error: function () { alert('Deadline konnte nicht gespeichert werden.'); },
+        complete: function () { reloadCurrentView(); },
+    });
+}
 
 function openDialog(sel) {
     const d = $(sel)[0];
@@ -2497,6 +2528,12 @@ function initUi() {
     });
 
     bindAufbruch();
+
+    $('#deadlineForm').on('submit', function (event) {
+        event.preventDefault();
+        saveDeadline($('#deadlineInput').val());
+    });
+    $('#deadlineRemove').on('click', () => saveDeadline(''));
 
     $('#evergreen-add').on('submit', function (event) {
         event.preventDefault();

@@ -321,6 +321,19 @@
         </form>
     </dialog>
 
+    <!-- Deadline für Einmalig -->
+    <dialog id="deadlineModal" class="dialog dialog-small">
+        <form method="dialog" id="deadlineForm">
+            <p>Deadline für <b id="deadlineTaskName"></b></p>
+            <input type="date" id="deadlineInput" class="deadline-input" aria-label="Deadline">
+            <div class="actions">
+                <button type="button" class="btn" id="deadlineRemove">Entfernen</button>
+                <button type="button" class="btn" data-close>Abbrechen</button>
+                <button type="submit" class="btn primary">Speichern</button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Neue Aufgabe und Bearbeiten -->
     <dialog id="taskModal" class="dialog">
         <form id="task-form">
