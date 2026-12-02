@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import Sortable from "sortablejs";
 
 import { LEGACY_TODO_URL } from "../area";
-import { formatDay, startOfToday } from "./dates";
-import { hasDetail, isWork, linkParts, openStepsQuestion, progressText, subProgress, todayMeta, vacationText } from "./logic";
+import { formatDay, isoDate, startOfToday } from "./dates";
+import { DeadlineDialog, DeleteDialog, DetailsDialog } from "./dialogs";
+import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, vacationText, type MenuAction } from "./logic";
+import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import type { TodoStore } from "./store";
-import type { DoneItem, Task } from "./types";
 import "./todo.css";
 
 /** Ansichten, die noch in der bisherigen App laufen, bis sie umgezogen sind. */
@@ -16,179 +18,223 @@ const LATER = [
 
 const legacy = (hash: string) => `${LEGACY_TODO_URL}${hash}`;
 
-function Note({ text }: { text: string }) {
-  return (
-    <div className="note">
-      {linkParts(text).map((p, i) =>
-        p.href ? (
-          <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">
-            {p.text}
-          </a>
-        ) : (
-          <span key={i}>{p.text}</span>
-        ),
-      )}
-    </div>
-  );
-}
+const QUICK_INFO = (
+  <>
+    Mehrere To-dos mit Komma trennen.
+    <br />
+    Deadline mit <b>bis</b>: bis morgen, bis fr, bis 3.12., bis 3.12.2027
+    <br />
+    Ab zwei Tagen vorher wird sie orange, am Tag selbst kommt sie auf Heute.
+    <br />
+    Mit <b>a:</b> oder <b>Arbeit:</b> vorn wird es Arbeit, etwa <b>a: Folien bis fr</b>. Arbeit ist nur Mo–Fr zu sehen.
+  </>
+);
 
-function TaskRow({
-  task,
-  open,
-  checking,
-  onToggle,
-  onCheck,
-  onSubtask,
-}: {
-  task: Task;
-  open: boolean;
-  checking: boolean;
-  onToggle: () => void;
-  onCheck: () => void;
-  onSubtask: (subId: string) => void;
-}) {
-  const subs = task.subtasks ?? [];
-  const progress = subProgress(subs);
-  const detail = hasDetail(task);
-  const classes = ["row", open && detail ? "open" : "", detail ? "has-detail" : "", checking ? "checked" : ""];
-  return (
-    <div className={classes.filter(Boolean).join(" ")}>
-      <button type="button" className={`check${task.spontan ? " spontan" : ""}`} aria-label="Erledigt" onClick={onCheck}>
-        <i className="bi bi-check" />
-      </button>
-      <div className="row-main">
-        <button type="button" className="row-line" onClick={detail ? onToggle : undefined}>
-          <span className={`name ${isWork(task) ? "kx-arbeit" : ""}`}>{task.name}</span>
-          {subs.length > 0 && (
-            <span className="mono muted sub-count">
-              {progress.done}/{progress.total}
-            </span>
-          )}
-          {task.notiz && <i className="bi bi-journal-text muted" />}
-        </button>
-        {open && detail && (
-          <div className="detail">
-            {subs.length > 0 && (
-              <div className="sub-progress">
-                <span style={{ width: `${progress.pct}%` }} />
-              </div>
-            )}
-            {subs.map((s) => (
-              <button key={s.id} type="button" className={`subtask${s.done ? " done" : ""}`} onClick={() => onSubtask(String(s.id))}>
-                <span className="box">{s.done && <i className="bi bi-check" />}</span>
-                <span className="sub-name">{s.name}</span>
-              </button>
-            ))}
-            {task.notiz && <Note text={task.notiz} />}
-          </div>
-        )}
-      </div>
-      <div className="meta">
-        {todayMeta(task).map((m) => (
-          <span key={m.text} className={m.kind === "chip" || m.kind === "chip-hot" ? `chip${m.kind === "chip-hot" ? " hot" : ""}` : `mono ${m.kind}`}>
-            {m.text}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
+type Dialog = { kind: "details" | "deadline" | "delete"; id: string } | null;
 
-function DoneRow({ item }: { item: DoneItem }) {
-  return (
-    <div className="row done-row">
-      <span className="tick" aria-label="erledigt">
-        <i className="bi bi-check-lg" />
-      </span>
-      <div className="row-main">
-        <div className="row-line">
-          <span className={`name ${isWork(item) ? "kx-arbeit" : ""}`}>{item.name}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Rückgängig-Hinweis unten, mit ablaufendem Balken. */
+/** Rückgängig-Hinweis unten, mit ablaufendem Balken und Ersatz-Vorschlägen. */
 function UndoToast({ store }: { store: TodoStore }) {
-  const { pending } = useSyncExternalStore(store.subscribe, store.getState);
-  if (!pending) return null;
+  const { pending, alts } = useSyncExternalStore(store.subscribe, store.getState);
+  if (!pending && !alts?.locked) return null;
+  const counting = alts && (alts.locked || alts.taken.length > 0);
   return (
-    <div className="toast run" key={pending.seq} role="status">
-      <span className="undo-text">{pending.label}</span>
-      <button type="button" className="undo-btn" onClick={() => store.undo()}>
-        Rückgängig <kbd className="key-hint">⌘Z</kbd>
-      </button>
+    <div className={`toast${pending ? " run" : ""}`} key={pending?.seq ?? "alts"} role="status" style={{ ["--toast-ms" as string]: `${pending?.ms ?? 0}ms` }}>
+      <span className="undo-text">{counting ? altsText(alts.taken.length, alts.minutes) : pending?.label}</span>
+      {pending && !alts?.locked ? (
+        <button type="button" className="undo-btn" onClick={() => store.undo()}>
+          Rückgängig <kbd className="key-hint">⌘Z</kbd>
+        </button>
+      ) : (
+        <button type="button" className="undo-btn" onClick={() => store.closeAlts()}>
+          Fertig
+        </button>
+      )}
+      {alts && (
+        <div className="undo-alts">
+          <span className="alts-label">Stattdessen:</span>
+          {alts.items.map((a) => {
+            const taken = alts.taken.includes(String(a.id));
+            return (
+              <button key={a.id} type="button" className={taken ? "taken" : ""} onClick={() => store.takeAlt(String(a.id))}>
+                {taken && <i className="bi bi-check2" />} {a.name}
+                {!taken && a.duration ? <span className="mono">{a.duration}'</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <span className="toast-bar" />
     </div>
   );
 }
 
-/** Sync wie in der bisherigen App: beim Zurückkommen, beim Fokus und alle 60 Sekunden. */
-function useSync(store: TodoStore) {
+/** Sync wie in der bisherigen App: beim Zurückkommen, beim Fokus und alle 60 Sekunden, nie mitten in einer Eingabe. */
+function useSync(store: TodoStore, busy: () => boolean) {
   useEffect(() => {
+    const refresh = () => {
+      if (!busy()) void store.load();
+    };
     void store.load();
     const onVisible = () => {
       if (document.hidden) store.flush();
-      else void store.load();
+      else refresh();
     };
-    const onFocus = () => void store.load();
     const onHide = () => store.flush();
     const timer = setInterval(() => {
-      if (!document.hidden) void store.load();
+      if (!document.hidden) refresh();
     }, 60_000);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", refresh);
     window.addEventListener("pagehide", onHide);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", refresh);
       window.removeEventListener("pagehide", onHide);
     };
-  }, [store]);
+  }, [store, busy]);
+}
 
-  // ⌘Z nimmt die letzte Aktion zurück, solange der Hinweis steht
+/** Ziehen innerhalb und zwischen Heute und Einmalig. Sortable verschiebt nur zur Anzeige, die Reihenfolge kommt aus dem Store. */
+function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement | null>, longRef: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && store.getState().pending) {
-        e.preventDefault();
-        store.undo();
-      }
+    const today = todayRef.current;
+    const long = longRef.current;
+    if (!today || !long) return;
+    const common: Sortable.Options = {
+      draggable: ".row[data-id]",
+      animation: 150,
+      delay: 220,
+      delayOnTouchOnly: true,
+      filter: ".check, .more, .subtask, a",
+      preventOnFilter: false,
+      ghostClass: "ghost",
+      // Beim Ziehen klappt die Erledigt-Liste weg, damit Einmalig direkt unter Heute liegt
+      onStart: () => document.body.classList.add("dragging"),
+      onEnd: (evt) => {
+        document.body.classList.remove("dragging");
+        const { item, from, to, oldIndex, newIndex } = evt;
+        if (from === to && oldIndex === newIndex) return;
+        // DOM zurücksetzen, React zeichnet die neue Reihenfolge selbst
+        item.remove();
+        from.insertBefore(item, from.children[oldIndex ?? 0] ?? null);
+        store.move(item.dataset.id ?? "", to === long ? "long" : "today", evt.newDraggableIndex ?? 0);
+      },
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [store]);
+    const sortables = [
+      Sortable.create(today, { ...common, group: { name: "tasks", pull: true, put: true } }),
+      // In Einmalig dürfen nur einmalige Aufgaben zurück
+      Sortable.create(long, { ...common, group: { name: "tasks", pull: true, put: (_to, _from, el) => el.dataset.long === "true" } }),
+    ];
+    return () => sortables.forEach((s) => s.destroy());
+  }, [store, todayRef, longRef]);
+}
+
+function AufbruchStrip({ store }: { store: TodoStore }) {
+  const { aufbruch } = useSyncExternalStore(store.subscribe, store.getState);
+  const now = new Date();
+  const next = aufbruchNext(aufbruch, isoDate(startOfToday()), now.getHours() * 60 + now.getMinutes());
+  if (!next) return null;
+  return (
+    <a className="ab-strip" href={legacy("#aufbruch")}>
+      <i className="bi bi-alarm" />
+      <span>
+        <span className="mono">{next.next.start}</span> {next.next.name}
+      </span>
+      {next.after && (
+        <span className="muted">
+          danach {next.after.name} {next.after.start}
+        </span>
+      )}
+    </a>
+  );
 }
 
 export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [checking, setChecking] = useState<string | null>(null);
-  useSync(store);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [longByHand, setLongByHand] = useState<boolean | null>(null);
+  const [quick, setQuick] = useState("");
+  const [info, setInfo] = useState(false);
+  const todayRef = useRef<HTMLDivElement>(null);
+  const longRef = useRef<HTMLDivElement>(null);
+  const quickRef = useRef<HTMLInputElement>(null);
 
-  const toggle = useCallback((id: string) => {
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  const check = (task: Task) => {
-    const question = openStepsQuestion(task);
-    // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
-    if (question && !window.confirm(question)) return;
-    setChecking(String(task.id));
-    setTimeout(() => {
-      setChecking(null);
-      store.run("done", [String(task.id)]);
-    }, 220);
-  };
+  // Für den Sync: nicht neu laden, solange Menü oder Dialog offen sind, gezogen oder getippt wird
+  const busyRef = useRef(false);
+  busyRef.current = !!menu || !!dialog || !!quick;
+  const busy = useCallback(() => busyRef.current || document.body.classList.contains("dragging"), []);
+  useSync(store, busy);
+  useSortable(store, todayRef, longRef);
 
   const tasks = store.openToday();
+  const long = state.long ?? [];
+  // Einmalig bleibt zu, solange Heute noch Offenes hat, außer man klappt es selbst auf oder zu
+  const longCollapsed = longByHand ?? tasks.length > 0;
+
+  // Tastenkürzel am Mac: N oder L ins Einmalig-Feld, ⌘Z rückgängig, Esc raus
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      if (e.key === "Escape") {
+        setInfo(false);
+        if (typing) target.blur();
+        return;
+      }
+      if (!typing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && store.getState().pending) {
+        e.preventDefault();
+        store.undo();
+        return;
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (e.key.toLowerCase() === "n" || e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        setLongByHand(false);
+        setTimeout(() => quickRef.current?.focus(), 0);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [store]);
+
+  const h: RowHandlers = {
+    onToggle: (id) =>
+      setOpen((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    onCheck: (task) => {
+      const question = openStepsQuestion(task);
+      // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
+      if (question && !window.confirm(question)) return;
+      setChecking(String(task.id));
+      setTimeout(() => {
+        setChecking(null);
+        store.run("done", [String(task.id)]);
+      }, 220);
+    },
+    onSubtask: (id, sub) => store.toggleSubtask(id, sub),
+    onDetails: (id) => setDialog({ kind: "details", id }),
+    onMenu: (id, isLong, anchor) => setMenu((m) => (m?.id === id ? null : { id, long: isLong, anchor })),
+    onSwipeToday: (id) => store.run("to-today", [id]),
+  };
+
+  const pick = (action: MenuAction, id: string) => {
+    setMenu(null);
+    if (action === "details" || action === "deadline" || action === "delete") setDialog({ kind: action, id });
+    else store.run(action, [id]);
+  };
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const dialogTask = dialog ? store.find(dialog.id) : undefined;
   const vacation = vacationText(state.profile);
+  const chips = evergreenChips(state.evergreens, state.today ?? []);
 
   return (
     <div className="app todo">
@@ -252,37 +298,131 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
               <span>{state.error}</span>
             </button>
           )}
+          <AufbruchStrip store={store} />
 
-          <div className="list">
-            {state.today === null && <div className="empty">Lädt …</div>}
-            {state.today !== null && tasks.length === 0 && <div className="empty">Alles erledigt</div>}
-            {tasks.map((t) => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                open={open.has(String(t.id))}
-                checking={checking === String(t.id)}
-                onToggle={() => toggle(String(t.id))}
-                onCheck={() => check(t)}
-                onSubtask={(sub) => store.toggleSubtask(String(t.id), sub)}
-              />
-            ))}
+          <div className="columns">
+            <section className="col-today">
+              <div className="list" ref={todayRef}>
+                {state.today === null && <div className="empty">Lädt …</div>}
+                {state.today !== null && tasks.length === 0 && <div className="empty">Alles erledigt</div>}
+                {tasks.map((t) => (
+                  <TaskRow key={t.id} task={t} long={false} open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                ))}
+              </div>
+              {state.done.length > 0 && (
+                <div className="list done-list">
+                  {state.done.map((d) => (
+                    <DoneRow key={d.id} item={d} />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className={`col-long${longCollapsed ? " collapsed" : ""}`}>
+              <button type="button" className="section-head" onClick={() => setLongByHand(!longCollapsed)}>
+                <span>Einmalig</span>
+                <span className="mono muted">{long.length || ""}</span>
+                <span className="rule" />
+                <i className="bi bi-chevron-down chevron" />
+              </button>
+              <div className="list long" ref={longRef}>
+                {state.long !== null && long.length === 0 && <div className="empty">Nichts geplant</div>}
+                {long.map((t) => (
+                  <TaskRow key={t.id} task={t} long open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                ))}
+              </div>
+              <form
+                className="quick dashed"
+                autoComplete="off"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  store.quickAdd(quick);
+                  setQuick("");
+                }}
+              >
+                <i className="bi bi-plus-lg" />
+                <input
+                  ref={quickRef}
+                  type="text"
+                  aria-label="Neue einmalige Aufgabe"
+                  placeholder="Einmalig: Steuer bis 31.7."
+                  enterKeyHint="done"
+                  value={quick}
+                  onChange={(e) => setQuick(e.target.value)}
+                />
+                <kbd className="key-hint">N</kbd>
+                <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setInfo(!info)}>
+                  <i className="bi bi-info-circle" />
+                </button>
+              </form>
+              {info && (
+                <button type="button" className="pop-inline" onClick={() => setInfo(false)}>
+                  {QUICK_INFO}
+                </button>
+              )}
+              <div className="drag-hint">nach links ziehen = heute</div>
+            </section>
           </div>
-          {state.done.length > 0 && (
-            <div className="list done-list">
-              {state.done.map((d) => (
-                <DoneRow key={d.id} item={d} />
-              ))}
-            </div>
-          )}
 
-          <a className="later-note" href={legacy("#heute")}>
-            Einmalig, Evergreens und das Menü an den Aufgaben laufen noch in der bisherigen App
-            <i className="bi bi-box-arrow-up-right" />
-          </a>
+          {chips.length > 0 && (
+            <section className="evergreen-bar">
+              <div className="section-head static">
+                <span>Evergreens</span>
+                <span className="rule" />
+              </div>
+              <div className="chips">
+                {chips.map(({ task, used }) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    className={`chip-btn${used ? " used" : ""}`}
+                    disabled={used}
+                    onClick={() => store.evergreenToToday(String(task.id))}
+                  >
+                    <i className={`bi ${used ? "bi-check" : "bi-plus"}`} />
+                    {task.name}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </main>
+
+      {menu && <RowMenu menu={menu} onPick={pick} onClose={closeMenu} />}
+      {dialog?.kind === "details" && dialogTask && (
+        <DetailsDialog
+          task={dialogTask}
+          onClose={() => setDialog(null)}
+          onSave={(subs, notiz) => {
+            store.saveDetails(dialog.id, subs, notiz);
+            if (subs.trim() || notiz.trim()) setOpen((prev) => new Set(prev).add(dialog.id));
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog?.kind === "deadline" && dialogTask && (
+        <DeadlineDialog
+          task={dialogTask}
+          onClose={() => setDialog(null)}
+          onSave={(value) => {
+            store.setDeadline(dialog.id, value);
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog?.kind === "delete" && dialogTask && (
+        <DeleteDialog
+          task={dialogTask}
+          onClose={() => setDialog(null)}
+          onDelete={() => {
+            store.remove(dialog.id);
+            setDialog(null);
+          }}
+        />
+      )}
       <UndoToast store={store} />
     </div>
   );
 }
+

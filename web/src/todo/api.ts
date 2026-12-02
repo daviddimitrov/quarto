@@ -1,6 +1,7 @@
 /** Zugriff auf die To-Do-API über CloudFront (`/api/todo/…`, das Präfix schneidet CloudFront ab). */
 
 import { idToken, logout, storedIdToken, type AppConfig } from "../auth";
+import type { AufbruchPlan } from "./logic";
 import type { DoneItem, Profile, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
@@ -99,6 +100,33 @@ export class TodoApi {
 
   async today(): Promise<Task[]> {
     return this.request<Task[]>("GET", await this.userPath("/tasks/today?kontext=alle"));
+  }
+
+  /** Einmaliges ohne Heute-Markierung (Einmalig), Privat und Arbeit. */
+  async long(): Promise<Task[]> {
+    return this.request<Task[]>("GET", await this.userPath("/tasks/long?kontext=alle"));
+  }
+
+  /** Alle Aufgaben, hier nur für die Evergreens gebraucht. Arbeitsvorlagen liefert „alle“ nur werktags. */
+  async evergreens(): Promise<Task[]> {
+    const all = await this.request<Task[]>("GET", await this.userPath("/tasks?kontext=alle"));
+    return all.filter((t) => t.evergreen);
+  }
+
+  async replacements(exclude: string): Promise<Task[]> {
+    return this.request<Task[]>("GET", await this.userPath(`/tasks/replacements?exclude=${safeId(exclude)}`));
+  }
+
+  async aufbruch(): Promise<{ plan: AufbruchPlan | null }> {
+    return this.request<{ plan: AufbruchPlan | null }>("GET", await this.userPath("/aufbruch"));
+  }
+
+  async createTask(body: Partial<Task>): Promise<void> {
+    await this.request("POST", "/task", { user_id: await this.user(), ...body });
+  }
+
+  async deleteTask(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/task/${safeId(id)}`));
   }
 
   async done(): Promise<DoneItem[]> {

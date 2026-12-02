@@ -1,6 +1,6 @@
 /** Reine Fachlogik der Heute-Ansicht, ohne React. Übernommen aus todo/frontend/js/main.js. */
 
-import { daysUntil, formatDay, parseIso, shortDays } from "./dates";
+import { daysUntil, formatDay, parseDeadline, parseIso, shortDays } from "./dates";
 import type { DoneItem, Profile, Subtask, Task } from "./types";
 
 /** Standardreihenfolge wie im Backend (ordering.py): Spontanes oben, Serien in der Mitte, Einmaliges unten. */
@@ -33,15 +33,18 @@ export interface Meta {
   kind: "chip" | "chip-hot" | "overdue" | "muted";
 }
 
-export function todayMeta(t: Task, now: number = Date.now()): Meta[] {
+export function todayMeta(t: Task, now: number = Date.now(), long = false): Meta[] {
   const meta: Meta[] = [];
   if (t.deadline) {
     const days = daysUntil(t.deadline, now);
     meta.push({ text: shortDays(days), kind: days <= 2 ? "chip-hot" : "chip" });
-  } else if (t.dueDate && daysUntil(t.dueDate, now) < 0) {
+  } else if (long && t.spontan && t.dueDate) {
+    // Verschobene Evergreen-Kopie: wann sie wieder auf Heute kommt
+    meta.push({ text: shortDays(daysUntil(t.dueDate, now)), kind: "chip" });
+  } else if (!long && t.dueDate && daysUntil(t.dueDate, now) < 0) {
     meta.push({ text: `${daysUntil(t.dueDate, now)}d`, kind: "overdue" });
   }
-  if (!isWork(t) && t.duration) meta.push({ text: `${t.duration}m`, kind: "muted" });
+  if (!long && !isWork(t) && t.duration) meta.push({ text: `${t.duration}m`, kind: "muted" });
   return meta;
 }
 
@@ -93,4 +96,107 @@ export function linkParts(text: string): { text: string; href?: string }[] {
   }
   if (last < text.length) parts.push({ text: text.slice(last) });
   return parts;
+}
+
+/** „a:“, „Arbeit:“ oder „Arbeit “ vorn macht eine Arbeitsaufgabe daraus. */
+export function splitKontext(text: string): { kontext: "privat" | "arbeit"; text: string } {
+  const lower = text.toLowerCase();
+  if (lower.startsWith("a:")) return { kontext: "arbeit", text: text.slice(2).trim() };
+  if (lower.startsWith("arbeit") && (text.length === 6 || !/[\p{L}\p{N}]/u.test(text[6]))) {
+    return { kontext: "arbeit", text: text.slice(6).replace(/^[\s:,.-]+/, "").trim() };
+  }
+  return { kontext: "privat", text };
+}
+
+/** Schnelleingabe für Einmalig: mehrere mit Komma, je mit Kontext und optionaler Deadline. */
+export function parseQuick(input: string, now: number = Date.now()): { name: string; kontext: "privat" | "arbeit"; deadline: string | null }[] {
+  return input
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((raw) => {
+      const { kontext, text } = splitKontext(raw);
+      return { kontext, ...parseDeadline(text, now) };
+    })
+    .filter((e) => e.name);
+}
+
+/** Ordnung zwischen den Nachbarn an der neuen Stelle. */
+export function neighborOrdnung(prev: number | null | undefined, next: number | null | undefined): number {
+  if (prev == null && next == null) return 1000;
+  if (prev == null) return (next as number) - 1000;
+  if (next == null) return prev + 1000;
+  return (prev + next) / 2;
+}
+
+/** Evergreens alphabetisch, mit Markierung, ob schon eine Kopie auf Heute steht. */
+export function evergreenChips(evergreens: Task[], today: Task[]): { task: Task; used: boolean }[] {
+  const names = new Set(today.map((t) => t.name.trim().toLowerCase()));
+  return [...evergreens]
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map((task) => ({ task, used: names.has(task.name.trim().toLowerCase()) }));
+}
+
+export type MenuAction = "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete";
+
+/** Menüeinträge: Heute bzw. Einmalig. */
+export function menuItems(long: boolean): [MenuAction, string, string][] {
+  return long
+    ? [
+        ["to-today", "Heute", "bi-sun"],
+        ["deadline", "Deadline", "bi-calendar-event"],
+        ["details", "Details", "bi-journal-text"],
+        ["delete", "Löschen", "bi-trash"],
+      ]
+    : [
+        ["not-today", "Nicht heute", "bi-x-lg"],
+        ["tomorrow", "Morgen", "bi-arrow-right"],
+        ["next-week", "Nächste Woche", "bi-calendar-week"],
+        ["details", "Details", "bi-journal-text"],
+      ];
+}
+
+/** Eine Zeile pro Unteraufgabe, unveränderte Zeilen behalten ihr Häkchen. */
+export function linesToSubtasks(text: string, old: Subtask[] = [], newId: () => string = randomId): Subtask[] {
+  const byName = new Map(old.map((s) => [s.name, s]));
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((name) => byName.get(name) ?? { id: newId(), name, done: false });
+}
+
+function randomId(): string {
+  const bytes = new Uint8Array(4);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Nächster Schritt eines Aufbruch-Plans für heute, für die Leiste oben. */
+export interface AufbruchStep {
+  name: string;
+  start: string;
+}
+export interface AufbruchPlan {
+  date: string;
+  arrival: string;
+  steps: AufbruchStep[];
+}
+
+export function aufbruchNext(plan: AufbruchPlan | null | undefined, todayIso: string, nowMinutes: number): { next: AufbruchStep; after?: AufbruchStep } | null {
+  if (!plan || plan.date !== todayIso) return null;
+  const chain = [...plan.steps, { name: "Ankunft", start: plan.arrival }];
+  const toMin = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const idx = chain.findIndex((s) => toMin(s.start) >= nowMinutes);
+  if (idx < 0) return null;
+  return { next: chain[idx], after: chain[idx + 1] };
+}
+
+/** „2 dazu · 25 min“ im Hinweis, wenn Ersatz-Aufgaben dazugenommen wurden. */
+export function altsText(count: number, minutes: number): string {
+  if (!count) return "Keine dazugenommen";
+  return `${count} dazu${minutes ? ` · ${minutes} min` : ""}`;
 }
