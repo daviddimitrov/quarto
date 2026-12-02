@@ -1,0 +1,16 @@
+# Finanzdaten nie committen
+seed*.json
+*.xlsx
+*.csv
+
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+coverage.xml
+.coverage
+
+infra/cdk.out/
+infra/cdk-outputs.json
+*.tsbuildinfo
