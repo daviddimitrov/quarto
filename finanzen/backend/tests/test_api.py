@@ -384,3 +384,8 @@ def test_nobody_without_allowed_users(repo, monkeypatch):
     monkeypatch.setenv("ALLOWED_USERS", "")
     assert api.handler(event("GET", "/api/state"), repo=repo)["statusCode"] == 403
     assert api.handler({"rawPath": "/api/state", "requestContext": {}}, repo=repo)["statusCode"] == 403
+
+
+def test_shared_app_prefix(repo):
+    assert api.handler(event("GET", "/api/finanzen/state"), repo=repo)["statusCode"] == 200
+    assert api.handler(event("GET", "/api/finanzenx/state"), repo=repo)["statusCode"] == 404

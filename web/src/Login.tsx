@@ -27,7 +27,7 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
       <form className="login-card" onSubmit={(e) => void submit(e)}>
         <div className="brand">
           <img src="/logo-64.png" alt="" width="18" height="18" />
-          Quarto · Finanzen
+          Quarto
         </div>
         <label className="field">
           <span>Name</span>

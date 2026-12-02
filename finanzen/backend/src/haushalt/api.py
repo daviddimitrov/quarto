@@ -661,7 +661,9 @@ def handler(event: dict[str, Any], context: Any = None, repo: Repo | None = None
     if not allowed(event):
         return response(403, {"error": "forbidden"})
     http = event.get("requestContext", {}).get("http", {})
-    found = match(http.get("method", ""), event.get("rawPath", ""))
+    # Die gemeinsame App ruft die Finanzen unter /api/finanzen/… auf, die alte Adresse unter /api/…
+    path = re.sub(r"^/api/finanzen(?=/)", "/api", event.get("rawPath", ""))
+    found = match(http.get("method", ""), path)
     if found is None:
         return response(404, {"error": "not found"})
     fn, params = found

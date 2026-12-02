@@ -1,0 +1,148 @@
+"""Gemeinsame App: React-Build auf S3, CloudFront mit eigener Domain, beide APIs unter /api."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_certificatemanager as acm
+from aws_cdk import aws_cloudfront as cf
+from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_route53 as route53
+from aws_cdk import aws_route53_targets as r53targets
+from aws_cdk import aws_s3 as s3
+from aws_cdk import aws_s3_deployment as s3deploy
+from aws_cdk import aws_ssm as ssm
+from constructs import Construct
+
+ROOT = Path(__file__).resolve().parents[2]
+ZONE_NAME = "daviddimitrov.de"
+DOMAIN = f"quarto.{ZONE_NAME}"
+
+# Werte aus den Stacks ElevenMinutesStack (To-Do) und Haushaltsgeld (Finanzen)
+TODO_API_PARAM = "/quarto/todo/api-host"
+FINANZEN_API_PARAM = "/quarto/finanzen/api-host"
+CLIENT_PARAM = "/quarto/cognito/web-client-id"
+
+# Die To-Do-API kennt ihre Routen ohne Präfix (/user/…), also wird /api/todo vorne abgeschnitten
+STRIP_TODO_PREFIX = """
+function handler(event) {
+  var request = event.request;
+  request.uri = request.uri.replace(/^\\/api\\/todo(?=\\/)/, "");
+  return request;
+}
+"""
+
+
+class QuartoWebStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+
+        # In der CI ohne AWS-Zugang kommt die Zone aus der Umgebung, beim Deploy per Lookup
+        zone_id = os.environ.get("HOSTED_ZONE_ID")
+        zone = (
+            route53.HostedZone.from_hosted_zone_attributes(self, "Zone", hosted_zone_id=zone_id, zone_name=ZONE_NAME)
+            if zone_id
+            else route53.HostedZone.from_lookup(self, "Zone", domain_name=ZONE_NAME)
+        )
+
+        # CloudFront braucht das Zertifikat in us-east-1. DnsValidatedCertificate legt es von hier aus an,
+        # so braucht es kein CDK-Bootstrap in us-east-1.
+        certificate = acm.DnsValidatedCertificate(
+            self,
+            "Certificate",
+            domain_name=DOMAIN,
+            hosted_zone=zone,
+            region="us-east-1",
+        )
+
+        site_bucket = s3.Bucket(
+            self,
+            "SiteBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+        )
+
+        distribution = cf.Distribution(
+            self,
+            "Distribution",
+            domain_names=[DOMAIN],
+            certificate=certificate,
+            default_root_object="index.html",
+            default_behavior=cf.BehaviorOptions(
+                origin=origins.S3BucketOrigin.with_origin_access_control(site_bucket),
+                viewer_protocol_policy=cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                response_headers_policy=cf.ResponseHeadersPolicy.SECURITY_HEADERS,
+            ),
+        )
+
+        # APIs: Authorization muss im Cache-Key stehen, sonst leitet CloudFront ihn nicht weiter. TTL 0.
+        api_cache = cf.CachePolicy(
+            self,
+            "ApiCache",
+            default_ttl=Duration.seconds(0),
+            min_ttl=Duration.seconds(0),
+            max_ttl=Duration.seconds(1),
+            header_behavior=cf.CacheHeaderBehavior.allow_list("Authorization"),
+            query_string_behavior=cf.CacheQueryStringBehavior.all(),
+        )
+
+        def api_behavior(host_param: str, functions: list[cf.FunctionAssociation] | None = None) -> dict:
+            host = ssm.StringParameter.value_for_string_parameter(self, host_param)
+            return {
+                "origin": origins.HttpOrigin(host),
+                "allowed_methods": cf.AllowedMethods.ALLOW_ALL,
+                "cache_policy": api_cache,
+                "origin_request_policy": cf.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+                "viewer_protocol_policy": cf.ViewerProtocolPolicy.HTTPS_ONLY,
+                "function_associations": functions,
+            }
+
+        strip_todo = cf.Function(
+            self,
+            "StripTodoPrefix",
+            code=cf.FunctionCode.from_inline(STRIP_TODO_PREFIX),
+            runtime=cf.FunctionRuntime.JS_2_0,
+        )
+        distribution.add_behavior(
+            "/api/todo/*",
+            **api_behavior(
+                TODO_API_PARAM,
+                [cf.FunctionAssociation(function=strip_todo, event_type=cf.FunctionEventType.VIEWER_REQUEST)],
+            ),
+        )
+        distribution.add_behavior("/api/finanzen/*", **api_behavior(FINANZEN_API_PARAM))
+
+        target = route53.RecordTarget.from_alias(r53targets.CloudFrontTarget(distribution))
+        route53.ARecord(self, "AliasA", zone=zone, record_name=DOMAIN, target=target)
+        route53.AaaaRecord(self, "AliasAaaa", zone=zone, record_name=DOMAIN, target=target)
+
+        dist = ROOT / "web" / "dist"
+        site_source = (
+            s3deploy.Source.asset(str(dist))
+            if dist.exists()
+            else s3deploy.Source.data("index.html", "Frontend wurde nicht gebaut: npm run build in web/")
+        )
+        s3deploy.BucketDeployment(
+            self,
+            "DeploySite",
+            destination_bucket=site_bucket,
+            sources=[
+                site_source,
+                s3deploy.Source.json_data(
+                    "config.json",
+                    {
+                        "region": self.region,
+                        "userPoolClientId": ssm.StringParameter.value_for_string_parameter(self, CLIENT_PARAM),
+                    },
+                ),
+            ],
+            distribution=distribution,
+            distribution_paths=["/*"],
+        )
+
+        CfnOutput(self, "SiteUrl", value=f"https://{DOMAIN}")

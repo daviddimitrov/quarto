@@ -1,4 +1,4 @@
-import { accessToken, logout, type AppConfig } from "./auth";
+import { accessToken, logout, type AppConfig } from "../auth";
 
 export interface Contract {
   id: string;
@@ -204,7 +204,7 @@ export class Api {
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const send = (token: string) =>
-      fetch(`/api${path}`, {
+      fetch(`/api/finanzen${path}`, {
         method,
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),

@@ -6,12 +6,12 @@ updates:
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: pip
-    directories: [/todo/backend, /todo/backend/assets/python/layer, /finanzen/backend, /finanzen/infra]
+    directories: [/todo/backend, /todo/backend/assets/python/layer, /finanzen/backend, /finanzen/infra, /web-infra]
     schedule: { interval: weekly, day: monday }
     groups:
       python: { patterns: ["*"] }
   - package-ecosystem: npm
-    directories: [/todo/backend, /todo/frontend, /finanzen/frontend]
+    directories: [/todo/backend, /todo/frontend, /web]
     schedule: { interval: weekly, day: monday }
     ignore:
       # @types/node folgt der Node-Version in CI und Lambda-Tooling (22), nicht der neuesten

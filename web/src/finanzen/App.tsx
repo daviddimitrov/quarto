@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { Api } from "./api";
 import { monthToClose } from "./format";
@@ -26,7 +26,7 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number]["key"] | "einstellungen";
 
-export function App({ api }: { api: Api }) {
+export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
   const [view, setView] = useState<View>("start");
   const [month, setMonth] = useState(() => monthToClose(new Date()));
   const [progress, setProgress] = useState<[number, number] | null>(null);
@@ -42,10 +42,8 @@ export function App({ api }: { api: Api }) {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">
-          <img src="/logo-64.png" alt="" width="18" height="18" />
-          Haushaltsgeld
-        </div>
+        {nav}
+        <div className="side-section">Finanzen</div>
         <nav className="side-nav">
           {VIEWS.map((v) => (
             <button key={v.key} type="button" className={`side-link ${view === v.key ? "active" : ""}`} onClick={() => setView(v.key)}>

@@ -1,7 +1,7 @@
 import aws_cdk as cdk
 from aws_cdk.assertions import Match, Template
 
-from stacks.haushalt_stack import QUARTO_CLIENT_PARAM, QUARTO_POOL_PARAM, HaushaltStack
+from stacks.haushalt_stack import API_HOST_PARAM, APP_ORIGIN, QUARTO_CLIENT_PARAM, QUARTO_POOL_PARAM, HaushaltStack
 
 
 def template() -> Template:
@@ -70,3 +70,13 @@ def test_lambda_gets_allowed_users(monkeypatch):
         "AWS::Lambda::Function",
         {"Environment": {"Variables": Match.object_like({"ALLOWED_USERS": "jemand"})}},
     )
+
+
+def test_api_host_for_shared_app():
+    template().has_resource_properties("AWS::SSM::Parameter", {"Name": API_HOST_PARAM, "Type": "String"})
+
+
+def test_docs_bucket_allows_shared_app():
+    buckets = template().find_resources("AWS::S3::Bucket", {"Properties": {"CorsConfiguration": Match.any_value()}})
+    rules = next(iter(buckets.values()))["Properties"]["CorsConfiguration"]["CorsRules"]
+    assert APP_ORIGIN in rules[0]["AllowedOrigins"]
