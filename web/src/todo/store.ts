@@ -120,7 +120,7 @@ export class TodoStore {
 
   /** Abhaken: wirkt sofort, geht aber erst nach 5 Sekunden an den Server. */
   run(action: TaskAction, ids: string[]): void {
-    this.commit();
+    void this.commit();
     const first = this.find(ids[0]);
     this.snapshot = { today: this.state.today, done: this.state.done };
     const has = (t: { id: string }) => ids.includes(String(t.id));

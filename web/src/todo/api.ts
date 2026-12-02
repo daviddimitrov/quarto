@@ -18,6 +18,14 @@ const ACTION_PATH: Record<TaskAction, string> = {
 
 const USER_KEY = "quarto.todo.user";
 
+// IDs kommen vom Server oder aus dem Speicher und landen im Pfad: nur erwartete Zeichen zulassen
+const SAFE_ID = /^[\w-]{1,64}$/;
+
+export function safeId(id: string): string {
+  if (!SAFE_ID.test(id)) throw new ApiError(400, `Ungültige ID ${JSON.stringify(id).slice(0, 40)}`);
+  return encodeURIComponent(id);
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -68,7 +76,7 @@ export class TodoApi {
     const name = this.name() ?? "";
     try {
       const saved = JSON.parse(storage()?.getItem(USER_KEY) ?? "null") as { name: string; id: string } | null;
-      if (saved && saved.name === name && saved.id) {
+      if (saved && saved.name === name && SAFE_ID.test(saved.id)) {
         this.userId = saved.id;
         return saved.id;
       }
@@ -76,7 +84,7 @@ export class TodoApi {
       /* kaputter Eintrag, neu holen */
     }
     const user = await this.request<{ id: string | number }>("GET", `/user?user_name=${encodeURIComponent(name)}`);
-    this.userId = String(user.id);
+    this.userId = safeId(String(user.id));
     try {
       storage()?.setItem(USER_KEY, JSON.stringify({ name, id: this.userId }));
     } catch {
@@ -86,7 +94,7 @@ export class TodoApi {
   }
 
   private async userPath(path: string): Promise<string> {
-    return `/user/${await this.user()}${path}`;
+    return `/user/${safeId(await this.user())}${path}`;
   }
 
   async today(): Promise<Task[]> {
@@ -102,18 +110,18 @@ export class TodoApi {
   }
 
   async action(action: TaskAction, id: string): Promise<void> {
-    await this.request("PATCH", await this.userPath(`/task/${id}/${ACTION_PATH[action]}`));
+    await this.request("PATCH", await this.userPath(`/task/${safeId(id)}/${ACTION_PATH[action]}`));
   }
 
   async putTask(id: string, body: Partial<Task>): Promise<void> {
-    await this.request("PUT", await this.userPath(`/task/${id}`), body);
+    await this.request("PUT", await this.userPath(`/task/${safeId(id)}`), body);
   }
 
   /** Beim Schließen der App: sofort und mit keepalive, damit der Request das Schließen überlebt. */
   sendOnClose(action: TaskAction, id: string): boolean {
     const token = storedIdToken();
-    if (!token || !this.userId) return false;
-    void fetch(`${TODO_BASE}/user/${this.userId}/task/${id}/${ACTION_PATH[action]}`, {
+    if (!token || !this.userId || !SAFE_ID.test(id)) return false;
+    void fetch(`${TODO_BASE}/user/${safeId(this.userId)}/task/${safeId(id)}/${ACTION_PATH[action]}`, {
       method: "PATCH",
       keepalive: true,
       headers: { authorization: `Bearer ${token}` },

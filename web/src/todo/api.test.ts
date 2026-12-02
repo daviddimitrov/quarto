@@ -127,6 +127,16 @@ describe("TodoApi", () => {
     expect(api.sendOnClose("done", "a")).toBe(false);
   });
 
+  it("only puts plain ids into paths", async () => {
+    store.setItem("quarto.todo.user", JSON.stringify({ name: "david", id: "../admin" }));
+    const fetch = mockFetch({ status: 200, body: [] });
+    const api = new TodoApi(config, () => "david");
+    await api.today();
+    expect(fetch.mock.calls[1][0]).toBe("/api/todo/user/7/tasks/today?kontext=alle");
+    await expect(api.action("done", "a/../b")).rejects.toThrow("Ungültige ID");
+    expect(api.sendOnClose("done", "a?x")).toBe(false);
+  });
+
   it("works without storage", async () => {
     vi.stubGlobal("window", {
       get localStorage(): Storage {
