@@ -67,6 +67,8 @@ describe("auth", () => {
     await expect(login(config, "x", "y")).rejects.toThrow("Name oder Passwort falsch");
     vi.stubGlobal("fetch", vi.fn(async () => failure(500)));
     await expect(login(config, "x", "y")).rejects.toThrow("Anmeldung fehlgeschlagen (500)");
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ __type: "InvalidParameterException", message: "flow not enabled" }) })));
+    await expect(login(config, "x", "y")).rejects.toThrow("Anmeldung fehlgeschlagen (400, InvalidParameterException: flow not enabled)");
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ChallengeName: "NEW_PASSWORD_REQUIRED" }) })));
     await expect(login(config, "x", "y")).rejects.toBeInstanceOf(AuthError);
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));

@@ -91,7 +91,8 @@ async function initiateAuth(config: AppConfig, flow: string, params: Record<stri
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const type = String(data.__type ?? "").split("#").pop() ?? "";
-    throw new AuthError(MESSAGES[type] ?? `Anmeldung fehlgeschlagen (${res.status})`);
+    const detail = [type, data.message].filter(Boolean).join(": ");
+    throw new AuthError(MESSAGES[type] ?? `Anmeldung fehlgeschlagen (${res.status}${detail ? `, ${detail}` : ""})`);
   }
   if (!data.AuthenticationResult) {
     throw new AuthError(`Anmeldung nicht abgeschlossen (${data.ChallengeName ?? "unbekannt"})`);
