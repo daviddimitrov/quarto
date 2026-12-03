@@ -270,6 +270,7 @@ describe("auth", () => {
       const fetch = vi
         .fn()
         .mockResolvedValueOnce(ok({ UserMFASettingList: [] }))
+        .mockResolvedValueOnce(failure(400, "InvalidParameterException"))
         .mockResolvedValueOnce(ok({ SecretCode: "SECRET" }))
         .mockResolvedValueOnce(ok({ Status: "SUCCESS" }))
         .mockResolvedValueOnce(ok({}))
@@ -280,11 +281,21 @@ describe("auth", () => {
       await finishAuthenticatorSetup(config, "222222");
       expect(await hasAuthenticator(config)).toBe(true);
       const calls = sent(fetch);
-      expect(calls.map((c) => c.target)).toEqual(["GetUser", "AssociateSoftwareToken", "VerifySoftwareToken", "SetUserMFAPreference", "GetUser"]);
-      expect(calls[1].body).toEqual({ AccessToken: "acc" });
-      expect(calls[3].body).toEqual({ AccessToken: "acc", SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
+      expect(calls.map((c) => c.target)).toEqual(["GetUser", "SetUserMFAPreference", "AssociateSoftwareToken", "VerifySoftwareToken", "SetUserMFAPreference", "GetUser"]);
+      expect(calls[2].body).toEqual({ AccessToken: "acc" });
+      expect(calls[4].body).toEqual({ AccessToken: "acc", SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
       vi.stubGlobal("fetch", vi.fn(async () => ok({ Status: "ERROR" })));
       await expect(finishAuthenticatorSetup(config, "222222")).rejects.toThrow("Code stimmt nicht");
+    });
+
+    it("recognises an authenticator set up during login, where Cognito sets no preference", async () => {
+      store.setItem("quarto.auth", JSON.stringify({ access_token: "acc", id_token: "x", refresh_token: "r", expires_at: Date.now() + 3_600_000 }));
+      const fetch = vi.fn().mockResolvedValueOnce(ok({ UserMFASettingList: [] })).mockResolvedValueOnce(ok({}));
+      vi.stubGlobal("fetch", fetch);
+      expect(await hasAuthenticator(config)).toBe(true);
+      expect(sent(fetch).map((c) => c.target)).toEqual(["GetUser", "SetUserMFAPreference"]);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(ok({})).mockRejectedValueOnce(new TypeError("offline")));
+      await expect(hasAuthenticator(config)).rejects.toThrow("offline");
     });
 
     it("needs a login for the setup in the settings", async () => {
