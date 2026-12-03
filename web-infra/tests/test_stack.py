@@ -2,7 +2,14 @@ import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
 
-from stacks.web_stack import DOMAIN, EINKAUF_API_PARAM, FINANZEN_API_PARAM, TODO_API_PARAM, QuartoWebStack
+from stacks.web_stack import (
+    ASSISTENT_API_PARAM,
+    DOMAIN,
+    EINKAUF_API_PARAM,
+    FINANZEN_API_PARAM,
+    TODO_API_PARAM,
+    QuartoWebStack,
+)
 
 
 @pytest.fixture(scope="module")
@@ -27,11 +34,11 @@ def test_all_apis_behind_cloudfront(template):
     behaviors = template.find_resources("AWS::CloudFront::Distribution")
     config = next(iter(behaviors.values()))["Properties"]["DistributionConfig"]
     patterns = [b["PathPattern"] for b in config["CacheBehaviors"]]
-    assert patterns == ["/api/todo/*", "/api/finanzen/*", "/api/einkauf/*", "/api/auth/*"]
+    assert patterns == ["/api/todo/*", "/api/finanzen/*", "/api/einkauf/*", "/api/assistent/*", "/api/auth/*"]
     todo = config["CacheBehaviors"][0]
     assert todo["FunctionAssociations"][0]["EventType"] == "viewer-request"
     params = {p.get("Default") for p in template.to_json()["Parameters"].values()}
-    assert {TODO_API_PARAM, FINANZEN_API_PARAM, EINKAUF_API_PARAM} <= params
+    assert {TODO_API_PARAM, FINANZEN_API_PARAM, EINKAUF_API_PARAM, ASSISTENT_API_PARAM} <= params
 
 
 def test_strip_function_only_touches_todo_prefix(template):

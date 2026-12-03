@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { AREAS, areaHash, parseArea, type Area } from "./area";
+import type { AssistentApi } from "./assistent/api";
+import { AssistentButton } from "./assistent/Assistent";
 import type { EinkaufApi } from "./einkauf/api";
 import { Einkauf } from "./einkauf/Einkauf";
 import type { Api } from "./finanzen/api";
@@ -11,8 +13,15 @@ import type { TodoStore } from "./todo/store";
 import { Todo } from "./todo/Todo";
 import { withTransition } from "./motion";
 
+/** Was der Assistent-Knopf braucht. Ohne (z. B. in Tests) fehlt nur der Knopf. */
+export interface AssistentDeps {
+  api: AssistentApi;
+  todo: TodoStore;
+  einkauf: EinkaufApi;
+}
+
 /** Bereiche in der Seitenleiste (Mac). */
-export function AreaNav({ area }: { area: Area }) {
+export function AreaNav({ area, assistent }: { area: Area; assistent?: AssistentDeps }) {
   return (
     <>
       <div className="brand">
@@ -26,13 +35,14 @@ export function AreaNav({ area }: { area: Area }) {
             <span>{a.label}</span>
           </a>
         ))}
+        {assistent && <AssistentButton className="side-link" {...assistent} />}
       </nav>
     </>
   );
 }
 
 /** Tab-Leiste unten (iPhone). */
-function TabBar({ area }: { area: Area }) {
+function TabBar({ area, assistent }: { area: Area; assistent: AssistentDeps }) {
   return (
     <nav className="tabbar">
       {AREAS.map((a) => (
@@ -41,11 +51,24 @@ function TabBar({ area }: { area: Area }) {
           <span>{a.label}</span>
         </a>
       ))}
+      <AssistentButton className="tab" {...assistent} />
     </nav>
   );
 }
 
-export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoStore; todoApi: TodoApi; einkauf: EinkaufApi }) {
+export function Shell({
+  api,
+  todo,
+  todoApi,
+  einkauf,
+  assistentApi,
+}: {
+  api: Api;
+  todo: TodoStore;
+  todoApi: TodoApi;
+  einkauf: EinkaufApi;
+  assistentApi: AssistentApi;
+}) {
   const [area, setArea] = useState<Area>(() => parseArea(window.location.hash));
   useEffect(() => {
     // Beim Bereichswechsel blendet die Seite weich über, die Tab-Leiste bleibt stehen (siehe motion.ts)
@@ -62,12 +85,13 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
     document.documentElement.dataset.area = area;
   }, [area]);
 
+  const assistent: AssistentDeps = { api: assistentApi, todo, einkauf };
   return (
     <div className="shell">
-      {area === "todo" && <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" />} />}
-      {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" />} />}
-      {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
-      <TabBar area={area} />
+      {area === "todo" && <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" assistent={assistent} />} />}
+      {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" assistent={assistent} />} />}
+      {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" assistent={assistent} />} />}
+      <TabBar area={area} assistent={assistent} />
     </div>
   );
 }
