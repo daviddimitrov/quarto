@@ -148,6 +148,26 @@ export class ElevenMinutesStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
+    // Mitteilung an alle Geräte bei jeder Anmeldung mit Passwort (login_notice.py).
+    // Fester Name, damit die Funktion sich selbst asynchron aufrufen darf, ohne zirkuläre Abhängigkeit.
+    const loginNoticeName = 'quarto-login-notice';
+    const loginNoticeFn = new lambda.Function(this, 'LoginNoticeFn', {
+      ...common,
+      functionName: loginNoticeName,
+      handler: 'login_notice.lambda_handler',
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(30),
+    });
+    table.grantReadWriteData(loginNoticeFn);
+    vapid.grantRead(loginNoticeFn);
+    loginNoticeFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [cdk.Stack.of(this).formatArn({ service: 'lambda', resource: 'function', resourceName: loginNoticeName, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
+      }),
+    );
+    userPool.addTrigger(cognito.UserPoolOperation.POST_AUTHENTICATION, loginNoticeFn);
+
     const webClient = userPool.addClient('QuartoWeb', {
       authFlows: { userPassword: true },
       generateSecret: false,
