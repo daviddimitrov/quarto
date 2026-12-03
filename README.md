@@ -171,6 +171,7 @@ Wichtig beim lokalen Deploy: vorher `export TMDB_TOKEN=…` setzen, sonst wird d
 - Passwort mindestens 10 Zeichen, keine Wiederherstellung per Mail oder SMS
 - App-Client `QuartoWeb` ohne Secret, Flow `USER_PASSWORD_AUTH`
 - ID- und Access-Token gelten 1 Stunde, Refresh-Token 365 Tage
+- Zwei-Faktor für alle Pflicht (`MfaConfiguration: ON`), nur per Authenticator-App (TOTP), kein SMS. Zwischen Passwort und Code bzw. zum Einrichten bleiben 15 Minuten (`authSessionValidity`).
 - `RETAIN`, der Pool überlebt ein Löschen des Stacks
 
 ### Outputs
@@ -194,6 +195,8 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 - Gleichzeitige Erneuerungen teilen sich ein Promise, es gibt nie zwei parallele Refresh-Aufrufe.
 - **Auf allen Geräten abmelden** (Einstellungen → Sicherheit): ruft Cognito `GlobalSignOut` mit einem frischen Access-Token auf. Danach sind alle Refresh-Tokens des Nutzers ungültig, andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Token abläuft. Der Siri-Schlüssel ist davon unabhängig und wird bei Bedarf über „Schlüssel erzeugen“ ersetzt.
 
+
+**Refresh-Token im Cookie:** Nach jeder Anmeldung gibt die App den Refresh-Token einmal an `POST /api/auth/session` ab (Lambda `web-infra/auth/session.py` hinter CloudFront). Er liegt danach in einem HttpOnly-, Secure-, SameSite=Strict-Cookie für `/api/auth`, das kein Script lesen kann, und verschwindet aus dem localStorage. Erneuert wird über `POST /api/auth/refresh`, Abmelden widerruft den Token über `POST /api/auth/logout`. Alle drei verlangen den Header `X-Quarto-Auth: 1`. Alte Anmeldungen ziehen beim nächsten Erneuern um. Ist `/api/auth` nicht erreichbar, bleibt der Token wie bisher im localStorage.
 ### Prüfung im Backend
 
 - Der JWT-Authorizer im API Gateway prüft Signatur, Aussteller und Audience (Client-ID).
@@ -202,7 +205,34 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 
 ### Neuen Nutzer anlegen
 
-Selbstregistrierung ist aus. Ein Nutzer braucht zwei Dinge: einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen.
+Selbstregistrierung ist aus. Ein Nutzer braucht zwei Dinge: einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen. Die Authenticator-App richtet der neue Nutzer beim ersten Login selbst ein.
+
+### Zwei-Faktor
+
+Nach Name und Passwort fragt die App nach dem 6-stelligen Code aus einer Authenticator-App (`SOFTWARE_TOKEN_MFA`, `web/src/Login.tsx`). Wer noch keine App eingerichtet hat, bekommt von Cognito `MFA_SETUP`: Die App zeigt einen QR-Code, einen Link `otpauth://…` (auf dem iPhone übernimmt die Passwörter-App den Code direkt) und das Geheimnis zum Abtippen, danach bestätigt man den ersten Code (`AssociateSoftwareToken`, `VerifySoftwareToken`, `RespondToAuthChallenge`).
+
+In den Einstellungen unter Sicherheit steht, ob Zwei-Faktor eingerichtet ist. Dort lässt sich die App auch im angemeldeten Zustand einrichten oder auf ein neues Handy umziehen (`SetUserMFAPreference`). Der alte Code gilt dann nicht mehr.
+
+Bestehende Anmeldungen bleiben gültig, der Code kommt erst bei der nächsten Anmeldung mit Passwort. Der Siri-Kurzbefehl läuft mit eigenem Schlüssel und braucht keinen Code.
+
+**Handy mit der Authenticator-App verloren:** Eine Wiederherstellung per Mail gibt es nicht. Mit Zugang zum AWS-Konto die App für den Nutzer zurücksetzen, danach richtet er sie beim nächsten Login neu ein:
+
+```sh
+aws cognito-idp admin-set-user-mfa-preference --region eu-central-1 \
+  --user-pool-id "$(aws ssm get-parameter --name /quarto/cognito/user-pool-id --query Parameter.Value --output text --region eu-central-1)" \
+  --username david --software-token-mfa-settings Enabled=false,PreferredMfa=false
+```
+
+Wer eine Authenticator-App mit Cloud-Backup nutzt (Passwörter-App von iOS, 1Password, Google Authenticator mit Konto), braucht das nie.
+
+
+### Passkeys
+
+Statt Passwort und Code geht die Anmeldung auch mit einem Passkey (Face ID, Touch ID). Angelegt wird er in To-Do → Einstellungen → Sicherheit, er liegt danach im iCloud-Schlüsselbund und gilt damit auch auf dem Mac. Beim Login füllt die App den zuletzt benutzten Namen vor, „Mit Face ID anmelden“ braucht dann nur einen Tipp. Passwort und Code bleiben als Rückfallweg.
+
+- Pool: Feature-Plan Essentials, `AllowedFirstAuthFactors` PASSWORD und WEB_AUTHN, Relying Party `quarto.daviddimitrov.de`, User Verification `required`, `WebAuthnFactorConfiguration` `MULTI_FACTOR_WITH_USER_VERIFICATION`. Ein Passkey mit Face ID erfüllt damit die Zwei-Faktor-Pflicht.
+- Client: zusätzlich `ALLOW_USER_AUTH`.
+- Login: `InitiateAuth` mit `USER_AUTH` und `PREFERRED_CHALLENGE=WEB_AUTHN`, der Browser unterschreibt `CREDENTIAL_REQUEST_OPTIONS`, `RespondToAuthChallenge` schickt `CREDENTIAL`. Anlegen über `StartWebAuthnRegistration` und `CompleteWebAuthnRegistration` mit dem Access-Token (`web/src/auth.ts`, Umrechnung in `web/src/webauthn.ts`).
 
 ## Datenbank
 

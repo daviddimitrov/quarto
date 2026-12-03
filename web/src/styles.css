@@ -590,6 +590,31 @@ a { color: var(--accent); text-decoration: none; }
 .login-card .field input { font-size: 16px; }
 .login-card .btn { justify-content: center; margin-top: 6px; }
 .login-card .error { margin: 0 0 8px; font-size: 13px; }
+.login-card form { display: flex; flex-direction: column; gap: 4px; }
+.login-card .link-btn { align-self: center; margin-top: 12px; }
+.login-card .small { line-height: 1.5; }
+
+/* Zwei-Faktor: Authenticator-App einrichten und Code eingeben (Login und Einstellungen) */
+.mfa-setup { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.mfa-setup .steps { padding-left: 18px; margin: 0; line-height: 1.6; color: var(--muted); }
+.mfa-setup .steps a { color: var(--accent); }
+.mfa-setup .qr { align-self: center; border-radius: 8px; }
+.mfa-setup .keybox { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); margin: 0; }
+.mfa-setup .keybox .key { flex: 1; min-width: 0; word-break: break-all; font-size: 12px; user-select: all; -webkit-user-select: all; }
+.mfa-code { display: flex; flex-direction: column; gap: 6px; }
+.code-input {
+  width: 100%;
+  font-size: 22px;
+  letter-spacing: .3em;
+  text-align: center;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+}
+.code-input:focus { border-color: var(--accent); }
 
 /* ---------- Gemeinsame App: Bereiche ---------- */
 
@@ -638,6 +663,7 @@ a { color: var(--accent); text-decoration: none; }
     letter-spacing: .06em;
   }
 }
+.panel hr.sep { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 
 /* ---------- Bewegung: Übergänge, Platzhalter, leere Zustände ---------- */
 
@@ -681,3 +707,9 @@ a { color: var(--accent); text-decoration: none; }
 .lock-screen > i { font-size: 36px; color: var(--accent); margin-bottom: 4px; }
 .lock-screen .lock-title { font-weight: 600; font-size: 16px; }
 .lock-screen .btn { margin-top: 12px; }
+
+/* Passkeys (Login und Sicherheit) */
+.passkey-btn { width: 100%; margin-top: 8px; justify-content: center; }
+.passkey-list { display: flex; flex-direction: column; margin: 8px 0; }
+.passkey-row { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--border-soft); }
+.passkey-row > span:first-of-type { flex: 1; }

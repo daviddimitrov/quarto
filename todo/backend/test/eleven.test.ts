@@ -62,6 +62,30 @@ test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/todo/api-host', Type: 'String' });
 });
 
+test('Zwei-Faktor per Authenticator-App für alle, ohne SMS', () => {
+  template.hasResourceProperties('AWS::Cognito::UserPool', {
+    MfaConfiguration: 'ON',
+    EnabledMfas: ['SOFTWARE_TOKEN_MFA'],
+  });
+  template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+    AuthSessionValidity: 15,
+    ExplicitAuthFlows: Match.arrayWith(['ALLOW_USER_PASSWORD_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH']),
+  });
+});
+
+test('Passkeys mit Face ID auf der App-Domain, zählen als zwei Faktoren', () => {
+  template.hasResourceProperties('AWS::Cognito::UserPool', {
+    UserPoolTier: 'ESSENTIALS',
+    WebAuthnRelyingPartyID: 'quarto.daviddimitrov.de',
+    WebAuthnUserVerification: 'required',
+    WebAuthnFactorConfiguration: 'MULTI_FACTOR_WITH_USER_VERIFICATION',
+    Policies: Match.objectLike({ SignInPolicy: { AllowedFirstAuthFactors: Match.arrayWith(['PASSWORD', 'WEB_AUTHN']) } }),
+  });
+  template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+    ExplicitAuthFlows: Match.arrayWith(['ALLOW_USER_AUTH']),
+  });
+});
+
 test('Logs der Lambdas werden nach einem Monat gelöscht', () => {
   const retention = template.findResources('Custom::LogRetention');
   expect(Object.keys(retention).length).toBeGreaterThanOrEqual(5);
