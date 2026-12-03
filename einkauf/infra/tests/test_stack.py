@@ -51,3 +51,10 @@ def test_lambda_reads_own_table(template):
         "AWS::Lambda::Function",
         {"Handler": "einkauf.api.handler", "Environment": {"Variables": {"TABLE_NAME": Match.any_value()}}},
     )
+
+
+def test_api_is_throttled(template):
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Stage",
+        {"DefaultRouteSettings": {"ThrottlingRateLimit": 20, "ThrottlingBurstLimit": 50}},
+    )
