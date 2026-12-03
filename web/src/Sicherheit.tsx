@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 
 import { AuthenticatorSetup } from "./Authenticator";
-import { finishAuthenticatorSetup, hasAuthenticator, signOutEverywhere, startAuthenticatorSetup, userName, type AppConfig } from "./auth";
+import {
+  addPasskey,
+  deletePasskey,
+  finishAuthenticatorSetup,
+  hasAuthenticator,
+  listPasskeys,
+  signOutEverywhere,
+  startAuthenticatorSetup,
+  userName,
+  type AppConfig,
+  type Passkey,
+} from "./auth";
+import { platformAuthenticator } from "./webauthn";
 
 function message(err: unknown): string {
   return err instanceof TypeError ? "Kein Netz, bitte später noch einmal" : String((err as Error).message ?? err);
@@ -69,6 +81,70 @@ function ZweiFaktor({ config }: { config: AppConfig }) {
   );
 }
 
+/** Passkeys: Anmeldung mit Face ID statt Passwort und Code. Einer pro Gerät, über iCloud auch auf dem Mac. */
+function Passkeys({ config }: { config: AppConfig }) {
+  const [keys, setKeys] = useState<Passkey[] | null>(null);
+  const [supported, setSupported] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = () =>
+    listPasskeys(config)
+      .then(setKeys)
+      .catch((err) => setError(message(err)));
+  useEffect(() => {
+    void platformAuthenticator().then(setSupported);
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config]);
+
+  async function act(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+      await load();
+    } catch (err) {
+      setError(message(err));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <div className="muted small">
+        {keys === null && "Passkeys: Stand wird geladen …"}
+        {keys?.length === 0 && "Mit einem Passkey meldest du dich per Face ID an, ohne Passwort und ohne Code. Er liegt im iCloud-Schlüsselbund und gilt damit auch auf deinem Mac."}
+        {keys && keys.length > 0 && "Anmelden geht mit Face ID. Passwort und Code funktionieren weiter als Rückfallweg."}
+      </div>
+      {keys && keys.length > 0 && (
+        <div className="passkey-list">
+          {keys.map((k) => (
+            <div key={k.id} className="passkey-row">
+              <i className="bi bi-person-bounding-box" />
+              <span>{k.name}</span>
+              <span className="mono muted">{k.created ? new Date(k.created).toLocaleDateString("de-DE") : ""}</span>
+              <button type="button" className="link-btn small" disabled={busy} onClick={() => void act(() => deletePasskey(config, k.id))}>
+                Entfernen
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="actions start">
+        {supported ? (
+          <button type="button" className={keys?.length === 0 ? "btn primary" : "btn"} disabled={busy} onClick={() => void act(() => addPasskey(config))}>
+            <i className="bi bi-person-bounding-box" /> {keys?.length ? "Weiteren Passkey anlegen" : "Passkey mit Face ID anlegen"}
+          </button>
+        ) : (
+          <span className="muted small">Auf diesem Gerät gibt es kein Face ID oder Touch ID für Passkeys.</span>
+        )}
+      </div>
+      {error && <div className="error small">{error}</div>}
+    </>
+  );
+}
+
 /** Einstellungen rund um den Login: Zwei-Faktor und „Überall abmelden“, wenn ein Gerät verloren gegangen ist. */
 export function Sicherheit({ config }: { config: AppConfig }) {
   const [asking, setAsking] = useState(false);
@@ -92,6 +168,8 @@ export function Sicherheit({ config }: { config: AppConfig }) {
         <i className="bi bi-shield-lock" />
         <span>Sicherheit</span>
       </div>
+      <Passkeys config={config} />
+      <hr className="sep" />
       <ZweiFaktor config={config} />
       <hr className="sep" />
       <div className="muted small">

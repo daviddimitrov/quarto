@@ -195,6 +195,8 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 - Gleichzeitige Erneuerungen teilen sich ein Promise, es gibt nie zwei parallele Refresh-Aufrufe.
 - **Auf allen Geräten abmelden** (Einstellungen → Sicherheit): ruft Cognito `GlobalSignOut` mit einem frischen Access-Token auf. Danach sind alle Refresh-Tokens des Nutzers ungültig, andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Token abläuft. Der Siri-Schlüssel ist davon unabhängig und wird bei Bedarf über „Schlüssel erzeugen“ ersetzt.
 
+
+**Refresh-Token im Cookie:** Nach jeder Anmeldung gibt die App den Refresh-Token einmal an `POST /api/auth/session` ab (Lambda `web-infra/auth/session.py` hinter CloudFront). Er liegt danach in einem HttpOnly-, Secure-, SameSite=Strict-Cookie für `/api/auth`, das kein Script lesen kann, und verschwindet aus dem localStorage. Erneuert wird über `POST /api/auth/refresh`, Abmelden widerruft den Token über `POST /api/auth/logout`. Alle drei verlangen den Header `X-Quarto-Auth: 1`. Alte Anmeldungen ziehen beim nächsten Erneuern um. Ist `/api/auth` nicht erreichbar, bleibt der Token wie bisher im localStorage.
 ### Prüfung im Backend
 
 - Der JWT-Authorizer im API Gateway prüft Signatur, Aussteller und Audience (Client-ID).
@@ -222,6 +224,15 @@ aws cognito-idp admin-set-user-mfa-preference --region eu-central-1 \
 ```
 
 Wer eine Authenticator-App mit Cloud-Backup nutzt (Passwörter-App von iOS, 1Password, Google Authenticator mit Konto), braucht das nie.
+
+
+### Passkeys
+
+Statt Passwort und Code geht die Anmeldung auch mit einem Passkey (Face ID, Touch ID). Angelegt wird er in To-Do → Einstellungen → Sicherheit, er liegt danach im iCloud-Schlüsselbund und gilt damit auch auf dem Mac. Beim Login füllt die App den zuletzt benutzten Namen vor, „Mit Face ID anmelden“ braucht dann nur einen Tipp. Passwort und Code bleiben als Rückfallweg.
+
+- Pool: Feature-Plan Essentials, `AllowedFirstAuthFactors` PASSWORD und WEB_AUTHN, Relying Party `quarto.daviddimitrov.de`, User Verification `required`, `WebAuthnFactorConfiguration` `MULTI_FACTOR_WITH_USER_VERIFICATION`. Ein Passkey mit Face ID erfüllt damit die Zwei-Faktor-Pflicht.
+- Client: zusätzlich `ALLOW_USER_AUTH`.
+- Login: `InitiateAuth` mit `USER_AUTH` und `PREFERRED_CHALLENGE=WEB_AUTHN`, der Browser unterschreibt `CREDENTIAL_REQUEST_OPTIONS`, `RespondToAuthChallenge` schickt `CREDENTIAL`. Anlegen über `StartWebAuthnRegistration` und `CompleteWebAuthnRegistration` mit dem Access-Token (`web/src/auth.ts`, Umrechnung in `web/src/webauthn.ts`).
 
 ## Datenbank
 
@@ -625,7 +636,7 @@ Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do b
 
 - **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit gedämpft blauem Text, darunter bzw. daneben Einmalig ebenso, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
 - **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
-- **Konto:** Limits, heutiges Budget und Bedarf, dazu Logout.
+- **Konto:** Limits, heutiges Budget und Bedarf. „Abmelden“ steht ganz unten.
 
 Die Ansicht steht im URL-Hash (`#heute`, `#arbeit`, `#alle`, `#konto`), ein Reload bleibt also auf derselben Seite.
 

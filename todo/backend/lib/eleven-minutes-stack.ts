@@ -201,8 +201,16 @@ export class ElevenMinutesStack extends cdk.Stack {
       // richtet sie beim nächsten Login ein (MFA_SETUP). Bestehende Refresh-Tokens bleiben gültig.
       mfa: cognito.Mfa.REQUIRED,
       mfaSecondFactor: { sms: false, otp: true },
+      // Passkeys (Face ID, Touch ID) als Alternative zu Passwort + Code. Braucht mindestens Essentials.
+      // Relying Party ist die App-Domain: Der Pool hat keine eigene Domain und keinen Managed Login.
+      featurePlan: cognito.FeaturePlan.ESSENTIALS,
+      signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
+      passkeyRelyingPartyId: 'quarto.daviddimitrov.de',
+      passkeyUserVerification: cognito.PasskeyUserVerification.REQUIRED,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
+    // Ein Passkey mit Face ID zählt selbst als zwei Faktoren (Gerät + Gesicht), deshalb kein Code danach
+    (userPool.node.defaultChild as cognito.CfnUserPool).webAuthnFactorConfiguration = 'MULTI_FACTOR_WITH_USER_VERIFICATION';
 
     // Mitteilung an alle Geräte bei jeder Anmeldung mit Passwort (login_notice.py).
     // Fester Name, damit die Funktion sich selbst asynchron aufrufen darf, ohne zirkuläre Abhängigkeit.
@@ -225,7 +233,8 @@ export class ElevenMinutesStack extends cdk.Stack {
     userPool.addTrigger(cognito.UserPoolOperation.POST_AUTHENTICATION, loginNoticeFn);
 
     const webClient = userPool.addClient('QuartoWeb', {
-      authFlows: { userPassword: true },
+      // user: USER_AUTH für die Anmeldung mit Passkey
+      authFlows: { userPassword: true, user: true },
       generateSecret: false,
       accessTokenValidity: cdk.Duration.hours(1),
       idTokenValidity: cdk.Duration.hours(1),

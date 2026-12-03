@@ -1,14 +1,19 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { CodeInput, AuthenticatorSetup } from "./Authenticator";
-import { confirmLoginCode, confirmLoginSetup, login, type AppConfig, type LoginStep } from "./auth";
+import { confirmLoginCode, confirmLoginSetup, lastUser, login, loginWithPasskey, type AppConfig, type LoginStep } from "./auth";
+import { platformAuthenticator } from "./webauthn";
 
 /**
  * Login mit dem Quarto-Konto: Name und Passwort, dann der Code aus der Authenticator-App.
  * Wer noch keine App eingerichtet hat, richtet sie hier ein. Danach bleibt man ein Jahr angemeldet.
  */
 export function Login({ config, onDone }: { config: AppConfig; onDone: () => void }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(lastUser);
+  const [passkey, setPasskey] = useState(false);
+  useEffect(() => {
+    void platformAuthenticator().then(setPasskey);
+  }, []);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<LoginStep | null>(null);
@@ -70,6 +75,11 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
             <button type="submit" className="btn primary" disabled={busy}>
               {busy ? "Anmelden …" : "Anmelden"}
             </button>
+            {passkey && (
+              <button type="button" className="btn passkey-btn" disabled={busy} onClick={() => void run(() => loginWithPasskey(config, name))}>
+                <i className="bi bi-person-bounding-box" /> Mit Face ID anmelden
+              </button>
+            )}
           </form>
         )}
 
