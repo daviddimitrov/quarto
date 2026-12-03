@@ -4,6 +4,7 @@ import { accountLabel, type Api, type IncomeLine, type Settings } from "../api";
 import { logout, userName } from "../../auth";
 import { eur, monthLabel, monthToClose, parseAmount, shiftMonth } from "../format";
 import { AmountInput, PageHead, SectionHead, useAsync } from "../ui";
+import { disableLock, enableLock, lockEnabled, lockSupported } from "../lock";
 
 const SPLIT_ACCOUNTS = ["hohe_kante", "urlaub", "quatschgeld", "etf"];
 
@@ -101,6 +102,8 @@ export function SettingsTab({ api }: { api: Api }) {
           Speichern
         </button>
       </div>
+
+      <LockSetting />
 
       <SectionHead>Konto</SectionHead>
       <div className="actions start">
@@ -296,5 +299,55 @@ function NumberInput({ label, value, onChange }: { label: string; value: number;
         if (v !== null) onChange(v);
       }}
     />
+  );
+}
+
+/** Face-ID-Sperre ein- und ausschalten, gilt nur für dieses Gerät (lock.ts). */
+function LockSetting() {
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useState(lockEnabled);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void lockSupported().then(setSupported);
+  }, []);
+  const turnOn = async () => {
+    setError(null);
+    try {
+      await enableLock(userName() ?? "Quarto");
+      setEnabled(true);
+    } catch {
+      setError("Face ID wurde nicht eingerichtet.");
+    }
+  };
+  const turnOff = () => {
+    disableLock();
+    setEnabled(false);
+  };
+  return (
+    <>
+      <SectionHead>Sperre</SectionHead>
+      <p className="muted small">
+        Fragt nach Face ID, wenn Finanzen länger als fünf Minuten nicht offen war. Gilt nur für dieses Gerät.
+      </p>
+      <div className="actions start">
+        {supported === false && <span className="muted small">Auf diesem Gerät gibt es kein Face ID oder Touch ID für Web-Apps.</span>}
+        {supported && !enabled && (
+          <button type="button" className="btn" onClick={() => void turnOn()}>
+            <i className="bi bi-person-bounding-box" /> Mit Face ID sperren
+          </button>
+        )}
+        {supported && enabled && (
+          <>
+            <span className="pos small">
+              <i className="bi bi-lock" /> Sperre ist an
+            </span>
+            <button type="button" className="btn" onClick={turnOff}>
+              Ausschalten
+            </button>
+          </>
+        )}
+      </div>
+      {error && <p className="error small">{error}</p>}
+    </>
   );
 }

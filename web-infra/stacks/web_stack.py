@@ -48,8 +48,14 @@ CONTENT_SECURITY_POLICY = "; ".join(
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https://image.tmdb.org",
         "font-src 'self' data:",
-        "connect-src 'self' https://cognito-idp.eu-central-1.amazonaws.com"
-        " https://*.s3.amazonaws.com https://*.s3.eu-central-1.amazonaws.com",
+        " ".join(
+            [
+                "connect-src 'self'",
+                "https://cognito-idp.eu-central-1.amazonaws.com",
+                "https://*.s3.amazonaws.com",
+                "https://*.s3.eu-central-1.amazonaws.com",
+            ]
+        ),
         "worker-src 'self' blob:",
         "manifest-src 'self'",
         "object-src 'none'",

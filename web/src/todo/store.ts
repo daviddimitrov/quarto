@@ -1,14 +1,31 @@
 /**
  * Zustand von Heute und Alle mit Optimistic UI wie in der bisherigen App:
  * sofort den Cache zeigen, im Hintergrund neu laden, Aktionen erst nach 5 Sekunden senden.
+ *
+ * Ohne Netz: Änderungen kommen in eine Warteschlange (im localStorage, übersteht auch das Schließen der App)
+ * und gehen der Reihe nach raus, sobald wieder Netz da ist. Jede Änderung trägt eine Kennung (`op`),
+ * Auf heute/Nicht heute schicken das Ziel statt umzuschalten. So schadet doppeltes Senden nicht.
  */
 
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
-import type { TaskAction, TodoApi } from "./api";
+import { ApiError, OfflineError, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortByOrdnung, toDoneItem, type AufbruchPlan } from "./logic";
 import type { DoneItem, Kontext, Profile, Task } from "./types";
 
 export const UNDO_MS = 5000;
+/** Ohne Netz alle 20 Sekunden ein neuer Versuch. */
+export const RETRY_MS = 20_000;
+
+/** Eine Änderung, die noch zum Server muss. */
+export type QueuedOp =
+  | { op: string; kind: "action"; action: TaskAction; id: string }
+  | { op: string; kind: "put"; id: string; body: Partial<Task>; message: string }
+  | { op: string; kind: "create"; body: Record<string, unknown>; message: string }
+  | { op: string; kind: "delete"; id: string };
+
+export function newOp(): string {
+  return crypto.randomUUID().replace(/-/g, "");
+}
 /** Mit Ersatz-Vorschlägen bleibt mehr Zeit zum Lesen und Auswählen. */
 export const ALTS_MS = 20000;
 
@@ -55,6 +72,10 @@ export interface TodoState {
   pending: Pending | null;
   alts: Alts | null;
   error: string | null;
+  /** Letzter Versuch ging nicht durch, Änderungen warten. */
+  offline: boolean;
+  /** Änderungen in der Warteschlange. */
+  queued: number;
 }
 
 type Api = Pick<
@@ -89,6 +110,9 @@ export class TodoStore {
   private seq = 0;
   private tmp = 0;
   private loading: Promise<void> | null = null;
+  private queue: QueuedOp[];
+  private sending: Promise<void> | null = null;
+  private retry: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly api: Api,
@@ -109,7 +133,11 @@ export class TodoStore {
       pending: null,
       alts: null,
       error: null,
+      offline: false,
+      queued: 0,
     };
+    this.queue = this.read<QueuedOp[]>("queue") ?? [];
+    this.state.queued = this.queue.length;
   }
 
   subscribe = (fn: () => void): (() => void) => {
@@ -160,6 +188,8 @@ export class TodoStore {
   /** Aktuellen Stand vom Server holen. Solange eine Aktion auf Rückgängig wartet, nicht, sonst käme sie kurz zurück. */
   load(): Promise<void> {
     if (this.state.pending) return Promise.resolve();
+    // Erst die Warteschlange leeren, sonst käme der alte Stand vom Server zurück. Danach lädt sie selbst neu.
+    if (this.queue.length) return this.drain();
     const main = this.loadMain();
     return this.state.view === "alle" ? Promise.all([main, this.loadAll()]).then(() => undefined) : main;
   }
@@ -174,7 +204,7 @@ export class TodoStore {
       settle(this.api.aufbruch()),
     ])
       .then(([today, long, done, profile, evergreens, aufbruch]) => {
-        if (this.state.pending) return;
+        if (this.state.pending || this.queue.length) return;
         // Was nicht kam (Funkloch), bleibt aus dem Cache stehen
         const patch: Partial<TodoState> = {};
         if (today) patch.today = today;
@@ -195,7 +225,7 @@ export class TodoStore {
   private loadAll(): Promise<void> {
     const kontext = this.state.allKontext;
     return settle(this.api.all(kontext)).then((all) => {
-      if (all && !this.state.pending && this.state.allKontext === kontext) this.set({ all });
+      if (all && !this.state.pending && !this.queue.length && this.state.allKontext === kontext) this.set({ all });
     });
   }
 
@@ -349,11 +379,7 @@ export class TodoStore {
   }
 
   private sendAll(action: TaskAction, ids: string[]): Promise<void> {
-    return Promise.allSettled(ids.map((id) => this.api.action(action, id))).then((results) => {
-      const failed = results.filter((r) => r.status === "rejected").length;
-      if (failed) this.set({ error: `${failed} von ${ids.length} Aufgaben konnten nicht aktualisiert werden.` });
-      return this.load();
-    });
+    return this.enqueue(ids.map((id) => ({ op: newOp(), kind: "action", action, id })));
   }
 
   /** App geht in den Hintergrund oder wird geschlossen: wartende Aktion sofort mit keepalive senden. */
@@ -363,9 +389,82 @@ export class TodoStore {
     this.clearTimer();
     this.snapshot = null;
     this.set({ pending: null, alts: null });
-    p.ids.forEach((id) => {
-      if (!this.api.sendOnClose(p.action, id)) void this.api.action(p.action, id).catch(() => undefined);
+    // Erst merken, dann abschicken: Kommt der keepalive-Request nicht an, geht die Änderung beim nächsten Start raus.
+    // Kommt er an, erkennt der Server die Kennung beim zweiten Mal wieder.
+    const ops: QueuedOp[] = p.ids.map((id) => ({ op: newOp(), kind: "action", action: p.action, id }));
+    this.queue = [...this.queue, ...ops];
+    this.saveQueue();
+    for (const o of ops) if (o.kind === "action") this.api.sendOnClose(o.action, o.id, o.op);
+  }
+
+  // ---------- Warteschlange ----------
+
+  private saveQueue(): void {
+    this.write("queue", this.queue);
+    if (this.state.queued !== this.queue.length) this.set({ queued: this.queue.length });
+  }
+
+  private enqueue(ops: QueuedOp[]): Promise<void> {
+    if (!ops.length) return Promise.resolve();
+    this.queue = [...this.queue, ...ops];
+    this.saveQueue();
+    return this.drain();
+  }
+
+  private sendOp(o: QueuedOp): Promise<unknown> {
+    switch (o.kind) {
+      case "action":
+        return this.api.action(o.action, o.id, o.op);
+      case "put":
+        return this.api.putTask(o.id, o.body);
+      case "create":
+        return this.api.createTask({ ...o.body, op: o.op });
+      case "delete":
+        return this.api.deleteTask(o.id);
+    }
+  }
+
+  private failText(o: QueuedOp): string {
+    if (o.kind === "put" || o.kind === "create") return o.message;
+    if (o.kind === "delete") return "Löschen fehlgeschlagen.";
+    return `${UNDO_LABELS[o.action]} hat nicht geklappt.`;
+  }
+
+  /** Schickt die Warteschlange der Reihe nach. Ohne Netz bleibt alles liegen und wird später neu versucht. */
+  drain(): Promise<void> {
+    this.sending ??= this.sendQueue().finally(() => {
+      this.sending = null;
     });
+    return this.sending;
+  }
+
+  private async sendQueue(): Promise<void> {
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
+    let failed = 0;
+    let last = "";
+    while (this.queue.length) {
+      const o = this.queue[0];
+      try {
+        await this.sendOp(o);
+      } catch (err) {
+        if (err instanceof OfflineError) {
+          if (!this.state.offline) this.set({ offline: true });
+          this.retry = setTimeout(() => void this.drain(), RETRY_MS);
+          return;
+        }
+        // 404: die Aufgabe ist schon weg (z. B. vorher erledigt). Andere Fehler: Änderung verwerfen und melden.
+        if (!(err instanceof ApiError && err.status === 404)) {
+          failed += 1;
+          last = this.failText(o);
+        }
+      }
+      this.queue = this.queue.filter((q) => q.op !== o.op);
+      this.saveQueue();
+    }
+    if (this.state.offline) this.set({ offline: false });
+    if (failed) this.set({ error: failed === 1 ? last : `${failed} Änderungen konnten nicht gespeichert werden.` });
+    await this.load();
   }
 
   private update(id: string, change: (t: Task) => Task): Task | null {
@@ -381,10 +480,7 @@ export class TodoStore {
   }
 
   private save(id: string, body: Partial<Task>, message = "Änderung konnte nicht gespeichert werden."): void {
-    this.api.putTask(id, body).catch(() => {
-      this.set({ error: message });
-      void this.load();
-    });
+    void this.enqueue([{ op: newOp(), kind: "put", id, body, message }]);
   }
 
   toggleSubtask(taskId: string, subId: string): void {
@@ -413,10 +509,7 @@ export class TodoStore {
   remove(id: string): void {
     const drop = (list: Task[] | null) => list?.filter((t) => String(t.id) !== id) ?? null;
     this.set({ today: drop(this.state.today), long: drop(this.state.long), all: drop(this.state.all) });
-    this.api
-      .deleteTask(id)
-      .catch(() => this.set({ error: "Löschen fehlgeschlagen." }))
-      .finally(() => void this.load());
+    void this.enqueue([{ op: newOp(), kind: "delete", id }]);
   }
 
   private tmpId(): string {
@@ -440,15 +533,14 @@ export class TodoStore {
       ordnung: maxOrder + 1000 * (i + 1),
     }));
     this.set({ long: [...long, ...created] });
-    void Promise.allSettled(
-      created.map((t) =>
-        this.api.createTask({ name: t.name, spontan: false, longTerm: true, deadline: t.deadline, kontext: t.kontext, ordnung: t.ordnung }),
-      ),
-    ).then((results) => {
-      const failed = results.filter((r) => r.status === "rejected").length;
-      if (failed) this.set({ error: `${failed} von ${created.length} To-dos konnten nicht angelegt werden.` });
-      return this.load();
-    });
+    void this.enqueue(
+      created.map((t) => ({
+        op: newOp(),
+        kind: "create",
+        body: { name: t.name, spontan: false, longTerm: true, deadline: t.deadline, kontext: t.kontext, ordnung: t.ordnung },
+        message: `${t.name} konnte nicht angelegt werden.`,
+      })),
+    );
   }
 
   /** Evergreen-Chip: Kopie mit Kontext und offenen Unteraufgaben auf heute, oben bei den Spontanen. */
@@ -462,10 +554,7 @@ export class TodoStore {
     };
     const today = this.state.today ?? [];
     this.set({ today: [...today, { ...copy, id: this.tmpId(), spontan: true, today: 1, ordnung: slotOrdnung(today, 0), dueDate: null }] });
-    this.api
-      .createTask({ ...copy, spontan: true })
-      .catch(() => this.set({ error: "Konnte nicht auf heute gesetzt werden." }))
-      .finally(() => void this.load());
+    void this.enqueue([{ op: newOp(), kind: "create", body: { ...copy, spontan: true }, message: "Konnte nicht auf heute gesetzt werden." }]);
   }
 
   /**

@@ -4,8 +4,10 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
-import * as events from 'aws-cdk-lib/aws-events';
-import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as budgets from 'aws-cdk-lib/aws-budgets';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -73,6 +75,8 @@ export class ElevenMinutesStack extends cdk.Stack {
         TMDB_TOKEN: process.env.TMDB_TOKEN ?? '',
       },
       layers: [cryptoLayer],
+      // Die Log-Gruppen gibt es schon, logRetention setzt die Aufbewahrung nachträglich (ohne Neuanlage)
+      logRetention: logs.RetentionDays.ONE_MONTH,
     };
 
     const apiFn = new lambda.Function(this, 'ApiFn', {
@@ -138,6 +142,54 @@ export class ElevenMinutesStack extends cdk.Stack {
       target: { arn: mediaFn.functionArn, roleArn: schedulerRole.roleArn },
     });
 
+    // Nachtlauf um 3 Uhr deutscher Zeit, nach der Tagesgrenze 2 Uhr, auch in der Sommerzeit
+    collectFn.grantInvoke(schedulerRole);
+    new scheduler.CfnSchedule(this, 'NightlyCollectSchedule', {
+      scheduleExpression: 'cron(0 3 * * ? *)',
+      scheduleExpressionTimezone: 'Europe/Berlin',
+      flexibleTimeWindow: { mode: 'OFF' },
+      target: { arn: collectFn.functionArn, roleArn: schedulerRole.roleArn },
+    });
+
+    // Kostenwarnung: AWS Budgets meldet an SNS, push.py schickt daraus eine Mitteilung aufs Handy.
+    // Empfänger sind die Nutzer mit Finanzzugang (GitHub-Variable FINANZEN_USERS), ohne Mail-Einrichtung.
+    // Ohne KMS-Verschlüsselung: Mit dem AWS-eigenen Schlüssel alias/aws/sns darf Budgets nicht veröffentlichen,
+    // ein eigener KMS-Schlüssel kostet 1 $ im Monat, die Hälfte des Budgets. Im Topic stehen nur Kostenbeträge.
+    const alertTopic = new sns.Topic(this, 'CostAlerts', { enforceSSL: true }); // NOSONAR: bewusst unverschlüsselt, siehe oben
+    alertTopic.addToResourcePolicy(
+      new iam.PolicyStatement({
+        actions: ['sns:Publish'],
+        principals: [new iam.ServicePrincipal('budgets.amazonaws.com')],
+        resources: [alertTopic.topicArn],
+        conditions: { StringEquals: { 'aws:SourceAccount': this.account } },
+      }),
+    );
+    const alertFn = new lambda.Function(this, 'AlertFn', {
+      ...common,
+      environment: { ...common.environment, ALERT_USERS: process.env.ALERT_USERS ?? '' },
+      handler: 'push.alert_handler',
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(30),
+    });
+    table.grantReadWriteData(alertFn);
+    vapid.grantRead(alertFn);
+    alertTopic.addSubscription(new subscriptions.LambdaSubscription(alertFn));
+    const notify = (type: string) => ({
+      notification: { comparisonOperator: 'GREATER_THAN', notificationType: type, threshold: 100, thresholdType: 'PERCENTAGE' },
+      subscribers: [{ subscriptionType: 'SNS', address: alertTopic.topicArn }],
+    });
+    new budgets.CfnBudget(this, 'MonthlyBudget', {
+      budget: {
+        budgetName: 'quarto-monat',
+        budgetType: 'COST',
+        timeUnit: 'MONTHLY',
+        // Budgets rechnet in US-Dollar, 2 $ entsprechen etwa 2 €
+        budgetLimit: { amount: 2, unit: 'USD' },
+      },
+      // Warnung, sobald die Prognose oder die echten Kosten des Monats über dem Limit liegen
+      notificationsWithSubscribers: [notify('FORECASTED'), notify('ACTUAL')],
+    });
+
     const userPool = new cognito.UserPool(this, 'QuartoUsers', {
       userPoolName: 'quarto',
       selfSignUpEnabled: false,
@@ -147,6 +199,26 @@ export class ElevenMinutesStack extends cdk.Stack {
       accountRecovery: cognito.AccountRecovery.NONE,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
+
+    // Mitteilung an alle Geräte bei jeder Anmeldung mit Passwort (login_notice.py).
+    // Fester Name, damit die Funktion sich selbst asynchron aufrufen darf, ohne zirkuläre Abhängigkeit.
+    const loginNoticeName = 'quarto-login-notice';
+    const loginNoticeFn = new lambda.Function(this, 'LoginNoticeFn', {
+      ...common,
+      functionName: loginNoticeName,
+      handler: 'login_notice.lambda_handler',
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(30),
+    });
+    table.grantReadWriteData(loginNoticeFn);
+    vapid.grantRead(loginNoticeFn);
+    loginNoticeFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [cdk.Stack.of(this).formatArn({ service: 'lambda', resource: 'function', resourceName: loginNoticeName, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
+      }),
+    );
+    userPool.addTrigger(cognito.UserPoolOperation.POST_AUTHENTICATION, loginNoticeFn);
 
     const webClient = userPool.addClient('QuartoWeb', {
       authFlows: { userPassword: true },
@@ -218,12 +290,15 @@ export class ElevenMinutesStack extends cdk.Stack {
     }
 
     // Siri-Kurzbefehl: ohne Cognito, geprüft wird ein eigener Schlüssel in api.py
-    api.addRoutes({ path: '/quick', methods: [M.POST], integration });
+    const [quickRoute] = api.addRoutes({ path: '/quick', methods: [M.POST], integration });
 
-    new events.Rule(this, 'NightlyCollect', {
-      schedule: events.Schedule.cron({ minute: '0', hour: '3' }),
-      targets: [new targets.LambdaFunction(collectFn)],
-    });
+    // Drosselung: genug für Polling, mehrere Geräte und schnelles Abhaken, aber Missbrauch kostet kein Geld
+    const stage = api.defaultStage!.node.defaultChild as apigw.CfnStage;
+    stage.defaultRouteSettings = { throttlingRateLimit: 20, throttlingBurstLimit: 50 };
+    // Der Siri-Zugang ohne Cognito bekommt ein enges Limit, ein Kurzbefehl braucht höchstens einen Aufruf
+    // RouteSettings ist in CloudFormation eine freie Map, daher Schlüssel wie im Template
+    stage.routeSettings = { 'POST /quick': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 } };
+    stage.node.addDependency(quickRoute);
 
     // Für CloudFront im Stack QuartoWeb (/api/todo/*)
     new ssm.StringParameter(this, 'ApiHostParam', {

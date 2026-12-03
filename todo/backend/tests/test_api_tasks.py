@@ -193,7 +193,7 @@ def test_heute_erledigt_liste_und_aufraeumen(profile, db):
     assert ("Bericht" in names) == (api.today().weekday() < 5)
     db.put_item(Item={"PK": f"USER#{USER}", "SK": "DONE#2000-01-01#x", "task_id": "x", "name": "alt"})
     collect_today.collect_for_user(USER, nightly=True)
-    keys = [i["SK"] for i in collect_today.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")]
+    keys = [i["SK"] for i in api.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")]
     assert "DONE#2000-01-01#x" not in keys
     assert len(keys) == 2
 
@@ -239,3 +239,39 @@ def test_deadline_nachtraeglich_setzen_und_entfernen(profile, db):
     assert dto["deadline"] == "2026-12-11"
     call("PUT /user/{userId}/task/{taskId}", {"deadline": ""}, path={"taskId": "steuer"})
     assert "deadline" not in api.get_item(USER, "steuer")
+
+
+OP = "0123456789abcdef0123456789abcdef"
+
+
+def test_offline_doppelt_erledigt_zaehlt_einmal(profile, db):
+    add_task(db, "rep", today=1, duration=10, rhythm=7, due_date=iso())
+    for _ in range(2):
+        assert call("PATCH /user/{userId}/task/{taskId}/done", {"op": OP}, path={"taskId": "rep"})[0] == 202
+    assert api.get_item(USER, "rep")["due_date"] == iso(7)
+    assert call("GET /user/{userId}/profile")[1]["doneToday"] == 10
+    # Eine neue Änderung zählt wieder
+    call("PATCH /user/{userId}/task/{taskId}/done", {"op": "f" * 32}, path={"taskId": "rep"})
+    assert call("GET /user/{userId}/profile")[1]["doneToday"] == 20
+
+
+def test_offline_heute_mit_ziel_statt_umschalten(profile, db):
+    add_task(db, "t", today=0)
+    for _ in range(2):
+        call("PATCH /user/{userId}/task/{taskId}/today", {"today": 1}, path={"taskId": "t"})
+    assert api.get_item(USER, "t")["today"] == 1
+    call("PATCH /user/{userId}/task/{taskId}/today", {"today": 0}, path={"taskId": "t"})
+    call("PATCH /user/{userId}/task/{taskId}/today", {"today": 0}, path={"taskId": "t"})
+    assert api.get_item(USER, "t")["today"] == 0
+
+
+def test_offline_doppelt_angelegt_gibt_es_einmal(profile, db):
+    first = call("POST /task", {"name": "Milch", "longTerm": True, "op": OP})
+    again = call("POST /task", {"name": "Milch", "longTerm": True, "op": OP})
+    assert first[0] == again[0] == 201
+    assert first[1]["task"]["id"] == again[1]["task"]["id"]
+    tasks = [i for i in api.query_all(f"USER#{USER}") if i["SK"].startswith("TASK#")]
+    assert len(tasks) == 1
+    # Ungültige Kennungen werden ignoriert
+    call("POST /task", {"name": "Brot", "op": "kaputt"})
+    assert "op" not in api.get_item(USER, call("POST /task", {"name": "Eier"})[1]["task"]["id"])

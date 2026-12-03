@@ -46,7 +46,7 @@ API Gateway HTTP API ── JWT-Authorizer (Cognito)
         ▼
 Lambda ApiFn (api.py) ────────────► DynamoDB Tabelle „quarto“
                                           ▲
-EventBridge, täglich 03:00 UTC            │
+Scheduler, täglich 03:00 Berlin          │
         │                                 │
         ▼                                 │
 Lambda CollectFn (collect_today.py) ──────┤
@@ -118,6 +118,9 @@ Beide Funktionen nutzen denselben Code-Ordner `assets/python/_lambda/v2`, Python
 | CollectFn | `collect_today.lambda_handler` | 256 MB | 60 s | Nachtlauf |
 | PushFn | `push.lambda_handler` | 256 MB | 60 s | Benachrichtigungen |
 | MediaFn | `media.scheduled_handler` | 256 MB | 5 min | Kino & TV: tägliche Starts, freitags TMDB-Abgleich |
+| AlertFn | `push.alert_handler` | 256 MB | 30 s | Kostenwarnung von AWS Budgets als Mitteilung |
+
+Die Logs aller Funktionen werden nach einem Monat gelöscht (`logRetention`), damit CloudWatch-Speicher nicht über die Jahre wächst.
 
 Alle drei bekommen den Layer `CryptoLayer` mit der Bibliothek `cryptography` für Web Push (`assets/python/layer/requirements.txt`). CDK baut ihn beim Deploy lokal per `python3 -m pip install --platform manylinux2014_aarch64 --only-binary=:all:`, Docker ist dafür nicht nötig. Nur wenn das lokale pip scheitert, fällt CDK auf Docker zurück.
 
@@ -129,16 +132,19 @@ Alle drei bekommen den Layer `CryptoLayer` mit der Bibliothek `cryptography` fü
 - CORS erlaubt `https://daviddimitrov.github.io` und `http://localhost:8000` für lokale Tests, Methoden `ANY`, Header `Content-Type` und `Authorization`
 - Jede Route hängt am `HttpJwtAuthorizer`, ohne gültiges Cognito-Token kommt nichts durch
 - Alle Routen zeigen auf dieselbe Lambda-Integration, `api.py` verteilt anhand von `event.routeKey`
-
-### EventBridge
-
-Regel `NightlyCollect` mit `cron(0 3 * * ? *)`, also täglich 03:00 UTC. Das ist 04:00 Uhr deutscher Winterzeit und 05:00 Uhr Sommerzeit. Ziel ist `CollectFn` ohne Pfadparameter, also für alle Nutzer und im Nachtmodus.
+- Drosselung auf der Stage: 20 Anfragen pro Sekunde, kurzzeitig 50. `POST /quick` (Siri, ohne Cognito) nur 1 pro Sekunde, kurzzeitig 5. Mehr kommt mit einem Nutzer nie zusammen, Missbrauch kann so keine Kosten treiben. Finanzen und Einkauf haben dieselbe Grenze von 20/50.
 
 ### EventBridge Scheduler
+
+Schedule `NightlyCollectSchedule` mit `cron(0 3 * * ? *)` in `Europe/Berlin`, also täglich um 3 Uhr deutscher Zeit, eine Stunde nach der Tagesgrenze, im Sommer wie im Winter. Ziel ist `CollectFn` ohne Pfadparameter, also für alle Nutzer und im Nachtmodus. Früher lief der Nachtlauf als EventBridge-Regel in UTC und wanderte mit der Sommerzeit.
 
 Schedule `MorningPush` (der Name stammt noch aus der Zeit mit nur einer Uhrzeit) mit `cron(0/15 * * * ? *)` in der Zeitzone `Europe/Berlin`. `push.py` prüft bei jedem Lauf, welche Nutzer für diese Viertelstunde eine Benachrichtigung eingestellt haben. Die Uhrzeiten gelten also immer in deutscher Zeit, auch über die Zeitumstellung hinweg. Ziel ist `PushFn`, der Scheduler ruft sie über die Rolle `MorningPushRole` auf.
 
 Schedule `MediaDaily` mit `cron(0 9 * * ? *)` in `Europe/Berlin` ruft täglich um 9 Uhr `MediaFn` auf, über dieselbe Rolle.
+
+### Kostenwarnung
+
+Das Budget `quarto-monat` (AWS Budgets) liegt bei 2 $ im Monat, etwa 2 €; Budgets rechnet nur in Dollar. Sobald die Prognose oder die echten Kosten des Monats darüber liegen, meldet Budgets an das SNS-Topic `CostAlerts`. Die Lambda `AlertFn` schickt daraus eine Mitteilung an alle Geräte der Nutzer in `ALERT_USERS`. Der Deploy setzt dafür dieselben Namen wie `FINANZEN_USERS`, eine Mail-Adresse ist nicht nötig. Voraussetzung ist, dass auf dem Gerät Mitteilungen in den Einstellungen aktiviert sind. Budgets prüft die Kosten mehrmals am Tag, nicht in Echtzeit.
 
 ### SSM Parameter Store
 
@@ -578,11 +584,18 @@ Inspiriert von Linear und Raycast: dunkler Hintergrund, dichte Zeilen, Zahlen in
 | Flächen | `#15161A`, `#17181B` |
 | Rahmen | `#24262A` |
 | Text | `#E7E8EB` |
-| gedämpft | `#9A9DA5`, `#6E717A` |
+| gedämpft | `#9A9DA5`, `#82868F` (mind. 4,5:1 Kontrast), Kästchenrahmen `#666A73` |
 | Akzent, erledigt, Fortschritt | `#4ADE80` |
 | überfällig, Deadline bald | `#F08C5A` |
 
 Alle Werte stehen als CSS-Variablen in `:root`.
+
+Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do blau-lila `#7B6CF6`, Einkauf gold-orange `#FFA84D`, Finanzen pink `#EC4FA8`. Die Shell setzt dafür `data-area` am `<html>`, `styles.css` tauscht `--accent`. Plus und „im Soll“ bleiben überall grün (`--good`).
+
+- **Logo:** Diagonaler Verlauf durch die drei Bereichsfarben (blau-lila, pink, gold-orange), Stimmung wie GTA VI. Alle Icons, Favicon und Startbilder sind daraus erzeugt.
+- **Startbild:** `web/public/splash/` hat ein dunkles Startbild mit Logo pro iPhone-Größe (`apple-touch-startup-image`), `index.html` zeigt dasselbe Bild, bis React steht.
+- **Übergänge:** Bereichswechsel blenden mit der View Transitions API über (`web/src/motion.ts`), Tab- und Seitenleiste bleiben stehen. Bei „Bewegung reduzieren“ ohne Animation.
+- **Laden und leer:** Platzhalter-Zeilen statt „Lädt …“ und leere Zustände mit Symbol und Hinweis (`web/src/ui.tsx`).
 
 ### Layout
 
@@ -786,6 +799,8 @@ Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Pl
 
 To-Do zieht Schritt für Schritt nach `web/src/todo/` um (Plan: vier PRs, die alte App läuft bis zum Schluss parallel). Heute ist komplett: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Kino & TV (`#/todo/kino`), Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel) sind ebenfalls umgezogen, die App startet jetzt in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Kino & TV, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät, die Gerätekennung (`quarto.todo.device`) geht als `X-Quarto-Device` mit, damit eigene Änderungen keine Mitteilung an dasselbe Gerät auslösen. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Abos gelten je Adresse: Nach dem Umzug in der alten App einmal „Mitteilungen hier aus“ tippen, sonst kommen sie doppelt. Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
 
+**Offline (To-Do):** Die App startet ohne Netz aus dem Service Worker und zeigt den letzten Stand. Änderungen kommen in eine Warteschlange (`quarto.todo.<name>.queue` im `localStorage`) und gehen der Reihe nach raus, sobald wieder Netz da ist: alle 20 Sekunden ein Versuch, sofort beim Zurückkommen in die App und beim Ereignis `online`. Solange etwas wartet, überschreibt der Stand vom Server die Anzeige nicht, und oben steht ein gedämpfter Hinweis „Keine Verbindung. N Änderungen warten“. Beim Schließen der App wird die Warteschlange zuerst gespeichert und dann per `keepalive` gesendet; beim nächsten Start geht sie noch einmal raus. Doppeltes Senden schadet nicht: Jede Änderung trägt eine Kennung `op` (32 Hex-Zeichen). `PATCH …/done` merkt sich die letzte Kennung (`last_op`) und tut beim zweiten Mal nichts, `POST /task` gibt bei bekannter Kennung die schon angelegte Aufgabe zurück, `PATCH …/today` bekommt mit `{"today": 0|1}` das Ziel statt umzuschalten, Morgen/Nächste Woche, Bearbeiten und Löschen sind ohnehin wiederholbar. Antwortet der Server mit 404 (Aufgabe schon weg), wird die Änderung still verworfen, andere Fehler zeigen einen Hinweis. Neu angelegte To-dos behalten ihre vorläufige ID `tmp-…`, bis sie beim Server sind, und lassen sich bis dahin nicht abhaken.
+
 Der Stack `QuartoWeb` (`web-infra/`) stellt eine CloudFront-Verteilung auf `quarto.daviddimitrov.de` bereit:
 
 | Pfad | Ziel |
@@ -871,7 +886,9 @@ Bei einem Nutzer praktisch null:
 | Lambda ARM64 | wenige tausend Aufrufe | Free Tier |
 | API Gateway HTTP API | Polling alle 60 s bei geöffneter App | rund 1 $ pro Million Aufrufe, im Monat Cents |
 | Cognito | 1 aktiver Nutzer | Free Tier |
-| EventBridge und Scheduler | rund 3.000 Aufrufe im Monat | kostenlos |
+| EventBridge Scheduler | rund 3.000 Aufrufe im Monat | kostenlos |
+| AWS Budgets, SNS | ein Budget, selten eine Meldung | kostenlos (zwei Budgets frei) |
+| CloudWatch Logs | Aufbewahrung ein Monat | Free Tier |
 | SSM Parameter Store | ein Standard-Parameter | kostenlos |
 | Web Push | Apple und Google stellen kostenlos zu | kostenlos |
 | GitHub Pages | statische Dateien | kostenlos |
@@ -880,8 +897,8 @@ Das Budget von unter 1 € im Monat wird deutlich unterschritten.
 
 ## Bekannte Grenzen und Ideen
 
-- **Kein Offline-Modus:** Ohne Netz zeigt die App den Cache, aber Aktionen schlagen fehl. Ein Service Worker mit Warteschlange wäre die Lösung.
+- **Offline nur für den Alltag:** Abhaken, Verschieben, Unteraufgaben, Details, Deadline, Ziehen, Löschen, Schnelleingabe und Evergreen-Chips funktionieren ohne Netz (siehe „Offline“ unter Gemeinsame App). Der Dialog Neu/Bearbeiten, Evergreens anlegen, Kino & TV, Aufbruch und Einstellungen brauchen Netz.
 - **Fortschritt nur privat:** Arbeit hat kein Budget und daher keinen Balken.
-- **Zeitzone fest:** Backend und Collector rechnen in Europe/Berlin, der Nachtlauf in UTC. Die Uhrzeit verschiebt sich daher mit der Sommerzeit um eine Stunde.
+- **Zeitzone fest:** Backend, Collector und alle Zeitpläne rechnen in Europe/Berlin.
 - **Polling statt Push:** genügt für einen Nutzer mit zwei Geräten. WebSockets würden mehr kosten als sie bringen.
 - **Stack-Name:** `ElevenMinutesStack` bleibt aus historischen Gründen.

@@ -4,6 +4,7 @@ import { evergreenChips } from "./logic";
 import { EvergreenRow, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import type { TodoStore } from "./store";
 import type { Kontext } from "./types";
+import { Skeleton } from "../ui";
 
 const EVERGREEN_INFO = (
   <>
@@ -67,7 +68,7 @@ export function AllView({
 
       <section className="col-all">
         <div className="list">
-          {all === null && <div className="empty">Lädt …</div>}
+          {all === null && <Skeleton rows={8} />}
           {all !== null && tasks.length === 0 && <div className="empty">Keine Aufgaben</div>}
           {tasks.map((t) => (
             <TaskRow
