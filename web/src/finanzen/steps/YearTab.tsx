@@ -235,7 +235,7 @@ function YearCard({
 
       <div className="wrapped-foot">
         <img src="/logo-64.png" alt="" width="14" height="14" />
-        Haushaltsgeld
+        Quarto
       </div>
     </div>
   );
