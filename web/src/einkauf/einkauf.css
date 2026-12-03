@@ -79,6 +79,9 @@
 .cook-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .cook-head .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .cook-title { margin: 6px 0 14px; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.cook-title:has(+ .cook-link) { margin-bottom: 6px; }
+.cook-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; padding: 6px 0; color: var(--accent); font-size: 15px; font-weight: 500; text-decoration: none; }
+.cook-link .muted { font-weight: 400; font-size: 13px; }
 .cook-row { width: 100%; text-align: left; min-height: 56px; }
 .cook-row .check { width: 22px; height: 22px; margin-top: 17px; border-radius: 6px; }
 .cook-row .check i { font-size: 17px; }

@@ -16,6 +16,7 @@ LIST_LABELS = {"haushalt": "Haushalt", "lebensmittel": "Lebensmittel"}
 MAX_NAME = 80
 MAX_QTY = Decimal(100000)
 MAX_INGREDIENTS = 60
+MAX_URL = 2000
 
 
 class InvalidInput(ValueError):
@@ -78,11 +79,29 @@ def clean_ingredient(raw: Any) -> dict[str, Any]:
     }
 
 
+def clean_url(value: Any) -> str:
+    """Link zum Originalrezept ist optional. Nur http(s), damit kein javascript: in der Kochansicht landet."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise InvalidInput("url ungültig")
+    url = value.strip()
+    if not url:
+        return ""
+    if len(url) > MAX_URL or re.search(r"\s", url) or not re.match(r"https?://[^/?#]+", url, re.IGNORECASE):
+        raise InvalidInput("url muss mit http:// oder https:// beginnen")
+    return url
+
+
 def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
     raw = body.get("ingredients", [])
     if not isinstance(raw, list) or len(raw) > MAX_INGREDIENTS:
         raise InvalidInput(f"ingredients muss eine Liste mit höchstens {MAX_INGREDIENTS} Zutaten sein")
-    return {"name": clean_name(body.get("name")), "ingredients": [clean_ingredient(i) for i in raw]}
+    recipe: dict[str, Any] = {"name": clean_name(body.get("name")), "ingredients": [clean_ingredient(i) for i in raw]}
+    url = clean_url(body.get("url"))
+    if url:
+        recipe["url"] = url
+    return recipe
 
 
 def clean_ids(value: Any) -> list[str]:
