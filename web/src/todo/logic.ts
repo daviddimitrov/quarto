@@ -30,7 +30,9 @@ export function sortByOrdnung(items: Task[]): Task[] {
  * bei gleichem Termin privat vor Arbeit, danach in der Reihenfolge des Anlegens.
  */
 export function sortLong(items: Task[]): Task[] {
-  const due = (t: Task) => t.deadline ?? t.dueDate ?? "9999-12-31";
+  // Gleiche Fälligkeit wie der Chip in der Zeile: Deadline, bei verschobenen Evergreen-Kopien der Zieltag.
+  // Ein altes due_date ohne Chip (etwa von „Morgen“ in Alle) zählt nicht, sonst stünde die Zeile ohne Termin oben.
+  const due = (t: Task) => t.deadline || (t.spontan && t.dueDate) || "9999-12-31";
   return [...items].sort(
     (a, b) =>
       due(a).localeCompare(due(b)) ||
