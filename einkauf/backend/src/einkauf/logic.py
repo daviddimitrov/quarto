@@ -104,34 +104,62 @@ def origin_label(line: dict[str, Any], recipes: dict[str, str]) -> str | None:
     return None
 
 
-def group_lines(lines: list[dict[str, Any]], recipes: dict[str, str]) -> list[dict[str, Any]]:
-    """Fasst Zeilen mit gleichem Artikel und gleicher Einheit zusammen.
+# Kleine Einheit -> (große Einheit, Faktor). g und kg sowie ml und l werden zusammengezählt.
+CONVERT = {"g": ("kg", Decimal(1000)), "ml": ("l", Decimal(1000))}
 
-    Mengen werden addiert, die Herkunft (Rezepte, Haushalt, Lebensmittel) steht dabei.
-    Offene und erledigte Zeilen bleiben getrennte Gruppen, damit Nachgekauftes nicht als erledigt gilt.
+
+def to_large(qty: Decimal, unit: str) -> tuple[Decimal, str]:
+    """Menge in der größeren Einheit, andere Einheiten bleiben wie sie sind."""
+    if unit in CONVERT:
+        large, factor = CONVERT[unit]
+        return qty / factor, large
+    return qty, unit
+
+
+def finish_qty(group: dict[str, Any]) -> None:
+    """Kam nur die kleine Einheit vor (200 g + 250 g), bleibt sie stehen. Gemischt wird in kg bzw. l angezeigt."""
+    small = next((s for s, (large, _) in CONVERT.items() if large == group["unit"]), None)
+    if small and group.pop("units") == {small}:
+        group["unit"] = small
+        if group["qty"] is not None:
+            group["qty"] *= CONVERT[small][1]
+    group.pop("units", None)
+    if group["qty"] is not None:
+        group["qty"] = group["qty"].normalize() if group["qty"] % 1 else group["qty"].quantize(Decimal(1))
+
+
+def group_lines(lines: list[dict[str, Any]], recipes: dict[str, str]) -> list[dict[str, Any]]:
+    """Fasst Zeilen mit gleichem Artikel und gleicher (oder umrechenbarer) Einheit zusammen.
+
+    Mengen werden addiert, g und kg sowie ml und l gemeinsam. Die Herkunft (Rezepte, Haushalt, Lebensmittel)
+    steht dabei. Offene und erledigte Zeilen bleiben getrennte Gruppen, damit Nachgekauftes nicht als erledigt gilt.
     """
     groups: dict[tuple[str, str, bool], dict[str, Any]] = {}
     for line in sorted(lines, key=lambda x: x.get("created", "")):
         done = bool(line.get("done"))
-        key = (norm(line["name"]), line.get("unit", ""), done)
+        unit = line.get("unit", "")
+        large = to_large(Decimal(0), unit)[1]
+        key = (norm(line["name"]), large, done)
         group = groups.get(key)
         if group is None:
             group = groups[key] = {
                 "key": f"{key[0]}|{key[1]}|{int(done)}",
                 "name": line["name"],
-                "unit": line.get("unit", ""),
+                "unit": large,
                 "qty": None,
                 "done": done,
                 "ids": [],
                 "origins": [],
                 "kinds": set(),
+                "units": set(),
             }
+        group["units"].add(unit)
         group["ids"].append(line["id"])
         # Großgeschriebene Schreibweise gewinnt („Quark“ statt „quark“)
         if group["name"][:1].islower() and line["name"][:1].isupper():
             group["name"] = line["name"]
         if line.get("qty") is not None:
-            group["qty"] = (group["qty"] or Decimal(0)) + Decimal(str(line["qty"]))
+            group["qty"] = (group["qty"] or Decimal(0)) + to_large(Decimal(str(line["qty"])), unit)[0]
         label = origin_label(line, recipes)
         if label and label not in group["origins"]:
             group["origins"].append(label)
@@ -141,6 +169,7 @@ def group_lines(lines: list[dict[str, Any]], recipes: dict[str, str]) -> list[di
         # Menge ändern geht nur bei einer einzelnen, nicht aus einem Rezept stammenden Zeile
         kinds = group.pop("kinds")
         group["editable"] = len(group["ids"]) == 1 and "meal" not in kinds
+        finish_qty(group)
     result.sort(key=lambda g: (g["done"], sort_key(g["name"])))
     return result
 
