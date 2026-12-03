@@ -195,6 +195,8 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 - Gleichzeitige Erneuerungen teilen sich ein Promise, es gibt nie zwei parallele Refresh-Aufrufe.
 - **Auf allen Geräten abmelden** (Einstellungen → Sicherheit): ruft Cognito `GlobalSignOut` mit einem frischen Access-Token auf. Danach sind alle Refresh-Tokens des Nutzers ungültig, andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Token abläuft. Der Siri-Schlüssel ist davon unabhängig und wird bei Bedarf über „Schlüssel erzeugen“ ersetzt.
 
+
+**Refresh-Token im Cookie:** Nach jeder Anmeldung gibt die App den Refresh-Token einmal an `POST /api/auth/session` ab (Lambda `web-infra/auth/session.py` hinter CloudFront). Er liegt danach in einem HttpOnly-, Secure-, SameSite=Strict-Cookie für `/api/auth`, das kein Script lesen kann, und verschwindet aus dem localStorage. Erneuert wird über `POST /api/auth/refresh`, Abmelden widerruft den Token über `POST /api/auth/logout`. Alle drei verlangen den Header `X-Quarto-Auth: 1`. Alte Anmeldungen ziehen beim nächsten Erneuern um. Ist `/api/auth` nicht erreichbar, bleibt der Token wie bisher im localStorage.
 ### Prüfung im Backend
 
 - Der JWT-Authorizer im API Gateway prüft Signatur, Aussteller und Audience (Client-ID).

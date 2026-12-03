@@ -99,8 +99,10 @@ describe("auth", () => {
     vi.stubGlobal("fetch", fetch);
     const [a, b] = await Promise.all([accessToken(config), accessToken(config)]);
     expect([a, b]).toEqual(["new", "new"]);
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const body = JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    // Einmal Cognito, dazu der Versuch, den Token ins Cookie umzuziehen (hier ohne 204, also bleibt er)
+    const calls = fetch.mock.calls as unknown as [string, { body: string }][];
+    expect(calls.filter(([url]) => url.startsWith("https://cognito"))).toHaveLength(1);
+    const body = JSON.parse(calls[0][1].body);
     expect(body).toMatchObject({ AuthFlow: "REFRESH_TOKEN_AUTH", AuthParameters: { REFRESH_TOKEN: "r" } });
     expect(saved().refresh_token).toBe("r");
   });
@@ -182,9 +184,9 @@ describe("auth", () => {
     const fetch = vi.fn(async () => authResult());
     vi.stubGlobal("fetch", fetch);
     await signOutEverywhere(config);
-    const targets = (fetch.mock.calls as unknown as [string, { headers: Record<string, string>; body: string }][]).map(([, init]) => init.headers["x-amz-target"]);
-    expect(targets).toEqual(["AWSCognitoIdentityProviderService.InitiateAuth", "AWSCognitoIdentityProviderService.GlobalSignOut"]);
-    const body = JSON.parse((fetch.mock.calls[1] as unknown as [string, { body: string }])[1].body);
+    const calls = (fetch.mock.calls as unknown as [string, { headers: Record<string, string>; body: string }][]).filter(([url]) => url.startsWith("https://cognito"));
+    expect(calls.map(([, init]) => init.headers["x-amz-target"])).toEqual(["AWSCognitoIdentityProviderService.InitiateAuth", "AWSCognitoIdentityProviderService.GlobalSignOut"]);
+    const body = JSON.parse(calls[1][1].body);
     expect(body.AccessToken).toContain("h.");
     expect(isLoggedIn()).toBe(false);
     expect(reload).toHaveBeenCalled();
@@ -192,7 +194,11 @@ describe("auth", () => {
 
   it("keeps the login when signing out everywhere fails", async () => {
     store.setItem("quarto.auth", JSON.stringify({ access_token: "old", id_token: "x", refresh_token: "r", expires_at: Date.now() + 3_600_000 }));
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(authResult()).mockResolvedValueOnce(failure(500)));
+    const cognitoAnswers = [authResult(), failure(500)];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => (url.startsWith("https://cognito") ? cognitoAnswers.shift() : failure(503))),
+    );
     await expect(signOutEverywhere(config)).rejects.toBeInstanceOf(AuthError);
     expect(isLoggedIn()).toBe(true);
   });
@@ -201,7 +207,7 @@ describe("auth", () => {
     const ok = (body: object) => ({ ok: true, status: 200, json: async () => body });
     type Call = [string, { headers: Record<string, string>; body: string }];
     const sent = (fetch: ReturnType<typeof vi.fn>) =>
-      (fetch.mock.calls as unknown as Call[]).map(([, init]) => ({
+      (fetch.mock.calls as unknown as Call[]).filter(([url]) => url.startsWith("https://cognito")).map(([, init]) => ({
         target: init.headers["x-amz-target"].split(".").pop(),
         body: JSON.parse(init.body),
       }));
@@ -290,5 +296,79 @@ describe("auth", () => {
     it("builds the otpauth link for authenticator apps", () => {
       expect(otpauthUrl("david", "AB CD")).toBe("otpauth://totp/Quarto%3Adavid?secret=AB%20CD&issuer=Quarto");
     });
+  });
+});
+
+describe("Refresh-Token im Cookie", () => {
+  let store: MemoryStorage;
+  const reloadFn = vi.fn();
+  beforeEach(() => {
+    store = new MemoryStorage();
+    vi.stubGlobal("window", { localStorage: store, location: { reload: reloadFn } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const stored = () => JSON.parse(store.getItem("quarto.auth") ?? "null");
+  const route = (answers: Record<string, () => unknown>) =>
+    vi.fn(async (url: string) => {
+      const key = Object.keys(answers).find((k) => url.includes(k));
+      if (!key) throw new Error(`unerwartet: ${url}`);
+      return answers[key]();
+    });
+
+  it("zieht den Refresh-Token nach dem Login ins Cookie um", async () => {
+    const fetch = route({ cognito: () => authResult({ RefreshToken: "r" }), "/api/auth/session": () => ({ ok: true, status: 204 }) });
+    vi.stubGlobal("fetch", fetch);
+    await login(config, "david", "pw");
+    expect(stored().refresh_token).toBeUndefined();
+    expect(stored().cookie).toBe(true);
+    const [url, init] = fetch.mock.calls[1] as unknown as [string, { headers: Record<string, string>; body: string; credentials: string }];
+    expect(url).toBe("/api/auth/session");
+    expect(init.headers["x-quarto-auth"]).toBe("1");
+    expect(init.credentials).toBe("same-origin");
+    expect(JSON.parse(init.body)).toEqual({ refreshToken: "r" });
+  });
+
+  it("behält den Token im localStorage, wenn /api/auth nicht erreichbar ist", async () => {
+    vi.stubGlobal("fetch", route({ cognito: () => authResult({ RefreshToken: "r" }), "/api/auth/session": () => Promise.reject(new TypeError("offline")) }));
+    await login(config, "david", "pw");
+    expect(stored().refresh_token).toBe("r");
+    expect(stored().cookie).toBeUndefined();
+  });
+
+  it("erneuert über das Cookie", async () => {
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "old", id_token: "x", cookie: true, expires_at: Date.now() + 60_000 }));
+    vi.stubGlobal("fetch", route({ "/api/auth/refresh": () => ({ ok: true, status: 200, json: async () => ({ AccessToken: "neu", IdToken: "id2", ExpiresIn: 3600 }) }) }));
+    expect(await accessToken(config)).toBe("neu");
+    expect(stored()).toMatchObject({ access_token: "neu", id_token: "id2", cookie: true });
+    expect(stored().refresh_token).toBeUndefined();
+  });
+
+  it("meldet ab, wenn das Cookie nicht mehr gilt, aber nicht bei Serverfehlern", async () => {
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "old", id_token: "x", cookie: true, expires_at: 0 }));
+    vi.stubGlobal("fetch", route({ "/api/auth/refresh": () => ({ ok: false, status: 502 }) }));
+    await expect(accessToken(config)).rejects.toBeInstanceOf(TypeError);
+    expect(isLoggedIn()).toBe(true);
+    vi.stubGlobal("fetch", route({ "/api/auth/refresh": () => ({ ok: false, status: 401 }) }));
+    expect(await accessToken(config)).toBeNull();
+    expect(isLoggedIn()).toBe(false);
+  });
+
+  it("alte Anmeldung zieht beim Erneuern ins Cookie um", async () => {
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "old", id_token: "x", refresh_token: "r", expires_at: 0 }));
+    vi.stubGlobal("fetch", route({ cognito: () => authResult({ AccessToken: "neu" }), "/api/auth/session": () => ({ ok: true, status: 204 }) }));
+    expect(await accessToken(config)).toBe("neu");
+    expect(stored().cookie).toBe(true);
+    expect(stored().refresh_token).toBeUndefined();
+  });
+
+  it("Abmelden löscht das Cookie über /api/auth/logout", async () => {
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "a", id_token: "x", cookie: true, expires_at: Date.now() + 3600e3 }));
+    const fetch = route({ "/api/auth/logout": () => ({ ok: true, status: 204 }) });
+    vi.stubGlobal("fetch", fetch);
+    logout();
+    expect((fetch.mock.calls[0] as unknown as [string, { keepalive: boolean }])[1].keepalive).toBe(true);
+    expect(isLoggedIn()).toBe(false);
+    expect(reloadFn).toHaveBeenCalled();
   });
 });
