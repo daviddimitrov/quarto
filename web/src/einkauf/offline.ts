@@ -171,7 +171,7 @@ export class EinkaufStore {
   getView = () => this.view;
 
   private build(): View {
-    const state = this.server ? this.queue.reduce(applyOp, this.server.state) : null;
+    const state = this.server ? this.queue.reduce((s, op) => applyOp(s, op), this.server.state) : null;
     return { state, error: this.error, offline: this.offline, pending: this.queue.length, savedAt: this.server?.savedAt ?? null };
   }
 
