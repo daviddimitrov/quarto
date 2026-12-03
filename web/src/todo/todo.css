@@ -190,6 +190,10 @@ body.dragging .done-section { display: none; }
 .steps { padding-left: 18px; line-height: 1.6; color: var(--muted); }
 .steps b { color: var(--text); font-weight: 500; }
 .steps .mono { color: var(--text); word-break: break-all; }
+.siri-einkauf { margin-top: 14px; line-height: 1.6; }
+.siri-einkauf b { color: var(--text); font-weight: 500; }
+.siri-einkauf .mono { color: var(--text); }
+.siri-einkauf .url { word-break: break-all; }
 
 /* Aufbruch */
 .aufbruch { max-width: 560px; }

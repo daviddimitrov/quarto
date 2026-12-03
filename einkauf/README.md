@@ -49,6 +49,25 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | PUT/DELETE | `/api/einkauf/recipes/{id}` | ändern, löschen |
 | POST | `/api/einkauf/meals` | Essen aktivieren `{recipe}` |
 | DELETE | `/api/einkauf/meals/{id}` | deaktivieren oder gekocht |
+| POST | `/api/einkauf/quick` | Siri-Kurzbefehl, ohne Cognito, siehe unten |
+
+## Siri
+
+„Hey Siri, Einkauf“, dann zum Beispiel „Milch, 2 Liter Hafermilch und Brot“. Der Kurzbefehl schickt
+`POST /api/einkauf/quick` mit dem Header `X-Quarto-Key` und `{"text": "…"}`, die Antwort ist Klartext zum Vorlesen
+(`backend/src/einkauf/quick.py`).
+
+- Schlüssel: derselbe wie für den To-Do-Kurzbefehl. Die Lambda liest dafür die Profile der To-Do-Tabelle `quarto`
+  (nur Lesezugriff, `QUICK_KEY_TABLE`) und vergleicht den SHA-256-Hash. Ohne Cache, ein neuer Schlüssel gilt sofort.
+- Aufzählungen mit Komma, „und“ oder „sowie“ werden zu mehreren Artikeln. Füllwörter wie „setz bitte … auf die Liste“
+  fallen weg.
+- Menge und Einheit vorne: „2 Liter“, „500g“, „zwei Packungen“, „1,5 kg“. Gesprochene Einheiten werden auf die festen
+  Einheiten abgebildet. „eine Gurke“ ist einfach „Gurke“.
+- Die Schreibweise kommt aus dem Artikelkatalog („milch“ wird „Milch“).
+- Steht der Artikel in Haushalt oder Lebensmittel und wurde keine Menge gesagt, wird er dort abgehakt (Standardmenge).
+  Steht er schon offen auf der Liste, sagt Siri das.
+- „Was steht auf der Liste?“ liest die offenen Artikel vor.
+- Drosselung: 1 Anfrage pro Sekunde, kurzzeitig 5.
 
 ## Offline
 
