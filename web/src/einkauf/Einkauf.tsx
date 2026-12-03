@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
-import { byName, einkaufRoute, formatQty, routeHash, type EinkaufView, type Route } from "./logic";
+import { byName, categoryFor, einkaufRoute, formatQty, routeHash, sectionsByCategory, type EinkaufView, type Route } from "./logic";
 import { CookView, DinnerView, RecipeEditor } from "./dinner";
 import { EinkaufStore, newId } from "./offline";
 import { ItemDialog, QuickAdd } from "./parts";
@@ -59,7 +59,7 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
         <i className="bi bi-check" />
       </button>
       <div className="row-main">
-        <button type="button" className="row-line" onClick={onEdit} disabled={!group.editable}>
+        <button type="button" className="row-line" onClick={onEdit}>
           <span className="name">
             {group.name}
             {group.origins.length > 0 && <span className="origin">{group.origins.join(", ")}</span>}
@@ -74,7 +74,8 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
 function ListView({ state, store, api }: { state: State; store: EinkaufStore; api: EinkaufApi }) {
   const [editing, setEditing] = useState<Group | null>(null);
   const run = store.run;
-  const open = state.list.filter((g) => !g.done).sort(byName);
+  const categories = state.categories ?? [];
+  const sections = sectionsByCategory(state.list.filter((g) => !g.done), categories);
   const done = state.list.filter((g) => g.done).sort(byName);
 
   const check = (g: Group) => void store.push({ type: "check", ids: g.ids, done: !g.done });
@@ -93,10 +94,21 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
             </a>
           </EmptyState>
         )}
-        {open.map((g) => (
-          <GroupRow key={g.key} group={g} done={false} onCheck={() => check(g)} onEdit={() => setEditing(g)} />
-        ))}
       </div>
+      {sections.map((section) => (
+        <section key={section.key} className="category" aria-label={section.label}>
+          <div className="section-head category-head">
+            <span>{section.label}</span>
+            <span className="mono muted">{section.items.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">
+            {section.items.map((g) => (
+              <GroupRow key={g.key} group={g} done={false} onCheck={() => check(g)} onEdit={() => setEditing(g)} />
+            ))}
+          </div>
+        </section>
+      ))}
       {done.length > 0 && (
         <>
           <div className="section-head">
@@ -120,16 +132,27 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
           title={editing.name}
           item={editing}
           nameEditable={false}
+          qtyEditable={editing.editable}
           suggestions={[]}
+          categories={categories}
           onClose={() => setEditing(null)}
-          onSave={(item) => {
+          onSave={(item, category) => {
             setEditing(null);
-            void run(() => api.editLine(editing.ids[0], item.qty, item.unit));
+            void run(async () => {
+              let next: State | null = null;
+              if (editing.editable && (item.qty !== editing.qty || item.unit !== editing.unit)) next = await api.editLine(editing.ids[0], item.qty, item.unit);
+              if (category && category !== editing.category) next = await api.setCategory(editing.name, category);
+              return next ?? api.state();
+            });
           }}
-          onDelete={() => {
-            setEditing(null);
-            void run(() => api.deleteLine(editing.ids[0]));
-          }}
+          onDelete={
+            editing.editable
+              ? () => {
+                  setEditing(null);
+                  void run(() => api.deleteLine(editing.ids[0]));
+                }
+              : undefined
+          }
         />
       )}
     </>
@@ -173,13 +196,18 @@ function StapleView({ kind, state, store, api }: { kind: ListKind; state: State;
       {editing && (
         <ItemDialog
           title="Artikel bearbeiten"
-          item={editing}
+          item={{ ...editing, category: categoryFor(editing.name, state.suggestions) }}
           nameEditable
           suggestions={state.suggestions}
+          categories={state.categories}
           onClose={() => setEditing(null)}
-          onSave={(item) => {
+          onSave={(item, category) => {
             setEditing(null);
-            void run(() => api.editStaple(editing.id, kind, item));
+            const before = categoryFor(editing.name, state.suggestions);
+            void run(async () => {
+              const next = await api.editStaple(editing.id, kind, item);
+              return category && category !== before ? api.setCategory(item.name, category) : next;
+            });
           }}
           onDelete={() => {
             setEditing(null);

@@ -6,7 +6,9 @@
 .einkauf .banner.offline i { color: var(--muted); }
 .einkauf .hint { margin: 0 0 8px; color: var(--faint); font-size: 12px; line-height: 1.5; }
 
-.item-row .row-line:disabled { opacity: 1; cursor: default; }
+/* Einkaufsliste nach Ladenkategorie: kleine Überschrift je Gang */
+.einkauf .category-head { margin-top: 14px; }
+.einkauf .category:first-of-type .category-head { margin-top: 4px; }
 .item-row .name { display: flex; flex-direction: column; gap: 1px; }
 .item-row .origin { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
 .item-row .qty { flex: none; color: var(--muted); }

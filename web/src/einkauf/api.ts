@@ -15,6 +15,13 @@ export interface Group {
   origins: string[];
   /** Menge ändern und löschen geht nur bei einer einzelnen Zeile, die nicht aus einem Rezept kommt. */
   editable: boolean;
+  /** Ladenkategorie, z. B. „obst-gemuese“. Fehlt bei einem Stand aus der Zeit vor den Kategorien. */
+  category?: string;
+}
+
+export interface Category {
+  key: string;
+  label: string;
 }
 
 export interface Staple {
@@ -50,11 +57,13 @@ export interface Meal {
 
 export interface State {
   units: string[];
+  /** Ladenkategorien in der Reihenfolge wie im Supermarkt. */
+  categories?: Category[];
   list: Group[];
   staples: Staple[];
   recipes: Recipe[];
   meals: Meal[];
-  suggestions: { name: string; unit: string }[];
+  suggestions: { name: string; unit: string; category?: string }[];
 }
 
 export interface ItemInput {
@@ -137,6 +146,9 @@ export class EinkaufApi {
   deleteLine = (id: string) => this.request("DELETE", `/lines/${id}`);
   /** Ohne IDs alle abgehakten Zeilen, sonst nur diese. */
   finish = (ids?: string[]) => this.request("POST", "/finish", ids ? { ids } : undefined);
+
+  /** Ladenkategorie eines Artikels, gilt für den Namen überall. */
+  setCategory = (name: string, category: string) => this.request("PUT", "/categories", { name, category });
 
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${id}`, { list, ...item });

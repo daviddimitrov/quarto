@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   byName,
+  categoryFor,
   einkaufRoute,
   emptyIngredient,
   formatQty,
@@ -13,6 +14,7 @@ import {
   plannedCount,
   recipeFromForm,
   routeHash,
+  sectionsByCategory,
   splitPlanned,
 } from "./logic";
 
@@ -140,5 +142,38 @@ describe("family dinner", () => {
   it("puts planned meals first", () => {
     const recipes = [{ id: "a" }, { id: "b" }, { id: "c" }];
     expect(splitPlanned(recipes, { b: 2, c: 0 })).toEqual({ week: [{ id: "b" }], rest: [{ id: "a" }, { id: "c" }] });
+  });
+});
+
+describe("categories", () => {
+  const categories = [
+    { key: "obst-gemuese", label: "Obst & Gemüse" },
+    { key: "kuehlregal", label: "Milch, Käse & Eier" },
+    { key: "sonstiges", label: "Sonstiges" },
+  ];
+
+  it("groups in store order, alphabetical inside, empty ones left out", () => {
+    const items = [
+      { name: "Quark", category: "kuehlregal" },
+      { name: "Bananen", category: "obst-gemuese" },
+      { name: "Äpfel", category: "obst-gemuese" },
+      { name: "Band", category: "sonstiges" },
+    ];
+    expect(sectionsByCategory(items, categories).map((s) => [s.label, s.items.map((i) => i.name)])).toEqual([
+      ["Obst & Gemüse", ["Äpfel", "Bananen"]],
+      ["Milch, Käse & Eier", ["Quark"]],
+      ["Sonstiges", ["Band"]],
+    ]);
+  });
+
+  it("puts unknown or missing categories under Sonstiges, also without a category list", () => {
+    const items = [{ name: "Milch" }, { name: "Band", category: "garten" }];
+    expect(sectionsByCategory(items, [])).toEqual([{ key: "sonstiges", label: "Sonstiges", items: [{ name: "Band", category: "garten" }, { name: "Milch" }] }]);
+  });
+
+  it("finds the category of a known name", () => {
+    const suggestions = [{ name: "Äpfel", unit: "Stück", category: "obst-gemuese" }];
+    expect(categoryFor("äpfel ", suggestions)).toBe("obst-gemuese");
+    expect(categoryFor("Neu", suggestions)).toBe("sonstiges");
   });
 });

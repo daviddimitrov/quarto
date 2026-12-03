@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from einkauf import logic, quick
-from einkauf.repo import LINE, MEAL, RECIPE, STAPLE, Repo
+from einkauf import categories, logic, quick
+from einkauf.repo import CATEGORY, LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
 PREFIX = "/api/einkauf"
@@ -107,7 +107,8 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
     ]
     return {
         "units": logic.UNITS,
-        "list": logic.group_lines(state["lines"], names),
+        "categories": [{"key": key, "label": label} for key, label in categories.CATEGORIES],
+        "list": logic.group_lines(state["lines"], names, logic.category_map(state)),
         "staples": staples,
         "recipes": recipes,
         "meals": meals,
@@ -207,6 +208,23 @@ def finish(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     only = set(logic.clean_ids(body["ids"])) if "ids" in body else None
     lines = [x for x in repo.state()["lines"] if x.get("done") and (only is None or x["id"] in only)]
     repo.delete_many([(LINE, x["id"]) for x in lines])
+    return fresh(repo)
+
+
+@route("PUT", "/categories")
+def set_category(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Ladenkategorie eines Artikels ändern. Gilt für den Namen überall, auch für Rezeptzutaten und Haushalt.
+
+    Passt die Wahl zur Schätzung, wird nichts gespeichert. So greifen spätere Verbesserungen der Schätzung.
+    """
+    body = parse_body(event)
+    name = logic.clean_name(body.get("name"))
+    category = logic.clean_category(body.get("category"))
+    item_id = categories.override_id(logic.norm(name))
+    if category == categories.guess(name):
+        repo.delete_many([(CATEGORY, item_id)])
+    else:
+        repo.put(CATEGORY, {"id": item_id, "name": name, "category": category})
     return fresh(repo)
 
 

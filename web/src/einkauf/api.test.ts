@@ -29,7 +29,7 @@ describe("EinkaufApi", () => {
   });
 
   it("calls every route with token and body", async () => {
-    const fetch = mockFetch(...Array.from({ length: 15 }, () => [200, { list: [] }] as [number, unknown]));
+    const fetch = mockFetch(...Array.from({ length: 16 }, () => [200, { list: [] }] as [number, unknown]));
     const api = new EinkaufApi(config);
     const item = { name: "Eier", qty: 3, unit: "Stück" };
     expect(await api.state()).toEqual({ list: [] });
@@ -48,6 +48,7 @@ describe("EinkaufApi", () => {
     await api.deleteRecipe("r");
     await api.activateMeal("r");
     await api.deactivateMeal("m");
+    await api.setCategory("Eier", "kuehlregal");
     expect(sent(fetch)).toEqual([
       ["GET", "/api/einkauf/state", undefined],
       ["POST", "/api/einkauf/lines", item],
@@ -64,6 +65,7 @@ describe("EinkaufApi", () => {
       ["DELETE", "/api/einkauf/recipes/r", undefined],
       ["POST", "/api/einkauf/meals", { recipe: "r" }],
       ["DELETE", "/api/einkauf/meals/m", undefined],
+      ["PUT", "/api/einkauf/categories", { name: "Eier", category: "kuehlregal" }],
     ]);
     expect(fetch.mock.calls[0][1].headers.authorization).toBe("Bearer tok");
   });
