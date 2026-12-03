@@ -782,7 +782,7 @@ Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Pl
 
 `web/` ist die neue React-App für alle Bereiche. Eine Shell zeigt die Bereiche links in der Seitenleiste und am iPhone als Tab-Leiste unten; der Bereich steht im Hash (`#todo`, `#finanzen`). Login über den Quarto-Pool wie in Finanzen.
 
-To-Do zieht Schritt für Schritt nach `web/src/todo/` um (Plan: vier PRs, die alte App läuft bis zum Schluss parallel). Schon da ist Heute mit Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) und Sync alle 60 Sekunden. Was noch fehlt, verlinkt die neue App auf die alte. Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
+To-Do zieht Schritt für Schritt nach `web/src/todo/` um (Plan: vier PRs, die alte App läuft bis zum Schluss parallel). Heute ist komplett: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Was noch fehlt, verlinkt die neue App auf die alte. Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
 
 Der Stack `QuartoWeb` (`web-infra/`) stellt eine CloudFront-Verteilung auf `quarto.daviddimitrov.de` bereit:
 

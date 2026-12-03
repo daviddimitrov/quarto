@@ -127,6 +127,33 @@ describe("TodoApi", () => {
     expect(api.sendOnClose("done", "a")).toBe(false);
   });
 
+  it("reads Einmalig, evergreens, replacements and the departure plan, creates and deletes", async () => {
+    const fetch = mockFetch(
+      { status: 200, body: [] },
+      { status: 200, body: [{ id: "e", name: "Einkaufen", evergreen: true }, { id: "t", name: "Bad" }] },
+      { status: 200, body: [] },
+      { status: 200, body: { plan: null } },
+      { status: 201, body: { id: "n" } },
+      { status: 204 },
+    );
+    const api = new TodoApi(config, () => "david");
+    await api.long();
+    expect(await api.evergreens()).toEqual([{ id: "e", name: "Einkaufen", evergreen: true }]);
+    await api.replacements("b");
+    expect(await api.aufbruch()).toEqual({ plan: null });
+    await api.createTask({ name: "Keller", longTerm: true });
+    await api.deleteTask("x");
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/tasks/long?kontext=alle", "GET"],
+      ["/api/todo/user/7/tasks?kontext=alle", "GET"],
+      ["/api/todo/user/7/tasks/replacements?exclude=b", "GET"],
+      ["/api/todo/user/7/aufbruch", "GET"],
+      ["/api/todo/task", "POST"],
+      ["/api/todo/user/7/task/x", "DELETE"],
+    ]);
+    expect(JSON.parse(String(fetch.mock.calls[5][1]?.body))).toEqual({ user_id: "7", name: "Keller", longTerm: true });
+  });
+
   it("only puts plain ids into paths", async () => {
     store.setItem("quarto.todo.user", JSON.stringify({ name: "david", id: "../admin" }));
     const fetch = mockFetch({ status: 200, body: [] });

@@ -49,22 +49,6 @@
 
 .todo .banner.warn { width: 100%; text-align: left; color: var(--text); }
 
-.later-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-  padding: 10px 12px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  color: var(--faint);
-  font-size: 12px;
-  line-height: 1.45;
-  text-decoration: none;
-}
-.later-note i { margin-left: auto; flex: none; }
-@media (hover: hover) { .later-note:hover { color: var(--muted); text-decoration: none; } }
-
 /* Rückgängig */
 .toast {
   position: fixed;
@@ -92,13 +76,101 @@
 .key-hint { font-family: var(--mono); font-size: 10px; color: var(--faint); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
 @media (hover: none) { .key-hint { display: none; } }
 .toast-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); opacity: .5; transform-origin: left; }
-.toast.run .toast-bar { animation: toast-bar 5s linear forwards; }
+.toast:not(.run) .toast-bar { display: none; }
+.toast.run .toast-bar { animation: toast-bar var(--toast-ms, 5s) linear forwards; }
+.toast { flex-wrap: wrap; }
+.undo-alts { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px; }
+.undo-alts .alts-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+.undo-alts button { height: 30px; max-width: 100%; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (hover: hover) { .undo-alts button:hover { background: var(--hover); } }
+.undo-alts button .mono { color: var(--muted); margin-left: 4px; }
+.undo-alts button.taken { color: var(--accent); border-color: var(--accent); }
 
 @keyframes toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
+/* Heute und Einmalig */
+.todo .columns { display: flex; flex-direction: column; gap: 22px; }
+.todo .row { transition: background .12s, opacity .18s, transform .18s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.todo .row.ghost { opacity: .35; }
+.todo .row.sortable-chosen { background: var(--hover); }
+.todo .row.swipe-today { box-shadow: inset 3px 0 0 var(--accent); }
+.todo .grip { display: none; color: var(--faint); width: 12px; margin-left: -4px; padding-top: 13px; font-size: 12px; cursor: grab; }
+.todo .more { height: 44px; }
+.todo .more:disabled, .todo .check:disabled { opacity: .35; }
+.long-row .name { color: var(--muted); }
+.long-row .name.kx-arbeit { color: #A3B8D6; }
+body.dragging .done-list { display: none; }
+
+.todo .section-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+.todo .section-head .chevron { font-size: 11px; transition: transform .15s; }
+.todo .section-head.static { cursor: default; }
+.col-long.collapsed .chevron { transform: rotate(-90deg); }
+.col-long.collapsed .list, .col-long.collapsed .quick, .col-long.collapsed .drag-hint, .col-long.collapsed .pop-inline { display: none; }
+.todo .quick { margin-top: 8px; }
+.todo .quick.dashed { background: transparent; border-style: dashed; }
+.info-btn { color: var(--faint); font-size: 13px; padding: 4px; line-height: 1; }
+@media (hover: hover) { .info-btn:hover { color: var(--muted); } }
+.pop-inline { display: block; width: 100%; text-align: left; margin: 4px 0 6px; padding: 10px 12px; background: #202226; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; line-height: 1.55; color: var(--text); }
+.pop-inline b { font-family: var(--mono); color: var(--accent); font-weight: 500; }
+.drag-hint { display: none; margin-top: 10px; font-family: var(--mono); font-size: 11px; color: var(--faint); text-align: center; }
+
+.evergreen-bar { margin-top: 26px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.todo .chip-btn { margin-left: 0; font-family: var(--font); display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 7px; border: 1px solid var(--border); border-radius: 15px; color: var(--muted); font-size: 13px; transition: background .12s, color .12s, border-color .12s; }
+.chip-btn i { font-size: 13px; color: var(--faint); }
+@media (hover: hover) { .chip-btn:hover:not(:disabled) { color: var(--text); border-color: #3A3D43; background: var(--surface); } }
+.chip-btn:active { background: var(--hover); }
+.chip-btn.used, .chip-btn.used:disabled { opacity: .45; cursor: default; }
+.chip-btn.used i { color: var(--accent); }
+
+.ab-strip { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 10px 12px; margin-bottom: 16px; font-size: 14px; color: var(--text); text-decoration: none; }
+.ab-strip i { color: var(--accent); }
+.ab-strip .muted { margin-left: auto; font-size: 12px; }
+@media (hover: hover) { .ab-strip:hover { text-decoration: none; } }
+
+/* Zeilenmenü */
+.row-menu { position: fixed; z-index: 50; min-width: 180px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 4px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.row-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border-radius: 6px; font-size: 13px; text-align: left; }
+.row-menu button i { color: var(--faint); font-size: 13px; width: 14px; }
+@media (hover: hover) { .row-menu button:hover { background: var(--hover); } }
+.row-menu button.danger, .row-menu button.danger i { color: var(--danger); }
+
+/* Dialoge */
+.dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); padding: 20px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+.dialog-small { width: min(360px, calc(100vw - 24px)); }
+.dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.dialog h2 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+.dialog p { margin: 0 0 16px; line-height: 1.5; }
+.dialog .field textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 10px; font: inherit; font-size: 16px; color: var(--text); outline: none; resize: vertical; line-height: 1.45; }
+.dialog .field textarea:focus { border-color: #4A4D55; }
+
+/* Handy: keine Punkte an den Zeilen, das Menü kommt per Wischen nach links */
+@media (hover: none) and (pointer: coarse) {
+  .todo .row .more { display: none; }
+  .todo .key-hint { display: none; }
+}
+
 @media (min-width: 900px) {
   .toast { bottom: 20px; }
+  .todo .columns { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 28px; }
+  .col-today { flex: 3 1 420px; min-width: 0; }
+  .col-long { flex: 2 1 300px; min-width: 0; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px 14px 14px; }
+  .todo .more { height: 40px; opacity: 0; }
+  .todo .grip { display: block; padding-top: 11px; visibility: hidden; }
+  @media (hover: hover) { .todo .row:hover .more, .todo .row.open .more { opacity: 1; } }
+  @media (hover: hover) { .todo .row:hover .grip { visibility: visible; } }
+  .todo .detail { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .todo .detail .sub-progress, .todo .detail .note { grid-column: 1 / -1; }
+  .col-long .detail { grid-template-columns: 1fr; }
+  /* Einmalig auf dem Mac immer offen */
+  .col-long .section-head { cursor: default; }
+  .col-long .section-head .chevron { display: none; }
+  .col-long.collapsed .list { display: flex; }
+  .col-long.collapsed .quick { display: flex; }
+  .drag-hint, .col-long.collapsed .drag-hint { display: block; }
+  .todo .quick input { font-size: 14px; }
+  .dialog .field textarea { font-size: 14px; }
   .todo .meta { min-height: 40px; }
-  .todo .content { max-width: 640px; }
+  .todo .content { max-width: 1100px; }
 }

@@ -43,3 +43,31 @@ export function parseIso(iso: string): Date {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
   return new Date(y, m - 1, d);
 }
+
+const WEEKDAY_SHORT: Record<string, number> = { so: 0, mo: 1, di: 2, mi: 3, do: 4, fr: 5, sa: 6 };
+
+/** „Diagramm bis fr“ → { name: "Diagramm", deadline: "2026-12-04" }. Das letzte „ bis “ trennt Name und Termin. */
+export function parseDeadline(text: string, now: number = Date.now()): { name: string; deadline: string | null } {
+  const cut = text.toLowerCase().lastIndexOf(" bis ");
+  const name = cut > 0 ? text.slice(0, cut).trim() : "";
+  const when = cut > 0 ? text.slice(cut + 5).trim().toLowerCase() : "";
+  if (!name || !when) return { name: text, deadline: null };
+  const today = startOfToday(now);
+  let d: Date | null = null;
+  if (when === "heute") d = today;
+  else if (when === "morgen") d = addDays(today, 1);
+  else if (when === "übermorgen") d = addDays(today, 2);
+  else if (/^[a-zäöü]+$/.test(when) && WEEKDAY_SHORT[when.slice(0, 2)] !== undefined) {
+    d = addDays(today, (WEEKDAY_SHORT[when.slice(0, 2)] - today.getDay() + 7) % 7);
+  } else {
+    const dm = /^(\d{1,2})\.(\d{1,2})\.?(\d{2}|\d{4})?$/.exec(when);
+    if (dm) {
+      let year = today.getFullYear();
+      if (dm[3]) year = Number(dm[3].length === 2 ? `20${dm[3]}` : dm[3]);
+      d = new Date(year, Number(dm[2]) - 1, Number(dm[1]));
+      if (!dm[3] && d < today) d.setFullYear(year + 1);
+    }
+  }
+  if (!d || Number.isNaN(d.getTime())) return { name: text, deadline: null };
+  return { name, deadline: isoDate(d) };
+}
