@@ -2,7 +2,7 @@
 
 import { idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
-import type { DoneItem, Profile, Task } from "./types";
+import type { DoneItem, Kontext, Profile, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
 
@@ -113,6 +113,11 @@ export class TodoApi {
     return all.filter((t) => t.evergreen);
   }
 
+  /** Alle: wiederkehrende Aufgaben und Evergreens eines Kontexts, ohne Einmaliges. */
+  async all(kontext: Kontext): Promise<Task[]> {
+    return this.request<Task[]>("GET", await this.userPath(`/tasks?kontext=${kontext === "arbeit" ? "arbeit" : "privat"}`));
+  }
+
   async replacements(exclude: string): Promise<Task[]> {
     return this.request<Task[]>("GET", await this.userPath(`/tasks/replacements?exclude=${safeId(exclude)}`));
   }
@@ -121,7 +126,7 @@ export class TodoApi {
     return this.request<{ plan: AufbruchPlan | null }>("GET", await this.userPath("/aufbruch"));
   }
 
-  async createTask(body: Partial<Task>): Promise<void> {
+  async createTask(body: Partial<Task> | Record<string, unknown>): Promise<void> {
     await this.request("POST", "/task", { user_id: await this.user(), ...body });
   }
 

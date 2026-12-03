@@ -137,23 +137,43 @@ export function evergreenChips(evergreens: Task[], today: Task[]): { task: Task;
     .map((task) => ({ task, used: names.has(task.name.trim().toLowerCase()) }));
 }
 
-export type MenuAction = "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete";
+export type MenuAction = "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete" | "edit" | "ev-today";
 
-/** Menüeinträge: Heute bzw. Einmalig. */
-export function menuItems(long: boolean): [MenuAction, string, string][] {
-  return long
-    ? [
+/** Woher eine Zeile stammt: Heute, Einmalig, Alle oder die Evergreens in Alle. */
+export type MenuKind = "today" | "long" | "all" | "evergreen";
+
+/** Menüeinträge je nach Liste. In Alle bietet das Menü „Nicht heute“ an, solange die Aufgabe auf heute steht. */
+export function menuItems(kind: MenuKind, onToday = false): [MenuAction, string, string][] {
+  switch (kind) {
+    case "evergreen":
+      return [
+        ["ev-today", "Heute", "bi-sun"],
+        ["edit", "Bearbeiten", "bi-pencil"],
+        ["delete", "Löschen", "bi-trash"],
+      ];
+    case "long":
+      return [
         ["to-today", "Heute", "bi-sun"],
         ["deadline", "Deadline", "bi-calendar-event"],
         ["details", "Details", "bi-journal-text"],
         ["delete", "Löschen", "bi-trash"],
-      ]
-    : [
+      ];
+    case "all":
+      return [
+        onToday ? ["not-today", "Nicht heute", "bi-x-lg"] : ["to-today", "Auf heute", "bi-sun"],
+        ["edit", "Bearbeiten", "bi-pencil"],
+        ["tomorrow", "Morgen", "bi-arrow-right"],
+        ["next-week", "Nächste Woche", "bi-calendar-week"],
+        ["delete", "Löschen", "bi-trash"],
+      ];
+    default:
+      return [
         ["not-today", "Nicht heute", "bi-x-lg"],
         ["tomorrow", "Morgen", "bi-arrow-right"],
         ["next-week", "Nächste Woche", "bi-calendar-week"],
         ["details", "Details", "bi-journal-text"],
       ];
+  }
 }
 
 /** Eine Zeile pro Unteraufgabe, unveränderte Zeilen behalten ihr Häkchen. */

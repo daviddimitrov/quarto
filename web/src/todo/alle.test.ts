@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+
+import { allMeta, createBody, editBody, emptyForm, formFields, formOf, formTitle, parseEvergreens, shiftedDue, todoView, viewHash } from "./alle";
+import type { Task } from "./types";
+
+// Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
+const NOW = new Date(2026, 11, 3, 10).getTime();
+const task = (extra: Partial<Task> = {}): Task => ({ id: "1", name: "Fenster", ...extra });
+
+describe("Alle", () => {
+  it("reads the view from the hash", () => {
+    expect(todoView("#/todo/alle")).toBe("alle");
+    expect(todoView("#/todo")).toBe("heute");
+    expect(todoView("")).toBe("heute");
+    expect(viewHash("alle")).toBe("#/todo/alle");
+    expect(viewHash("heute")).toBe("#/todo");
+  });
+
+  it("shows date, rhythm, duration and priority on the right", () => {
+    expect(allMeta(task({ dueDate: "2026-12-01", rhythm: "7", duration: 15, priorityLevel: { id: 1, name: "ASAP" } }), NOW)).toEqual({
+      date: { text: "-2d", kind: "overdue" },
+      rhythm: "7",
+      duration: "15m",
+      prio: "asap",
+    });
+    expect(allMeta(task({ deadline: "2026-12-04", dueDate: "2026-12-20" }), NOW).date).toEqual({ text: "morgen", kind: "chip-hot" });
+    expect(allMeta(task({ deadline: "2026-12-20" }), NOW).date).toEqual({ text: "in 17d", kind: "chip" });
+    expect(allMeta(task({ dueDate: "2026-12-05" }), NOW).date).toEqual({ text: "in 2d", kind: "muted" });
+    expect(allMeta(task({ kontext: "arbeit", duration: 15, priorityLevel: { id: 1, name: "ASAP" } }), NOW)).toEqual({
+      date: null,
+      rhythm: null,
+      duration: null,
+      prio: null,
+    });
+  });
+
+  it("moves due dates by a day or a week", () => {
+    expect(shiftedDue("tomorrow", NOW)).toBe("2026-12-04");
+    expect(shiftedDue("next-week", NOW)).toBe("2026-12-10");
+  });
+
+  it("fills the form and builds the request bodies like before", () => {
+    expect(emptyForm().priority).toBe("4");
+    const t = task({ dueDate: "2026-12-10", rhythm: "do", priorityLevel: { id: 2, name: "HIGH" }, duration: 30, notiz: "n", subtasks: [{ id: "a", name: "A", done: true }] });
+    const form = formOf(t);
+    expect(form).toEqual({ name: "Fenster", dueDate: "2026-12-10", rhythm: "do", priority: "2", duration: "30", subtasks: "A", notiz: "n" });
+    expect(formOf(task())).toMatchObject({ dueDate: "", rhythm: "", priority: "4", duration: "", subtasks: "", notiz: "" });
+    const subs = [{ id: "a", name: "A", done: true }];
+    expect(editBody(form, t, "privat", subs)).toEqual({
+      name: "Fenster",
+      notiz: "n",
+      subtasks: subs,
+      priorityLevel: { id: 2 },
+      duration: 30,
+      dueDate: "2026-12-10",
+      rhythm: "do",
+      today: 0,
+    });
+    expect(editBody({ ...form, duration: "" }, t, "arbeit", [])).toMatchObject({ priorityLevel: { id: null }, duration: null });
+    expect(editBody(form, task({ evergreen: true }), "privat", [])).toEqual({ name: "Fenster", notiz: "n", subtasks: [] });
+    expect(createBody(form, "arbeit", [])).toMatchObject({ priority_level_id: null, duration: null, kontext: "arbeit", today: 0 });
+    expect(createBody({ ...form, duration: "" }, "privat", [])).toMatchObject({ priority_level_id: 2, duration: null, kontext: "privat" });
+  });
+
+  it("hides fields and names the dialog by kind", () => {
+    expect(formFields(false, "privat")).toEqual({ privateOnly: true, schedule: true });
+    expect(formFields(false, "arbeit")).toEqual({ privateOnly: false, schedule: true });
+    expect(formFields(true, "privat")).toEqual({ privateOnly: false, schedule: false });
+    expect(formTitle(null, "privat")).toBe("Neue Aufgabe");
+    expect(formTitle(null, "arbeit")).toBe("Neue Arbeitsaufgabe");
+    expect(formTitle(task(), "privat")).toBe("Aufgabe bearbeiten");
+    expect(formTitle(task({ evergreen: true }), "privat")).toBe("Evergreen bearbeiten");
+  });
+
+  it("reads several evergreens with their kontext", () => {
+    expect(parseEvergreens("duschen, a: Onsite, ,a:", "privat")).toEqual([
+      { name: "duschen", kontext: "privat" },
+      { name: "Onsite", kontext: "arbeit" },
+    ]);
+    expect(parseEvergreens("Mails", "arbeit")).toEqual([{ name: "Mails", kontext: "arbeit" }]);
+  });
+});

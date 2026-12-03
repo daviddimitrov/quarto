@@ -1,0 +1,136 @@
+/** Fachlogik der Alle-Ansicht ohne React: Zeileninfos, Formular für Neu/Bearbeiten, Evergreens. */
+
+import { addDays, daysUntil, isoDate, shortDays, startOfToday } from "./dates";
+import { isWork, splitKontext, type Meta } from "./logic";
+import type { Kontext, Subtask, Task } from "./types";
+
+export type TodoView = "heute" | "alle";
+
+/** `#/todo/alle` zeigt Alle, alles andere in To-Do zeigt Heute. */
+export function todoView(hash: string): TodoView {
+  return hash.replace(/^#\/?/, "").split("/")[1] === "alle" ? "alle" : "heute";
+}
+
+export const viewHash = (view: TodoView) => (view === "alle" ? "#/todo/alle" : "#/todo");
+
+export const PRIORITIES = [
+  { id: 4, label: "Niedrig" },
+  { id: 3, label: "Mittel" },
+  { id: 2, label: "Hoch" },
+  { id: 1, label: "ASAP" },
+] as const;
+
+/** Rechte Spalte in Alle: Deadline oder Fälligkeit, Rhythmus, bei Privat Dauer und Priorität. */
+export interface AllMeta {
+  date: Meta | null;
+  rhythm: string | null;
+  duration: string | null;
+  prio: string | null;
+}
+
+export function allMeta(t: Task, now: number = Date.now()): AllMeta {
+  let date: Meta | null = null;
+  if (t.deadline) {
+    const days = daysUntil(t.deadline, now);
+    date = { text: shortDays(days), kind: days <= 2 ? "chip-hot" : "chip" };
+  } else if (t.dueDate) {
+    const days = daysUntil(t.dueDate, now);
+    date = { text: shortDays(days), kind: days < 0 ? "overdue" : "muted" };
+  }
+  const work = isWork(t);
+  return {
+    date,
+    rhythm: t.rhythm || null,
+    duration: !work && t.duration ? `${t.duration}m` : null,
+    prio: !work && t.priorityLevel?.name ? t.priorityLevel.name.toLowerCase() : null,
+  };
+}
+
+/** Neue Fälligkeit nach „Morgen“ oder „Nächste Woche“, damit Alle sie sofort zeigt. */
+export function shiftedDue(action: "tomorrow" | "next-week", now: number = Date.now()): string {
+  return isoDate(addDays(startOfToday(now), action === "tomorrow" ? 1 : 7));
+}
+
+/** Eingaben im Dialog Neu/Bearbeiten, alles als Text wie in den Feldern. */
+export interface TaskForm {
+  name: string;
+  dueDate: string;
+  rhythm: string;
+  priority: string;
+  duration: string;
+  subtasks: string;
+  notiz: string;
+}
+
+export function emptyForm(): TaskForm {
+  return { name: "", dueDate: "", rhythm: "", priority: "4", duration: "", subtasks: "", notiz: "" };
+}
+
+export function formOf(t: Task): TaskForm {
+  return {
+    name: t.name,
+    dueDate: t.dueDate ?? "",
+    rhythm: t.rhythm ?? "",
+    priority: t.priorityLevel?.id ? String(t.priorityLevel.id) : "4",
+    duration: t.duration == null ? "" : String(t.duration),
+    subtasks: (t.subtasks ?? []).map((s) => s.name).join("\n"),
+    notiz: t.notiz ?? "",
+  };
+}
+
+/** Arbeit braucht weder Priorität noch Dauer, Evergreens auch keinen Termin. */
+export function formFields(evergreen: boolean, kontext: Kontext): { privateOnly: boolean; schedule: boolean } {
+  return { privateOnly: !evergreen && kontext !== "arbeit", schedule: !evergreen };
+}
+
+export function formTitle(task: Task | null, kontext: Kontext): string {
+  if (task?.evergreen) return "Evergreen bearbeiten";
+  if (task) return "Aufgabe bearbeiten";
+  return kontext === "arbeit" ? "Neue Arbeitsaufgabe" : "Neue Aufgabe";
+}
+
+const toInt = (v: string) => (v.trim() === "" ? null : Number.parseInt(v, 10));
+
+/** Body für PUT /task/{id}, genau wie die bisherige App ihn schickt (Speichern nimmt die Aufgabe von heute). */
+export function editBody(form: TaskForm, task: Task, kontext: Kontext, subtasks: Subtask[]): Partial<Task> {
+  const base = { name: form.name.trim(), notiz: form.notiz.trim(), subtasks };
+  if (task.evergreen) return base;
+  const work = kontext === "arbeit";
+  return {
+    ...base,
+    priorityLevel: { id: work ? null : toInt(form.priority) },
+    duration: work ? null : toInt(form.duration),
+    dueDate: form.dueDate,
+    rhythm: form.rhythm.trim(),
+    today: 0,
+  };
+}
+
+/** Body für POST /task (ohne user_id, die setzt die API). */
+export function createBody(form: TaskForm, kontext: Kontext, subtasks: Subtask[]): Record<string, unknown> {
+  const work = kontext === "arbeit";
+  return {
+    priority_level_id: work ? null : toInt(form.priority),
+    name: form.name.trim(),
+    notiz: form.notiz.trim(),
+    subtasks,
+    duration: work ? null : toInt(form.duration),
+    dueDate: form.dueDate,
+    rhythm: form.rhythm.trim(),
+    today: 0,
+    kontext,
+  };
+}
+
+/** Evergreen-Feld: mehrere mit Komma, „a:“ vorn macht eine Arbeitsvorlage; steht Alle auf Arbeit, ist das der Standard. */
+export function parseEvergreens(input: string, fallback: Kontext): { name: string; kontext: Kontext }[] {
+  return input
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((raw) => {
+      const { kontext, text } = splitKontext(raw);
+      return { name: text, kontext: kontext === "arbeit" ? "arbeit" : fallback };
+    })
+    .filter((e) => e.name) as { name: string; kontext: Kontext }[];
+}

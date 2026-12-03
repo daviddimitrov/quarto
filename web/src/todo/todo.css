@@ -9,6 +9,7 @@
   font-weight: 500;
   text-decoration: none;
 }
+.todo .seg a.active { background: var(--hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
 .todo .topbar .icon-btn { text-decoration: none; }
 .todo .side-link { text-decoration: none; }
 .todo .side-link .later { font-size: 11px; color: var(--faint); opacity: .7; }
@@ -145,6 +146,28 @@ body.dragging .done-list { display: none; }
 .dialog .field textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 10px; font: inherit; font-size: 16px; color: var(--text); outline: none; resize: vertical; line-height: 1.45; }
 .dialog .field textarea:focus { border-color: #4A4D55; }
 
+/* Alle */
+.todo .seg-small { display: flex; }
+.prio { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+.prio-asap { background: var(--danger); box-shadow: 0 0 0 2px rgba(240, 106, 106, 0.25); }
+.prio-high { background: var(--overdue); }
+.prio-medium { background: #E5C15A; }
+.prio-low { background: var(--accent); }
+.rhythm { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.row.pending-done .name { text-decoration: line-through; color: var(--faint); }
+.row.pending-done .check { background: var(--accent); border-color: var(--accent); }
+.row.pending-done .check i { opacity: 1; }
+.ghost-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; height: 36px; padding: 0 12px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted); font-size: 13px; }
+@media (hover: hover) { .ghost-btn:hover { color: var(--text); border-color: #3A3D43; } }
+.evergreens { margin-top: 26px; }
+.ev-icon { flex: none; width: 16px; color: var(--faint); font-size: 13px; padding-top: 13px; text-align: center; }
+.with-unit { position: relative; }
+.with-unit input { width: 100%; padding-right: 44px; }
+.with-unit span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+.dialog .pop-inline.span2 { grid-column: 1 / -1; margin: -6px 0 12px; }
+.dialog .field select { width: 100%; }
+.field > span .info-btn { padding: 0 4px; vertical-align: baseline; }
+
 /* Handy: keine Punkte an den Zeilen, das Menü kommt per Wischen nach links */
 @media (hover: none) and (pointer: coarse) {
   .todo .row .more { display: none; }
@@ -173,4 +196,6 @@ body.dragging .done-list { display: none; }
   .dialog .field textarea { font-size: 14px; }
   .todo .meta { min-height: 40px; }
   .todo .content { max-width: 1100px; }
+  .todo .col-all .grip { display: none; }
+  .ev-icon { padding-top: 11px; }
 }
