@@ -583,7 +583,7 @@ Inspiriert von Linear und Raycast: dunkler Hintergrund, dichte Zeilen, Zahlen in
 | Flächen | `#15161A`, `#17181B` |
 | Rahmen | `#24262A` |
 | Text | `#E7E8EB` |
-| gedämpft | `#9A9DA5`, `#6E717A` |
+| gedämpft | `#9A9DA5`, `#82868F` (mind. 4,5:1 Kontrast), Kästchenrahmen `#666A73` |
 | Akzent, erledigt, Fortschritt | `#4ADE80` |
 | überfällig, Deadline bald | `#F08C5A` |
 
