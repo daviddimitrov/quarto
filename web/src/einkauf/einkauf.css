@@ -2,6 +2,8 @@
 
 .einkauf .side-link { text-decoration: none; }
 .einkauf .banner.warn { width: 100%; text-align: left; color: var(--text); }
+.einkauf .banner.offline { border-color: var(--border); background: var(--surface); color: var(--muted); }
+.einkauf .banner.offline i { color: var(--muted); }
 .einkauf .hint { margin: 0 0 8px; color: var(--faint); font-size: 12px; line-height: 1.5; }
 
 .item-row .row-line:disabled { opacity: 1; cursor: default; }

@@ -129,22 +129,42 @@ def get_state(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
 # --------------------------------------------------------------------------- #
 
 
-def line(name: str, qty: Decimal | None, unit: str, source: dict[str, Any]) -> dict[str, Any]:
-    return {"id": new_id(), "name": name, "qty": qty, "unit": unit, "done": False, "source": source, "created": now()}
+def line(
+    name: str, qty: Decimal | None, unit: str, source: dict[str, Any], line_id: str | None = None
+) -> dict[str, Any]:
+    return {
+        "id": line_id or new_id(),
+        "name": name,
+        "qty": qty,
+        "unit": unit,
+        "done": False,
+        "source": source,
+        "created": now(),
+    }
+
+
+def client_id(body: dict[str, Any], field: str = "id") -> str | None:
+    """Offline angelegte Einträge bringen ihre ID mit. So legt ein wiederholter Versuch nichts doppelt an."""
+    value = body.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not ID_RE.match(value):
+        raise logic.InvalidInput(f"{field} muss 32 Hex-Zeichen haben")
+    return value
 
 
 @route("POST", "/lines")
 def add_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     body = parse_body(event)
-    repo.put(
-        LINE,
-        line(
-            logic.clean_name(body.get("name")),
-            logic.clean_qty(body.get("qty")),
-            logic.clean_unit(body.get("unit")),
-            {"kind": "manual"},
-        ),
+    item = line(
+        logic.clean_name(body.get("name")),
+        logic.clean_qty(body.get("qty")),
+        logic.clean_unit(body.get("unit")),
+        {"kind": "manual"},
+        client_id(body),
     )
+    if repo.get(LINE, item["id"]) is None:
+        repo.put(LINE, item)
     return fresh(repo)
 
 
@@ -179,8 +199,14 @@ def delete_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> An
 
 @route("POST", "/finish")
 def finish(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    """Einkauf abschließen: alle abgehakten Zeilen verschwinden."""
-    repo.delete_many([(LINE, x["id"]) for x in repo.state()["lines"] if x.get("done")])
+    """Einkauf abschließen: alle abgehakten Zeilen verschwinden.
+
+    Mit `ids` nur diese. So nimmt ein offline abgeschlossener Einkauf nichts mit, was andere inzwischen abgehakt haben.
+    """
+    body = parse_body(event)
+    only = set(logic.clean_ids(body["ids"])) if "ids" in body else None
+    lines = [x for x in repo.state()["lines"] if x.get("done") and (only is None or x["id"] in only)]
+    repo.delete_many([(LINE, x["id"]) for x in lines])
     return fresh(repo)
 
 
@@ -231,16 +257,21 @@ def delete_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
 
 @route("POST", "/staples/{id}/toggle")
 def toggle_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    """Abhaken setzt den Artikel auf die Einkaufsliste, nochmal tippen nimmt ihn wieder herunter."""
+    """Abhaken setzt den Artikel auf die Einkaufsliste, nochmal tippen nimmt ihn wieder herunter.
+
+    Mit `open` gibt die App das Ziel vor. Dann ändert ein wiederholter Versuch nichts mehr.
+    """
+    body = parse_body(event)
     staple = repo.get(STAPLE, check_id(params["id"]))
     if staple is None:
         raise HttpError(404, "not found")
     existing = open_staple_lines(repo.state()["lines"], staple["id"])
-    if existing:
+    want = bool(body["open"]) if "open" in body else not existing
+    if existing and not want:
         repo.delete_many([(LINE, x["id"]) for x in existing])
-    else:
+    elif not existing and want:
         source = {"kind": "staple", "staple": staple["id"], "list": staple["list"]}
-        repo.put(LINE, line(staple["name"], staple.get("qty"), staple.get("unit", ""), source))
+        repo.put(LINE, line(staple["name"], staple.get("qty"), staple.get("unit", ""), source, client_id(body, "line")))
     return fresh(repo)
 
 

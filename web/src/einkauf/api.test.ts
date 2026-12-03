@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EinkaufApi } from "./api";
+import { EinkaufApi, OfflineError } from "./api";
 
 vi.mock("../auth", () => ({
   accessToken: vi.fn(async () => "tok"),
@@ -66,6 +66,29 @@ describe("EinkaufApi", () => {
       ["DELETE", "/api/einkauf/meals/m", undefined],
     ]);
     expect(fetch.mock.calls[0][1].headers.authorization).toBe("Bearer tok");
+  });
+
+  it("sends offline ids and targets", async () => {
+    const fetch = mockFetch([200, {}], [200, {}], [200, {}], [200, {}]);
+    const api = new EinkaufApi(config);
+    await api.addLine({ name: "Brot", qty: null, unit: "" }, "abc");
+    await api.finish(["a"]);
+    await api.toggleStaple("s", false);
+    await api.toggleStaple("s", true, "l");
+    expect(sent(fetch)).toEqual([
+      ["POST", "/api/einkauf/lines", { id: "abc", name: "Brot", qty: null, unit: "" }],
+      ["POST", "/api/einkauf/finish", { ids: ["a"] }],
+      ["POST", "/api/einkauf/staples/s/toggle", { open: false }],
+      ["POST", "/api/einkauf/staples/s/toggle", { open: true, line: "l" }],
+    ]);
+  });
+
+  it("reports missing network as offline", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Load failed"))));
+    await expect(new EinkaufApi(config).state()).rejects.toBeInstanceOf(OfflineError);
+    vi.mocked(auth.accessToken).mockRejectedValueOnce(new TypeError("Load failed"));
+    await expect(new EinkaufApi(config).state()).rejects.toBeInstanceOf(OfflineError);
+    expect(auth.logout).not.toHaveBeenCalled();
   });
 
   it("reports server errors", async () => {

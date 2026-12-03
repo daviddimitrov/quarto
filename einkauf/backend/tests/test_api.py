@@ -240,3 +240,32 @@ def test_grams_and_kilos_add_up(repo):
     assert (group(state, "Sahne")["qty"], group(state, "Sahne")["unit"]) == (0.2, "l")
     assert (group(state, "Eier")["qty"], group(state, "Eier")["unit"]) == (2, "Stück")
     assert len(group(state, "Mehl")["ids"]) == 2
+
+
+def test_offline_retries_change_nothing(repo):
+    line_id = "a" * 32
+    call(repo, "POST", "/lines", {"id": line_id, "name": "Brot"})
+    call(repo, "PATCH", "/lines", {"ids": [line_id], "done": True})
+    # Antwort ging verloren, die App schickt dasselbe nochmal: kein zweites Brot, Häkchen bleibt
+    state = call(repo, "POST", "/lines", {"id": line_id, "name": "Brot"})
+    assert group(state, "Brot")["ids"] == [line_id]
+    assert group(state, "Brot")["done"] is True
+    call(repo, "POST", "/lines", {"id": "x", "name": "Brot"}, status=400)
+
+    staple_id = call(repo, "POST", "/staples", {"list": "haushalt", "name": "Klopapier"})["staples"][0]["id"]
+    for _ in range(2):
+        state = call(repo, "POST", f"/staples/{staple_id}/toggle", {"open": True, "line": "c" * 32})
+        assert state["staples"][0]["open"] is True
+    assert group(state, "Klopapier")["ids"] == ["c" * 32]
+    for _ in range(2):
+        state = call(repo, "POST", f"/staples/{staple_id}/toggle", {"open": False})
+        assert state["staples"][0]["open"] is False
+
+
+def test_finish_only_given_lines(repo):
+    call(repo, "POST", "/lines", {"id": "a" * 32, "name": "Brot"})
+    call(repo, "POST", "/lines", {"id": "b" * 32, "name": "Milch"})
+    call(repo, "PATCH", "/lines", {"ids": ["a" * 32, "b" * 32], "done": True})
+    # Offline nur Brot im Wagen gesehen, Milch hat jemand anderes inzwischen abgehakt
+    state = call(repo, "POST", "/finish", {"ids": ["a" * 32]})
+    assert [g["name"] for g in state["list"]] == ["Milch"]
