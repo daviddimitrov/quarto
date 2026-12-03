@@ -60,3 +60,14 @@ def test_site_sends_content_security_policy(template):
     assert "https://cognito-idp.eu-central-1.amazonaws.com" in csp
     assert "'unsafe-eval'" not in csp
     assert config["SecurityHeadersConfig"]["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000
+
+
+def test_site_sends_permissions_policy(template):
+    policies = template.find_resources("AWS::CloudFront::ResponseHeadersPolicy")
+    config = next(iter(policies.values()))["Properties"]["ResponseHeadersPolicyConfig"]
+    headers = {h["Header"]: h["Value"] for h in config["CustomHeadersConfig"]["Items"]}
+    policy = headers["Permissions-Policy"]
+    assert "camera=()" in policy and "geolocation=()" in policy
+    # Kochansicht und Finanz-Schnappschuss brauchen diese
+    assert "screen-wake-lock=(self)" in policy and "web-share=(self)" in policy
+    assert headers["Cross-Origin-Opener-Policy"] == "same-origin"
