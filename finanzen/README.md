@@ -35,6 +35,10 @@ Die API lässt nur Benutzernamen aus `ALLOWED_USERS` durch (beim Deploy aus der 
 `FINANZEN_USERS`, mehrere mit Komma), alle anderen bekommen 403. Der alte Haushaltsgeld-Pool steht
 noch im Stack, wird aber nicht mehr benutzt.
 
+## Sperre mit Face ID
+
+In Finanzen → Einstellungen → Sperre lässt sich pro Gerät eine Face-ID-Sperre einschalten (`web/src/finanzen/lock.ts`). Dann fragt Finanzen beim Öffnen und nach jeder Pause über fünf Minuten nach Face ID bzw. Touch ID. Technisch ist das ein WebAuthn-Schlüssel auf dem Gerät, der nur im Browser geprüft wird: ein Schutz gegen jemanden mit dem entsperrten Handy in der Hand, kein zweiter Login. Wer die Sperre auf einem Gerät nicht mehr braucht, schaltet sie dort aus; Website-Daten löschen setzt sie ebenfalls zurück.
+
 ## Pipeline
 
 Läuft über die gemeinsame Pipeline im Repo-Wurzelverzeichnis (`.github/workflows/pipeline.yml`):
