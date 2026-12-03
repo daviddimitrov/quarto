@@ -223,6 +223,15 @@ aws cognito-idp admin-set-user-mfa-preference --region eu-central-1 \
 
 Wer eine Authenticator-App mit Cloud-Backup nutzt (Passwörter-App von iOS, 1Password, Google Authenticator mit Konto), braucht das nie.
 
+
+### Passkeys
+
+Statt Passwort und Code geht die Anmeldung auch mit einem Passkey (Face ID, Touch ID). Angelegt wird er in To-Do → Einstellungen → Sicherheit, er liegt danach im iCloud-Schlüsselbund und gilt damit auch auf dem Mac. Beim Login füllt die App den zuletzt benutzten Namen vor, „Mit Face ID anmelden“ braucht dann nur einen Tipp. Passwort und Code bleiben als Rückfallweg.
+
+- Pool: Feature-Plan Essentials, `AllowedFirstAuthFactors` PASSWORD und WEB_AUTHN, Relying Party `quarto.daviddimitrov.de`, User Verification `required`, `WebAuthnFactorConfiguration` `MULTI_FACTOR_WITH_USER_VERIFICATION`. Ein Passkey mit Face ID erfüllt damit die Zwei-Faktor-Pflicht.
+- Client: zusätzlich `ALLOW_USER_AUTH`.
+- Login: `InitiateAuth` mit `USER_AUTH` und `PREFERRED_CHALLENGE=WEB_AUTHN`, der Browser unterschreibt `CREDENTIAL_REQUEST_OPTIONS`, `RespondToAuthChallenge` schickt `CREDENTIAL`. Anlegen über `StartWebAuthnRegistration` und `CompleteWebAuthnRegistration` mit dem Access-Token (`web/src/auth.ts`, Umrechnung in `web/src/webauthn.ts`).
+
 ## Datenbank
 
 Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, eine Query holt alles. Bei einer Handvoll bis wenigen hundert Aufgaben ist das schneller und billiger als jeder Index.

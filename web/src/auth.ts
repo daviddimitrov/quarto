@@ -1,3 +1,5 @@
+import { authenticationJSON, creationOptions, registrationJSON, requestOptions, type CreationOptionsJSON, type RequestOptionsJSON } from "./webauthn";
+
 /**
  * Login über den gemeinsamen User Pool von Quarto: Name und Passwort direkt an Cognito
  * (USER_PASSWORD_AUTH), Refresh-Token 365 Tage. So bleibt man als App auf dem Homescreen
@@ -168,6 +170,7 @@ async function nextStep(config: AppConfig, username: string, data: AuthResponse)
 /** Login mit Name und Passwort. Wirft AuthError mit lesbarer Meldung. */
 export async function login(config: AppConfig, username: string, password: string): Promise<LoginStep> {
   const name = username.trim();
+  rememberUser(name);
   return nextStep(config, name, await initiate(config, "USER_PASSWORD_AUTH", { USERNAME: name, PASSWORD: password }));
 }
 
@@ -255,6 +258,110 @@ export async function finishAuthenticatorSetup(config: AppConfig, code: string):
     AccessToken: token,
     SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
   });
+}
+
+// ---------- Passkeys (Face ID, Touch ID) ----------
+
+const LAST_USER_KEY = "quarto.lastUser";
+
+/** Name der letzten Anmeldung, damit Face ID beim nächsten Login nur einen Tipp braucht. */
+export function lastUser(): string {
+  try {
+    return storage()?.getItem(LAST_USER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberUser(name: string): void {
+  try {
+    storage()?.setItem(LAST_USER_KEY, name);
+  } catch {
+    /* egal */
+  }
+}
+
+/** Face ID abfragen. Abbrechen oder Ablehnen meldet der Browser als DOMException, hier mit lesbarer Meldung. */
+async function faceId(ask: () => Promise<Credential | null>): Promise<PublicKeyCredential> {
+  let credential: Credential | null;
+  try {
+    credential = await ask();
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "InvalidStateError") throw new AuthError("Auf diesem Gerät gibt es schon einen Passkey");
+    throw new AuthError("Face ID abgebrochen");
+  }
+  if (!credential) throw new AuthError("Face ID abgebrochen");
+  return credential as PublicKeyCredential;
+}
+
+/**
+ * Anmeldung mit Passkey: Cognito schickt eine Aufgabe, Face ID unterschreibt sie, Cognito gibt die Tokens.
+ * Ein Passkey mit Face ID zählt im Pool als zwei Faktoren, ein Code aus der Authenticator-App entfällt.
+ */
+export async function loginWithPasskey(config: AppConfig, username: string): Promise<LoginStep> {
+  const name = username.trim();
+  if (!name) throw new AuthError("Bitte zuerst deinen Namen eingeben");
+  const start = await cognito<AuthResponse & { ChallengeParameters?: Record<string, string> }>(config, "InitiateAuth", {
+    AuthFlow: "USER_AUTH",
+    ClientId: config.userPoolClientId,
+    AuthParameters: { USERNAME: name, PREFERRED_CHALLENGE: "WEB_AUTHN" },
+  });
+  const options = start.ChallengeParameters?.CREDENTIAL_REQUEST_OPTIONS;
+  if (start.ChallengeName !== "WEB_AUTHN" || !options) {
+    throw new AuthError("Für diesen Namen ist noch kein Passkey eingerichtet. Bitte mit Passwort anmelden.");
+  }
+  const credential = await faceId(() => navigator.credentials.get({ publicKey: requestOptions(JSON.parse(options) as RequestOptionsJSON) }));
+  const data = await inSession(() =>
+    cognito<AuthResponse>(config, "RespondToAuthChallenge", {
+      ChallengeName: "WEB_AUTHN",
+      ClientId: config.userPoolClientId,
+      Session: start.Session,
+      ChallengeResponses: { USERNAME: name, CREDENTIAL: JSON.stringify(authenticationJSON(credential)) },
+    }),
+  );
+  const step = await nextStep(config, name, data);
+  if (step.kind === "done") rememberUser(name);
+  return step;
+}
+
+export interface Passkey {
+  id: string;
+  name: string;
+  created: string;
+}
+
+async function signedInToken(config: AppConfig): Promise<string> {
+  const token = await accessToken(config);
+  if (!token) throw new AuthError("Nicht angemeldet");
+  return token;
+}
+
+/** Passkeys des angemeldeten Nutzers. */
+export async function listPasskeys(config: AppConfig): Promise<Passkey[]> {
+  const data = await cognito<{ Credentials?: { CredentialId: string; FriendlyCredentialName?: string; CreatedAt?: number }[] }>(
+    config,
+    "ListWebAuthnCredentials",
+    { AccessToken: await signedInToken(config) },
+  );
+  return (data.Credentials ?? []).map((c) => ({
+    id: c.CredentialId,
+    name: c.FriendlyCredentialName || "Passkey",
+    created: c.CreatedAt ? new Date(c.CreatedAt * 1000).toISOString() : "",
+  }));
+}
+
+/** Neuen Passkey auf diesem Gerät anlegen (fragt Face ID ab). */
+export async function addPasskey(config: AppConfig): Promise<void> {
+  const token = await signedInToken(config);
+  const start = await cognito<{ CredentialCreationOptions: CreationOptionsJSON }>(config, "StartWebAuthnRegistration", { AccessToken: token });
+  const credential = await faceId(() => navigator.credentials.create({ publicKey: creationOptions(start.CredentialCreationOptions) }));
+  await cognito(config, "CompleteWebAuthnRegistration", { AccessToken: token, Credential: registrationJSON(credential) });
+  const name = userName();
+  if (name) rememberUser(name);
+}
+
+export async function deletePasskey(config: AppConfig, id: string): Promise<void> {
+  await cognito(config, "DeleteWebAuthnCredential", { AccessToken: await signedInToken(config), CredentialId: id });
 }
 
 export function logout(): void {

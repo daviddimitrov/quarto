@@ -707,3 +707,9 @@ a { color: var(--accent); text-decoration: none; }
 .lock-screen > i { font-size: 36px; color: var(--accent); margin-bottom: 4px; }
 .lock-screen .lock-title { font-weight: 600; font-size: 16px; }
 .lock-screen .btn { margin-top: 12px; }
+
+/* Passkeys (Login und Sicherheit) */
+.passkey-btn { width: 100%; margin-top: 8px; justify-content: center; }
+.passkey-list { display: flex; flex-direction: column; margin: 8px 0; }
+.passkey-row { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--border-soft); }
+.passkey-row > span:first-of-type { flex: 1; }
