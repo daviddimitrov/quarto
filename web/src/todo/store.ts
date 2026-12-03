@@ -127,6 +127,20 @@ export class TodoStore {
     this.listeners.forEach((fn) => fn());
   }
 
+  /** Cache für die Ansichten außerhalb des Stores (Kino & TV, Aufbruch), unter demselben Schlüssel. */
+  cached<T>(name: string): T | null {
+    return this.read<T>(name);
+  }
+
+  remember(name: string, value: unknown): void {
+    this.write(name, value);
+  }
+
+  /** Aufbruch-Ansicht hat den Plan geändert: Leiste auf Heute gleich mitziehen. */
+  setAufbruch(plan: AufbruchPlan | null): void {
+    this.set({ aufbruch: plan });
+  }
+
   private read<T>(name: string): T | null {
     try {
       return JSON.parse(this.storage?.getItem(`${this.cacheKey}.${name}`) ?? "null") as T | null;

@@ -7,8 +7,7 @@ export const AREAS = [
 
 export type Area = (typeof AREAS)[number]["key"];
 
-// Bis To-Do portiert ist, startet die App in Finanzen
-export const DEFAULT_AREA: Area = "finanzen";
+export const DEFAULT_AREA: Area = "todo";
 
 export function parseArea(hash: string): Area {
   const key = hash.replace(/^#\/?/, "").split("/")[0];

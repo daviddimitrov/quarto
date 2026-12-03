@@ -2,7 +2,7 @@
 
 import { idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
-import type { DoneItem, Kontext, Profile, Task } from "./types";
+import type { AufbruchData, DoneItem, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
 
@@ -31,8 +31,30 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Meldung des Servers (`{"message": …}`), wenn es eine gab. Wird so angezeigt. */
+    readonly serverMessage: string | null = null,
   ) {
     super(message);
+  }
+}
+
+/** Text für die Oberfläche: die Meldung des Servers, sonst der Ersatz. */
+export function errorText(err: unknown, fallback: string): string {
+  return err instanceof ApiError && err.serverMessage ? err.serverMessage : fallback;
+}
+
+export interface PlantaResult {
+  faellig?: number | null;
+  neu?: number;
+  entfernt?: number;
+}
+
+function serverMessage(text: string): string | null {
+  try {
+    const m = (JSON.parse(text) as { message?: unknown } | null)?.message;
+    return typeof m === "string" ? m : null;
+  } catch {
+    return null;
   }
 }
 
@@ -66,8 +88,8 @@ export class TodoApi {
     // Einmal mit frischem Token versuchen, danach abmelden
     if (res.status === 401 && retry) return this.request<T>(method, path, body, false);
     if (res.status === 401) logout();
-    if (!res.ok) throw new ApiError(res.status, `${method} ${path}: ${res.status}`);
     const text = await res.text();
+    if (!res.ok) throw new ApiError(res.status, `${method} ${path}: ${res.status}`, serverMessage(text));
     return (text ? JSON.parse(text) : null) as T;
   }
 
@@ -148,6 +170,78 @@ export class TodoApi {
 
   async putTask(id: string, body: Partial<Task>): Promise<void> {
     await this.request("PUT", await this.userPath(`/task/${safeId(id)}`), body);
+  }
+
+  // ---------- Konto ----------
+
+  async putProfile(body: { dailyLimit: number; maxLimit: number; vacationFrom: string | null; vacationTo: string | null }): Promise<Profile> {
+    return this.request<Profile>("PUT", await this.userPath("/profile"), body);
+  }
+
+  async putNotifications(notifications: Notification[]): Promise<{ notifications: Notification[] }> {
+    return this.request("PUT", await this.userPath("/notifications"), { notifications });
+  }
+
+  async redistribute(): Promise<{ moved: number; until: string | null }> {
+    return this.request("POST", await this.userPath("/redistribute"));
+  }
+
+  async planta(action: "connect" | "sync" | "disconnect", code?: string): Promise<PlantaResult | null> {
+    if (action === "connect") return this.request("POST", await this.userPath("/planta"), { code });
+    if (action === "sync") return this.request("POST", await this.userPath("/planta/sync"));
+    return this.request("DELETE", await this.userPath("/planta"));
+  }
+
+  async quickKey(): Promise<{ key: string }> {
+    return this.request("POST", await this.userPath("/quick-key"));
+  }
+
+  // ---------- Aufbruch ----------
+
+  async aufbruchData(): Promise<AufbruchData> {
+    return this.request<AufbruchData>("GET", await this.userPath("/aufbruch"));
+  }
+
+  async saveAufbruch(plan: AufbruchPlan | null): Promise<void> {
+    await (plan ? this.request("PUT", await this.userPath("/aufbruch"), plan) : this.request("DELETE", await this.userPath("/aufbruch")));
+  }
+
+  // ---------- Kino & TV ----------
+
+  async media(): Promise<Media[]> {
+    return this.request<Media[]>("GET", await this.userPath("/media"));
+  }
+
+  async searchMedia(q: string): Promise<MediaSearchResult[]> {
+    return this.request<MediaSearchResult[]>("GET", `/media/search?q=${encodeURIComponent(q)}`);
+  }
+
+  async seasons(tmdbId: number): Promise<Season[]> {
+    return this.request<Season[]>("GET", `/media/tv/${safeId(String(tmdbId))}/seasons`);
+  }
+
+  async addMedia(type: "movie" | "tv", tmdbId: number, season?: number): Promise<Media> {
+    return this.request<Media>("POST", await this.userPath("/media"), { type, tmdbId, season });
+  }
+
+  async toggleWatched(id: string): Promise<void> {
+    await this.request("PATCH", await this.userPath(`/media/${safeId(id)}/watched`));
+  }
+
+  async deleteMedia(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/media/${safeId(id)}`));
+  }
+
+  async refreshMedia(): Promise<{ items: Media[]; changes: { title: string; season?: number | null }[] }> {
+    return this.request("POST", await this.userPath("/media/refresh"));
+  }
+
+  async suggestions(fresh = false): Promise<Suggestion[]> {
+    return this.request<Suggestion[]>("GET", await this.userPath(`/media/suggestions${fresh ? "?neu=1" : ""}`));
+  }
+
+  async dismiss(s: Pick<Suggestion, "type" | "tmdbId" | "genreIds">): Promise<void> {
+    await this.request("POST", await this.userPath("/media/dismiss"), { type: s.type, tmdbId: s.tmdbId, genreIds: s.genreIds ?? [] });
   }
 
   /** Beim Schließen der App: sofort und mit keepalive, damit der Request das Schließen überlebt. */

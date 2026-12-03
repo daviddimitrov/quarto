@@ -152,7 +152,7 @@ export function TaskDialog({
       <form onSubmit={submit}>
         <label className="field">
           <span>Aufgabe</span>
-          <input required type="text" placeholder="Hamster waschen" autoFocus={!task} {...field("name")} />
+          <input required type="text" placeholder="Hamster waschen" {...field("name")} />
         </label>
         {schedule && (
           <div className="grid2">

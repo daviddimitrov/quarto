@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, TodoApi } from "./api";
+import { ApiError, errorText, TodoApi } from "./api";
 
 vi.mock("../auth", () => ({
   idToken: vi.fn(async () => "id"),
@@ -178,5 +178,64 @@ describe("TodoApi", () => {
     });
     mockFetch({ status: 200, body: [] });
     expect(await new TodoApi(config, () => "david").today()).toEqual([]);
+  });
+
+  it("talks to Konto, Aufbruch and Kino & TV", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.putProfile({ dailyLimit: 30, maxLimit: 60, vacationFrom: null, vacationTo: null });
+    await api.putNotifications([{ time: "07:30", days: "taeglich", kind: "morgen" }]);
+    await api.redistribute();
+    await api.planta("connect", "abc");
+    await api.planta("sync");
+    await api.planta("disconnect");
+    await api.quickKey();
+    await api.aufbruchData();
+    await api.saveAufbruch({ date: "2026-12-04", arrival: "09:00", steps: [] });
+    await api.saveAufbruch(null);
+    await api.media();
+    await api.searchMedia("Dune 2");
+    await api.seasons(42);
+    await api.addMedia("tv", 42, 2);
+    await api.toggleWatched("tv-42-s2");
+    await api.deleteMedia("tv-42-s2");
+    await api.refreshMedia();
+    await api.suggestions();
+    await api.suggestions(true);
+    await api.dismiss({ type: "movie", tmdbId: 9 });
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/profile", "PUT"],
+      ["/api/todo/user/7/notifications", "PUT"],
+      ["/api/todo/user/7/redistribute", "POST"],
+      ["/api/todo/user/7/planta", "POST"],
+      ["/api/todo/user/7/planta/sync", "POST"],
+      ["/api/todo/user/7/planta", "DELETE"],
+      ["/api/todo/user/7/quick-key", "POST"],
+      ["/api/todo/user/7/aufbruch", "GET"],
+      ["/api/todo/user/7/aufbruch", "PUT"],
+      ["/api/todo/user/7/aufbruch", "DELETE"],
+      ["/api/todo/user/7/media", "GET"],
+      ["/api/todo/media/search?q=Dune%202", "GET"],
+      ["/api/todo/media/tv/42/seasons", "GET"],
+      ["/api/todo/user/7/media", "POST"],
+      ["/api/todo/user/7/media/tv-42-s2/watched", "PATCH"],
+      ["/api/todo/user/7/media/tv-42-s2", "DELETE"],
+      ["/api/todo/user/7/media/refresh", "POST"],
+      ["/api/todo/user/7/media/suggestions", "GET"],
+      ["/api/todo/user/7/media/suggestions?neu=1", "GET"],
+      ["/api/todo/user/7/media/dismiss", "POST"],
+    ]);
+    expect(JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body))).toEqual({ type: "movie", tmdbId: 9, genreIds: [] });
+  });
+
+  it("passes the server message on", async () => {
+    mockFetch({ status: 400, body: { message: "Urlaub braucht Start- und Enddatum" } }, { status: 500, body: "kaputt" }, { status: 502 });
+    const api = new TodoApi(config, () => "david");
+    const err = await api.profile().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(errorText(err, "Fehler")).toBe("Urlaub braucht Start- und Enddatum");
+    expect(errorText(await api.profile().catch((e: unknown) => e), "Fehler")).toBe("Fehler");
+    expect(errorText(await api.profile().catch((e: unknown) => e), "Fehler")).toBe("Fehler");
+    expect(errorText(new Error("x"), "Fehler")).toBe("Fehler");
   });
 });

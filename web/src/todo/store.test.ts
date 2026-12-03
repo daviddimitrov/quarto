@@ -323,6 +323,15 @@ describe("TodoStore", () => {
     expect(empty.move("x", "today", 0)).toBe(false);
   });
 
+  it("keeps caches for the other views and updates the departure strip", () => {
+    store.remember("media", [{ id: "m" }]);
+    expect(new TodoStore(api, "t", storage as unknown as Storage).cached("media")).toEqual([{ id: "m" }]);
+    store.setAufbruch(null);
+    expect(store.getState().aufbruch).toBeNull();
+    store.setView("kino");
+    expect(store.getState().view).toBe("kino");
+  });
+
   it("survives broken or blocked storage", () => {
     storage.setItem("t.today", "{kaputt");
     expect(new TodoStore(api, "t", storage as unknown as Storage).getState().today).toBeNull();

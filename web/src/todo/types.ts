@@ -33,9 +33,84 @@ export interface DoneItem {
   kontext?: Kontext;
 }
 
+export interface Notification {
+  time: string;
+  days: string;
+  kind: string;
+}
+
 export interface Profile {
   vacationFrom?: string | null;
   vacationTo?: string | null;
   doneToday?: number;
+  dailyLimit?: number;
+  maxLimit?: number;
+  budgetToday?: number;
+  notifications?: Notification[];
+  plantaConnected?: boolean;
   [key: string]: unknown;
+}
+
+/** Aufbruch: Plan, Vorlage aller bisherigen Schritte und welche üblicherweise vor einem Schritt kommen. */
+export interface AufbruchStepTemplate {
+  name: string;
+  minutes?: number;
+  fixed?: boolean;
+}
+
+export interface AufbruchStep {
+  name: string;
+  start: string;
+  /** Feste Startzeit (etwa die Bahn) statt aus der Dauer gerechnet. */
+  fixed?: boolean;
+  minutes?: number;
+}
+
+export interface AufbruchPlan {
+  date: string;
+  arrival: string;
+  steps: AufbruchStep[];
+}
+
+export interface AufbruchData {
+  plan: AufbruchPlan | null;
+  steps: AufbruchStepTemplate[];
+  before: Record<string, string[]>;
+}
+
+/** Kino & TV (`media.py`). */
+export interface Media {
+  id: string;
+  type: "movie" | "tv";
+  tmdbId?: number;
+  season?: number | null;
+  title: string;
+  poster?: string | null;
+  releaseDate?: string | null;
+  estimated?: boolean;
+  where?: string | null;
+  providers?: string[];
+  watched?: boolean;
+  available?: boolean;
+}
+
+export interface MediaSearchResult {
+  type: "movie" | "tv";
+  tmdbId: number;
+  title: string;
+  year?: string | number | null;
+  poster?: string | null;
+}
+
+export interface Season {
+  season: number;
+  airDate?: string | null;
+  announced?: boolean;
+}
+
+export interface Suggestion extends Omit<Media, "id"> {
+  tmdbId: number;
+  year?: string | number | null;
+  reason: string;
+  genreIds?: number[];
 }

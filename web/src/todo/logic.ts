@@ -1,7 +1,7 @@
 /** Reine Fachlogik der Heute-Ansicht, ohne React. Übernommen aus todo/frontend/js/main.js. */
 
 import { daysUntil, formatDay, parseDeadline, parseIso, shortDays } from "./dates";
-import type { DoneItem, Profile, Subtask, Task } from "./types";
+import type { AufbruchPlan, AufbruchStep, DoneItem, Profile, Subtask, Task } from "./types";
 
 /** Standardreihenfolge wie im Backend (ordering.py): Spontanes oben, Serien in der Mitte, Einmaliges unten. */
 export function orderGroup(t: Task): number {
@@ -193,15 +193,7 @@ function randomId(): string {
 }
 
 /** Nächster Schritt eines Aufbruch-Plans für heute, für die Leiste oben. */
-export interface AufbruchStep {
-  name: string;
-  start: string;
-}
-export interface AufbruchPlan {
-  date: string;
-  arrival: string;
-  steps: AufbruchStep[];
-}
+export type { AufbruchPlan, AufbruchStep } from "./types";
 
 export function aufbruchNext(plan: AufbruchPlan | null | undefined, todayIso: string, nowMinutes: number): { next: AufbruchStep; after?: AufbruchStep } | null {
   if (!plan || plan.date !== todayIso) return null;
