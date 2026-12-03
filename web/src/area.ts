@@ -2,6 +2,7 @@
 
 export const AREAS = [
   { key: "todo", label: "To-Do", icon: "bi-check2-square" },
+  { key: "einkauf", label: "Einkauf", icon: "bi-cart3" },
   { key: "finanzen", label: "Finanzen", icon: "bi-wallet2" },
 ] as const;
 

@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+
+import { byName, einkaufRoute, formatQty, matchSuggestions, norm, parseQty, parseQuick, routeHash } from "./logic";
+
+describe("route", () => {
+  it("reads views from the hash", () => {
+    expect(einkaufRoute("#/einkauf")).toEqual({ view: "liste" });
+    expect(einkaufRoute("#/einkauf/haushalt")).toEqual({ view: "haushalt" });
+    expect(einkaufRoute("#/einkauf/unbekannt")).toEqual({ view: "liste" });
+    expect(einkaufRoute("#/einkauf/kochen/abc")).toEqual({ view: "kochen", id: "abc" });
+    expect(einkaufRoute("#/einkauf/rezept")).toEqual({ view: "dinner" });
+  });
+
+  it("builds the hash", () => {
+    expect(routeHash({ view: "liste" })).toBe("#/einkauf");
+    expect(routeHash({ view: "lebensmittel" })).toBe("#/einkauf/lebensmittel");
+    expect(routeHash({ view: "rezept", id: "neu" })).toBe("#/einkauf/rezept/neu");
+    expect(einkaufRoute(routeHash({ view: "kochen", id: "a b" }))).toEqual({ view: "kochen", id: "a b" });
+  });
+});
+
+describe("quantities", () => {
+  it("formats amounts German style", () => {
+    expect(formatQty(450, "g")).toBe("450 g");
+    expect(formatQty(0.5, "l")).toBe("0,5 l");
+    expect(formatQty(3)).toBe("3");
+    expect(formatQty(2, "Dose")).toBe("2 Dosen");
+    expect(formatQty(1, "Packung")).toBe("1 Packung");
+    expect(formatQty(null, "g")).toBe("");
+    expect(formatQty(undefined)).toBe("");
+  });
+
+  it("parses amounts", () => {
+    expect(parseQty("")).toBeNull();
+    expect(parseQty(" 1,5 ")).toBe(1.5);
+    expect(parseQty("2")).toBe(2);
+    expect(parseQty("0")).toBeNaN();
+    expect(parseQty("abc")).toBeNaN();
+  });
+});
+
+describe("quick entry", () => {
+  it.each([
+    ["3 Eier", { name: "Eier", qty: 3, unit: "Stück" }],
+    ["200 g Quark", { name: "Quark", qty: 200, unit: "g" }],
+    ["200g Quark", { name: "Quark", qty: 200, unit: "g" }],
+    ["Quark 200g", { name: "Quark", qty: 200, unit: "g" }],
+    ["Milch 1,5 l", { name: "Milch", qty: 1.5, unit: "l" }],
+    ["Eier 6", { name: "Eier", qty: 6, unit: "Stück" }],
+    ["2 Dosen Tomaten passiert", { name: "Tomaten passiert", qty: 2, unit: "Dose" }],
+    ["Klopapier 1 Packung", { name: "Klopapier", qty: 1, unit: "Packung" }],
+    ["  Brot  ", { name: "Brot", qty: null, unit: "" }],
+    ["rote Zwiebeln", { name: "rote Zwiebeln", qty: null, unit: "" }],
+    ["3", { name: "3", qty: null, unit: "" }],
+  ])("%s", (text, expected) => {
+    expect(parseQuick(text)).toEqual(expected);
+  });
+
+  it("keeps unknown units in the name", () => {
+    expect(parseQuick("2 Zentner Kartoffeln")).toEqual({ name: "Zentner Kartoffeln", qty: 2, unit: "Stück" });
+  });
+});
+
+describe("suggestions", () => {
+  const all = [
+    { name: "Tomaten", unit: "Stück" },
+    { name: "Passierte Tomaten", unit: "Dose" },
+    { name: "Tomatenmark", unit: "EL" },
+    { name: "Quark", unit: "g" },
+    { name: "Crème fraîche", unit: "g" },
+  ];
+
+  it("finds singular and plural", () => {
+    expect(matchSuggestions("tomate", all).map((s) => s.name)).toEqual(["Tomaten", "Tomatenmark", "Passierte Tomaten"]);
+    expect(matchSuggestions("Tomaten", all)).toEqual([]);
+  });
+
+  it("ignores accents and short input", () => {
+    expect(matchSuggestions("creme", all).map((s) => s.name)).toEqual(["Crème fraîche"]);
+    expect(matchSuggestions("q", all)).toEqual([]);
+    expect(matchSuggestions("zz", all)).toEqual([]);
+  });
+
+  it("limits the list", () => {
+    expect(matchSuggestions("to", all, 1)).toHaveLength(1);
+  });
+
+  it("normalises names", () => {
+    expect(norm("  Groß  Äpfel ")).toBe("gross apfel");
+    expect([{ name: "Zucker" }, { name: "äpfel" }, { name: "Brot" }].sort(byName).map((x) => x.name)).toEqual(["äpfel", "Brot", "Zucker"]);
+  });
+});

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { EinkaufApi } from "./einkauf/api";
 import { Api } from "./finanzen/api";
 import { accessToken, forgetOldLogin, userName, type AppConfig } from "./auth";
 import { Login } from "./Login";
@@ -26,7 +27,7 @@ async function start() {
     const todoApi = new TodoApi(config, userName);
     root.render(
       <StrictMode>
-        <Shell api={new Api(config)} todo={new TodoStore(todoApi, `quarto.todo.${userName() ?? ""}`)} todoApi={todoApi} />
+        <Shell api={new Api(config)} todo={new TodoStore(todoApi, `quarto.todo.${userName() ?? ""}`)} todoApi={todoApi} einkauf={new EinkaufApi(config)} />
       </StrictMode>,
     );
   } catch (err) {

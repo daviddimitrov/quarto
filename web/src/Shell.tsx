@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { AREAS, areaHash, parseArea, type Area } from "./area";
+import type { EinkaufApi } from "./einkauf/api";
+import { Einkauf } from "./einkauf/Einkauf";
 import type { Api } from "./finanzen/api";
 import { App as Finanzen } from "./finanzen/App";
 import type { TodoApi } from "./todo/api";
@@ -41,7 +43,7 @@ function TabBar({ area }: { area: Area }) {
   );
 }
 
-export function Shell({ api, todo, todoApi }: { api: Api; todo: TodoStore; todoApi: TodoApi }) {
+export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoStore; todoApi: TodoApi; einkauf: EinkaufApi }) {
   const [area, setArea] = useState<Area>(() => parseArea(window.location.hash));
   useEffect(() => {
     const onHash = () => setArea(parseArea(window.location.hash));
@@ -51,7 +53,9 @@ export function Shell({ api, todo, todoApi }: { api: Api; todo: TodoStore; todoA
 
   return (
     <div className="shell">
-      {area === "todo" ? <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" />} /> : <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
+      {area === "todo" && <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" />} />}
+      {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" />} />}
+      {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
       <TabBar area={area} />
     </div>
   );
