@@ -229,6 +229,46 @@ jobs:
           name: einkauf-coverage
           path: einkauf/backend/coverage.xml
 
+  # ---- Assistent -----------------------------------------------------------
+  assistent:
+    name: Assistent (Ruff, Tests, Stack-Tests, Synth)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: assistent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            assistent/backend/pyproject.toml
+            assistent/infra/requirements*.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: pip install -e 'backend[dev]' -r infra/requirements-dev.txt
+      - name: Ruff
+        run: ruff check --output-format=github backend infra && ruff format --check backend infra
+      - name: Bekannte Schwachstellen im Anthropic-SDK und seinen Abhängigkeiten
+        run: pip install -q pip-audit && pip-audit -r backend/requirements.txt
+      - name: Backend-Tests mit Abdeckung (mindestens 90 %)
+        working-directory: assistent/backend
+        run: pytest
+      - name: Stack-Tests
+        working-directory: assistent/infra
+        run: pytest -q
+      - name: Synth
+        working-directory: assistent/infra
+        run: npx --yes aws-cdk@2 synth --quiet
+        env:
+          CDK_DEFAULT_ACCOUNT: "123456789012"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assistent-coverage
+          path: assistent/backend/coverage.xml
+
   # ---- Übergreifend --------------------------------------------------------
   codeql:
     name: CodeQL (${{ matrix.language }})
@@ -252,7 +292,7 @@ jobs:
 
   sonar:
     name: SonarQube Cloud
-    needs: [python, finanzen-backend, web, einkauf]
+    needs: [python, finanzen-backend, web, einkauf, assistent]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -273,6 +313,10 @@ jobs:
         with:
           name: einkauf-coverage
           path: einkauf/backend
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: assistent-coverage
+          path: assistent/backend
       - name: lcov-Pfade auf Repo-Wurzel umschreiben
         run: sed -i 's#^SF:src/#SF:web/src/#' web/coverage/lcov.info
       - name: Analyse und Quality Gate
@@ -310,6 +354,7 @@ jobs:
       finanzen: ${{ steps.diff.outputs.finanzen }}
       web: ${{ steps.diff.outputs.web }}
       einkauf: ${{ steps.diff.outputs.einkauf }}
+      assistent: ${{ steps.diff.outputs.assistent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -321,7 +366,7 @@ jobs:
         run: |
           # Von Hand gestartet oder ohne bekannten Vorgänger: alles deployen
           if [ "$EVENT" != "push" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            files=$(printf '%s\n' todo/backend/ todo/frontend/ finanzen/ web/ web-infra/ einkauf/)
+            files=$(printf '%s\n' todo/backend/ todo/frontend/ finanzen/ web/ web-infra/ einkauf/ assistent/)
           else
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           fi
@@ -334,11 +379,12 @@ jobs:
             echo "finanzen=$(has '^(finanzen/|web/|\.github/workflows/pipeline\.yml)')"
             echo "web=$(has '^(web/|web-infra/|\.github/workflows/pipeline\.yml)')"
             echo "einkauf=$(has '^(einkauf/|\.github/workflows/pipeline\.yml)')"
+            echo "assistent=$(has '^(assistent/|\.github/workflows/pipeline\.yml)')"
           } >> "$GITHUB_OUTPUT"
 
   deploy-todo-backend:
     name: Deploy To-Do Backend
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar]
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar]
     if: needs.changes.outputs.todo_backend == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -375,7 +421,7 @@ jobs:
 
   deploy-todo-frontend:
     name: Deploy To-Do Frontend (GitHub Pages)
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar]
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar]
     if: needs.changes.outputs.todo_frontend == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -409,7 +455,7 @@ jobs:
     name: Deploy Finanzen
     # Nach To-Do, weil der Finanz-Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest.
     # Ein übersprungener To-Do-Deploy blockiert nicht, ein fehlgeschlagener schon.
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend]
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar, deploy-todo-backend]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.finanzen == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -461,7 +507,7 @@ jobs:
   deploy-einkauf:
     name: Deploy Einkauf
     # Nach To-Do, weil der Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend]
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar, deploy-todo-backend]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.einkauf == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -496,10 +542,48 @@ jobs:
           echo "API ohne Token: $code"
           test "$code" = "401"
 
+  deploy-assistent:
+    name: Deploy Assistent
+    # Nach To-Do, weil der Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar, deploy-todo-backend]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.assistent == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-assistent
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::035192536335:role/quarto-github-deploy
+          aws-region: eu-central-1
+      - run: pip install -r assistent/infra/requirements.txt
+      - name: cdk deploy
+        working-directory: assistent/infra
+        run: |
+          export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          npx --yes aws-cdk@2 deploy --all --require-approval never --outputs-file cdk-outputs.json
+      - name: Smoke-Test (API ohne Token muss 401 liefern)
+        working-directory: assistent/infra
+        run: |
+          host=$(python3 -c "import json;print(json.load(open('cdk-outputs.json'))['QuartoAssistent']['ApiHost'])")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$host/api/assistent/plan")
+          echo "API ohne Token: $code"
+          test "$code" = "401"
+
   deploy-web:
     name: Deploy Web (quarto.daviddimitrov.de)
     # Zuletzt, weil CloudFront die API-Adressen aller Bereiche aus SSM liest
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend, deploy-finanzen, deploy-einkauf]
+    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar, deploy-todo-backend, deploy-finanzen, deploy-einkauf, deploy-assistent]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     permissions:

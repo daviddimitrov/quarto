@@ -1,0 +1,61 @@
+import aws_cdk as cdk
+import pytest
+from aws_cdk.assertions import Match, Template
+
+from stacks.assistent_stack import API_HOST_PARAM, FUNCTION_NAME, AssistentStack
+
+
+@pytest.fixture(scope="module")
+def template() -> Template:
+    # Ohne Bundling: das SDK wird nur beim echten Synth für arm64 eingepackt
+    app = cdk.App(context={"aws:cdk:bundling-stacks": []})
+    stack = AssistentStack(app, "Test", env=cdk.Environment(account="123456789012", region="eu-central-1"))
+    return Template.from_stack(stack)
+
+
+def test_lambda_hat_festen_namen_und_grenze(template):
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {
+            "FunctionName": FUNCTION_NAME,
+            "Handler": "assistent.api.handler",
+            "Architectures": ["arm64"],
+            "Timeout": 25,
+            "Environment": {
+                "Variables": Match.object_like(
+                    {"MONTHLY_LIMIT_USD": "1.00", "ANTHROPIC_KEY_PARAM": "/quarto/assistent/anthropic-api-key"}
+                )
+            },
+        },
+    )
+
+
+def test_plan_braucht_login_siri_nicht(template):
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Route", {"RouteKey": "POST /api/assistent/plan", "AuthorizationType": "JWT"}
+    )
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Route", {"RouteKey": "POST /api/assistent/quick", "AuthorizationType": "NONE"}
+    )
+    assert len(template.find_resources("AWS::ApiGatewayV2::Route")) == 2
+
+
+def test_drosselung(template):
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Stage",
+        {
+            "DefaultRouteSettings": {"ThrottlingRateLimit": 2, "ThrottlingBurstLimit": 5},
+            "RouteSettings": {"POST /api/assistent/quick": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 3}},
+        },
+    )
+
+
+def test_darf_schluessel_lesen(template):
+    policies = template.find_resources("AWS::IAM::Policy")
+    text = str(policies)
+    assert "ssm:GetParameter" in text
+    assert "parameter/quarto/assistent/anthropic-api-key" in text
+
+
+def test_api_host_fuer_cloudfront(template):
+    template.has_resource_properties("AWS::SSM::Parameter", {"Name": API_HOST_PARAM})

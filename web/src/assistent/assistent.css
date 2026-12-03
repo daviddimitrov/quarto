@@ -1,0 +1,12 @@
+/* Assistent: Dialog über allen Bereichen, Akzent des aktuellen Bereichs */
+.assistent-form textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; font: inherit; font-size: 16px; color: var(--text); outline: none; resize: none; line-height: 1.45; }
+.assistent-form textarea:focus { border-color: var(--accent-dim); }
+.assistent-fehler { color: var(--danger); margin: 10px 0 0; }
+.assistent-plan .assistent-antwort { margin: 0 0 12px; line-height: 1.5; }
+.assistent-aktionen { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.assistent-aktionen label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.assistent-aktionen input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.assistent-budget { color: var(--faint); font-size: 12px; margin: 0 0 4px; }
+.assistent-form .actions, .assistent-plan .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+button.side-link { width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; }
+button.tab { background: none; border: 0; cursor: pointer; font-family: inherit; }
