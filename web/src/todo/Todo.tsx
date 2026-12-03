@@ -182,7 +182,8 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   const [checking, setChecking] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [longByHand, setLongByHand] = useState<boolean | null>(null);
+  const [longCollapsed, setLongCollapsed] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
   const [quick, setQuick] = useState("");
   const [info, setInfo] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
@@ -208,8 +209,6 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
     if (pushSupported()) void currentSubscription().then((sub) => rememberDevice(sub?.endpoint ?? null), () => undefined);
   }, []);
   const long = sortLong(state.long ?? []);
-  // Einmalig bleibt zu, solange Heute noch Offenes hat, außer man klappt es selbst auf oder zu
-  const longCollapsed = longByHand ?? tasks.length > 0;
 
   // Tastenkürzel am Mac: N oder L ins Einmalig-Feld (in Alle: N neue Aufgabe), ⌘Z rückgängig, Esc raus
   useEffect(() => {
@@ -236,7 +235,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
       if (current !== "heute") return;
       if (e.key.toLowerCase() === "n" || e.key.toLowerCase() === "l") {
         e.preventDefault();
-        setLongByHand(false);
+        setLongCollapsed(false);
         setTimeout(() => quickRef.current?.focus(), 0);
       }
     };
@@ -368,17 +367,28 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
                   <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
+              {/* Erledigtes ist eingeklappt, bis man es aufklappt */}
               {state.done.length > 0 && (
-                <div className="list done-list">
-                  {state.done.map((d) => (
-                    <DoneRow key={d.id} item={d} />
-                  ))}
+                <div className={`done-section${doneOpen ? "" : " collapsed"}`}>
+                  <button type="button" className="section-head" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)}>
+                    <span>Erledigt</span>
+                    <span className="mono muted">{state.done.length}</span>
+                    <span className="rule" />
+                    <i className="bi bi-chevron-down chevron" />
+                  </button>
+                  {doneOpen && (
+                    <div className="list done-list">
+                      {state.done.map((d) => (
+                        <DoneRow key={d.id} item={d} />
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </section>
 
             <section className={`col-long${longCollapsed ? " collapsed" : ""}`}>
-              <button type="button" className="section-head" onClick={() => setLongByHand(!longCollapsed)}>
+              <button type="button" className="section-head" onClick={() => setLongCollapsed(!longCollapsed)}>
                 <span>Einmalig</span>
                 <span className="mono muted">{long.length || ""}</span>
                 <span className="rule" />
