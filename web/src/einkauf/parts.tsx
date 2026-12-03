@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { Dialog } from "../todo/dialogs";
 import type { ItemInput } from "./api";
-import { UNITS, matchSuggestions, parseQty, parseQuick, type Suggestion } from "./logic";
+import { UNITS, matchSuggestions, parseLines, parseQty, parseQuick, type Suggestion } from "./logic";
 
 /** Vorschläge unter einem Eingabefeld. onMouseDown statt onClick, damit das Feld den Fokus behält. */
 function SuggestionList({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
@@ -36,11 +36,14 @@ export function NameField({
   placeholder,
   autoFocus,
   label = "Artikel",
+  onPasteLines,
 }: {
   value: string;
   suggestions: Suggestion[];
   onChange: (name: string) => void;
   onPick?: (s: Suggestion) => void;
+  /** Eingefügter Text mit mehreren Zeilen, etwa eine ganze Zutatenliste. */
+  onPasteLines?: (text: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
   label?: string;
@@ -61,6 +64,13 @@ export function NameField({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChange={(e) => onChange(e.target.value)}
+        onPaste={(e) => {
+          const text = e.clipboardData.getData("text");
+          if (onPasteLines && text.includes("\n")) {
+            e.preventDefault();
+            onPasteLines(text);
+          }
+        }}
       />
       <SuggestionList
         items={items}
@@ -78,10 +88,13 @@ export function QuickAdd({
   placeholder,
   suggestions,
   onAdd,
+  onAddMany,
 }: {
   placeholder: string;
   suggestions: Suggestion[];
   onAdd: (item: ItemInput) => void;
+  /** Mehrere Zeilen eingefügt: jede Zeile wird ein Artikel. */
+  onAddMany: (items: ItemInput[]) => void;
 }) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
@@ -112,6 +125,13 @@ export function QuickAdd({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (!pasted.includes("\n")) return;
+            e.preventDefault();
+            const items = parseLines(pasted);
+            if (items.length) onAddMany(items);
+          }}
         />
         {text && (
           <button type="submit" className="quick-add" aria-label="Hinzufügen">

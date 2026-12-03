@@ -219,3 +219,16 @@ def test_default_repo_uses_table_env(repo, monkeypatch):
     monkeypatch.setattr(api, "_repo", None)
     event = {"rawPath": "/api/einkauf/state", "requestContext": {"http": {"method": "GET"}}}
     assert api.handler(event)["statusCode"] == 200
+
+
+def test_paste_many(repo):
+    items = [{"name": "Eier", "qty": 6, "unit": "Stück"}, {"name": "Brot"}]
+    state = call(repo, "POST", "/lines", {"items": items})
+    assert [g["name"] for g in state["list"]] == ["Brot", "Eier"]
+    state = call(repo, "POST", "/staples", {"list": "lebensmittel", "items": items})
+    assert {s["list"] for s in state["staples"]} == {"lebensmittel"}
+    assert len(state["staples"]) == 2
+    call(repo, "POST", "/lines", {"items": []}, status=400)
+    call(repo, "POST", "/lines", {"items": ["Eier"]}, status=400)
+    call(repo, "POST", "/lines", {"items": [{"name": "x"}] * 101}, status=400)
+    call(repo, "POST", "/staples", {"list": "garten", "items": items}, status=400)

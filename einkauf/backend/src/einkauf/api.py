@@ -133,18 +133,31 @@ def line(name: str, qty: Decimal | None, unit: str, source: dict[str, Any]) -> d
     return {"id": new_id(), "name": name, "qty": qty, "unit": unit, "done": False, "source": source, "created": now()}
 
 
+MAX_BATCH = 100
+
+
+def entries(body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Ein Eintrag direkt im Body oder mehrere unter `items` (eingefügte Liste, eine Zeile pro Artikel)."""
+    if "items" not in body:
+        return [body]
+    items = body["items"]
+    if not isinstance(items, list) or not 0 < len(items) <= MAX_BATCH or not all(isinstance(i, dict) for i in items):
+        raise HttpError(400, f"items muss eine Liste mit 1 bis {MAX_BATCH} Artikeln sein")
+    return items
+
+
 @route("POST", "/lines")
 def add_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    body = parse_body(event)
-    repo.put(
-        LINE,
+    new = [
         line(
-            logic.clean_name(body.get("name")),
-            logic.clean_qty(body.get("qty")),
-            logic.clean_unit(body.get("unit")),
+            logic.clean_name(item.get("name")),
+            logic.clean_qty(item.get("qty")),
+            logic.clean_unit(item.get("unit")),
             {"kind": "manual"},
-        ),
-    )
+        )
+        for item in entries(parse_body(event))
+    ]
+    repo.put_many([(LINE, x) for x in new])
     return fresh(repo)
 
 
@@ -200,7 +213,10 @@ def clean_staple(body: dict[str, Any]) -> dict[str, Any]:
 
 @route("POST", "/staples")
 def add_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    repo.put(STAPLE, {"id": new_id(), **clean_staple(parse_body(event))})
+    body = parse_body(event)
+    # Bei mehreren Artikeln gilt die Liste aus dem Body für alle
+    new = [{"id": new_id(), **clean_staple({**item, "list": body.get("list")})} for item in entries(body)]
+    repo.put_many([(STAPLE, x) for x in new])
     return fresh(repo)
 
 

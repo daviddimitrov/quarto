@@ -14,6 +14,8 @@ import {
   recipeFromForm,
   routeHash,
   splitPlanned,
+  parseLines,
+  ingredientsFromText,
 } from "./logic";
 
 describe("route", () => {
@@ -140,5 +142,27 @@ describe("family dinner", () => {
   it("puts planned meals first", () => {
     const recipes = [{ id: "a" }, { id: "b" }, { id: "c" }];
     expect(splitPlanned(recipes, { b: 2, c: 0 })).toEqual({ week: [{ id: "b" }], rest: [{ id: "a" }, { id: "c" }] });
+  });
+});
+
+describe("pasted lists", () => {
+  it("reads one item per line and drops bullets", () => {
+    const text = "- 3 Eier\r\n• Quark 200 g\n\n[ ] Brot\n☐ Milch 1 l\n1. Butter\n2) Salz\n* 0 Äpfel";
+    expect(parseLines(text)).toEqual([
+      { name: "Eier", qty: 3, unit: "Stück" },
+      { name: "Quark", qty: 200, unit: "g" },
+      { name: "Brot", qty: null, unit: "" },
+      { name: "Milch", qty: 1, unit: "l" },
+      { name: "Butter", qty: null, unit: "" },
+      { name: "Salz", qty: null, unit: "" },
+    ]);
+  });
+
+  it("turns pasted lines into recipe rows", () => {
+    const rows = ingredientsFromText("Nudeln 500 g\nParmesan");
+    expect(rows.map((r) => [r.name, r.qty, r.unit])).toEqual([
+      ["Nudeln", "500", "g"],
+      ["Parmesan", "", ""],
+    ]);
   });
 });

@@ -105,7 +105,7 @@ function ListView({ state, run, api }: { state: State; run: (call: () => Promise
 
   return (
     <>
-      <QuickAdd placeholder="Artikel: 3 Eier, Quark 200 g" suggestions={state.suggestions} onAdd={(item) => void run(() => api.addLine(item))} />
+      <QuickAdd placeholder="Artikel: 3 Eier, Quark 200 g" suggestions={state.suggestions} onAdd={(item) => void run(() => api.addLine(item))} onAddMany={(items) => void run(() => api.addLines(items))} />
       <div className="list">
         {state.list.length === 0 && <div className="empty">Nichts auf der Liste</div>}
         {open.map((g) => (
@@ -188,6 +188,7 @@ function StapleView({ kind, state, run, api }: { kind: ListKind; state: State; r
         placeholder={kind === "haushalt" ? "Neu: Klopapier 1 Packung" : "Neu: Milch 2 l"}
         suggestions={state.suggestions}
         onAdd={(item: ItemInput) => void run(() => api.addStaple(kind, item))}
+        onAddMany={(items) => void run(() => api.addStaples(kind, items))}
       />
       {editing && (
         <ItemDialog

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { EinkaufApi, Recipe, State } from "./api";
-import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, UNITS, type IngredientForm } from "./logic";
+import { byName, emptyIngredient, ingredientsFromText, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, UNITS, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -109,12 +109,14 @@ function IngredientRow({
   suggestions,
   onChange,
   onRemove,
+  onPasteLines,
   autoFocus,
 }: {
   row: IngredientForm;
   suggestions: State["suggestions"];
   onChange: (row: IngredientForm) => void;
   onRemove: () => void;
+  onPasteLines: (text: string) => void;
   autoFocus: boolean;
 }) {
   return (
@@ -127,6 +129,7 @@ function IngredientRow({
         suggestions={suggestions}
         onChange={(name) => onChange({ ...row, name })}
         onPick={(s) => onChange({ ...row, name: s.name, unit: row.unit || s.unit })}
+        onPasteLines={onPasteLines}
       />
       <input className="inline-input ing-qty" aria-label="Menge" placeholder="Menge" inputMode="decimal" value={row.qty} onChange={(e) => onChange({ ...row, qty: e.target.value })} />
       <select className="inline-input ing-unit" aria-label="Einheit" value={row.unit} onChange={(e) => onChange({ ...row, unit: e.target.value })}>
@@ -206,6 +209,13 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
             suggestions={state.suggestions}
             onChange={(next) => setRows(rows.map((r) => (r.key === row.key ? next : r)))}
             onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
+            onPasteLines={(text) => {
+              // Ganze Zutatenliste eingefügt: ersetzt die (leere) Zeile durch je eine Zeile pro Zutat
+              const pasted = ingredientsFromText(text);
+              const at = rows.findIndex((r) => r.key === row.key);
+              const keep = row.name.trim() ? [row] : [];
+              setRows([...rows.slice(0, at), ...keep, ...pasted, ...rows.slice(at + 1)]);
+            }}
           />
         ))}
       </div>
@@ -214,7 +224,7 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
         Zutat
       </button>
       <p className="hint">
-        <i className="bi bi-house-check-fill pantry-hint" /> heißt „hab ich meist da“: steht in der Kochansicht, kommt aber nicht auf die Einkaufsliste.
+        <i className="bi bi-house-check-fill pantry-hint" /> heißt „hab ich meist da“: steht in der Kochansicht, kommt aber nicht auf die Einkaufsliste. Eine ganze Zutatenliste (eine Zutat pro Zeile) lässt sich in ein Zutatenfeld einfügen.
       </p>
       {problem && <p className="error">{problem}</p>}
       <div className="actions recipe-actions">

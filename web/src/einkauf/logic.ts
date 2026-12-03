@@ -210,3 +210,21 @@ export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Re
     rest: recipes.filter((r) => !((planned[r.id] ?? 0) > 0)),
   };
 }
+
+/**
+ * Eingefügter Text mit einem Artikel pro Zeile, etwa aus einer anderen App kopiert.
+ * Aufzählungszeichen und Kästchen vorn fallen weg, leere Zeilen und ungültige Mengen werden übersprungen.
+ */
+export function parseLines(text: string): QuickItem[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•◦▪]|\[[ xX]?\]|[☐☑✓✔○◯]|\d+[.)](?=\s))\s*/u, "").trim())
+    .filter(Boolean)
+    .map(parseQuick)
+    .filter((item) => item.name && !Number.isNaN(item.qty));
+}
+
+/** Eingefügte Zeilen als Zutaten fürs Rezeptformular. */
+export function ingredientsFromText(text: string): IngredientForm[] {
+  return ingredientForms(parseLines(text));
+}

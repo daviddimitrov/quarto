@@ -96,12 +96,14 @@ export class EinkaufApi {
   state = () => this.request("GET", "/state");
 
   addLine = (item: ItemInput) => this.request("POST", "/lines", item);
+  addLines = (items: ItemInput[]) => this.request("POST", "/lines", { items });
   checkLines = (ids: string[], done: boolean) => this.request("PATCH", "/lines", { ids, done });
   editLine = (id: string, qty: number | null, unit: string) => this.request("PATCH", `/lines/${id}`, { qty, unit });
   deleteLine = (id: string) => this.request("DELETE", `/lines/${id}`);
   finish = () => this.request("POST", "/finish");
 
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
+  addStaples = (list: ListKind, items: ItemInput[]) => this.request("POST", "/staples", { list, items });
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${id}`, { list, ...item });
   deleteStaple = (id: string) => this.request("DELETE", `/staples/${id}`);
   toggleStaple = (id: string) => this.request("POST", `/staples/${id}/toggle`);
