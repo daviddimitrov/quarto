@@ -55,6 +55,9 @@ export function forgetOldLogin(): void {
 }
 
 const MESSAGES: Record<string, string> = {
+  CodeMismatchException: "Code stimmt nicht, bitte den aktuellen Code eingeben",
+  EnableSoftwareTokenMFAException: "Code stimmt nicht, bitte den aktuellen Code eingeben",
+  ExpiredCodeException: "Code ist abgelaufen, bitte den nächsten eingeben",
   NotAuthorizedException: "Name oder Passwort falsch",
   UserNotFoundException: "Name oder Passwort falsch",
   PasswordResetRequiredException: "Passwort muss zurückgesetzt werden",
@@ -98,12 +101,22 @@ async function cognito<T>(config: AppConfig, action: string, body: object): Prom
   return data as T;
 }
 
-async function initiateAuth(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResult> {
-  const data = await cognito<{ AuthenticationResult?: AuthResult; ChallengeName?: string }>(config, "InitiateAuth", {
+interface AuthResponse {
+  AuthenticationResult?: AuthResult;
+  ChallengeName?: string;
+  Session?: string;
+}
+
+async function initiate(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResponse> {
+  return cognito<AuthResponse>(config, "InitiateAuth", {
     AuthFlow: flow,
     ClientId: config.userPoolClientId,
     AuthParameters: params,
   });
+}
+
+async function initiateAuth(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResult> {
+  const data = await initiate(config, flow, params);
   if (!data.AuthenticationResult) {
     throw new AuthError(`Anmeldung nicht abgeschlossen (${data.ChallengeName ?? "unbekannt"})`);
   }
@@ -119,10 +132,129 @@ function toTokens(result: AuthResult, refresh?: string): Tokens {
   };
 }
 
+/**
+ * Zweiter Schritt beim Login. Der Pool verlangt einen Code aus einer Authenticator-App (TOTP):
+ * - `code`: App ist eingerichtet, 6-stelligen Code eingeben
+ * - `setup`: noch keine App eingerichtet, erst `secret` in die App übernehmen, dann den ersten Code bestätigen
+ */
+export type LoginStep =
+  | { kind: "done" }
+  | { kind: "code"; username: string; session: string }
+  | { kind: "setup"; username: string; session: string; secret: string };
+
+const CODE_RE = /^\d{6}$/;
+
+function cleanCode(code: string): string {
+  const digits = code.replace(/\s/g, "");
+  if (!CODE_RE.test(digits)) throw new AuthError("Der Code hat 6 Ziffern");
+  return digits;
+}
+
+/** Antwort von Cognito in den nächsten Schritt übersetzen. Unbekannte Challenges sind ein Fehler. */
+async function nextStep(config: AppConfig, username: string, data: AuthResponse): Promise<LoginStep> {
+  if (data.AuthenticationResult) {
+    writeTokens(toTokens(data.AuthenticationResult));
+    return { kind: "done" };
+  }
+  const session = data.Session ?? "";
+  if (data.ChallengeName === "SOFTWARE_TOKEN_MFA") return { kind: "code", username, session };
+  if (data.ChallengeName === "MFA_SETUP") {
+    const assoc = await cognito<{ SecretCode: string; Session?: string }>(config, "AssociateSoftwareToken", { Session: session });
+    return { kind: "setup", username, session: assoc.Session ?? session, secret: assoc.SecretCode };
+  }
+  throw new AuthError(`Anmeldung nicht abgeschlossen (${data.ChallengeName ?? "unbekannt"})`);
+}
+
 /** Login mit Name und Passwort. Wirft AuthError mit lesbarer Meldung. */
-export async function login(config: AppConfig, username: string, password: string): Promise<void> {
-  const result = await initiateAuth(config, "USER_PASSWORD_AUTH", { USERNAME: username.trim(), PASSWORD: password });
-  writeTokens(toTokens(result));
+export async function login(config: AppConfig, username: string, password: string): Promise<LoginStep> {
+  const name = username.trim();
+  return nextStep(config, name, await initiate(config, "USER_PASSWORD_AUTH", { USERNAME: name, PASSWORD: password }));
+}
+
+/** Abgelaufene Login-Sitzung meldet Cognito wie ein falsches Passwort. Hier ist klar, was gemeint ist. */
+async function inSession<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof AuthError && err.message === MESSAGES.NotAuthorizedException) {
+      throw new AuthError("Zu lange gewartet, bitte noch einmal anmelden");
+    }
+    throw err;
+  }
+}
+
+/** Code aus der Authenticator-App beim Login. */
+export async function confirmLoginCode(config: AppConfig, step: { username: string; session: string }, code: string): Promise<LoginStep> {
+  const digits = cleanCode(code);
+  const data = await inSession(() =>
+    cognito<AuthResponse>(config, "RespondToAuthChallenge", {
+      ChallengeName: "SOFTWARE_TOKEN_MFA",
+      ClientId: config.userPoolClientId,
+      Session: step.session,
+      ChallengeResponses: { USERNAME: step.username, SOFTWARE_TOKEN_MFA_CODE: digits },
+    }),
+  );
+  return nextStep(config, step.username, data);
+}
+
+/** Einrichtung beim Login: ersten Code bestätigen, danach ist man angemeldet (oder wird noch einmal nach einem Code gefragt). */
+export async function confirmLoginSetup(config: AppConfig, step: { username: string; session: string }, code: string): Promise<LoginStep> {
+  const digits = cleanCode(code);
+  const verified = await inSession(() =>
+    cognito<{ Status: string; Session?: string }>(config, "VerifySoftwareToken", {
+      Session: step.session,
+      UserCode: digits,
+      FriendlyDeviceName: "Quarto",
+    }),
+  );
+  if (verified.Status !== "SUCCESS") throw new AuthError("Code stimmt nicht, bitte den aktuellen Code eingeben");
+  const data = await inSession(() =>
+    cognito<AuthResponse>(config, "RespondToAuthChallenge", {
+      ChallengeName: "MFA_SETUP",
+      ClientId: config.userPoolClientId,
+      Session: verified.Session ?? step.session,
+      ChallengeResponses: { USERNAME: step.username },
+    }),
+  );
+  return nextStep(config, step.username, data);
+}
+
+/** Link für die Authenticator-App (QR-Code oder direkt antippen). */
+export function otpauthUrl(username: string, secret: string): string {
+  const label = encodeURIComponent(`Quarto:${username}`);
+  return `otpauth://totp/${label}?secret=${encodeURIComponent(secret)}&issuer=Quarto`;
+}
+
+/** Ist für den angemeldeten Nutzer eine Authenticator-App eingerichtet? */
+export async function hasAuthenticator(config: AppConfig): Promise<boolean> {
+  const token = await accessToken(config);
+  if (!token) return false;
+  const user = await cognito<{ UserMFASettingList?: string[] }>(config, "GetUser", { AccessToken: token });
+  return (user.UserMFASettingList ?? []).includes("SOFTWARE_TOKEN_MFA");
+}
+
+/** Einrichtung im angemeldeten Zustand, Schritt 1: neues Geheimnis für die App. */
+export async function startAuthenticatorSetup(config: AppConfig): Promise<string> {
+  const token = await accessToken(config);
+  if (!token) throw new AuthError("Nicht angemeldet");
+  const assoc = await cognito<{ SecretCode: string }>(config, "AssociateSoftwareToken", { AccessToken: token });
+  return assoc.SecretCode;
+}
+
+/** Schritt 2: ersten Code bestätigen und die App als zweiten Faktor einschalten. */
+export async function finishAuthenticatorSetup(config: AppConfig, code: string): Promise<void> {
+  const token = await accessToken(config);
+  if (!token) throw new AuthError("Nicht angemeldet");
+  const verified = await cognito<{ Status: string }>(config, "VerifySoftwareToken", {
+    AccessToken: token,
+    UserCode: cleanCode(code),
+    FriendlyDeviceName: "Quarto",
+  });
+  if (verified.Status !== "SUCCESS") throw new AuthError("Code stimmt nicht, bitte den aktuellen Code eingeben");
+  await cognito(config, "SetUserMFAPreference", {
+    AccessToken: token,
+    SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
+  });
 }
 
 export function logout(): void {
