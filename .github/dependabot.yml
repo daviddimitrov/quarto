@@ -6,7 +6,7 @@ updates:
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: pip
-    directories: [/todo/backend, /todo/backend/assets/python/layer, /finanzen/backend, /finanzen/infra, /web-infra]
+    directories: [/todo/backend, /todo/backend/assets/python/layer, /finanzen/backend, /finanzen/infra, /web-infra, /assistent/backend]
     schedule: { interval: weekly, day: monday }
     groups:
       python: { patterns: ["*"] }

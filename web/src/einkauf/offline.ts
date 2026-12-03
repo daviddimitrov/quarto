@@ -270,10 +270,13 @@ export class EinkaufStore {
     }, RETRY_MS);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
+    // Der Assistent hat die Liste geändert (EINKAUF_CHANGED in assistent/Assistent.tsx)
+    window.addEventListener("quarto:einkauf-geaendert", onOnline);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("quarto:einkauf-geaendert", onOnline);
     };
   }
 }

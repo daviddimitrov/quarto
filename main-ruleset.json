@@ -24,6 +24,7 @@
         {"context": "Finanzen Infrastruktur (Ruff, Stack-Tests, Synth)"},
         {"context": "Web Infrastruktur (Ruff, Stack-Tests, Synth)"},
         {"context": "Einkauf (Ruff, Tests, Stack-Tests, Synth)"},
+        {"context": "Assistent (Ruff, Tests, Stack-Tests, Synth)"},
         {"context": "SonarQube Cloud"},
         {"context": "CodeQL (python)"},
         {"context": "CodeQL (javascript-typescript)"},
