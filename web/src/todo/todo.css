@@ -18,7 +18,7 @@
 .sub-progress { height: 2px; background: var(--border); border-radius: 1px; margin-bottom: 8px; overflow: hidden; }
 .sub-progress span { display: block; height: 100%; background: var(--accent); }
 .subtask { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 0; color: var(--text); font-size: 13px; }
-.subtask .box { flex: none; width: 14px; height: 14px; border: 1.5px solid #4A4D55; border-radius: 3px; display: grid; place-items: center; }
+.subtask .box { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--control); border-radius: 3px; display: grid; place-items: center; }
 .subtask .box i { font-size: 12px; color: var(--bg); }
 .subtask.done .box { background: var(--accent); border-color: var(--accent); }
 .subtask.done .sub-name { color: var(--faint); text-decoration: line-through; }
@@ -293,3 +293,7 @@ body.dragging .done-section { display: none; }
   .suggest-grid { grid-template-columns: 1fr 1fr; }
   .ev-icon { padding-top: 11px; }
 }
+
+/* Ohne Netz: gedämpft wie im Einkauf, keine Warnfarbe, es geht ja nichts verloren */
+.banner.offline { border-color: var(--border); background: var(--surface); color: var(--muted); }
+.banner.offline i { color: var(--muted); }

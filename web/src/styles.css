@@ -15,7 +15,8 @@
   --border-soft: #1C1E22;
   --text: #E7E8EB;
   --muted: #9A9DA5;
-  --faint: #6E717A;
+  --faint: #82868F;   /* mind. 4,5:1 auf allen Flächen (WCAG AA) */
+  --control: #666A73; /* Rahmen von Kästchen, mind. 3:1 */
   --accent: #4ADE80;
   --accent-dim: rgba(74, 222, 128, 0.4);
   --overdue: #F08C5A;
@@ -176,7 +177,7 @@ a { color: var(--accent); text-decoration: none; }
   width: 16px;
   height: 16px;
   margin-top: 14px;
-  border: 1.5px solid #4A4D55;
+  border: 1.5px solid var(--control);
   border-radius: 4px;
   display: grid;
   place-items: center;
