@@ -6,9 +6,13 @@ import os
 from pathlib import Path
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_apigatewayv2 as apigw
+from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cloudfront as cf
 from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_logs as logs
 from aws_cdk import aws_route53 as route53
 from aws_cdk import aws_route53_targets as r53targets
 from aws_cdk import aws_s3 as s3
@@ -19,6 +23,7 @@ from constructs import Construct
 ROOT = Path(__file__).resolve().parents[2]
 ZONE_NAME = "daviddimitrov.de"
 DOMAIN = f"quarto.{ZONE_NAME}"
+AUTH_CODE = Path(__file__).resolve().parents[1] / "auth"
 
 # Werte aus den Stacks ElevenMinutesStack (To-Do) und Haushaltsgeld (Finanzen)
 TODO_API_PARAM = "/quarto/todo/api-host"
@@ -37,7 +42,8 @@ function handler(event) {
 """
 
 
-# Was die App laden darf. Eingeschleustes Script könnte sonst den Refresh-Token (365 Tage) aus dem localStorage lesen.
+# Was die App laden darf. Eingeschleustes Script könnte sonst Tokens aus dem localStorage lesen (der Refresh-Token
+# liegt im HttpOnly-Cookie, siehe auth/session.py, Access- und ID-Token gelten nur eine Stunde).
 # - connect-src: eigene APIs, Cognito-Login und S3 für Dokumente der Finanzen (vorsignierte Upload-URLs)
 # - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot)
 # - style-src 'unsafe-inline': modern-screenshot setzt Inline-Styles; Styles können keine Tokens lesen
@@ -169,6 +175,46 @@ class QuartoWebStack(Stack):
         )
         distribution.add_behavior("/api/finanzen/*", **api_behavior(FINANZEN_API_PARAM))
         distribution.add_behavior("/api/einkauf/*", **api_behavior(EINKAUF_API_PARAM))
+
+        # Refresh-Token im HttpOnly-Cookie (auth/session.py). Gleiche Domain wie die App, damit das Cookie
+        # SameSite=Strict sein kann. CloudFront leitet Cookies weiter (ALL_VIEWER_EXCEPT_HOST_HEADER).
+        session_fn = lambda_.Function(
+            self,
+            "SessionFn",
+            runtime=lambda_.Runtime.PYTHON_3_13,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="session.handler",
+            code=lambda_.Code.from_asset(
+                str(Path(__file__).resolve().parents[1] / "auth"), exclude=["__pycache__", "__init__.py"]
+            ),
+            memory_size=256,
+            timeout=Duration.seconds(10),
+            environment={
+                "CLIENT_ID": ssm.StringParameter.value_for_string_parameter(self, CLIENT_PARAM),
+                "APP_ORIGIN": f"https://{DOMAIN}",
+            },
+            log_group=logs.LogGroup(
+                self, "SessionLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY
+            ),
+        )
+        session_api = apigw.HttpApi(self, "SessionApi", create_default_stage=True)
+        session_api.add_routes(
+            path="/api/auth/{proxy+}",
+            methods=[apigw.HttpMethod.POST],
+            integration=integrations.HttpLambdaIntegration("SessionIntegration", session_fn),
+        )
+        # Drosseln: Die Routen brauchen keinen Login, mehr als ein paar Aufrufe pro Sekunde sind nie echt
+        cf_stage = session_api.default_stage.node.default_child  # type: ignore[union-attr]
+        cf_stage.add_property_override("DefaultRouteSettings.ThrottlingRateLimit", 5)
+        cf_stage.add_property_override("DefaultRouteSettings.ThrottlingBurstLimit", 10)
+        distribution.add_behavior(
+            "/api/auth/*",
+            origin=origins.HttpOrigin(f"{session_api.http_api_id}.execute-api.{self.region}.amazonaws.com"),
+            allowed_methods=cf.AllowedMethods.ALLOW_ALL,
+            cache_policy=api_cache,
+            origin_request_policy=cf.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+            viewer_protocol_policy=cf.ViewerProtocolPolicy.HTTPS_ONLY,
+        )
 
         target = route53.RecordTarget.from_alias(r53targets.CloudFrontTarget(distribution))
         route53.ARecord(self, "AliasA", zone=zone, record_name=DOMAIN, target=target)

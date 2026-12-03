@@ -27,7 +27,7 @@ def test_all_apis_behind_cloudfront(template):
     behaviors = template.find_resources("AWS::CloudFront::Distribution")
     config = next(iter(behaviors.values()))["Properties"]["DistributionConfig"]
     patterns = [b["PathPattern"] for b in config["CacheBehaviors"]]
-    assert patterns == ["/api/todo/*", "/api/finanzen/*", "/api/einkauf/*"]
+    assert patterns == ["/api/todo/*", "/api/finanzen/*", "/api/einkauf/*", "/api/auth/*"]
     todo = config["CacheBehaviors"][0]
     assert todo["FunctionAssociations"][0]["EventType"] == "viewer-request"
     params = {p.get("Default") for p in template.to_json()["Parameters"].values()}
@@ -61,3 +61,14 @@ def test_site_sends_content_security_policy(template):
     assert directives["connect-src"][:2] == ["'self'", "https://cognito-idp.eu-central-1.amazonaws.com"]
     assert all("'unsafe-eval'" not in v for v in directives.values())
     assert config["SecurityHeadersConfig"]["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000
+
+
+def test_session_api_hinter_cloudfront(template):
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {"Handler": "session.handler", "Environment": {"Variables": {"APP_ORIGIN": "https://quarto.daviddimitrov.de"}}},
+    )
+    template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /api/auth/{proxy+}"})
+    dist = next(iter(template.find_resources("AWS::CloudFront::Distribution").values()))
+    patterns = [b["PathPattern"] for b in dist["Properties"]["DistributionConfig"]["CacheBehaviors"]]
+    assert "/api/auth/*" in patterns

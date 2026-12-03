@@ -3,7 +3,8 @@ import { authenticationJSON, creationOptions, registrationJSON, requestOptions, 
 /**
  * Login über den gemeinsamen User Pool von Quarto: Name und Passwort direkt an Cognito
  * (USER_PASSWORD_AUTH), Refresh-Token 365 Tage. So bleibt man als App auf dem Homescreen
- * dauerhaft angemeldet, ohne Weiterleitung auf eine fremde Login-Seite.
+ * dauerhaft angemeldet, ohne Weiterleitung auf eine fremde Login-Seite. Den Refresh-Token hält
+ * /api/auth im HttpOnly-Cookie, im localStorage liegen nur Access- und ID-Token (1 Stunde).
  */
 
 export interface AppConfig {
@@ -14,7 +15,10 @@ export interface AppConfig {
 interface Tokens {
   access_token: string;
   id_token: string;
+  /** Nur noch für alte Anmeldungen und als Rückfall, wenn /api/auth nicht erreichbar war. */
   refresh_token?: string;
+  /** Der Refresh-Token liegt im HttpOnly-Cookie von /api/auth (web-infra/auth/session.py). */
+  cookie?: boolean;
   expires_at: number;
 }
 
@@ -153,9 +157,50 @@ function cleanCode(code: string): string {
 }
 
 /** Antwort von Cognito in den nächsten Schritt übersetzen. Unbekannte Challenges sind ein Fehler. */
+// ---------- Refresh-Token im HttpOnly-Cookie ----------
+
+const AUTH_BASE = "/api/auth";
+// Ein fremdes Formular kann diesen Header nicht setzen, siehe session.py
+const AUTH_HEADERS = { "content-type": "application/json", "x-quarto-auth": "1" };
+
+/**
+ * Gibt den Refresh-Token an /api/auth ab, dort landet er im HttpOnly-Cookie und verschwindet aus dem
+ * localStorage. Klappt das nicht (kein Netz, Backend noch nicht da), bleibt er wie bisher im localStorage.
+ */
+async function moveRefreshToCookie(tokens: Tokens): Promise<Tokens> {
+  if (!tokens.refresh_token) return tokens;
+  try {
+    const res = await fetch(`${AUTH_BASE}/session`, {
+      method: "POST",
+      headers: AUTH_HEADERS,
+      credentials: "same-origin",
+      body: JSON.stringify({ refreshToken: tokens.refresh_token }),
+    });
+    if (res.status !== 204) return tokens;
+  } catch {
+    return tokens;
+  }
+  const moved: Tokens = { ...tokens, cookie: true };
+  delete moved.refresh_token;
+  return moved;
+}
+
+async function refreshFromCookie(tokens: Tokens): Promise<string | null> {
+  const res = await fetch(`${AUTH_BASE}/refresh`, { method: "POST", headers: AUTH_HEADERS, credentials: "same-origin" });
+  if (res.status === 401) {
+    writeTokens(null);
+    return null;
+  }
+  if (!res.ok) throw new TypeError(`Erneuern fehlgeschlagen (${res.status})`);
+  const fresh = { ...toTokens((await res.json()) as AuthResult), cookie: true };
+  delete fresh.refresh_token;
+  writeTokens({ ...fresh, id_token: fresh.id_token || tokens.id_token });
+  return fresh.access_token;
+}
+
 async function nextStep(config: AppConfig, username: string, data: AuthResponse): Promise<LoginStep> {
   if (data.AuthenticationResult) {
-    writeTokens(toTokens(data.AuthenticationResult));
+    writeTokens(await moveRefreshToCookie(toTokens(data.AuthenticationResult)));
     return { kind: "done" };
   }
   const session = data.Session ?? "";
@@ -365,6 +410,10 @@ export async function deletePasskey(config: AppConfig, id: string): Promise<void
 }
 
 export function logout(): void {
+  // Cookie löschen und Token widerrufen; keepalive, weil die Seite gleich neu lädt
+  if (readTokens()?.cookie) {
+    void fetch(`${AUTH_BASE}/logout`, { method: "POST", headers: AUTH_HEADERS, credentials: "same-origin", keepalive: true }).catch(() => undefined);
+  }
   writeTokens(null);
   window.location.reload();
 }
@@ -386,9 +435,11 @@ export function isLoggedIn(): boolean {
 let refreshing: Promise<string | null> | null = null;
 
 async function refresh(config: AppConfig, tokens: Tokens): Promise<string | null> {
+  if (tokens.cookie) return refreshFromCookie(tokens);
   try {
     const result = await initiateAuth(config, "REFRESH_TOKEN_AUTH", { REFRESH_TOKEN: tokens.refresh_token ?? "" });
-    const fresh = toTokens(result, tokens.refresh_token);
+    // Alte Anmeldung: Refresh-Token bei der Gelegenheit ins Cookie umziehen
+    const fresh = await moveRefreshToCookie(toTokens(result, tokens.refresh_token));
     writeTokens(fresh);
     return fresh.access_token;
   } catch (err) {
@@ -406,7 +457,7 @@ export async function accessToken(config: AppConfig, { force = false } = {}): Pr
   const tokens = readTokens();
   if (!tokens) return null;
   if (!force && tokens.expires_at - Date.now() > 5 * 60_000) return tokens.access_token;
-  if (!tokens.refresh_token) {
+  if (!tokens.refresh_token && !tokens.cookie) {
     writeTokens(null);
     return null;
   }
