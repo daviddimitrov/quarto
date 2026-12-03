@@ -11,6 +11,7 @@ import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Kino } from "./Kino";
 import { Konto } from "./Konto";
+import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
 import type { TodoStore } from "./store";
 import type { Media } from "./types";
 import "./todo.css";
@@ -191,6 +192,13 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   useSortable(store, todayRef, longRef, view);
 
   const tasks = store.openToday();
+  // Zahl am App-Icon: offene Aufgaben von heute, erst wenn Heute geladen ist
+  const badge = state.today === null ? null : tasks.length;
+  useEffect(() => updateBadge(badge), [badge]);
+  // Gerätekennung beim Start auffrischen, falls das Abo inzwischen anders ist
+  useEffect(() => {
+    if (pushSupported()) void currentSubscription().then((sub) => rememberDevice(sub?.endpoint ?? null), () => undefined);
+  }, []);
   const long = state.long ?? [];
   // Einmalig bleibt zu, solange Heute noch Offenes hat, außer man klappt es selbst auf oder zu
   const longCollapsed = longByHand ?? tasks.length > 0;

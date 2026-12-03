@@ -2628,6 +2628,14 @@ function initUi() {
     $('#pushEnable').on('click', enablePush);
     $('#pushDisable').on('click', disablePush);
     $('#pushTest').on('click', testPush);
+    // Nach dem Umzug: Mitteilungen der alten Adresse abschalten, sonst kommen sie doppelt
+    $('#movedPushOff').on('click', async function () {
+        await disablePush();
+        $(this).prop('hidden', true);
+    });
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+        currentSubscription().then(sub => $('#movedPushOff').prop('hidden', !sub), () => undefined);
+    }
     $('#redistributeButton').on('click', redistribute);
     $('#notifAdd').on('click', function () {
         $('#notif-list > p').remove();
