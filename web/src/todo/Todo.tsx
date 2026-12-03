@@ -30,14 +30,16 @@ const QUICK_INFO = (
 
 type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } | { kind: "new" } | null;
 
-const VIEWS: { view: TodoView; label: string; short: string; icon: string }[] = [
-  { view: "heute", label: "Heute", short: "Heute", icon: "bi-sun" },
-  { view: "alle", label: "Alle", short: "Alle", icon: "bi-list-ul" },
-  { view: "kino", label: "Kino & TV", short: "Kino", icon: "bi-film" },
-  { view: "aufbruch", label: "Aufbruch", short: "Aufbruch", icon: "bi-alarm" },
+const VIEWS: { view: TodoView; label: string; icon: string }[] = [
+  { view: "heute", label: "Heute", icon: "bi-sun" },
+  { view: "alle", label: "Alle", icon: "bi-list-ul" },
+  { view: "kino", label: "Kino & TV", icon: "bi-film" },
+  { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
 ];
+/** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
+const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", aufbruch: "Aufbruch", konto: "Konto" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", aufbruch: "Aufbruch", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -180,6 +182,9 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   const [longByHand, setLongByHand] = useState<boolean | null>(null);
   const [quick, setQuick] = useState("");
   const [info, setInfo] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  // Menü zu, sobald eine Ansicht gewählt ist
+  useEffect(() => setNavOpen(false), [view]);
   const todayRef = useRef<HTMLDivElement>(null);
   const longRef = useRef<HTMLDivElement>(null);
   const quickRef = useRef<HTMLInputElement>(null);
@@ -210,6 +215,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
       if (e.key === "Escape") {
         setInfo(false);
+        setNavOpen(false);
         if (typing) target.blur();
         return;
       }
@@ -290,26 +296,37 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
             </a>
           ))}
         </nav>
-        <a className={`side-link side-account${view === "konto" ? " active" : ""}`} href={viewHash("konto")}>
-          <i className="bi bi-person-circle" />
-          <span>Konto</span>
+        <a className={`side-link side-account${view === SETTINGS.view ? " active" : ""}`} href={viewHash(SETTINGS.view)}>
+          <i className={`bi ${SETTINGS.icon}`} />
+          <span>{SETTINGS.label}</span>
         </a>
       </aside>
 
       <main className="main">
         <div className="content todo-content">
           <header className="topbar">
-            <div className="seg" role="tablist">
-              {VIEWS.map((v) => (
-                <a key={v.view} className={view === v.view ? "active" : ""} href={viewHash(v.view)}>
-                  {v.short}
-                </a>
-              ))}
+            <button type="button" className={`icon-btn${navOpen ? " active" : ""}`} onClick={() => setNavOpen(!navOpen)} aria-label="Menü" aria-expanded={navOpen}>
+              <i className={`bi ${navOpen ? "bi-x-lg" : "bi-list"}`} />
+            </button>
+            <div className="topbar-title">
+              <i className={`bi ${(view === SETTINGS.view ? SETTINGS : VIEWS.find((v) => v.view === view))?.icon}`} />
+              {TITLES[view]}
             </div>
-            <a className={`icon-btn${view === "konto" ? " active" : ""}`} href={viewHash("konto")} aria-label="Konto">
-              <i className="bi bi-person-circle" />
-            </a>
           </header>
+          {navOpen && (
+            <>
+              <button type="button" className="menu-backdrop" aria-label="Menü schließen" onClick={() => setNavOpen(false)} />
+              <nav className="menu">
+                {[...VIEWS, SETTINGS].map((v) => (
+                  <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)} onClick={() => setNavOpen(false)}>
+                    <i className={`bi ${v.icon}`} />
+                    <span>{v.label}</span>
+                    <span className="count mono">{counts[v.view] || ""}</span>
+                  </a>
+                ))}
+              </nav>
+            </>
+          )}
 
           <div className="page-head">
             <h1>{TITLES[view]}</h1>
