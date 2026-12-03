@@ -153,7 +153,9 @@ export class ElevenMinutesStack extends cdk.Stack {
 
     // Kostenwarnung: AWS Budgets meldet an SNS, push.py schickt daraus eine Mitteilung aufs Handy.
     // Empfänger sind die Nutzer mit Finanzzugang (GitHub-Variable FINANZEN_USERS), ohne Mail-Einrichtung.
-    const alertTopic = new sns.Topic(this, 'CostAlerts', { enforceSSL: true });
+    // Ohne KMS-Verschlüsselung: Mit dem AWS-eigenen Schlüssel alias/aws/sns darf Budgets nicht veröffentlichen,
+    // ein eigener KMS-Schlüssel kostet 1 $ im Monat, die Hälfte des Budgets. Im Topic stehen nur Kostenbeträge.
+    const alertTopic = new sns.Topic(this, 'CostAlerts', { enforceSSL: true }); // NOSONAR: bewusst unverschlüsselt, siehe oben
     alertTopic.addToResourcePolicy(
       new iam.PolicyStatement({
         actions: ['sns:Publish'],
