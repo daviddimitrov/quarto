@@ -110,4 +110,12 @@ describe("Einmalig sortieren", () => {
     ]);
     expect(sorted.map((t) => t.id)).toEqual(["4", "5", "3", "2", "7", "1", "9", "8", "6"]);
   });
+
+  it("ignores dates the row does not show", () => {
+    const sorted = sortLong([
+      { id: "kaffee", name: "Kaffeemaschine", longTerm: true, dueDate: "2026-11-20", deadline: "", ordnung: 100 },
+      { id: "buch", name: "El Libro", longTerm: true, deadline: "2026-12-04", ordnung: 200 },
+    ]);
+    expect(sorted.map((t) => t.id)).toEqual(["buch", "kaffee"]);
+  });
 });
