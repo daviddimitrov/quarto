@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { AREAS, areaHash, parseArea, type Area } from "./area";
 import type { EinkaufApi } from "./einkauf/api";
@@ -8,6 +9,7 @@ import { App as Finanzen } from "./finanzen/App";
 import type { TodoApi } from "./todo/api";
 import type { TodoStore } from "./todo/store";
 import { Todo } from "./todo/Todo";
+import { withTransition } from "./motion";
 
 /** Bereiche in der Seitenleiste (Mac). */
 export function AreaNav({ area }: { area: Area }) {
@@ -46,10 +48,19 @@ function TabBar({ area }: { area: Area }) {
 export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoStore; todoApi: TodoApi; einkauf: EinkaufApi }) {
   const [area, setArea] = useState<Area>(() => parseArea(window.location.hash));
   useEffect(() => {
-    const onHash = () => setArea(parseArea(window.location.hash));
+    // Beim Bereichswechsel blendet die Seite weich über, die Tab-Leiste bleibt stehen (siehe motion.ts)
+    const onHash = () => {
+      const next = parseArea(window.location.hash);
+      withTransition(() => flushSync(() => setArea(next)));
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  // Akzentfarbe des Bereichs, siehe styles.css. Am <html>, damit auch Dialoge und Menüs sie bekommen
+  useEffect(() => {
+    document.documentElement.dataset.area = area;
+  }, [area]);
 
   return (
     <div className="shell">

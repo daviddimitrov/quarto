@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from einkauf import logic
+from einkauf import logic, quick
 from einkauf.repo import LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -343,15 +343,92 @@ def deactivate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -
 
 
 # --------------------------------------------------------------------------- #
+# Siri-Kurzbefehl
+# --------------------------------------------------------------------------- #
+
+_keys = quick.KeyCheck()
+
+
+def quick_add(repo: Repo, text: str) -> str:
+    """Legt gesprochene Artikel an und antwortet mit einem Satz für Siri.
+
+    Artikel aus Haushalt/Lebensmittel ohne Mengenangabe werden dort abgehakt (Standardmenge),
+    alles andere landet als freie Zeile auf der Einkaufsliste.
+    """
+    text = text.strip()
+    if quick.LIST_PATTERN.search(text):
+        return quick.say_list(fresh(repo))
+    state = repo.state()
+    catalog = logic.suggestions(state)
+    staples = {logic.norm(s["name"]): s for s in state["staples"]}
+    added: list[str] = []
+    already: list[str] = []
+    for part in quick.split_items(text):
+        raw_name, qty, unit = quick.parse_item(part)
+        if not raw_name:
+            continue
+        name = quick.canonical_name(logic.clean_name(raw_name), catalog)
+        staple = staples.get(logic.norm(name))
+        if staple is not None and qty is None:
+            if logic.staple_open(staple["id"], state["lines"]):
+                already.append(staple["name"])
+                continue
+            source = {"kind": "staple", "staple": staple["id"], "list": staple["list"]}
+            item = line(staple["name"], staple.get("qty"), staple.get("unit", ""), source)
+        else:
+            item = line(name, logic.clean_qty(qty), logic.clean_unit(unit), {"kind": "manual"})
+        repo.put(LINE, item)
+        state["lines"].append(item)
+        added.append(item["name"])
+    answer = []
+    if added:
+        verb = "steht" if len(added) == 1 else "stehen"
+        answer.append(f"{quick.say_names(added)} {verb} auf der Einkaufsliste.")
+    if already:
+        answer.append(f"{quick.say_names(already)} stand schon drauf.")
+    return " ".join(answer) or "Ich habe nichts verstanden."
+
+
+def quick_handler(event: dict[str, Any], repo: Repo | None, keys: quick.KeyCheck) -> dict[str, Any]:
+    """POST /api/einkauf/quick, ohne Cognito. Antwortet mit Klartext, den Siri vorliest."""
+    global _repo
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+
+    def say(status: int, text: str) -> dict[str, Any]:
+        return {"statusCode": status, "headers": {"content-type": "text/plain; charset=utf-8"}, "body": text}
+
+    if not keys.valid(headers.get("x-quarto-key")):
+        return say(403, "Schlüssel ungültig. Erzeuge in Quarto unter Einstellungen einen neuen.")
+    try:
+        body = parse_body(event)
+    except HttpError:
+        body = {"text": event.get("body") or ""}
+    text = str(body.get("text") or "")
+    if not text.strip():
+        return say(400, "Ich habe nichts verstanden.")
+    try:
+        if repo is None:
+            _repo = _repo or Repo()
+            repo = _repo
+        return say(200, quick_add(repo, text))
+    except logic.InvalidInput as err:
+        return say(400, f"Das ging nicht: {err}")
+
+
+# --------------------------------------------------------------------------- #
 # Lambda
 # --------------------------------------------------------------------------- #
 
 _repo: Repo | None = None
 
 
-def handler(event: dict[str, Any], context: Any = None, repo: Repo | None = None) -> dict[str, Any]:
+def handler(
+    event: dict[str, Any], context: Any = None, repo: Repo | None = None, keys: quick.KeyCheck | None = None
+) -> dict[str, Any]:
     global _repo
     http = event.get("requestContext", {}).get("http", {})
+    if http.get("method") == "POST" and event.get("rawPath") == PREFIX + "/quick":
+        return quick_handler(event, repo, keys or _keys)
     found = match(http.get("method", ""), event.get("rawPath", ""))
     if found is None:
         return response(404, {"error": "not found"})
