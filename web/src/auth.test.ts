@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accessToken, AuthError, forgetOldLogin, idToken, isLoggedIn, login, logout, storedIdToken, userName } from "./auth";
+import { accessToken, AuthError, forgetOldLogin, idToken, isLoggedIn, login, logout, signOutEverywhere, storedIdToken, userName } from "./auth";
 
 const config = { region: "eu-central-1", userPoolClientId: "client" };
 
@@ -158,5 +158,25 @@ describe("auth", () => {
     vi.stubGlobal("fetch", vi.fn(async () => authResult()));
     await login(config, "x", "y");
     expect(isLoggedIn()).toBe(false);
+  });
+
+  it("signs out everywhere with a fresh access token, then logs out here", async () => {
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "old", id_token: "x", refresh_token: "r", expires_at: Date.now() + 3_600_000 }));
+    const fetch = vi.fn(async () => authResult());
+    vi.stubGlobal("fetch", fetch);
+    await signOutEverywhere(config);
+    const targets = (fetch.mock.calls as unknown as [string, { headers: Record<string, string>; body: string }][]).map(([, init]) => init.headers["x-amz-target"]);
+    expect(targets).toEqual(["AWSCognitoIdentityProviderService.InitiateAuth", "AWSCognitoIdentityProviderService.GlobalSignOut"]);
+    const body = JSON.parse((fetch.mock.calls[1] as unknown as [string, { body: string }])[1].body);
+    expect(body.AccessToken).toContain("h.");
+    expect(isLoggedIn()).toBe(false);
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("keeps the login when signing out everywhere fails", async () => {
+    store.setItem("quarto.auth", JSON.stringify({ access_token: "old", id_token: "x", refresh_token: "r", expires_at: Date.now() + 3_600_000 }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(authResult()).mockResolvedValueOnce(failure(500)));
+    await expect(signOutEverywhere(config)).rejects.toBeInstanceOf(AuthError);
+    expect(isLoggedIn()).toBe(true);
   });
 });

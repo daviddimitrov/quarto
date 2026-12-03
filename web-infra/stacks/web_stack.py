@@ -37,6 +37,35 @@ function handler(event) {
 """
 
 
+# Was die App laden darf. Eingeschleustes Script könnte sonst den Refresh-Token (365 Tage) aus dem localStorage lesen.
+# - connect-src: eigene APIs, Cognito-Login und S3 für Dokumente der Finanzen (vorsignierte Upload-URLs)
+# - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot)
+# - style-src 'unsafe-inline': modern-screenshot setzt Inline-Styles; Styles können keine Tokens lesen
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https://image.tmdb.org",
+        "font-src 'self' data:",
+        " ".join(
+            [
+                "connect-src 'self'",
+                "https://cognito-idp.eu-central-1.amazonaws.com",
+                "https://*.s3.amazonaws.com",
+                "https://*.s3.eu-central-1.amazonaws.com",
+            ]
+        ),
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+
 class QuartoWebStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -70,6 +99,26 @@ class QuartoWebStack(Stack):
             auto_delete_objects=True,
         )
 
+        # Wie die verwaltete Richtlinie SECURITY_HEADERS, zusätzlich mit Content-Security-Policy
+        security_headers = cf.ResponseHeadersPolicy(
+            self,
+            "SecurityHeaders",
+            security_headers_behavior=cf.ResponseSecurityHeadersBehavior(
+                content_security_policy=cf.ResponseHeadersContentSecurityPolicy(
+                    content_security_policy=CONTENT_SECURITY_POLICY, override=True
+                ),
+                content_type_options=cf.ResponseHeadersContentTypeOptions(override=True),
+                frame_options=cf.ResponseHeadersFrameOptions(frame_option=cf.HeadersFrameOption.DENY, override=True),
+                referrer_policy=cf.ResponseHeadersReferrerPolicy(
+                    referrer_policy=cf.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override=True
+                ),
+                strict_transport_security=cf.ResponseHeadersStrictTransportSecurity(
+                    access_control_max_age=Duration.days(365), include_subdomains=False, override=True
+                ),
+                xss_protection=cf.ResponseHeadersXSSProtection(protection=True, mode_block=True, override=True),
+            ),
+        )
+
         distribution = cf.Distribution(
             self,
             "Distribution",
@@ -79,7 +128,7 @@ class QuartoWebStack(Stack):
             default_behavior=cf.BehaviorOptions(
                 origin=origins.S3BucketOrigin.with_origin_access_control(site_bucket),
                 viewer_protocol_policy=cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-                response_headers_policy=cf.ResponseHeadersPolicy.SECURITY_HEADERS,
+                response_headers_policy=security_headers,
             ),
         )
 

@@ -192,6 +192,7 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 - Antwortet die API mit 401, wird einmal erneuert und neu geladen, höchstens einmal pro Minute, damit keine Schleife entsteht.
 - Lehnt Cognito den Refresh-Token ab (HTTP 400), wird ausgeloggt. Bei Netzfehlern nicht, damit ein Funkloch niemanden rauswirft.
 - Gleichzeitige Erneuerungen teilen sich ein Promise, es gibt nie zwei parallele Refresh-Aufrufe.
+- **Auf allen Geräten abmelden** (Einstellungen → Sicherheit): ruft Cognito `GlobalSignOut` mit einem frischen Access-Token auf. Danach sind alle Refresh-Tokens des Nutzers ungültig, andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Token abläuft. Der Siri-Schlüssel ist davon unabhängig und wird bei Bedarf über „Schlüssel erzeugen“ ersetzt.
 
 ### Prüfung im Backend
 
@@ -807,6 +808,8 @@ Der Stack `QuartoWeb` (`web-infra/`) stellt eine CloudFront-Verteilung auf `quar
 | `/` | S3-Bucket mit `web/dist` und `config.json` (Client-ID aus SSM) |
 | `/api/todo/*` | HTTP API des To-Do-Stacks, das Präfix `/api/todo` entfernt eine CloudFront Function |
 | `/api/finanzen/*` | HTTP API des Finanz-Stacks, die Lambda versteht `/api/finanzen/...` direkt |
+
+Die Seite kommt mit einer eigenen Response-Headers-Policy: die Sicherheits-Header wie bei der verwalteten Richtlinie `SECURITY_HEADERS` und zusätzlich eine Content-Security-Policy (`CONTENT_SECURITY_POLICY` in `web-infra/stacks/web_stack.py`). Scripts kommen nur von der eigenen Adresse, Verbindungen nur zu den eigenen APIs, zu Cognito und zu S3 (Finanz-Dokumente), Bilder zusätzlich von TMDB. So kann eingeschleustes Script den Refresh-Token im `localStorage` nicht abgreifen und nirgends hinschicken. Wer eine neue externe Quelle einbindet, muss sie dort ergänzen, sonst blockiert der Browser sie (Meldung in der Konsole).
 
 Die API-Adressen schreiben die beiden Bereichs-Stacks nach SSM (`/quarto/todo/api-host`, `/quarto/finanzen/api-host`). Das Zertifikat liegt in us-east-1 und wird per DNS in der Hosted Zone `daviddimitrov.de` bestätigt. Der Job `Deploy Web` läuft nach To-Do und Finanzen.
 

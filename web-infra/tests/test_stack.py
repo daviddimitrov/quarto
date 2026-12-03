@@ -48,3 +48,16 @@ def test_bucket_is_private(template):
             "VersioningConfiguration": {"Status": "Enabled"},
         },
     )
+
+
+def test_site_sends_content_security_policy(template):
+    policies = template.find_resources("AWS::CloudFront::ResponseHeadersPolicy")
+    assert len(policies) == 1
+    config = next(iter(policies.values()))["Properties"]["ResponseHeadersPolicyConfig"]
+    csp = config["SecurityHeadersConfig"]["ContentSecurityPolicy"]["ContentSecurityPolicy"]
+    directives = {d.split()[0]: d.split()[1:] for d in csp.split("; ")}
+    assert directives["script-src"] == ["'self'"]
+    assert directives["frame-ancestors"] == ["'none'"]
+    assert directives["connect-src"][:2] == ["'self'", "https://cognito-idp.eu-central-1.amazonaws.com"]
+    assert all("'unsafe-eval'" not in v for v in directives.values())
+    assert config["SecurityHeadersConfig"]["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000
