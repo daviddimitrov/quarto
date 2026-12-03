@@ -48,3 +48,15 @@ def test_bucket_is_private(template):
             "VersioningConfiguration": {"Status": "Enabled"},
         },
     )
+
+
+def test_site_sends_content_security_policy(template):
+    policies = template.find_resources("AWS::CloudFront::ResponseHeadersPolicy")
+    assert len(policies) == 1
+    config = next(iter(policies.values()))["Properties"]["ResponseHeadersPolicyConfig"]
+    csp = config["SecurityHeadersConfig"]["ContentSecurityPolicy"]["ContentSecurityPolicy"]
+    assert "script-src 'self';" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "https://cognito-idp.eu-central-1.amazonaws.com" in csp
+    assert "'unsafe-eval'" not in csp
+    assert config["SecurityHeadersConfig"]["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000

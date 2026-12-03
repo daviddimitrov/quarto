@@ -76,7 +76,7 @@ export class TodoApi {
   private userId: string | null = null;
 
   constructor(
-    private readonly config: AppConfig,
+    readonly config: AppConfig,
     private readonly name: () => string | null,
   ) {}
 
