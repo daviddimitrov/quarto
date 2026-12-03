@@ -89,7 +89,10 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
               <i className="bi bi-egg-fried" /> Essen planen
             </a>
             <a href={routeHash({ view: "haushalt" })}>
-              <i className="bi bi-house" /> Haushalt durchsehen
+              <i className="bi bi-house" /> Haushalt
+            </a>
+            <a href={routeHash({ view: "lebensmittel" })}>
+              <i className="bi bi-basket" /> Lebensmittel
             </a>
           </EmptyState>
         )}

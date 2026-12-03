@@ -12,6 +12,8 @@ import {
   parseQuick,
   plannedCount,
   recipeFromForm,
+  cleanUrl,
+  urlHost,
   routeHash,
   splitPlanned,
 } from "./logic";
@@ -118,6 +120,7 @@ describe("recipe form", () => {
         { name: "Milch", qty: 0.5, unit: "l", pantry: false },
         { name: "Salz", qty: null, unit: "", pantry: true },
       ],
+      url: "",
     });
   });
 
@@ -125,10 +128,28 @@ describe("recipe form", () => {
     expect(recipeFromForm("Rührei", [{ ...emptyIngredient(), name: "Eier", qty: "3" }])).toEqual({
       name: "Rührei",
       ingredients: [{ name: "Eier", qty: 3, unit: "Stück", pantry: false }],
+      url: "",
     });
     expect(recipeFromForm(" ", [])).toBe("Name fehlt");
     expect(recipeFromForm("X", [{ ...emptyIngredient(), name: "Eier", qty: "drei" }])).toBe("Menge bei Eier ungültig");
     expect(emptyIngredient().key).not.toBe(emptyIngredient().key);
+  });
+
+  it("checks the recipe link", () => {
+    expect(recipeFromForm("Lasagne", [], " https://www.chefkoch.de/rezepte/1/lasagne.html ")).toEqual({
+      name: "Lasagne",
+      ingredients: [],
+      url: "https://www.chefkoch.de/rezepte/1/lasagne.html",
+    });
+    expect(cleanUrl("chefkoch.de/rezepte/1")).toBe("https://chefkoch.de/rezepte/1");
+    expect(cleanUrl("  ")).toBe("");
+    expect(cleanUrl("javascript:alert(1)")).toBeNull();
+    expect(cleanUrl("Lasagne von Oma")).toBeNull();
+    expect(cleanUrl("https://localhost")).toBeNull();
+    expect(cleanUrl(`https://a.de/${"x".repeat(2000)}`)).toBeNull();
+    expect(recipeFromForm("X", [], "ftp://a.de")).toBe("Link ungültig, bitte die ganze Adresse einfügen");
+    expect(urlHost("https://www.chefkoch.de/rezepte/1")).toBe("chefkoch.de");
+    expect(urlHost("kaputt")).toBe("");
   });
 
   it("counts planned meals", () => {

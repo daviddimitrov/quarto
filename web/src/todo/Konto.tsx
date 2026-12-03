@@ -267,6 +267,12 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         <p className="muted small">
           Heutiges Budget: <span className="mono">{budget ?? "–"}</span> min
         </p>
+        <Message msg={msg} />
+        <div className="actions start">
+          <button type="submit" className="btn primary">
+            Speichern
+          </button>
+        </div>
 
         {need.items.length > 0 && (
           <div className="demand">
@@ -315,15 +321,6 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
             )}
           </div>
         )}
-        <Message msg={msg} />
-        <div className="actions start">
-          <button type="submit" className="btn primary">
-            Speichern
-          </button>
-          <button type="button" className="btn" onClick={logout}>
-            Logout
-          </button>
-        </div>
       </form>
 
       <div className="panel">
@@ -476,6 +473,11 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
       </div>
 
       <Sicherheit config={api.config} />
+      <div className="actions start">
+        <button type="button" className="btn" onClick={logout}>
+          <i className="bi bi-box-arrow-right" /> Abmelden
+        </button>
+      </div>
     </section>
   );
 }

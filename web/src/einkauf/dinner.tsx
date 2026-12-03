@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { EinkaufApi, Recipe, State } from "./api";
-import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, UNITS, type IngredientForm } from "./logic";
+import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -158,6 +158,7 @@ function IngredientRow({
 export function RecipeEditor({ id, state, run, api }: { id: string; state: State; run: Run; api: EinkaufApi }) {
   const existing = state.recipes.find((r) => r.id === id);
   const [name, setName] = useState(existing?.name ?? "");
+  const [link, setLink] = useState(existing?.url ?? "");
   const [rows, setRows] = useState<IngredientForm[]>(() => (existing ? ingredientForms(existing.ingredients) : [emptyIngredient()]));
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -166,7 +167,7 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
   const save = () => {
-    const recipe = recipeFromForm(name, rows);
+    const recipe = recipeFromForm(name, rows, link);
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
@@ -191,6 +192,18 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
       <label className="field">
         <span>Name</span>
         <input value={name} placeholder="Lasagne" autoCapitalize="sentences" onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Link zum Originalrezept</span>
+        <input
+          inputMode="url"
+          value={link}
+          placeholder="https://www.chefkoch.de/rezepte/…"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setLink(e.target.value)}
+        />
       </label>
       <div className="section-head">
         <span>Zutaten</span>
@@ -312,6 +325,13 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
         </span>
       </div>
       <h2 className="cook-title">{recipe.name}</h2>
+      {recipe.url && (
+        <a className="cook-link" href={recipe.url} target="_blank" rel="noopener noreferrer">
+          <i className="bi bi-box-arrow-up-right" />
+          Originalrezept
+          {urlHost(recipe.url) && <span className="muted">{urlHost(recipe.url)}</span>}
+        </a>
+      )}
       <div className="list">
         {recipe.ingredients.length === 0 && <div className="empty">Keine Zutaten eingetragen</div>}
         {recipe.ingredients.map((ing, i) => {
