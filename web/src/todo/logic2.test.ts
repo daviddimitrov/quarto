@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseDeadline } from "./dates";
-import { altsText, aufbruchNext, evergreenChips, linesToSubtasks, menuItems, neighborOrdnung, parseQuick, splitKontext, todayMeta } from "./logic";
+import { altsText, aufbruchNext, evergreenChips, linesToSubtasks, menuItems, neighborOrdnung, parseQuick, sortLong, splitKontext, todayMeta } from "./logic";
 
 // Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
 const NOW = new Date(2026, 11, 3, 10).getTime();
@@ -92,5 +92,22 @@ describe("Hilfen", () => {
   it("shows when a postponed evergreen copy comes back", () => {
     expect(todayMeta({ id: "1", name: "x", spontan: true, dueDate: "2026-12-05", duration: 5 }, NOW, true)).toEqual([{ text: "in 2d", kind: "chip" }]);
     expect(todayMeta({ id: "1", name: "x", dueDate: "2026-11-01" }, NOW, true)).toEqual([]);
+  });
+});
+
+describe("Einmalig sortieren", () => {
+  it("sorts by due date, then private before work, undated last", () => {
+    const sorted = sortLong([
+      { id: "1", name: "Ohne", ordnung: 1000 },
+      { id: "2", name: "Folien", kontext: "arbeit", deadline: "2026-12-10", ordnung: 2000 },
+      { id: "3", name: "Steuer", kontext: "privat", deadline: "2026-12-10", ordnung: 3000 },
+      { id: "4", name: "Geschenk", deadline: "2026-12-05", ordnung: 4000 },
+      { id: "5", name: "Verschoben", spontan: true, dueDate: "2026-12-07" },
+      { id: "6", name: "Bericht", kontext: "arbeit", ordnung: 500 },
+      { id: "7", name: "Neu", ordnung: 900 },
+      { id: "8", name: "B" },
+      { id: "9", name: "A" },
+    ]);
+    expect(sorted.map((t) => t.id)).toEqual(["4", "5", "3", "2", "7", "1", "9", "8", "6"]);
   });
 });

@@ -314,7 +314,7 @@ describe("TodoStore", () => {
     expect(ids(store.getState().long)).toEqual(["l1"]);
 
     expect(store.move("a", "long", 0)).toBe(false);
-    expect(store.move("c", "long", 5)).toBe(true);
+    expect(store.move("c", "long", 0)).toBe(true);
     expect(store.find("c")).toMatchObject({ ordnung: 2000, today: 0 });
     expect(ids(store.getState().long)).toEqual(["l1", "c"]);
     expect(store.move("l1", "long", 1)).toBe(true);
