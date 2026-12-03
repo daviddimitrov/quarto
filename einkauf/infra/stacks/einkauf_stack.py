@@ -9,6 +9,7 @@ from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_dynamodb as ddb
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_ssm as ssm
@@ -22,6 +23,9 @@ QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 # Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen
 QUICK_KEY_TABLE = "quarto"
+# KI-Assistent (Stack QuartoAssistent) ordnet neue Artikel einer Ladenkategorie zu.
+# Fehlt er, gilt die Stichwort-Schätzung.
+ASSISTENT_FUNCTION = "quarto-assistent"
 
 
 class EinkaufStack(Stack):
@@ -52,13 +56,23 @@ class EinkaufStack(Stack):
             memory_size=256,
             timeout=Duration.seconds(10),
             # QUICK_KEY_TABLE: Siri-Schlüssel stehen (gehasht) in den Profilen der To-Do-Tabelle
-            environment={"TABLE_NAME": table.table_name, "QUICK_KEY_TABLE": QUICK_KEY_TABLE},
+            environment={
+                "TABLE_NAME": table.table_name,
+                "QUICK_KEY_TABLE": QUICK_KEY_TABLE,
+                "ASSISTENT_FUNCTION": ASSISTENT_FUNCTION,
+            },
             log_group=logs.LogGroup(
                 self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY
             ),
         )
         table.grant_read_write_data(fn)
         ddb.Table.from_table_name(self, "QuartoTable", QUICK_KEY_TABLE).grant_read_data(fn)
+        fn.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["lambda:InvokeFunction"],
+                resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{ASSISTENT_FUNCTION}"],
+            )
+        )
 
         pool_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_POOL_PARAM)
         client_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_CLIENT_PARAM)

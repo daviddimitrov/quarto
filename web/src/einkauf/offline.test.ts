@@ -42,6 +42,14 @@ describe("applyOp", () => {
     expect(twice.list[1]).toMatchObject({ qty: null, ids: ["y", "z"] });
   });
 
+  it("files a line added offline under its known category, unknown ones under Sonstiges", () => {
+    const s = state([], { suggestions: [{ name: "Äpfel", unit: "Stück", category: "obst-gemuese" }] });
+    const added = applyOp(s, { type: "add", id: "x", item: { name: "äpfel", qty: 3, unit: "Stück" } });
+    expect(added.list[0].category).toBe("obst-gemuese");
+    const other = applyOp(s, { type: "add", id: "y", item: { name: "Geschenkband", qty: null, unit: "" } });
+    expect(other.list[0].category).toBe("sonstiges");
+  });
+
   it("finishes only the given bought lines", () => {
     const s = state([group("Brot", ["a"], { done: true }), group("Milch", ["b"], { done: true }), group("Eier", ["c"])]);
     const next = applyOp(s, { type: "finish", ids: ["a", "c"] });

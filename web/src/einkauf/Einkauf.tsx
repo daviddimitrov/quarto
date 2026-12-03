@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
-import { byName, einkaufRoute, formatQty, routeHash, type EinkaufView, type Route } from "./logic";
+import { byName, einkaufRoute, formatQty, routeHash, sectionsByCategory, type EinkaufView, type Route } from "./logic";
 import { CookView, DinnerView, RecipeEditor } from "./dinner";
 import { EinkaufStore, newId } from "./offline";
 import { ItemDialog, QuickAdd } from "./parts";
@@ -74,7 +74,8 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
 function ListView({ state, store, api }: { state: State; store: EinkaufStore; api: EinkaufApi }) {
   const [editing, setEditing] = useState<Group | null>(null);
   const run = store.run;
-  const open = state.list.filter((g) => !g.done).sort(byName);
+  const categories = state.categories ?? [];
+  const sections = sectionsByCategory(state.list.filter((g) => !g.done), categories);
   const done = state.list.filter((g) => g.done).sort(byName);
 
   const check = (g: Group) => void store.push({ type: "check", ids: g.ids, done: !g.done });
@@ -96,10 +97,21 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
             </a>
           </EmptyState>
         )}
-        {open.map((g) => (
-          <GroupRow key={g.key} group={g} done={false} onCheck={() => check(g)} onEdit={() => setEditing(g)} />
-        ))}
       </div>
+      {sections.map((section) => (
+        <section key={section.key} className="category" aria-label={section.label}>
+          <div className="section-head category-head">
+            <span>{section.label}</span>
+            <span className="mono muted">{section.items.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">
+            {section.items.map((g) => (
+              <GroupRow key={g.key} group={g} done={false} onCheck={() => check(g)} onEdit={() => setEditing(g)} />
+            ))}
+          </div>
+        </section>
+      ))}
       {done.length > 0 && (
         <>
           <div className="section-head">
