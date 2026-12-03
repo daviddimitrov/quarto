@@ -202,3 +202,11 @@ export function plannedCount(meals: { recipe: string }[]): Record<string, number
   for (const m of meals) count[m.recipe] = (count[m.recipe] ?? 0) + 1;
   return count;
 }
+
+/** Family Dinner: eingeplante Essen zuerst, Reihenfolge innerhalb bleibt (alphabetisch). */
+export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Record<string, number>): { week: T[]; rest: T[] } {
+  return {
+    week: recipes.filter((r) => (planned[r.id] ?? 0) > 0),
+    rest: recipes.filter((r) => !((planned[r.id] ?? 0) > 0)),
+  };
+}

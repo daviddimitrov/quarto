@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { EinkaufApi, Recipe, State } from "./api";
-import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, routeHash, UNITS, type IngredientForm } from "./logic";
+import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, UNITS, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -15,6 +15,8 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
   const [marks, setMarks] = useState<Record<string, number>>({});
   const planned = { ...plannedCount(state.meals), ...marks };
   const recipes = [...state.recipes].sort(byName);
+  // Eingeplante oben unter „Diese Woche“, alle anderen darunter
+  const { week, rest } = splitPlanned(recipes, planned);
 
   const settle = (id: string, call: () => Promise<State>) =>
     void run(call).finally(() => setMarks((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id))));
@@ -38,41 +40,62 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
     settle(r.id, () => api.activateMeal(r.id));
   };
 
+  const row = (r: Recipe) => {
+    const count = planned[r.id] ?? 0;
+    return (
+      <div key={r.id} className={`row item-row dinner-row${count ? " checked staple-on" : ""}`}>
+        <button type="button" className="check" aria-label={count ? "Nicht mehr einplanen" : "Einplanen"} onClick={() => toggle(r)}>
+          <i className="bi bi-check" />
+        </button>
+        <div className="row-main">
+          <a className="row-line" href={routeHash({ view: "kochen", id: r.id })}>
+            <span className="name">
+              {r.name}
+              <span className="origin">{r.ingredients.length === 1 ? "1 Zutat" : `${r.ingredients.length} Zutaten`}</span>
+            </span>
+            {count > 1 && <span className="chip ok">{count}×</span>}
+          </a>
+        </div>
+        <div className="row-tools">
+          {count > 0 && (
+            <button type="button" className="icon-btn small" aria-label="Noch einmal einplanen" onClick={() => again(r)}>
+              <i className="bi bi-plus-lg" />
+            </button>
+          )}
+          <a className="icon-btn small" aria-label="Bearbeiten" href={routeHash({ view: "rezept", id: r.id })}>
+            <i className="bi bi-pencil" />
+          </a>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
       <p className="hint">Abhaken plant das Essen ein, die Zutaten landen auf der Einkaufsliste. Tipp auf den Namen öffnet die Kochansicht.</p>
-      <div className="list">
-        {recipes.length === 0 && <div className="empty">Noch keine Essen</div>}
-        {recipes.map((r) => {
-          const count = planned[r.id] ?? 0;
-          return (
-            <div key={r.id} className={`row item-row dinner-row${count ? " checked staple-on" : ""}`}>
-              <button type="button" className="check" aria-label={count ? "Nicht mehr einplanen" : "Einplanen"} onClick={() => toggle(r)}>
-                <i className="bi bi-check" />
-              </button>
-              <div className="row-main">
-                <a className="row-line" href={routeHash({ view: "kochen", id: r.id })}>
-                  <span className="name">
-                    {r.name}
-                    <span className="origin">{r.ingredients.length === 1 ? "1 Zutat" : `${r.ingredients.length} Zutaten`}</span>
-                  </span>
-                  {count > 1 && <span className="chip ok">{count}×</span>}
-                </a>
-              </div>
-              <div className="row-tools">
-                {count > 0 && (
-                  <button type="button" className="icon-btn small" aria-label="Noch einmal einplanen" onClick={() => again(r)}>
-                    <i className="bi bi-plus-lg" />
-                  </button>
-                )}
-                <a className="icon-btn small" aria-label="Bearbeiten" href={routeHash({ view: "rezept", id: r.id })}>
-                  <i className="bi bi-pencil" />
-                </a>
-              </div>
+      {recipes.length === 0 && <div className="empty">Noch keine Essen</div>}
+      {week.length > 0 && (
+        <>
+          <div className="section-head">
+            <span>Diese Woche</span>
+            <span className="mono muted">{week.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">{week.map(row)}</div>
+        </>
+      )}
+      {rest.length > 0 && (
+        <>
+          {week.length > 0 && (
+            <div className="section-head">
+              <span>Alle Essen</span>
+              <span className="mono muted">{rest.length}</span>
+              <span className="rule" />
             </div>
-          );
-        })}
-      </div>
+          )}
+          <div className="list">{rest.map(row)}</div>
+        </>
+      )}
       <a className="ghost-btn" href={routeHash({ view: "rezept", id: "neu" })}>
         <i className="bi bi-plus-lg" />
         Neues Essen
