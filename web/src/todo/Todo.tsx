@@ -89,6 +89,11 @@ function UndoToast({ store }: { store: TodoStore }) {
   );
 }
 
+export function offlineText(queued: number): string {
+  const what = queued === 1 ? "1 Änderung wartet und geht" : `${queued} Änderungen warten und gehen`;
+  return `Keine Verbindung. ${what} raus, sobald wieder Netz da ist.`;
+}
+
 /** Sync wie in der bisherigen App: beim Zurückkommen, beim Fokus und alle 60 Sekunden, nie mitten in einer Eingabe. */
 function useSync(store: TodoStore, busy: () => boolean) {
   useEffect(() => {
@@ -106,11 +111,13 @@ function useSync(store: TodoStore, busy: () => boolean) {
     }, 60_000);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     window.addEventListener("pagehide", onHide);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
       window.removeEventListener("pagehide", onHide);
     };
   }, [store, busy]);
@@ -341,6 +348,12 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
             <div className="banner">
               <i className="bi bi-sun" />
               <span>{vacation}</span>
+            </div>
+          )}
+          {state.offline && state.queued > 0 && (
+            <div className="banner offline">
+              <i className="bi bi-wifi-off" />
+              <span>{offlineText(state.queued)}</span>
             </div>
           )}
           {state.error && (
