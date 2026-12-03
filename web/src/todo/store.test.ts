@@ -21,6 +21,13 @@ const LONG: Task[] = [
 ];
 const EVERGREENS: Task[] = [{ id: "e1", name: "Einkaufen", evergreen: true, subtasks: [{ id: "x", name: "Milch", done: true }] }];
 
+const ALL: Task[] = [
+  { id: "r1", name: "Staubsaugen", dueDate: "2026-12-01", rhythm: "7", today: 1, priorityLevel: { id: 2, name: "HIGH" }, duration: 20 },
+  { id: "r2", name: "Pflanzen", dueDate: "2026-12-05", rhythm: "do", today: 0, subtasks: [{ id: "p", name: "Balkon", done: true }] },
+  { id: "e2", name: "Duschen", evergreen: true },
+];
+const WORK: Task[] = [{ id: "w1", name: "Timesheet", kontext: "arbeit", dueDate: "2026-12-04", rhythm: "fr" }];
+
 function fakeApi() {
   return {
     today: vi.fn(async () => TODAY),
@@ -28,6 +35,7 @@ function fakeApi() {
     done: vi.fn(async () => [{ id: "x", name: "Zähne" }]),
     profile: vi.fn(async () => ({ doneToday: 5 })),
     evergreens: vi.fn(async () => EVERGREENS),
+    all: vi.fn(async (kontext: string): Promise<Task[]> => (kontext === "arbeit" ? WORK : ALL)),
     aufbruch: vi.fn(async () => ({ plan: { date: "2026-12-03", arrival: "09:00", steps: [] } })),
     replacements: vi.fn(async (): Promise<Task[]> => []),
     action: vi.fn(async () => undefined),
@@ -327,5 +335,104 @@ describe("TodoStore", () => {
       },
     });
     expect(new TodoStore(api, "t").getState().done).toEqual([]);
+  });
+
+  describe("Alle", () => {
+    beforeEach(async () => {
+      vi.setSystemTime(new Date(2026, 11, 3, 10));
+      store.setView("alle");
+      await vi.waitFor(() => expect(store.getState().all).not.toBeNull());
+    });
+
+    it("loads the chosen kontext, remembers it and caches each list", async () => {
+      expect(ids(store.getState().all)).toEqual(["r1", "r2", "e2"]);
+      expect(api.all).toHaveBeenLastCalledWith("privat");
+      store.setView("alle");
+      store.setAllKontext("privat");
+      expect(api.all).toHaveBeenCalledTimes(1);
+      store.setAllKontext("arbeit");
+      expect(store.getState().all).toBeNull();
+      await vi.waitFor(() => expect(ids(store.getState().all)).toEqual(["w1"]));
+      const again = new TodoStore(api, "t", storage as unknown as Storage);
+      expect(again.getState()).toMatchObject({ allKontext: "arbeit", all: WORK });
+      store.setAllKontext("privat");
+      expect(ids(store.getState().all)).toEqual(["r1", "r2", "e2"]);
+      // Antwort für einen inzwischen gewechselten Kontext wird verworfen
+      let answer: (v: Task[]) => void = () => undefined;
+      api.all.mockImplementationOnce(() => new Promise<Task[]>((r) => (answer = r)));
+      store.setAllKontext("arbeit");
+      store.setAllKontext("privat");
+      answer([]);
+      await Promise.resolve();
+      expect(ids(store.getState().all)).toEqual(["r1", "r2", "e2"]);
+      store.setView("heute");
+      api.all.mockClear();
+      await store.load();
+      expect(api.all).not.toHaveBeenCalled();
+    });
+
+    it("keeps rows in place: today flag, new due date, done after the undo time", async () => {
+      store.run("not-today", ["r1"]);
+      expect(store.find("r1")?.today).toBe(0);
+      expect(store.getState().pending?.label).toBe("Nicht heute: Staubsaugen");
+      expect(api.replacements).not.toHaveBeenCalled();
+      store.run("to-today", ["r2"]);
+      expect(api.action).toHaveBeenCalledWith("not-today", "r1");
+      expect(store.find("r2")?.today).toBe(1);
+      store.undo();
+      expect(store.find("r2")?.today).toBe(0);
+
+      store.run("tomorrow", ["r2"]);
+      expect(store.find("r2")).toMatchObject({ dueDate: "2026-12-04", today: 0 });
+      store.run("next-week", ["r1"]);
+      expect(store.find("r1")?.dueDate).toBe("2026-12-10");
+      store.undo();
+      expect(store.find("r1")?.dueDate).toBe("2026-12-01");
+
+      store.run("done", ["r1"]);
+      expect(ids(store.getState().all)).toContain("r1");
+      expect(store.getState().pending).toMatchObject({ action: "done", ids: ["r1"] });
+      await vi.advanceTimersByTimeAsync(UNDO_MS);
+      expect(api.action).toHaveBeenLastCalledWith("done", "r1");
+    });
+
+    it("saves the task dialog and keeps it open on errors", async () => {
+      const form = { name: " Fenster ", dueDate: "2026-12-10", rhythm: "30", priority: "3", duration: "45", subtasks: "Innen\nAußen", notiz: "" };
+      expect(await store.saveTask(null, form)).toBe(true);
+      expect(api.createTask).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: "Fenster", priority_level_id: 3, duration: 45, kontext: "privat", today: 0, dueDate: "2026-12-10", rhythm: "30" }),
+      );
+      expect(await store.saveTask("r2", { ...form, subtasks: "Balkon\nKüche" })).toBe(true);
+      const body = (api.putTask.mock.calls.at(-1) as unknown as [string, Task])[1];
+      expect(body.subtasks?.[0]).toEqual({ id: "p", name: "Balkon", done: true });
+      expect(body).toMatchObject({ priorityLevel: { id: 3 }, duration: 45, today: 0 });
+      expect(await store.saveTask("e2", form)).toBe(true);
+      expect(api.putTask).toHaveBeenLastCalledWith("e2", { name: "Fenster", notiz: "", subtasks: expect.any(Array) });
+
+      api.putTask.mockRejectedValueOnce(new Error("500"));
+      expect(await store.saveTask("r1", form)).toBe(false);
+      expect(store.getState().error).toBe("Speichern fehlgeschlagen.");
+      api.createTask.mockRejectedValueOnce(new Error("500"));
+      expect(await store.saveTask(null, form)).toBe(false);
+      expect(store.getState().error).toBe("Anlegen fehlgeschlagen.");
+    });
+
+    it("adds evergreens, copies them to today and deletes", async () => {
+      store.addEvergreens("Lesen, a: Onsite, ");
+      expect(store.getState().all?.filter((t) => t.evergreen).map((t) => t.name)).toEqual(["Duschen", "Lesen"]);
+      expect(api.createTask).toHaveBeenCalledWith({ name: "Onsite", evergreen: true, kontext: "arbeit" });
+      store.addEvergreens(" , ");
+      expect(api.createTask).toHaveBeenCalledTimes(2);
+      api.createTask.mockRejectedValueOnce(new Error("500"));
+      store.addEvergreens("Joggen");
+      await vi.waitFor(() => expect(store.getState().error).toBe("Nicht alle Evergreens konnten angelegt werden."));
+
+      store.evergreenToToday("e2");
+      expect(store.getState().today?.at(-1)).toMatchObject({ name: "Duschen", spontan: true });
+      store.remove("r2");
+      expect(ids(store.getState().all)).not.toContain("r2");
+      store.toggleSubtask("r1", "none");
+      expect(api.putTask).toHaveBeenLastCalledWith("r1", { subtasks: [] });
+    });
   });
 });

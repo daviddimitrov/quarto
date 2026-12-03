@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 
-import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction } from "./logic";
+import { allMeta } from "./alle";
+import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction, type MenuKind, type Meta } from "./logic";
 import type { DoneItem, Task } from "./types";
 
 function Note({ text }: { text: string }) {
@@ -23,8 +24,9 @@ export interface RowHandlers {
   onToggle: (id: string) => void;
   onCheck: (task: Task) => void;
   onSubtask: (id: string, subId: string) => void;
-  onDetails: (id: string) => void;
-  onMenu: (id: string, long: boolean, anchor: DOMRect) => void;
+  /** Tipp auf den Namen ohne Details: in Heute die Details, in Alle Bearbeiten. */
+  onOpen: (id: string) => void;
+  onMenu: (menu: MenuState) => void;
   onSwipeToday: (id: string) => void;
 }
 
@@ -35,12 +37,56 @@ interface Swipe {
   horizontal: boolean | null;
 }
 
+function MetaSpan({ m }: { m: Meta }) {
+  const cls = m.kind === "chip" || m.kind === "chip-hot" ? `chip${m.kind === "chip-hot" ? " hot" : ""}` : `mono ${m.kind}`;
+  return <span className={cls}>{m.text}</span>;
+}
+
+function RowMeta({ task, kind }: { task: Task; kind: RowKind }) {
+  if (kind !== "all") {
+    return (
+      <div className="meta">
+        {todayMeta(task, Date.now(), kind === "long").map((m) => (
+          <MetaSpan key={m.text} m={m} />
+        ))}
+      </div>
+    );
+  }
+  const { date, rhythm, duration, prio } = allMeta(task);
+  return (
+    <div className="meta">
+      {date && <MetaSpan m={date} />}
+      {rhythm && <span className="mono muted rhythm">{rhythm}</span>}
+      {duration && <span className="mono muted">{duration}</span>}
+      {prio && <span className={`prio prio-${prio}`} title={task.priorityLevel?.name ?? ""} />}
+    </div>
+  );
+}
+
+export type RowKind = "today" | "long" | "all";
+
 /**
  * Eine Aufgabe: Kästchen, Name, Infos rechts, „⋯“. Auf dem Handy öffnet Wischen nach links das Menü,
  * nach rechts holt es eine einmalige Aufgabe auf heute. Langes Drücken bleibt fürs Ziehen.
+ * In Alle bleibt eine erledigte Zeile durchgestrichen stehen, bis die Aktion rausgeht (pendingDone).
  */
-export function TaskRow({ task, long, open, checking, h }: { task: Task; long: boolean; open: boolean; checking: boolean; h: RowHandlers }) {
+export function TaskRow({
+  task,
+  kind,
+  open,
+  checking,
+  pendingDone = false,
+  h,
+}: {
+  task: Task;
+  kind: RowKind;
+  open: boolean;
+  checking: boolean;
+  pendingDone?: boolean;
+  h: RowHandlers;
+}) {
   const id = String(task.id);
+  const long = kind === "long";
   const subs = task.subtasks ?? [];
   const progress = subProgress(subs);
   const detail = hasDetail(task);
@@ -50,7 +96,16 @@ export function TaskRow({ task, long, open, checking, h }: { task: Task; long: b
   const swipe = useRef<Swipe | null>(null);
   const [dx, setDx] = useState(0);
 
-  const classes = ["row", long ? "long-row" : "", open && detail ? "open" : "", detail ? "has-detail" : "", checking ? "checked" : "", dx > 50 ? "swipe-today" : ""];
+  const classes = [
+    "row",
+    long ? "long-row" : "",
+    open && detail ? "open" : "",
+    detail ? "has-detail" : "",
+    checking ? "checked" : "",
+    pendingDone ? "pending-done" : "",
+    dx > 50 ? "swipe-today" : "",
+  ];
+  const menu = (anchor: DOMRect): MenuState => ({ id, kind, onToday: task.today === 1, anchor });
 
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
@@ -72,13 +127,13 @@ export function TaskRow({ task, long, open, checking, h }: { task: Task; long: b
     swipe.current = null;
     setDx(0);
     if (!s?.horizontal || tmp) return;
-    if (s.dx < -50 && rowRef.current) h.onMenu(id, long, rowRef.current.getBoundingClientRect());
+    if (s.dx < -50 && rowRef.current) h.onMenu(menu(rowRef.current.getBoundingClientRect()));
     else if (long && s.dx > 50) h.onSwipeToday(id);
   };
 
   const onName = () => {
     if (detail) h.onToggle(id);
-    else if (!tmp) h.onDetails(id);
+    else if (!tmp) h.onOpen(id);
   };
 
   return (
@@ -101,7 +156,8 @@ export function TaskRow({ task, long, open, checking, h }: { task: Task; long: b
       </button>
       <div className="row-main">
         <button type="button" className="row-line" onClick={onName}>
-          <span className={`name ${isWork(task) ? "kx-arbeit" : ""}`}>{task.name}</span>
+          {/* In Alle zeigt der Umschalter den Kontext, dort keine Farbe */}
+          <span className={`name ${kind !== "all" && isWork(task) ? "kx-arbeit" : ""}`}>{task.name}</span>
           {subs.length > 0 && (
             <span className="mono muted sub-count">
               {progress.done}/{progress.total}
@@ -126,20 +182,14 @@ export function TaskRow({ task, long, open, checking, h }: { task: Task; long: b
           </div>
         )}
       </div>
-      <div className="meta">
-        {todayMeta(task, Date.now(), long).map((m) => (
-          <span key={m.text} className={m.kind === "chip" || m.kind === "chip-hot" ? `chip${m.kind === "chip-hot" ? " hot" : ""}` : `mono ${m.kind}`}>
-            {m.text}
-          </span>
-        ))}
-      </div>
+      <RowMeta task={task} kind={kind} />
       <button
         ref={moreRef}
         type="button"
         className="more"
         aria-label="Mehr"
         disabled={tmp}
-        onClick={() => moreRef.current && h.onMenu(id, long, moreRef.current.getBoundingClientRect())}
+        onClick={() => moreRef.current && h.onMenu(menu(moreRef.current.getBoundingClientRect()))}
       >
         <i className="bi bi-three-dots" />
       </button>
@@ -163,9 +213,74 @@ export function DoneRow({ item }: { item: DoneItem }) {
   );
 }
 
+/** Evergreen in Alle: Antippen bearbeitet, Wischen nach links oder „⋯“ öffnet das Menü. */
+export function EvergreenRow({ task, used, onOpen, onMenu }: { task: Task; used: boolean; onOpen: (id: string) => void; onMenu: (menu: MenuState) => void }) {
+  const id = String(task.id);
+  const tmp = id.startsWith("tmp-");
+  const rowRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const swipe = useRef<Swipe | null>(null);
+  const [dx, setDx] = useState(0);
+  const steps = task.subtasks?.length ?? 0;
+  const menu = (anchor: DOMRect): MenuState => ({ id, kind: "evergreen", onToday: false, anchor });
+  return (
+    <div
+      ref={rowRef}
+      className="row ev-row"
+      data-id={id}
+      style={dx ? { transform: `translateX(${Math.max(-48, dx)}px)` } : undefined}
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        swipe.current = { x: t.clientX, y: t.clientY, dx: 0, horizontal: null };
+      }}
+      onTouchMove={(e) => {
+        const s = swipe.current;
+        if (!s) return;
+        const t = e.touches[0];
+        const mx = t.clientX - s.x;
+        if (s.horizontal === null && (Math.abs(mx) > 8 || Math.abs(t.clientY - s.y) > 8)) s.horizontal = Math.abs(mx) > Math.abs(t.clientY - s.y);
+        if (!s.horizontal) return;
+        s.dx = Math.min(0, mx);
+        setDx(s.dx);
+      }}
+      onTouchEnd={() => {
+        const s = swipe.current;
+        swipe.current = null;
+        setDx(0);
+        if (s?.horizontal && !tmp && s.dx < -50 && rowRef.current) onMenu(menu(rowRef.current.getBoundingClientRect()));
+      }}
+    >
+      <span className="ev-icon">
+        <i className="bi bi-arrow-repeat" />
+      </span>
+      <div className="row-main">
+        <button type="button" className="row-line" disabled={tmp} onClick={() => onOpen(id)}>
+          <span className="name">{task.name}</span>
+        </button>
+      </div>
+      <div className="meta">
+        {steps > 0 && <span className="mono muted">{steps} Schritte</span>}
+        {used && <span className="chip">heute</span>}
+      </div>
+      <button
+        ref={moreRef}
+        type="button"
+        className="more"
+        aria-label="Mehr"
+        disabled={tmp}
+        onClick={() => moreRef.current && onMenu(menu(moreRef.current.getBoundingClientRect()))}
+      >
+        <i className="bi bi-three-dots" />
+      </button>
+    </div>
+  );
+}
+
 export interface MenuState {
   id: string;
-  long: boolean;
+  kind: MenuKind;
+  /** Steht die Aufgabe auf heute? Dann bietet Alle „Nicht heute“ an. */
+  onToday: boolean;
   anchor: DOMRect;
 }
 
@@ -209,7 +324,7 @@ export function RowMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (a
 
   return (
     <div ref={ref} className="row-menu" role="menu" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}>
-      {menuItems(menu.long).map(([action, label, icon]) => (
+      {menuItems(menu.kind, menu.onToday).map(([action, label, icon]) => (
         <button key={action} type="button" role="menuitem" className={action === "delete" ? "danger" : ""} onClick={() => onPick(action, menu.id)}>
           <i className={`bi ${icon}`} />
           {label}

@@ -135,6 +135,8 @@ describe("TodoApi", () => {
       { status: 200, body: { plan: null } },
       { status: 201, body: { id: "n" } },
       { status: 204 },
+      { status: 200, body: [] },
+      { status: 200, body: [] },
     );
     const api = new TodoApi(config, () => "david");
     await api.long();
@@ -143,6 +145,8 @@ describe("TodoApi", () => {
     expect(await api.aufbruch()).toEqual({ plan: null });
     await api.createTask({ name: "Keller", longTerm: true });
     await api.deleteTask("x");
+    await api.all("arbeit");
+    await api.all("privat");
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/tasks/long?kontext=alle", "GET"],
       ["/api/todo/user/7/tasks?kontext=alle", "GET"],
@@ -150,6 +154,8 @@ describe("TodoApi", () => {
       ["/api/todo/user/7/aufbruch", "GET"],
       ["/api/todo/task", "POST"],
       ["/api/todo/user/7/task/x", "DELETE"],
+      ["/api/todo/user/7/tasks?kontext=arbeit", "GET"],
+      ["/api/todo/user/7/tasks?kontext=privat", "GET"],
     ]);
     expect(JSON.parse(String(fetch.mock.calls[5][1]?.body))).toEqual({ user_id: "7", name: "Keller", longTerm: true });
   });

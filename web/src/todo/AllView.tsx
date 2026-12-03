@@ -1,0 +1,131 @@
+import { useState, useSyncExternalStore } from "react";
+
+import { evergreenChips } from "./logic";
+import { EvergreenRow, TaskRow, type MenuState, type RowHandlers } from "./rows";
+import type { TodoStore } from "./store";
+import type { Kontext } from "./types";
+
+const EVERGREEN_INFO = (
+  <>
+    Dinge ohne Termin, die immer wieder anfallen.
+    <br />
+    Ein Tipp auf den Chip in <b>Heute</b> setzt eine Kopie auf heute, mit allen Unteraufgaben. Die bleibt, bis sie erledigt ist.
+    <br />
+    Antippen zum Bearbeiten und für Unteraufgaben.
+    <br />
+    <b>a:</b> vorn macht eine Arbeitsvorlage daraus, die nur Mo–Fr erscheint.
+    <br />
+    Mehrere mit Komma trennen.
+  </>
+);
+
+const KONTEXTE: { key: Kontext; label: string }[] = [
+  { key: "privat", label: "Privat" },
+  { key: "arbeit", label: "Arbeit" },
+];
+
+/**
+ * Alle: wiederkehrende Aufgaben eines Kontexts in der Reihenfolge des Servers (Priorität, Fälligkeit),
+ * darunter „Neue Aufgabe“ und die Evergreens mit eigenem Eingabefeld.
+ */
+export function AllView({
+  store,
+  open,
+  checking,
+  h,
+  onNew,
+  onEdit,
+  onMenu,
+}: {
+  store: TodoStore;
+  open: Set<string>;
+  checking: string | null;
+  h: RowHandlers;
+  onNew: () => void;
+  onEdit: (id: string) => void;
+  onMenu: (menu: MenuState) => void;
+}) {
+  const { all, allKontext, pending, today } = useSyncExternalStore(store.subscribe, store.getState);
+  const [input, setInput] = useState("");
+  const [info, setInfo] = useState(false);
+  const tasks = (all ?? []).filter((t) => !t.evergreen);
+  const evergreens = evergreenChips(
+    (all ?? []).filter((t) => t.evergreen),
+    today ?? [],
+  );
+  const done = pending?.action === "done" ? pending.ids : [];
+
+  return (
+    <>
+      <div className="seg seg-small" role="tablist" aria-label="Kontext">
+        {KONTEXTE.map((k) => (
+          <button key={k.key} type="button" className={allKontext === k.key ? "active" : ""} onClick={() => store.setAllKontext(k.key)}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+
+      <section className="col-all">
+        <div className="list">
+          {all === null && <div className="empty">Lädt …</div>}
+          {all !== null && tasks.length === 0 && <div className="empty">Keine Aufgaben</div>}
+          {tasks.map((t) => (
+            <TaskRow
+              key={t.id}
+              task={t}
+              kind="all"
+              open={open.has(String(t.id))}
+              checking={checking === String(t.id)}
+              pendingDone={done.includes(String(t.id))}
+              h={h}
+            />
+          ))}
+        </div>
+        <button type="button" className="ghost-btn" onClick={onNew}>
+          <i className="bi bi-plus-lg" /> Neue Aufgabe <kbd className="key-hint">N</kbd>
+        </button>
+
+        <section className="evergreens">
+          <div className="section-head static">
+            <span>Evergreens</span>
+            <span className="mono muted">{evergreens.length || ""}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">
+            {all !== null && evergreens.length === 0 && <div className="empty">Noch keine Evergreens</div>}
+            {evergreens.map(({ task, used }) => (
+              <EvergreenRow key={task.id} task={task} used={used} onOpen={onEdit} onMenu={onMenu} />
+            ))}
+          </div>
+          <form
+            className="quick dashed"
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault();
+              store.addEvergreens(input);
+              setInput("");
+            }}
+          >
+            <i className="bi bi-plus-lg" />
+            <input
+              type="text"
+              aria-label="Neuer Evergreen"
+              placeholder="Evergreen: duschen, a: Onsite"
+              enterKeyHint="done"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+            />
+            <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setInfo(!info)}>
+              <i className="bi bi-info-circle" />
+            </button>
+          </form>
+          {info && (
+            <button type="button" className="pop-inline" onClick={() => setInfo(false)}>
+              {EVERGREEN_INFO}
+            </button>
+          )}
+        </section>
+      </section>
+    </>
+  );
+}

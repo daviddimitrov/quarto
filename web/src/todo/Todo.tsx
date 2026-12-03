@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import Sortable from "sortablejs";
 
 import { LEGACY_TODO_URL } from "../area";
+import { AllView } from "./AllView";
+import { todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
-import { DeadlineDialog, DeleteDialog, DetailsDialog } from "./dialogs";
+import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import type { TodoStore } from "./store";
@@ -11,7 +13,6 @@ import "./todo.css";
 
 /** Ansichten, die noch in der bisherigen App laufen, bis sie umgezogen sind. */
 const LATER = [
-  { hash: "#alle", label: "Alle", short: "Alle", icon: "bi-list-ul" },
   { hash: "#kino", label: "Kino & TV", short: "Kino", icon: "bi-film" },
   { hash: "#aufbruch", label: "Aufbruch", short: "Aufbruch", icon: "bi-alarm" },
 ];
@@ -30,7 +31,23 @@ const QUICK_INFO = (
   </>
 );
 
-type Dialog = { kind: "details" | "deadline" | "delete"; id: string } | null;
+type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } | { kind: "new" } | null;
+
+const VIEWS: { view: TodoView; label: string; icon: string }[] = [
+  { view: "heute", label: "Heute", icon: "bi-sun" },
+  { view: "alle", label: "Alle", icon: "bi-list-ul" },
+];
+
+/** Heute oder Alle, steht im Hash (`#/todo`, `#/todo/alle`). */
+function useView(): TodoView {
+  const [view, setView] = useState<TodoView>(() => todoView(window.location.hash));
+  useEffect(() => {
+    const onHash = () => setView(todoView(window.location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  return view;
+}
 
 /** Rückgängig-Hinweis unten, mit ablaufendem Balken und Ersatz-Vorschlägen. */
 function UndoToast({ store }: { store: TodoStore }) {
@@ -96,8 +113,9 @@ function useSync(store: TodoStore, busy: () => boolean) {
 }
 
 /** Ziehen innerhalb und zwischen Heute und Einmalig. Sortable verschiebt nur zur Anzeige, die Reihenfolge kommt aus dem Store. */
-function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement | null>, longRef: React.RefObject<HTMLDivElement | null>) {
+function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement | null>, longRef: React.RefObject<HTMLDivElement | null>, view: TodoView) {
   useEffect(() => {
+    if (view !== "heute") return;
     const today = todayRef.current;
     const long = longRef.current;
     if (!today || !long) return;
@@ -127,7 +145,7 @@ function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement 
       Sortable.create(long, { ...common, group: { name: "tasks", pull: true, put: (_to, _from, el) => el.dataset.long === "true" } }),
     ];
     return () => sortables.forEach((s) => s.destroy());
-  }, [store, todayRef, longRef]);
+  }, [store, todayRef, longRef, view]);
 }
 
 function AufbruchStrip({ store }: { store: TodoStore }) {
@@ -151,7 +169,9 @@ function AufbruchStrip({ store }: { store: TodoStore }) {
 }
 
 export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
+  const view = useView();
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  useEffect(() => store.setView(view), [store, view]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [checking, setChecking] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -168,14 +188,14 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
   busyRef.current = !!menu || !!dialog || !!quick;
   const busy = useCallback(() => busyRef.current || document.body.classList.contains("dragging"), []);
   useSync(store, busy);
-  useSortable(store, todayRef, longRef);
+  useSortable(store, todayRef, longRef, view);
 
   const tasks = store.openToday();
   const long = state.long ?? [];
   // Einmalig bleibt zu, solange Heute noch Offenes hat, außer man klappt es selbst auf oder zu
   const longCollapsed = longByHand ?? tasks.length > 0;
 
-  // Tastenkürzel am Mac: N oder L ins Einmalig-Feld, ⌘Z rückgängig, Esc raus
+  // Tastenkürzel am Mac: N oder L ins Einmalig-Feld (in Alle: N neue Aufgabe), ⌘Z rückgängig, Esc raus
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -191,6 +211,13 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (store.getState().view === "alle") {
+        if (e.key.toLowerCase() === "n") {
+          e.preventDefault();
+          setDialog({ kind: "new" });
+        }
+        return;
+      }
       if (e.key.toLowerCase() === "n" || e.key.toLowerCase() === "l") {
         e.preventDefault();
         setLongByHand(false);
@@ -220,19 +247,21 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
       }, 220);
     },
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
-    onDetails: (id) => setDialog({ kind: "details", id }),
-    onMenu: (id, isLong, anchor) => setMenu((m) => (m?.id === id ? null : { id, long: isLong, anchor })),
+    onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),
+    onMenu: (next) => setMenu((m) => (m?.id === next.id ? null : next)),
     onSwipeToday: (id) => store.run("to-today", [id]),
   };
 
   const pick = (action: MenuAction, id: string) => {
     setMenu(null);
-    if (action === "details" || action === "deadline" || action === "delete") setDialog({ kind: action, id });
+    if (action === "details" || action === "deadline" || action === "delete" || action === "edit") setDialog({ kind: action, id });
+    else if (action === "ev-today") store.evergreenToToday(id);
     else store.run(action, [id]);
   };
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  const dialogTask = dialog ? store.find(dialog.id) : undefined;
+  const dialogTask = dialog && dialog.kind !== "new" ? store.find(dialog.id) : undefined;
+  const alle = view === "alle";
   const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
 
@@ -242,11 +271,13 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
         {nav}
         <div className="side-section">To-Do</div>
         <nav className="side-nav">
-          <a className="side-link active" href="#/todo">
-            <i className="bi bi-sun" />
-            <span>Heute</span>
-            <span className="count mono">{tasks.length || ""}</span>
-          </a>
+          {VIEWS.map((v) => (
+            <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)}>
+              <i className={`bi ${v.icon}`} />
+              <span>{v.label}</span>
+              {v.view === "heute" && <span className="count mono">{tasks.length || ""}</span>}
+            </a>
+          ))}
           {LATER.map((v) => (
             <a key={v.hash} className="side-link" href={legacy(v.hash)}>
               <i className={`bi ${v.icon}`} />
@@ -266,9 +297,11 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
         <div className="content todo-content">
           <header className="topbar">
             <div className="seg" role="tablist">
-              <button type="button" className="active">
-                Heute
-              </button>
+              {VIEWS.map((v) => (
+                <a key={v.view} className={view === v.view ? "active" : ""} href={viewHash(v.view)}>
+                  {v.label}
+                </a>
+              ))}
               {LATER.map((v) => (
                 <a key={v.hash} href={legacy(v.hash)}>
                   {v.short}
@@ -281,12 +314,12 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
           </header>
 
           <div className="page-head">
-            <h1>Heute</h1>
+            <h1>{alle ? "Alle" : "Heute"}</h1>
             <span className="mono muted">{formatDay(startOfToday())}</span>
-            <span className="mono muted view-count">{progressText(tasks.length, state.done.length)}</span>
+            {!alle && <span className="mono muted view-count">{progressText(tasks.length, state.done.length)}</span>}
           </div>
 
-          {vacation && (
+          {!alle && vacation && (
             <div className="banner">
               <i className="bi bi-sun" />
               <span>{vacation}</span>
@@ -298,6 +331,10 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
               <span>{state.error}</span>
             </button>
           )}
+          {alle ? (
+            <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
+          ) : (
+            <>
           <AufbruchStrip store={store} />
 
           <div className="columns">
@@ -306,7 +343,7 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
                 {state.today === null && <div className="empty">Lädt …</div>}
                 {state.today !== null && tasks.length === 0 && <div className="empty">Alles erledigt</div>}
                 {tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} long={false} open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                  <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
               {state.done.length > 0 && (
@@ -328,7 +365,7 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
               <div className="list long" ref={longRef}>
                 {state.long !== null && long.length === 0 && <div className="empty">Nichts geplant</div>}
                 {long.map((t) => (
-                  <TaskRow key={t.id} task={t} long open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
               <form
@@ -386,6 +423,8 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
               </div>
             </section>
           )}
+            </>
+          )}
         </div>
       </main>
 
@@ -398,6 +437,18 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
             store.saveDetails(dialog.id, subs, notiz);
             if (subs.trim() || notiz.trim()) setOpen((prev) => new Set(prev).add(dialog.id));
             setDialog(null);
+          }}
+        />
+      )}
+      {(dialog?.kind === "new" || (dialog?.kind === "edit" && dialogTask)) && (
+        <TaskDialog
+          task={dialogTask ?? null}
+          kontext={state.allKontext}
+          onClose={() => setDialog(null)}
+          onSave={async (form) => {
+            const ok = await store.saveTask(dialog.kind === "edit" ? dialog.id : null, form);
+            if (ok) setDialog(null);
+            return ok;
           }}
         />
       )}

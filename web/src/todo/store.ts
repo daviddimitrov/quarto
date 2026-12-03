@@ -1,11 +1,12 @@
 /**
- * Zustand der Heute-Ansicht mit Optimistic UI wie in der bisherigen App:
+ * Zustand von Heute und Alle mit Optimistic UI wie in der bisherigen App:
  * sofort den Cache zeigen, im Hintergrund neu laden, Aktionen erst nach 5 Sekunden senden.
  */
 
+import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
 import type { TaskAction, TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortByOrdnung, toDoneItem, type AufbruchPlan } from "./logic";
-import type { DoneItem, Profile, Task } from "./types";
+import type { DoneItem, Kontext, Profile, Task } from "./types";
 
 export const UNDO_MS = 5000;
 /** Mit Ersatz-Vorschlägen bleibt mehr Zeit zum Lesen und Auswählen. */
@@ -40,6 +41,11 @@ export interface Alts {
 }
 
 export interface TodoState {
+  view: TodoView;
+  /** Umschalter in Alle: Privat oder Arbeit. */
+  allKontext: Kontext;
+  /** Alle im gewählten Kontext, mit den Evergreens. */
+  all: Task[] | null;
   today: Task[] | null;
   long: Task[] | null;
   evergreens: Task[];
@@ -55,6 +61,7 @@ type Api = Pick<
   TodoApi,
   | "today"
   | "long"
+  | "all"
   | "done"
   | "profile"
   | "evergreens"
@@ -67,7 +74,7 @@ type Api = Pick<
   | "sendOnClose"
 >;
 
-type Snapshot = Pick<TodoState, "today" | "long" | "done">;
+type Snapshot = Pick<TodoState, "today" | "long" | "done" | "all">;
 type ListKey = "today" | "long";
 
 const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch"] as const;
@@ -88,7 +95,11 @@ export class TodoStore {
     private readonly cacheKey: string,
     private readonly storage: Storage | null = safeStorage(),
   ) {
+    const allKontext: Kontext = this.read<string>("allKontext") === "arbeit" ? "arbeit" : "privat";
     this.state = {
+      view: "heute",
+      allKontext,
+      all: this.read<Task[]>(`all.${allKontext}`),
       today: this.read<Task[]>("today"),
       long: this.read<Task[]>("long"),
       evergreens: this.read<Task[]>("evergreens") ?? [],
@@ -111,6 +122,8 @@ export class TodoStore {
   private set(patch: Partial<TodoState>): void {
     this.state = { ...this.state, ...patch };
     for (const key of CACHED) if (key in patch) this.write(key, this.state[key]);
+    if ("all" in patch) this.write(`all.${this.state.allKontext}`, this.state.all);
+    if ("allKontext" in patch) this.write("allKontext", this.state.allKontext);
     this.listeners.forEach((fn) => fn());
   }
 
@@ -133,6 +146,11 @@ export class TodoStore {
   /** Aktuellen Stand vom Server holen. Solange eine Aktion auf Rückgängig wartet, nicht, sonst käme sie kurz zurück. */
   load(): Promise<void> {
     if (this.state.pending) return Promise.resolve();
+    const main = this.loadMain();
+    return this.state.view === "alle" ? Promise.all([main, this.loadAll()]).then(() => undefined) : main;
+  }
+
+  private loadMain(): Promise<void> {
     this.loading ??= Promise.all([
       settle(this.api.today()),
       settle(this.api.long()),
@@ -159,13 +177,35 @@ export class TodoStore {
     return this.loading;
   }
 
+  /** Liste in Alle für den gewählten Kontext. */
+  private loadAll(): Promise<void> {
+    const kontext = this.state.allKontext;
+    return settle(this.api.all(kontext)).then((all) => {
+      if (all && !this.state.pending && this.state.allKontext === kontext) this.set({ all });
+    });
+  }
+
+  setView(view: TodoView): void {
+    if (view === this.state.view) return;
+    void this.commit();
+    this.set({ view, alts: null });
+    void this.load();
+  }
+
+  setAllKontext(kontext: Kontext): void {
+    if (kontext === this.state.allKontext) return;
+    void this.commit();
+    this.set({ allKontext: kontext, all: this.read<Task[]>(`all.${kontext}`) });
+    void this.loadAll();
+  }
+
   /** Offene Aufgaben von Heute, in der Reihenfolge der Ordnung. */
   openToday(): Task[] {
     return sortByOrdnung(this.state.today ?? []);
   }
 
   find(id: string): Task | undefined {
-    return [...(this.state.today ?? []), ...(this.state.long ?? [])].find((t) => String(t.id) === id);
+    return [...(this.state.today ?? []), ...(this.state.long ?? []), ...(this.state.all ?? [])].find((t) => String(t.id) === id);
   }
 
   private listOf(id: string): ListKey | null {
@@ -178,8 +218,12 @@ export class TodoStore {
   run(action: TaskAction, ids: string[]): void {
     void this.commit();
     const first = this.find(ids[0]);
+    this.snapshot = { today: this.state.today, long: this.state.long, done: this.state.done, all: this.state.all };
+    if (this.state.view === "alle") {
+      this.runInAll(action, ids, first);
+      return;
+    }
     const fromToday = this.listOf(ids[0]) === "today";
-    this.snapshot = { today: this.state.today, long: this.state.long, done: this.state.done };
     const has = (t: { id: string }) => ids.includes(String(t.id));
     let today = this.state.today ?? [];
     let long = this.state.long ?? [];
@@ -202,11 +246,31 @@ export class TodoStore {
       long = [...long, ...back];
     }
 
-    this.seq += 1;
-    const pending: Pending = { action, ids, label: `${UNDO_LABELS[action]}: ${first?.name ?? ""}`, ms: UNDO_MS, seq: this.seq };
+    const pending = this.startPending(action, ids, first);
     this.set({ today, long, done: this.state.done, pending, alts: null });
-    this.timer = setTimeout(() => void this.commit(), UNDO_MS);
     if (first && fromToday && ids.length === 1 && REPLACE_ACTIONS.includes(action)) this.offerReplacements(first, pending);
+  }
+
+  /**
+   * In Alle bleibt die Zeile stehen: Heute/Nicht heute ändert nur das Menü, Morgen und Nächste Woche zeigen
+   * sofort die neue Fälligkeit, Erledigt streicht die Zeile durch, bis die Aktion rausgeht.
+   */
+  private runInAll(action: TaskAction, ids: string[], first: Task | undefined): void {
+    const has = (t: Task) => ids.includes(String(t.id));
+    let change: ((t: Task) => Task) | null = null;
+    if (action === "to-today" || action === "not-today") change = (t) => ({ ...t, today: action === "to-today" ? 1 : 0 });
+    else if (action === "tomorrow" || action === "next-week") {
+      const due = shiftedDue(action);
+      change = (t) => ({ ...t, dueDate: due, today: 0 });
+    }
+    const all = change && this.state.all ? this.state.all.map((t) => (has(t) ? (change as (t: Task) => Task)(t) : t)) : this.state.all;
+    this.set({ all, pending: this.startPending(action, ids, first), alts: null });
+  }
+
+  private startPending(action: TaskAction, ids: string[], first: Task | undefined): Pending {
+    this.seq += 1;
+    this.timer = setTimeout(() => void this.commit(), UNDO_MS);
+    return { action, ids, label: `${UNDO_LABELS[action]}: ${first?.name ?? ""}`, ms: UNDO_MS, seq: this.seq };
   }
 
   private offerReplacements(task: Task, forPending: Pending): void {
@@ -298,7 +362,7 @@ export class TodoStore {
         updated = change(t);
         return updated;
       }) ?? null;
-    this.set({ today: map(this.state.today), long: map(this.state.long) });
+    this.set({ today: map(this.state.today), long: map(this.state.long), all: map(this.state.all) });
     return updated;
   }
 
@@ -334,7 +398,7 @@ export class TodoStore {
   /** Löschen hat schon eine Rückfrage und geht sofort raus. */
   remove(id: string): void {
     const drop = (list: Task[] | null) => list?.filter((t) => String(t.id) !== id) ?? null;
-    this.set({ today: drop(this.state.today), long: drop(this.state.long) });
+    this.set({ today: drop(this.state.today), long: drop(this.state.long), all: drop(this.state.all) });
     this.api
       .deleteTask(id)
       .catch(() => this.set({ error: "Löschen fehlgeschlagen." }))
@@ -375,7 +439,7 @@ export class TodoStore {
 
   /** Evergreen-Chip: Kopie mit Kontext und offenen Unteraufgaben auf heute, oben bei den Spontanen. */
   evergreenToToday(id: string): void {
-    const ev = this.state.evergreens.find((t) => String(t.id) === id);
+    const ev = [...this.state.evergreens, ...(this.state.all ?? [])].find((t) => t.evergreen && String(t.id) === id);
     if (!ev) return;
     const copy = {
       name: ev.name,
@@ -407,6 +471,33 @@ export class TodoStore {
     this.set(to === "today" ? { today: target, long: from === "long" ? rest("long") : this.state.long } : { long: target, today: from === "today" ? rest("today") : this.state.today });
     this.save(id, { ordnung, today: moved.today }, "Verschieben konnte nicht gespeichert werden.");
     return true;
+  }
+
+  /** Dialog Neu/Bearbeiten in Alle. Wie bisher erst nach der Antwort des Servers schließen, bei Fehler offen lassen. */
+  async saveTask(id: string | null, form: TaskForm): Promise<boolean> {
+    const kontext = this.state.allKontext;
+    const task = id ? this.find(id) : undefined;
+    try {
+      if (id && task) await this.api.putTask(id, editBody(form, task, kontext, linesToSubtasks(form.subtasks, task.subtasks)));
+      else await this.api.createTask(createBody(form, kontext, linesToSubtasks(form.subtasks)));
+    } catch {
+      this.set({ error: id ? "Speichern fehlgeschlagen." : "Anlegen fehlgeschlagen." });
+      return false;
+    }
+    void this.load();
+    return true;
+  }
+
+  /** Evergreens in Alle anlegen. Sichtbar wird, was zum gewählten Kontext passt. */
+  addEvergreens(input: string): void {
+    const entries = parseEvergreens(input, this.state.allKontext);
+    if (!entries.length) return;
+    const visible: Task[] = entries.filter((e) => e.kontext === this.state.allKontext).map((e) => ({ ...e, id: this.tmpId(), evergreen: true }));
+    this.set({ all: [...(this.state.all ?? []), ...visible] });
+    void Promise.allSettled(entries.map((e) => this.api.createTask({ name: e.name, evergreen: true, kontext: e.kontext }))).then((results) => {
+      if (results.some((r) => r.status === "rejected")) this.set({ error: "Nicht alle Evergreens konnten angelegt werden." });
+      return this.load();
+    });
   }
 
   dismissError(): void {

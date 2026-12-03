@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import type { Task } from "./types";
+import { PRIORITIES, formFields, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
+import type { Kontext, Task } from "./types";
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
 function Dialog({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
@@ -101,6 +102,118 @@ export function DeleteDialog({ task, onDelete, onClose }: { task: Task; onDelete
           Löschen
         </button>
       </div>
+    </Dialog>
+  );
+}
+
+const RHYTHM_INFO = (
+  <>
+    <b>7</b> = alle 7 Tage nach Erledigung
+    <br />
+    <b>do</b> = jeden Donnerstag (mo, di, mi, do, fr, sa, so)
+    <br />
+    <b>15.</b> = jeden Monat am 15.
+    <br />
+    <b>eom</b> = letzter Tag im Monat
+    <br />
+    <b>0</b> = einmalig
+  </>
+);
+
+/** Ein Dialog für Neu und Bearbeiten in Alle. Schließt erst, wenn der Server das Speichern bestätigt. */
+export function TaskDialog({
+  task,
+  kontext,
+  onSave,
+  onClose,
+}: {
+  task: Task | null;
+  kontext: Kontext;
+  onSave: (form: TaskForm) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [form, setForm] = useState<TaskForm>(() => (task ? formOf(task) : emptyForm()));
+  const [info, setInfo] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { privateOnly, schedule } = formFields(!!task?.evergreen, kontext);
+  const field = (key: keyof TaskForm) => ({
+    value: form[key],
+    onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    void onSave(form).then((ok) => {
+      if (!ok) setSaving(false);
+    });
+  };
+  return (
+    <Dialog title={formTitle(task, kontext)} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label className="field">
+          <span>Aufgabe</span>
+          <input required type="text" placeholder="Hamster waschen" autoFocus={!task} {...field("name")} />
+        </label>
+        {schedule && (
+          <div className="grid2">
+            <label className="field">
+              <span>Fällig am</span>
+              <input required type="date" {...field("dueDate")} />
+            </label>
+            <label className="field">
+              <span>
+                Rhythmus{" "}
+                <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setInfo(!info)}>
+                  <i className="bi bi-info-circle" />
+                </button>
+              </span>
+              <input required type="text" placeholder="7, do, 15. oder eom" autoCapitalize="none" {...field("rhythm")} />
+            </label>
+            {info && (
+              <button type="button" className="pop-inline span2" onClick={() => setInfo(false)}>
+                {RHYTHM_INFO}
+              </button>
+            )}
+            {privateOnly && (
+              <>
+                <label className="field">
+                  <span>Priorität</span>
+                  <select required {...field("priority")}>
+                    {PRIORITIES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Dauer</span>
+                  <div className="with-unit">
+                    <input required type="number" min="0" inputMode="numeric" placeholder="15" {...field("duration")} />
+                    <span className="mono muted">min</span>
+                  </div>
+                </label>
+              </>
+            )}
+          </div>
+        )}
+        <label className="field">
+          <span>Unteraufgaben, eine pro Zeile</span>
+          <textarea rows={3} {...field("subtasks")} />
+        </label>
+        <label className="field">
+          <span>Notiz</span>
+          <textarea rows={2} placeholder="Infos, Links" {...field("notiz")} />
+        </label>
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button type="submit" className="btn primary" disabled={saving}>
+            Speichern
+          </button>
+        </div>
+      </form>
     </Dialog>
   );
 }
