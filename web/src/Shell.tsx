@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 
 import { AREAS, areaHash, parseArea, type Area } from "./area";
 import type { AssistentApi } from "./assistent/api";
-import { AssistentButton } from "./assistent/Assistent";
+import { AssistentFab } from "./assistent/Assistent";
 import type { EinkaufApi } from "./einkauf/api";
 import { Einkauf } from "./einkauf/Einkauf";
 import type { Api } from "./finanzen/api";
@@ -13,7 +13,7 @@ import type { TodoStore } from "./todo/store";
 import { Todo } from "./todo/Todo";
 import { withTransition } from "./motion";
 
-/** Was der Assistent-Knopf braucht. Ohne (z. B. in Tests) fehlt nur der Knopf. */
+/** Was der schwebende Assistent-Knopf braucht. */
 export interface AssistentDeps {
   api: AssistentApi;
   todo: TodoStore;
@@ -21,7 +21,7 @@ export interface AssistentDeps {
 }
 
 /** Bereiche in der Seitenleiste (Mac). */
-export function AreaNav({ area, assistent }: { area: Area; assistent?: AssistentDeps }) {
+export function AreaNav({ area }: { area: Area }) {
   return (
     <>
       <div className="brand">
@@ -35,14 +35,13 @@ export function AreaNav({ area, assistent }: { area: Area; assistent?: Assistent
             <span>{a.label}</span>
           </a>
         ))}
-        {assistent && <AssistentButton className="side-link" {...assistent} />}
       </nav>
     </>
   );
 }
 
 /** Tab-Leiste unten (iPhone). */
-function TabBar({ area, assistent }: { area: Area; assistent: AssistentDeps }) {
+function TabBar({ area }: { area: Area }) {
   return (
     <nav className="tabbar">
       {AREAS.map((a) => (
@@ -51,7 +50,6 @@ function TabBar({ area, assistent }: { area: Area; assistent: AssistentDeps }) {
           <span>{a.label}</span>
         </a>
       ))}
-      <AssistentButton className="tab" {...assistent} />
     </nav>
   );
 }
@@ -88,10 +86,11 @@ export function Shell({
   const assistent: AssistentDeps = { api: assistentApi, todo, einkauf };
   return (
     <div className="shell">
-      {area === "todo" && <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" assistent={assistent} />} />}
-      {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" assistent={assistent} />} />}
-      {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" assistent={assistent} />} />}
-      <TabBar area={area} assistent={assistent} />
+      {area === "todo" && <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" />} />}
+      {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" />} />}
+      {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
+      <TabBar area={area} />
+      <AssistentFab {...assistent} />
     </div>
   );
 }

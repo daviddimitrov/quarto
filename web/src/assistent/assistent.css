@@ -8,5 +8,60 @@
 .assistent-aktionen input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
 .assistent-budget { color: var(--faint); font-size: 12px; margin: 0 0 4px; }
 .assistent-form .actions, .assistent-plan .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-button.side-link { width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; }
-button.tab { background: none; border: 0; cursor: pointer; font-family: inherit; }
+
+/* Schwebender Knopf: Funken im Verlauf des Logos (To-Do lila, Finanzen pink, Einkauf orange) */
+.assistent-fab {
+  position: fixed;
+  z-index: 35;
+  right: max(16px, env(safe-area-inset-right));
+  /* über der Tab-Leiste */
+  bottom: calc(env(safe-area-inset-bottom) + 78px);
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(135deg, #7b6cf6 0%, #ec4fa8 55%, #ffa84d 100%);
+  background-size: 160% 160%;
+  box-shadow: 0 8px 24px rgba(236, 79, 168, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+  animation: fab-schweben 4s ease-in-out infinite, fab-schimmer 8s ease-in-out infinite;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+/* Weicher Schein im Verlauf hinter dem Knopf */
+.assistent-fab::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7b6cf6, #ec4fa8, #ffa84d);
+  filter: blur(14px);
+  opacity: .45;
+  animation: fab-glimmen 4s ease-in-out infinite;
+}
+.assistent-fab svg { width: 30px; height: 30px; overflow: visible; }
+.assistent-fab .funke { fill: #fff; transform-box: fill-box; transform-origin: center; }
+.assistent-fab .gross { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.6)); }
+.assistent-fab .klein { animation: funkeln 2.4s ease-in-out infinite; }
+.assistent-fab .punkt { animation: funkeln 2.4s ease-in-out 1.2s infinite; }
+.assistent-fab:hover { box-shadow: 0 10px 30px rgba(236, 79, 168, 0.5), 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.assistent-fab:active { transform: scale(.92); animation-play-state: paused; }
+.assistent-fab:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* Rückgängig-Leiste unten nicht verdecken */
+body:has(.toast) .assistent-fab { bottom: calc(env(safe-area-inset-bottom) + 136px); }
+@media (min-width: 900px) {
+  .assistent-fab { right: 28px; bottom: 28px; }
+  body:has(.toast) .assistent-fab { bottom: 88px; }
+}
+@keyframes fab-schweben { 50% { translate: 0 -4px; } }
+@keyframes fab-schimmer { 0%, 100% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } }
+@keyframes fab-glimmen { 50% { opacity: .7; scale: 1.08; } }
+@keyframes funkeln { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .35; scale: .6; } }
+@media (prefers-reduced-motion: reduce) {
+  .assistent-fab, .assistent-fab::before, .assistent-fab .funke { animation: none; }
+}

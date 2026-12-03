@@ -645,13 +645,14 @@ a { color: var(--accent); text-decoration: none; }
 .tab i { font-size: 20px; }
 .tab.active { color: var(--accent); }
 @media (hover: hover) { .tab:hover { text-decoration: none; color: var(--text); } }
-.shell .main { padding-bottom: calc(env(safe-area-inset-bottom) + 88px); }
+/* Platz für Tab-Leiste und schwebenden Assistent-Knopf, damit die letzte Zeile frei scrollt */
+.shell .main { padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
 
 .side-section { display: none; }
 
 @media (min-width: 900px) {
   .tabbar { display: none; }
-  .shell .main { padding-bottom: 48px; }
+  .shell .main { padding-bottom: 104px; }
   .area-nav { display: flex; flex-direction: column; gap: 2px; }
   .area-nav .side-link { text-decoration: none; }
   .side-section {
