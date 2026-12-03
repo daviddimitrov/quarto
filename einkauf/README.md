@@ -25,7 +25,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 
 ## Regeln
 
-- Gleicher Artikel (ohne Groß/klein) und gleiche Einheit werden auf der Liste addiert, die Herkunft steht dabei.
+- Gleicher Artikel (ohne Groß/klein) und gleiche Einheit werden auf der Liste addiert, die Herkunft steht dabei. g und kg sowie ml und l zählen zusammen und stehen dann in kg bzw. l (nur g bleibt g).
 - Essen aktivieren legt seine Zutaten außer Vorräten als Zeilen an. Deaktivieren oder „Gekocht“ entfernt nur die noch nicht gekauften.
 - Haushalt/Lebensmittel: abgehakt heißt „steht offen auf der Liste“. Nach dem Kauf ist das Häkchen wieder leer.
 - „Einkauf abschließen“ löscht alle abgehakten Zeilen.

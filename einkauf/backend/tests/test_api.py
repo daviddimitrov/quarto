@@ -219,3 +219,24 @@ def test_default_repo_uses_table_env(repo, monkeypatch):
     monkeypatch.setattr(api, "_repo", None)
     event = {"rawPath": "/api/einkauf/state", "requestContext": {"http": {"method": "GET"}}}
     assert api.handler(event)["statusCode"] == 200
+
+
+def test_grams_and_kilos_add_up(repo):
+    for item in [
+        {"name": "Mehl", "qty": 500, "unit": "g"},
+        {"name": "Mehl", "qty": 1, "unit": "kg"},
+        {"name": "Milch", "qty": 250, "unit": "ml"},
+        {"name": "Milch", "qty": 0.5, "unit": "l"},
+        {"name": "Quark", "qty": 200, "unit": "g"},
+        {"name": "Quark", "qty": 250, "unit": "g"},
+        {"name": "Sahne", "qty": 200, "unit": "ml"},
+        {"name": "Sahne", "unit": "l"},
+        {"name": "Eier", "qty": 2, "unit": "Stück"},
+    ]:
+        state = call(repo, "POST", "/lines", item)
+    assert (group(state, "Mehl")["qty"], group(state, "Mehl")["unit"]) == (1.5, "kg")
+    assert (group(state, "Milch")["qty"], group(state, "Milch")["unit"]) == (0.75, "l")
+    assert (group(state, "Quark")["qty"], group(state, "Quark")["unit"]) == (450, "g")
+    assert (group(state, "Sahne")["qty"], group(state, "Sahne")["unit"]) == (0.2, "l")
+    assert (group(state, "Eier")["qty"], group(state, "Eier")["unit"]) == (2, "Stück")
+    assert len(group(state, "Mehl")["ids"]) == 2
