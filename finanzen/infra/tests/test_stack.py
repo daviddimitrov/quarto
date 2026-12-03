@@ -80,3 +80,10 @@ def test_docs_bucket_allows_shared_app():
     buckets = template().find_resources("AWS::S3::Bucket", {"Properties": {"CorsConfiguration": Match.any_value()}})
     rules = next(iter(buckets.values()))["Properties"]["CorsConfiguration"]["CorsRules"]
     assert APP_ORIGIN in rules[0]["AllowedOrigins"]
+
+
+def test_api_is_throttled():
+    template().has_resource_properties(
+        "AWS::ApiGatewayV2::Stage",
+        {"DefaultRouteSettings": {"ThrottlingRateLimit": 20, "ThrottlingBurstLimit": 50}},
+    )

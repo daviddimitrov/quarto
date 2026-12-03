@@ -79,14 +79,15 @@ function cognitoEndpoint(region: string): string {
   return endpoint;
 }
 
-async function initiateAuth(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResult> {
+/** Ein Aufruf der Cognito-API. Wirft AuthError, wenn Cognito ablehnt, und TypeError bei Netzfehlern. */
+async function cognito<T>(config: AppConfig, action: string, body: object): Promise<T> {
   const res = await fetch(cognitoEndpoint(config.region), {
     method: "POST",
     headers: {
       "content-type": "application/x-amz-json-1.1",
-      "x-amz-target": "AWSCognitoIdentityProviderService.InitiateAuth",
+      "x-amz-target": `AWSCognitoIdentityProviderService.${action}`,
     },
-    body: JSON.stringify({ AuthFlow: flow, ClientId: config.userPoolClientId, AuthParameters: params }),
+    body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -94,10 +95,19 @@ async function initiateAuth(config: AppConfig, flow: string, params: Record<stri
     const detail = [type, data.message].filter(Boolean).join(": ");
     throw new AuthError(MESSAGES[type] ?? `Anmeldung fehlgeschlagen (${res.status}${detail ? `, ${detail}` : ""})`);
   }
+  return data as T;
+}
+
+async function initiateAuth(config: AppConfig, flow: string, params: Record<string, string>): Promise<AuthResult> {
+  const data = await cognito<{ AuthenticationResult?: AuthResult; ChallengeName?: string }>(config, "InitiateAuth", {
+    AuthFlow: flow,
+    ClientId: config.userPoolClientId,
+    AuthParameters: params,
+  });
   if (!data.AuthenticationResult) {
     throw new AuthError(`Anmeldung nicht abgeschlossen (${data.ChallengeName ?? "unbekannt"})`);
   }
-  return data.AuthenticationResult as AuthResult;
+  return data.AuthenticationResult;
 }
 
 function toTokens(result: AuthResult, refresh?: string): Tokens {
@@ -118,6 +128,16 @@ export async function login(config: AppConfig, username: string, password: strin
 export function logout(): void {
   writeTokens(null);
   window.location.reload();
+}
+
+/**
+ * Meldet auf allen Geräten ab: Cognito macht alle Refresh-Tokens des Nutzers ungültig (GlobalSignOut).
+ * Andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Access-Token abläuft.
+ */
+export async function signOutEverywhere(config: AppConfig): Promise<void> {
+  const token = await accessToken(config, { force: true });
+  if (token) await cognito(config, "GlobalSignOut", { AccessToken: token });
+  logout();
 }
 
 export function isLoggedIn(): boolean {

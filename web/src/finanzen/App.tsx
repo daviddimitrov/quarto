@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { Api } from "./api";
 import { monthToClose } from "./format";
+import { isLocked, markSeen, unlock } from "./lock";
 import { Abschluss } from "./steps/Abschluss";
 import { CheckUpTab } from "./steps/CheckUpTab";
 import { ContractsTab } from "./steps/ContractsTab";
@@ -37,6 +38,7 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
     setView(next);
     setMenuOpen(false);
   };
+  const locked = useLock();
   const current = view === "einstellungen" ? { label: "Einstellungen", icon: "bi-gear" } : VIEWS.find((v) => v.key === view);
 
   return (
@@ -107,17 +109,67 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
         )}
 
         <div className="content">
-          {view === "start" && <OverviewTab api={api} onGo={go} />}
-          {view === "abschluss" && <Abschluss key={month} api={api} month={month} onMonth={setMonth} onProgress={setProgress} />}
-          {view === "checkup" && <CheckUpTab api={api} />}
-          {view === "vertraege" && <ContractsTab api={api} />}
-          {view === "statistik" && <StatsTab api={api} />}
-          {view === "jahr" && <YearTab api={api} />}
-          {view === "historie" && <HistoryTab api={api} />}
-          {view === "aussenstaende" && <DebtsTab api={api} />}
-          {view === "einstellungen" && <SettingsTab api={api} />}
+          {locked.on && <LockScreen onUnlock={locked.release} />}
+          {!locked.on && view === "start" && <OverviewTab api={api} onGo={go} />}
+          {!locked.on && view === "abschluss" && <Abschluss key={month} api={api} month={month} onMonth={setMonth} onProgress={setProgress} />}
+          {!locked.on && view === "checkup" && <CheckUpTab api={api} />}
+          {!locked.on && view === "vertraege" && <ContractsTab api={api} />}
+          {!locked.on && view === "statistik" && <StatsTab api={api} />}
+          {!locked.on && view === "jahr" && <YearTab api={api} />}
+          {!locked.on && view === "historie" && <HistoryTab api={api} />}
+          {!locked.on && view === "aussenstaende" && <DebtsTab api={api} />}
+          {!locked.on && view === "einstellungen" && <SettingsTab api={api} />}
         </div>
       </main>
+    </div>
+  );
+}
+
+/** Sperre beim Öffnen und nach jeder Pause über fünf Minuten (lock.ts). Solange Finanzen offen und
+ *  zu sehen ist, läuft die Zeit nicht ab. */
+function useLock() {
+  const [on, setOn] = useState(() => isLocked());
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      if (isLocked()) setOn(true);
+      else markSeen();
+    };
+    const timer = window.setInterval(tick, 15_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+      if (!isLocked()) markSeen();
+    };
+  }, []);
+  return { on, release: () => setOn(false) };
+}
+
+function LockScreen({ onUnlock }: { onUnlock: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await unlock();
+      onUnlock();
+    } catch {
+      setError("Nicht entsperrt. Noch einmal versuchen?");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="lock-screen">
+      <i className="bi bi-lock" />
+      <div className="lock-title">Finanzen gesperrt</div>
+      <div className="muted">Zum Ansehen mit Face ID bestätigen.</div>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void go()}>
+        <i className="bi bi-person-bounding-box" /> Entsperren
+      </button>
+      {error && <p className="error small">{error}</p>}
     </div>
   );
 }

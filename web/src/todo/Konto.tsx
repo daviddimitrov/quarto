@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { logout } from "../auth";
+import { Sicherheit } from "../Sicherheit";
 import { errorText, type TodoApi } from "./api";
 import { currentSubscription, pushStatusText, pushSupported, rememberDevice, testText, urlB64ToUint8Array, type PushState } from "./push";
 import { backlog, cleanNotification, demand, formatMinutes, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText } from "./konto";
@@ -108,7 +109,7 @@ function PushDevice({ api }: { api: TodoApi }) {
   );
 }
 
-/** Konto: Zeitlimits, Urlaub, Bedarf, Benachrichtigungen, Planta, Siri-Kurzbefehl, Logout. */
+/** Konto: Zeitlimits, Urlaub, Bedarf, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
 export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "" });
   const [budget, setBudget] = useState<number | null>(null);
@@ -466,7 +467,15 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
             </ol>
           </div>
         )}
+        <p className="muted small siri-einkauf">
+          <b>Einkaufsliste per Siri:</b> „Hey Siri, Einkauf“, dann zum Beispiel <span className="mono">Milch, 2 Liter Hafermilch und Brot</span>{" "}
+          oder <span className="mono">Was steht auf der Liste?</span>. Artikel aus Haushalt und Lebensmittel werden dort abgehakt. Dafür den Kurzbefehl{" "}
+          <b>Quarto</b> duplizieren, <b>Einkauf</b> nennen und nur die URL ändern auf{" "}
+          <span className="mono url">{`${window.location.origin}/api/einkauf/quick`}</span>. Der Schlüssel bleibt derselbe.
+        </p>
       </div>
+
+      <Sicherheit config={api.config} />
     </section>
   );
 }
