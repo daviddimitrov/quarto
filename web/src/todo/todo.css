@@ -190,6 +190,10 @@ body.dragging .done-section { display: none; }
 .steps { padding-left: 18px; line-height: 1.6; color: var(--muted); }
 .steps b { color: var(--text); font-weight: 500; }
 .steps .mono { color: var(--text); word-break: break-all; }
+.siri-einkauf { margin-top: 14px; line-height: 1.6; }
+.siri-einkauf b { color: var(--text); font-weight: 500; }
+.siri-einkauf .mono { color: var(--text); }
+.siri-einkauf .url { word-break: break-all; }
 
 /* Aufbruch */
 .aufbruch { max-width: 560px; }
@@ -289,3 +293,7 @@ body.dragging .done-section { display: none; }
   .suggest-grid { grid-template-columns: 1fr 1fr; }
   .ev-icon { padding-top: 11px; }
 }
+
+/* Ohne Netz: gedämpft wie im Einkauf, keine Warnfarbe, es geht ja nichts verloren */
+.banner.offline { border-color: var(--border); background: var(--surface); color: var(--muted); }
+.banner.offline i { color: var(--muted); }
