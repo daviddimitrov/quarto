@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from typing import Any
 
 import boto3
@@ -21,15 +22,16 @@ class Repo:
     def __init__(self, table: Any | None = None) -> None:
         self.table = table or boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 
-    def all_items(self) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
-        kwargs: dict[str, Any] = {"KeyConditionExpression": Key("pk").eq(HOUSEHOLD)}
+    def all_items(self) -> Iterator[dict[str, Any]]:
+        """Alle Einträge des Haushalts, Seite für Seite."""
+        start: dict[str, Any] | None = None
         while True:
-            page = self.table.query(**kwargs)
-            items.extend(page["Items"])
-            if "LastEvaluatedKey" not in page:
-                return items
-            kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+            extra = {"ExclusiveStartKey": start} if start else {}
+            page = self.table.query(KeyConditionExpression=Key("pk").eq(HOUSEHOLD), **extra)
+            yield from page["Items"]
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return
 
     def get(self, prefix: str, item_id: str) -> dict[str, Any] | None:
         item = self.table.get_item(Key={"pk": HOUSEHOLD, "sk": prefix + item_id}).get("Item")

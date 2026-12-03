@@ -19,38 +19,33 @@ PREFIX = "/api/einkauf"
 
 
 class HttpError(Exception):
+    """Fehler mit HTTP-Status, landet als {"error": …} beim Client."""
+
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
-        self.message = message
 
 
-def _default(value: Any) -> Any:
-    if isinstance(value, Decimal):
-        return int(value) if value == value.to_integral_value() else float(value)
-    if isinstance(value, set):
-        return sorted(value)
-    raise TypeError(f"not serializable: {type(value)}")
+def _json_value(value: Any) -> Any:
+    if not isinstance(value, Decimal):
+        raise TypeError(f"not serializable: {type(value)}")
+    return int(value) if value % 1 == 0 else float(value)
 
 
 def response(status: int, body: Any) -> dict[str, Any]:
-    return {
-        "statusCode": status,
-        "headers": {"content-type": "application/json", "cache-control": "no-store"},
-        "body": json.dumps(body, default=_default, ensure_ascii=False),
-    }
+    headers = {"content-type": "application/json", "cache-control": "no-store"}
+    return {"statusCode": status, "headers": headers, "body": json.dumps(body, default=_json_value, ensure_ascii=False)}
 
 
 def parse_body(event: dict[str, Any]) -> dict[str, Any]:
     raw = event.get("body") or "{}"
-    if event.get("isBase64Encoded"):
-        raw = base64.b64decode(raw).decode()
+    text = base64.b64decode(raw).decode() if event.get("isBase64Encoded") else raw
     try:
-        body = json.loads(raw, parse_float=Decimal)
-    except json.JSONDecodeError as exc:
-        raise HttpError(400, "invalid json") from exc
+        body = json.loads(text, parse_float=Decimal)
+    except json.JSONDecodeError:
+        body = None
     if not isinstance(body, dict):
-        raise HttpError(400, "body must be an object")
+        raise HttpError(400, "body must be a json object")
     return body
 
 
@@ -336,6 +331,6 @@ def handler(event: dict[str, Any], context: Any = None, repo: Repo | None = None
             repo = _repo
         return response(200, fn(repo, event, params))
     except HttpError as err:
-        return response(err.status, {"error": err.message})
+        return response(err.status, {"error": str(err)})
     except logic.InvalidInput as err:
         return response(400, {"error": str(err)})
