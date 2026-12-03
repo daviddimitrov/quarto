@@ -55,8 +55,9 @@ def test_site_sends_content_security_policy(template):
     assert len(policies) == 1
     config = next(iter(policies.values()))["Properties"]["ResponseHeadersPolicyConfig"]
     csp = config["SecurityHeadersConfig"]["ContentSecurityPolicy"]["ContentSecurityPolicy"]
-    assert "script-src 'self';" in csp
-    assert "frame-ancestors 'none'" in csp
-    assert "https://cognito-idp.eu-central-1.amazonaws.com" in csp
-    assert "'unsafe-eval'" not in csp
+    directives = {d.split()[0]: d.split()[1:] for d in csp.split("; ")}
+    assert directives["script-src"] == ["'self'"]
+    assert directives["frame-ancestors"] == ["'none'"]
+    assert directives["connect-src"][:2] == ["'self'", "https://cognito-idp.eu-central-1.amazonaws.com"]
+    assert all("'unsafe-eval'" not in v for v in directives.values())
     assert config["SecurityHeadersConfig"]["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000
