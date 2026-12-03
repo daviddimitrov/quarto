@@ -76,3 +76,13 @@ def test_siri_route_is_throttled_and_reads_quarto_profiles(template):
     policies = template.find_resources("AWS::IAM::Policy")
     text = str(policies)
     assert ":table/quarto" in text
+
+
+def test_lambda_may_ask_the_assistant_for_categories(template):
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {"Environment": {"Variables": Match.object_like({"ASSISTENT_FUNCTION": "quarto-assistent"})}},
+    )
+    text = str(template.find_resources("AWS::IAM::Policy"))
+    assert "lambda:InvokeFunction" in text
+    assert "function:quarto-assistent" in text

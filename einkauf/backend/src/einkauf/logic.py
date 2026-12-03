@@ -7,6 +7,8 @@ import unicodedata
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from einkauf import categories as cat
+
 UNITS = ("Stück", "g", "kg", "ml", "l", "EL", "TL", "Packung", "Dose", "Bund", "Prise")
 LISTS = ("haushalt", "lebensmittel")
 LIST_LABELS = {"haushalt": "Haushalt", "lebensmittel": "Lebensmittel"}
@@ -147,12 +149,25 @@ def finish_qty(group: dict[str, Any]) -> None:
         group["qty"] = group["qty"].normalize() if group["qty"] % 1 else group["qty"].quantize(Decimal(1))
 
 
-def group_lines(lines: list[dict[str, Any]], recipes: dict[str, str]) -> list[dict[str, Any]]:
+def category_map(state: dict[str, Any]) -> dict[str, str]:
+    """Gemerkte Kategorien (vom KI-Assistenten) je normalisiertem Namen. Was fehlt, wird aus dem Namen geraten."""
+    return {norm(c["name"]): c["category"] for c in state.get("categories", []) if c.get("category") in cat.ORDER}
+
+
+def category_of(name: str, overrides: dict[str, str]) -> str:
+    return overrides.get(norm(name)) or cat.guess(name)
+
+
+def group_lines(
+    lines: list[dict[str, Any]], recipes: dict[str, str], overrides: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
     """Fasst Zeilen mit gleichem Artikel und gleicher (oder umrechenbarer) Einheit zusammen.
 
     Mengen werden addiert, g und kg sowie ml und l gemeinsam. Die Herkunft (Rezepte, Haushalt, Lebensmittel)
     steht dabei. Offene und erledigte Zeilen bleiben getrennte Gruppen, damit Nachgekauftes nicht als erledigt gilt.
+    Sortiert wird wie im Laden: offene vor erledigten, dann nach Ladenkategorie, darin alphabetisch.
     """
+    overrides = overrides or {}
     groups: dict[tuple[str, str, bool], dict[str, Any]] = {}
     for line in sorted(lines, key=lambda x: x.get("created", "")):
         done = bool(line.get("done"))
@@ -189,7 +204,8 @@ def group_lines(lines: list[dict[str, Any]], recipes: dict[str, str]) -> list[di
         kinds = group.pop("kinds")
         group["editable"] = len(group["ids"]) == 1 and "meal" not in kinds
         finish_qty(group)
-    result.sort(key=lambda g: (g["done"], sort_key(g["name"])))
+        group["category"] = category_of(group["name"], overrides)
+    result.sort(key=lambda g: (g["done"], cat.ORDER[g["category"]], sort_key(g["name"])))
     return result
 
 
@@ -199,14 +215,32 @@ def sort_key(name: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c)).replace("ß", "ss")
 
 
+def catalog_names(state: dict[str, Any]) -> list[str]:
+    """Alle Artikelnamen aus Rezepten, Haushalt/Lebensmittel und Einkaufsliste, jeder einmal."""
+    seen: dict[str, str] = {}
+    for recipe in state["recipes"]:
+        for ing in recipe.get("ingredients", []):
+            seen.setdefault(norm(ing["name"]), ing["name"])
+    for item in [*state["staples"], *state["lines"]]:
+        seen.setdefault(norm(item["name"]), item["name"])
+    return list(seen.values())
+
+
+def uncategorized(state: dict[str, Any]) -> list[str]:
+    """Namen, für die der KI-Assistent noch keine Kategorie geliefert hat. Neueste Zeilen zuerst."""
+    known = {norm(c["name"]) for c in state.get("categories", [])}
+    return [name for name in reversed(catalog_names(state)) if norm(name) not in known]
+
+
 def suggestions(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """Gemeinsamer Artikelkatalog: jeder Name einmal, mit der zuletzt genutzten Einheit."""
+    """Gemeinsamer Artikelkatalog: jeder Name einmal, mit der zuletzt genutzten Einheit und seiner Ladenkategorie."""
     seen: dict[str, dict[str, Any]] = {}
+    overrides = category_map(state)
 
     def add(name: str, unit: str) -> None:
         key = norm(name)
         if key not in seen:
-            seen[key] = {"name": name, "unit": unit}
+            seen[key] = {"name": name, "unit": unit, "category": category_of(name, overrides)}
 
     for recipe in state["recipes"]:
         for ing in recipe.get("ingredients", []):

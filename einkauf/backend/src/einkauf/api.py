@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from einkauf import logic, quick
-from einkauf.repo import LINE, MEAL, RECIPE, STAPLE, Repo
+from einkauf import categories, ki, logic, quick
+from einkauf.repo import CATEGORY, LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
 PREFIX = "/api/einkauf"
@@ -107,7 +107,8 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
     ]
     return {
         "units": logic.UNITS,
-        "list": logic.group_lines(state["lines"], names),
+        "categories": [{"key": key, "label": label} for key, label in categories.CATEGORIES],
+        "list": logic.group_lines(state["lines"], names, logic.category_map(state)),
         "staples": staples,
         "recipes": recipes,
         "meals": meals,
@@ -115,8 +116,32 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_classifier = ki.Classifier()
+
+
+def categorize(repo: Repo, state: dict[str, Any]) -> None:
+    """Neue Artikelnamen vom KI-Assistenten einordnen lassen und merken. Ohne Antwort gilt die Stichwort-Schätzung."""
+    missing = logic.uncategorized(state)
+    found = _classifier.classify(missing[: ki.MAX_NAMES]) if missing else None
+    if not found:
+        return
+    asked = {logic.norm(n): n for n in missing[: ki.MAX_NAMES]}
+    items = []
+    for name in asked.values():
+        # Was der Assistent ausgelassen hat, bekommt die Schätzung, damit es nicht jedes Mal wieder kostet
+        category = found.get(name) or categories.guess(name)
+        source = "ki" if name in found else "schaetzung"
+        items.append(
+            {"id": categories.override_id(logic.norm(name)), "name": name, "category": category, "source": source}
+        )
+    repo.put_many([(CATEGORY, item) for item in items])
+    state["categories"] = [*state.get("categories", []), *items]
+
+
 def fresh(repo: Repo) -> dict[str, Any]:
-    return view(repo.state())
+    state = repo.state()
+    categorize(repo, state)
+    return view(state)
 
 
 @route("GET", "/state")
