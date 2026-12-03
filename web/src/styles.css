@@ -54,15 +54,6 @@ a { color: var(--accent); text-decoration: none; }
 
 /* ---------- Gerüst ---------- */
 
-.app::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: env(safe-area-inset-top);
-  background: var(--bg);
-  z-index: 45;
-}
-
 .app { display: flex; min-height: 100vh; min-height: 100dvh; }
 .sidebar { display: none; }
 
