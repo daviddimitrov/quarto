@@ -3,13 +3,12 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import anthropic
-import boto3
 import httpx2
 import pytest
 
 from assistent import budget as budget_mod
 from assistent import claude
-from assistent.claude import Claude, Failed, NoKey
+from assistent.claude import Claude, Failed, NoAccess
 
 
 def usage(i=1000, o=200, **kw):
@@ -17,9 +16,9 @@ def usage(i=1000, o=200, **kw):
 
 
 def test_kosten():
-    assert claude.cost_of(usage()) == Decimal("0.0002")
+    assert claude.cost_of(usage()) == Decimal("0.00022")
     assert claude.cost_of(usage(0, 0, cache_creation_input_tokens=1000, cache_read_input_tokens=1000)) == Decimal(
-        "0.000135"
+        "0.0001485"
     )
 
 
@@ -44,9 +43,9 @@ def test_ask():
     client = fake()
     answer = Claude(client=client).ask("sys", "user", {"type": "object"})
     assert answer.data == {"a": 1}
-    assert answer.cost == Decimal("0.0002")
+    assert answer.cost == Decimal("0.00022")
     kw = client.messages.kwargs
-    assert kw["model"] == "claude-haiku-5-5"
+    assert kw["model"] == "anthropic.claude-haiku-5-5"
     assert kw["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": {"type": "object"}}}
     assert kw["messages"] == [{"role": "user", "content": "user"}]
 
@@ -63,17 +62,21 @@ def test_ask_ablehnung_und_fehler():
         Claude(client=fake(error=anthropic.APIConnectionError(request=request))).ask("s", "u", {})
 
 
-def test_schluessel_aus_ssm(aws):
-    ssm = boto3.client("ssm")
-    with pytest.raises(NoKey):
-        Claude(ssm=ssm).client()
-    ssm.put_parameter(Name=claude.KEY_PARAM, Value=" ", Type="SecureString")
-    with pytest.raises(NoKey):
-        Claude(ssm=ssm).client()
-    ssm.put_parameter(Name=claude.KEY_PARAM, Value="sk-ant-test", Type="SecureString", Overwrite=True)
-    client = Claude(ssm=ssm).client()
-    assert isinstance(client, anthropic.Anthropic)
-    assert client.api_key == "sk-ant-test"
+def test_kein_modellzugang():
+    request = httpx2.Request("POST", "https://bedrock-mantle.eu-central-1.api.aws/anthropic/v1/messages")
+    response = httpx2.Response(403, request=request)
+    error = anthropic.PermissionDeniedError("kein Zugang", response=response, body=None)
+    with pytest.raises(NoAccess):
+        Claude(client=fake(error=error)).ask("s", "u", {})
+
+
+def test_bedrock_client_in_frankfurt(monkeypatch):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    client = Claude().client()
+    assert isinstance(client, anthropic.AnthropicBedrockMantle)
+    assert str(client.base_url) == "https://bedrock-mantle.eu-central-1.api.aws/anthropic/"
+    assert Claude(client=client).client() is client
 
 
 def test_budget(budget):

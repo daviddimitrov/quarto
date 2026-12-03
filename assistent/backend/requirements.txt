@@ -1,2 +1,2 @@
 # Läuft in der Lambda mit, der Stack packt es beim Synth für arm64 ein
-anthropic==2.17.0
+anthropic[bedrock]==2.17.0

@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from assistent import api, siri
-from assistent.claude import Answer, Failed, NoKey
+from assistent.claude import Answer, Failed, NoAccess
 
 KEY = "geheimer-schluessel"
 
@@ -115,7 +115,7 @@ def test_plan_falsche_eingabe(budget, sent, raw, status):
     assert call(deps_with(budget, sent), http("/api/assistent/plan", None, raw=raw))[0] == status
 
 
-@pytest.mark.parametrize(("error", "status"), [(NoKey(), 503), (Failed(), 502)])
+@pytest.mark.parametrize(("error", "status"), [(NoAccess(), 503), (Failed(), 502)])
 def test_plan_ohne_claude(budget, sent, error, status):
     code, body = call(deps_with(budget, sent, error=error), http("/api/assistent/plan", PLAN_BODY))
     assert code == status
@@ -176,7 +176,7 @@ def test_siri_schluessel_und_fehler(budget, sent):
     assert call(deps, http("/api/assistent/quick", {"text": "Milch"}))[0] == 403
     assert call(deps, http("/api/assistent/quick", {"text": "Milch"}, headers={"X-Quarto-Key": "falsch"}))[0] == 403
     assert call(deps, http("/api/assistent/quick", {"text": ""}, headers={"X-Quarto-Key": KEY}))[0] == 400
-    for error, text in ((NoKey(), api.NO_KEY), (Failed(), api.FAILED)):
+    for error, text in ((NoAccess(), api.NO_ACCESS), (Failed(), api.FAILED)):
         deps = deps_with(budget, sent, error=error)
         assert call(deps, http("/api/assistent/quick", {"text": "Milch"}, headers={"X-Quarto-Key": KEY})) == (200, text)
     assert sent == []

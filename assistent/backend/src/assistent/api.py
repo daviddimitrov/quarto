@@ -15,10 +15,10 @@ from typing import Any
 
 from assistent import kategorie, plan, siri
 from assistent.budget import BERLIN, Budget
-from assistent.claude import Claude, Failed, NoKey
+from assistent.claude import Claude, Failed, NoAccess
 
 PREFIX = "/api/assistent"
-NO_KEY = "Für den Assistenten ist noch kein API-Schlüssel hinterlegt."
+NO_ACCESS = "Der Assistent ist in Bedrock noch nicht freigeschaltet."
 EMPTY = "Das Monatsbudget des Assistenten ist aufgebraucht. Ab dem Ersten geht es wieder."
 FAILED = "Der Assistent ist gerade nicht erreichbar. Versuch es gleich noch mal."
 
@@ -75,8 +75,8 @@ def make_plan(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     context = plan.context_from(body)
     try:
         answer = deps.claude.ask(plan.SYSTEM, plan.user_message(text, context, today), plan.SCHEMA)
-    except NoKey:
-        return response(503, {"error": NO_KEY})
+    except NoAccess:
+        return response(503, {"error": NO_ACCESS})
     except Failed:
         return response(502, {"error": FAILED})
     spent = deps.budget.add(answer.cost)
@@ -103,8 +103,8 @@ def quick(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         return text_response(200, EMPTY)
     try:
         answer = deps.claude.ask(siri.SYSTEM, text, siri.SCHEMA, max_tokens=1000)
-    except NoKey:
-        return text_response(200, NO_KEY)
+    except NoAccess:
+        return text_response(200, NO_ACCESS)
     except Failed:
         return text_response(200, FAILED)
     deps.budget.add(answer.cost)
@@ -120,7 +120,7 @@ def categorize(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         answer = deps.claude.ask(
             kategorie.SYSTEM, kategorie.prompt(names, cats), kategorie.schema(list(cats)), max_tokens=4000
         )
-    except (NoKey, Failed):
+    except (NoAccess, Failed):
         return {"kategorien": {}}
     deps.budget.add(answer.cost)
     return {"kategorien": kategorie.result(answer.data, names, cats)}

@@ -22,9 +22,7 @@ def test_lambda_hat_festen_namen_und_grenze(template):
             "Architectures": ["arm64"],
             "Timeout": 25,
             "Environment": {
-                "Variables": Match.object_like(
-                    {"MONTHLY_LIMIT_USD": "1.00", "ANTHROPIC_KEY_PARAM": "/quarto/assistent/anthropic-api-key"}
-                )
+                "Variables": Match.object_like({"MONTHLY_LIMIT_USD": "1.00", "BEDROCK_REGION": "eu-central-1"})
             },
         },
     )
@@ -50,11 +48,10 @@ def test_drosselung(template):
     )
 
 
-def test_darf_schluessel_lesen(template):
-    policies = template.find_resources("AWS::IAM::Policy")
-    text = str(policies)
-    assert "ssm:GetParameter" in text
-    assert "parameter/quarto/assistent/anthropic-api-key" in text
+def test_darf_bedrock_aufrufen_ohne_schluessel(template):
+    text = str(template.find_resources("AWS::IAM::Policy"))
+    assert "bedrock-mantle:CreateInference" in text
+    assert "ssm:GetParameter" not in text
 
 
 def test_api_host_fuer_cloudfront(template):

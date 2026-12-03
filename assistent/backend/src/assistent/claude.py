@@ -1,8 +1,8 @@
-"""Aufruf von Claude Haiku 5.5 mit fester JSON-Antwort, plus Kosten der Anfrage.
+"""Aufruf von Claude Haiku 5.5 über Amazon Bedrock mit fester JSON-Antwort, plus Kosten der Anfrage.
 
-Der API-Schlüssel liegt als SecureString in SSM (von Hand angelegt, siehe README) und wird pro
-Lambda-Instanz einmal gelesen. Haiku ist das kleinste Modell: eine Anfrage mit dem Stand der App kostet
-etwa 0,2 Cent. Die Monatsgrenze steht in budget.py.
+Läuft im eigenen AWS-Konto über den Bedrock-Endpunkt in Frankfurt (eu-central-1), angemeldet mit der
+IAM-Rolle der Lambda. Es gibt also keinen API-Schlüssel, und die Daten bleiben in der EU. Haiku ist das
+kleinste Modell: eine Anfrage mit dem Stand der App kostet etwa 0,2 Cent. Die Monatsgrenze steht in budget.py.
 """
 
 from __future__ import annotations
@@ -14,17 +14,17 @@ from decimal import Decimal
 from typing import Any
 
 import anthropic
-import boto3
 
-MODEL = "claude-haiku-5-5"
-# US-Dollar pro Token, Preise für Prompts bis 100.000 Tokens (unsere sind weit darunter)
-PRICE_IN = Decimal("0.10") / 1_000_000
-PRICE_OUT = Decimal("0.50") / 1_000_000
-KEY_PARAM = os.environ.get("ANTHROPIC_KEY_PARAM", "/quarto/assistent/anthropic-api-key")
+MODEL = "anthropic.claude-haiku-5-5"
+REGION = os.environ.get("BEDROCK_REGION", "eu-central-1")
+# US-Dollar pro Token: Haiku 5.5 für Prompts bis 100.000 Tokens (unsere sind weit darunter), plus 10 %
+# Aufschlag für den regionalen Bedrock-Endpunkt. Lieber etwas zu hoch geschätzt als zu niedrig.
+PRICE_IN = Decimal("0.11") / 1_000_000
+PRICE_OUT = Decimal("0.55") / 1_000_000
 
 
-class NoKey(Exception):
-    """Der Schlüssel fehlt in SSM. Der Assistent bleibt dann aus, der Rest der App läuft normal."""
+class NoAccess(Exception):
+    """Bedrock lehnt ab, meist weil der Modellzugang für Claude noch nicht freigeschaltet ist."""
 
 
 class Failed(Exception):
@@ -46,21 +46,13 @@ def cost_of(usage: Any) -> Decimal:
 
 
 class Claude:
-    def __init__(self, client: Any | None = None, ssm: Any | None = None) -> None:
+    def __init__(self, client: Any | None = None) -> None:
         self._client = client
-        self._ssm = ssm
 
     def client(self) -> Any:
         if self._client is None:
-            ssm = self._ssm or boto3.client("ssm")
-            try:
-                key = ssm.get_parameter(Name=KEY_PARAM, WithDecryption=True)["Parameter"]["Value"].strip()
-            except ssm.exceptions.ParameterNotFound as err:
-                raise NoKey from err
-            if not key:
-                raise NoKey
-            # Unter dem 30-Sekunden-Limit des HTTP API bleiben
-            self._client = anthropic.Anthropic(api_key=key, timeout=12.0, max_retries=1)
+            # Anmeldung über die Rolle der Lambda (AWS-Standardkette). Unter dem 30-Sekunden-Limit des HTTP API bleiben.
+            self._client = anthropic.AnthropicBedrockMantle(aws_region=REGION, timeout=12.0, max_retries=1)
         return self._client
 
     def ask(self, system: str, user: str, schema: dict[str, Any], max_tokens: int = 2000) -> Answer:
@@ -75,6 +67,9 @@ class Claude:
                 # Wenig Nachdenken reicht für kurze Sätze und hält die Kosten klein
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
             )
+        except (anthropic.PermissionDeniedError, anthropic.NotFoundError) as err:
+            print(f"Bedrock lehnt ab: {type(err).__name__}: {err}")
+            raise NoAccess from err
         except anthropic.APIError as err:
             print(f"Claude-Fehler: {type(err).__name__}: {err}")
             raise Failed from err

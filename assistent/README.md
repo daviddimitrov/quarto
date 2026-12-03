@@ -11,7 +11,7 @@ assistent/
 │   ├── plan.py       Satz + Stand der App -> Antwort und geprüfte Aktionen
 │   ├── siri.py       ein Kurzbefehl für alles, führt über die bestehenden Kurzbefehle aus
 │   ├── kategorie.py  Ladenkategorie für neue Einkaufsartikel (für die Einkauf-Lambda)
-│   ├── claude.py     Aufruf von Claude Haiku 5.5, Kosten pro Anfrage
+│   ├── claude.py     Aufruf von Claude Haiku 5.5 über Amazon Bedrock, Kosten pro Anfrage
 │   └── budget.py     harte Monatsgrenze
 └── infra/            CDK (Python), Stack QuartoAssistent: Lambda „quarto-assistent“, HTTP API, Zählertabelle
 ```
@@ -29,7 +29,7 @@ Finanzen bleiben bewusst außen vor: Die App schickt dem Assistenten nichts dara
 ## Ablauf
 
 1. Die App lädt den aktuellen Stand von To-Do und Einkauf und schickt Satz + IDs/Namen an `POST /api/assistent/plan` (Cognito-Login).
-2. Die Lambda fragt Claude Haiku 5.5 mit fester JSON-Antwort (Structured Outputs) und prüft das Ergebnis: Nur IDs aus dem mitgeschickten Stand, nur bekannte Einheiten, keine Deadline in der Vergangenheit, höchstens 20 Aktionen.
+2. Die Lambda fragt Claude Haiku 5.5 über Amazon Bedrock (Frankfurt) mit fester JSON-Antwort (Structured Outputs) und prüft das Ergebnis: Nur IDs aus dem mitgeschickten Stand, nur bekannte Einheiten, keine Deadline in der Vergangenheit, höchstens 20 Aktionen.
 3. Die App zeigt Antwort und Aktionen. Nach „Ausführen“ ruft sie ihre normalen Funktionen auf (Schnelleingabe Einmalig, Abhaken mit Rückgängig, Einkauf-API). Es gelten also dieselben Rechte und dieselbe Logik wie beim Tippen.
 
 ## Siri
@@ -48,28 +48,20 @@ Die Einkauf-Lambda ruft die Funktion `quarto-assistent` direkt auf (lambda:Invok
 {"aktion": "kategorie", "artikel": ["Hafermilch"], "kategorien": [{"key": "kuehlregal", "label": "Kühlregal"}]}
 ```
 
-Antwort `{"kategorien": {"Hafermilch": "kuehlregal"}}`, nur übergebene Schlüssel. Bei Fehler, fehlendem Schlüssel
+Antwort `{"kategorien": {"Hafermilch": "kuehlregal"}}`, nur übergebene Schlüssel. Bei Fehler, fehlender Freischaltung
 oder aufgebrauchtem Budget kommt `{"kategorien": {}}` und Einkauf nimmt seine eigene Schätzung.
 
 ## Kosten
 
-- Modell: Claude Haiku 5.5, 0,10 $ / 0,50 $ pro Million Tokens Ein-/Ausgabe, Aufwand `low`. Eine Anfrage mit dem Stand der App kostet etwa 0,1 bis 0,3 Cent.
+- Modell: Claude Haiku 5.5 über Amazon Bedrock, regionaler Endpunkt `eu-central-1` (Daten bleiben in Frankfurt), Aufwand `low`. Gerechnet wird mit 0,11 $ / 0,55 $ pro Million Tokens Ein-/Ausgabe (Haiku-Preis plus 10 % Aufschlag für den regionalen Endpunkt). Eine Anfrage mit dem Stand der App kostet etwa 0,1 bis 0,3 Cent und steht ganz normal auf der AWS-Rechnung.
 - Harte Grenze: 1,00 $ im Monat (knapp 1 €) für App, Siri und Kategorien zusammen, Zähler in der eigenen Tabelle (`pk=BUDGET`, `sk=JJJJ-MM`, Monat nach Berliner Zeit). Danach lehnt der Assistent bis zum Monatsersten ab, der Rest der App läuft normal. Ändern: `MONTHLY_LIMIT_USD` in `infra/stacks/assistent_stack.py`.
-- Gedrosselt auf 2 Anfragen pro Sekunde (Siri 1).
-- Zusätzlich lohnt ein Ausgabenlimit für den API-Schlüssel in der Claude Console (Workspace-Limit).
+- Gedrosselt auf 2 Anfragen pro Sekunde (Siri 1). Der bestehende AWS-Budget-Alarm ab 2 € greift zusätzlich.
 
 ## Einrichtung (einmalig, von Hand)
 
-1. In der Claude Console (platform.claude.com) einen API-Schlüssel anlegen, am besten in einem eigenen Workspace „Quarto“ mit Monatslimit.
-2. Schlüssel in SSM ablegen, nie ins Repo:
-
-   ```sh
-   aws ssm put-parameter --name /quarto/assistent/anthropic-api-key --type SecureString \
-     --region eu-central-1 --value 'sk-ant-…'
-   ```
-
-Ohne Schlüssel deployt alles normal, der Assistent sagt dann nur „noch kein API-Schlüssel hinterlegt“.
-Ein neuer Schlüssel gilt nach dem nächsten Kaltstart der Lambda (spätestens nach ein paar Minuten Ruhe).
+Kein API-Schlüssel nötig: Die Lambda meldet sich mit ihrer IAM-Rolle bei Bedrock an (`bedrock-mantle:CreateInference`).
+Einmal in der AWS-Konsole unter **Amazon Bedrock → Model access** (Region Frankfurt) den Zugang für **Claude Haiku 5.5**
+freischalten. Ohne Freischaltung deployt alles normal, der Assistent sagt dann nur „in Bedrock noch nicht freigeschaltet“.
 
 ## Lokal
 

@@ -1,4 +1,4 @@
-"""Assistent: eine Lambda mit Claude Haiku 5.5, erreichbar über quarto.daviddimitrov.de/api/assistent.
+"""Assistent: Lambda mit Claude Haiku 5.5 über Amazon Bedrock, unter quarto.daviddimitrov.de/api/assistent.
 
 Die Lambda heißt fest „quarto-assistent“, damit die Einkauf-Lambda sie für Ladenkategorien direkt aufrufen
 kann, ohne dass die Stacks voneinander wissen müssen.
@@ -17,6 +17,7 @@ from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_dynamodb as ddb
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_ssm as ssm
@@ -26,8 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
 FUNCTION_NAME = "quarto-assistent"
 API_HOST_PARAM = "/quarto/assistent/api-host"
-# Von Hand angelegt (SecureString), siehe README. Fehlt er, bleibt nur der Assistent aus.
-KEY_PARAM = "/quarto/assistent/anthropic-api-key"
+# Bedrock-Endpunkt in Frankfurt: Daten bleiben in der EU, angemeldet wird mit der Rolle der Lambda
+BEDROCK_REGION = "eu-central-1"
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 # Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen: Siri-Schlüssel in den Profilen
@@ -103,7 +104,7 @@ class AssistentStack(Stack):
             environment={
                 "TABLE_NAME": table.table_name,
                 "QUICK_KEY_TABLE": QUICK_KEY_TABLE,
-                "ANTHROPIC_KEY_PARAM": KEY_PARAM,
+                "BEDROCK_REGION": BEDROCK_REGION,
                 "MONTHLY_LIMIT_USD": MONTHLY_LIMIT_USD,
                 "QUARTO_URL": "https://quarto.daviddimitrov.de",
             },
@@ -113,9 +114,8 @@ class AssistentStack(Stack):
         )
         table.grant_read_write_data(fn)
         ddb.Table.from_table_name(self, "QuartoTable", QUICK_KEY_TABLE).grant_read_data(fn)
-        ssm.StringParameter.from_secure_string_parameter_attributes(
-            self, "AnthropicKey", parameter_name=KEY_PARAM
-        ).grant_read(fn)
+        # Claude in Amazon Bedrock (Mantle-Endpunkt). Den Modellzugang schaltet man einmal in der Bedrock-Konsole frei.
+        fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock-mantle:CreateInference"], resources=["*"]))
 
         pool_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_POOL_PARAM)
         client_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_CLIENT_PARAM)
