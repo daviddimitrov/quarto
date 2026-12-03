@@ -148,3 +148,25 @@ def test_icon_zahl_mit_arbeit_nur_werktags(profile, db, monkeypatch):
     assert push.open_today_count(items) == 1
     monkeypatch.setattr(push, "datetime", Monday)
     assert push.open_today_count(items) == 2
+
+
+def budget_event(subject="AWS Budgets: quarto-monat has exceeded your alert threshold"):
+    return {"Records": [{"Sns": {"Subject": subject, "Message": "Budget Name: quarto-monat\nBudgeted Amount: $2.00"}}]}
+
+
+def test_kostenwarnung_geht_an_nutzer_mit_finanzzugang(profile, db, no_network, monkeypatch):
+    db.put_item(Item={"PK": "USER#u1", "SK": "PUSH#abc", "endpoint": "https://push.example/abc"})
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith"})
+    db.put_item(Item={"PK": "USER#u2", "SK": "PUSH#def", "endpoint": "https://push.example/def"})
+    monkeypatch.setenv("ALERT_USERS", " DAVID ")
+    assert push.alert_handler(budget_event(), None) == {"u1": 1}
+    assert len(no_network) == 1
+    assert no_network[0]["title"].startswith("Quarto: AWS Budgets")
+    assert "$2.00" in no_network[0]["body"]
+    assert no_network[0]["tag"] == "quarto-kosten"
+
+
+def test_kostenwarnung_ohne_empfaenger_schickt_nichts(profile, db, no_network, monkeypatch):
+    monkeypatch.delenv("ALERT_USERS", raising=False)
+    assert push.alert_handler(budget_event(), None) == {}
+    assert no_network == []
