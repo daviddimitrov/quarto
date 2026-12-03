@@ -46,8 +46,10 @@ def test_every_rule_points_to_a_known_category():
 
 
 def test_override_id_is_stable_hex():
-    assert categories.override_id("milch") == categories.override_id("milch")
-    assert len(categories.override_id("milch")) == 32
+    first = categories.override_id("milch")
+    assert first == categories.override_id("milch")
+    assert first != categories.override_id("quark")
+    assert len(first) == 32
 
 
 def test_list_sorted_like_the_store(repo):
