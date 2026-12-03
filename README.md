@@ -585,6 +585,7 @@ Alle Werte stehen als CSS-Variablen in `:root`.
 
 Jeder Bereich hat seine eigene Akzentfarbe: To-Do grün `#4ADE80`, Einkauf bernstein `#FBBF24`, Finanzen blau `#60A5FA`. Die Shell setzt dafür `data-area` am `<html>`, `styles.css` tauscht `--accent`. Plus und „im Soll“ bleiben überall grün (`--good`).
 
+- **Logo:** Der Ring verläuft rundherum durch die drei Bereichsfarben (grün, bernstein, blau). Alle Icons, Favicon und Startbilder sind daraus erzeugt.
 - **Startbild:** `web/public/splash/` hat ein dunkles Startbild mit Logo pro iPhone-Größe (`apple-touch-startup-image`), `index.html` zeigt dasselbe Bild, bis React steht.
 - **Übergänge:** Bereichswechsel blenden mit der View Transitions API über (`web/src/motion.ts`), Tab- und Seitenleiste bleiben stehen. Bei „Bewegung reduzieren“ ohne Animation.
 - **Laden und leer:** Platzhalter-Zeilen statt „Lädt …“ und leere Zustände mit Symbol und Hinweis (`web/src/ui.tsx`).
