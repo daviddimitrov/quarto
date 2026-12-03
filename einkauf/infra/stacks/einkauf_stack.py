@@ -70,6 +70,12 @@ class EinkaufStack(Stack):
             ),
         )
 
+        # Drosselung: reicht für die App, aber Missbrauch kann keine Kosten treiben
+        stage = http_api.default_stage.node.default_child
+        stage.default_route_settings = apigw.CfnStage.RouteSettingsProperty(
+            throttling_rate_limit=20, throttling_burst_limit=50
+        )
+
         # Für CloudFront im Stack QuartoWeb
         ssm.StringParameter(
             self,
