@@ -20,6 +20,8 @@ API_HOST_PARAM = "/quarto/einkauf/api-host"
 # Login über den User Pool von Quarto (Stack ElevenMinutesStack). Jeder Quarto-Nutzer im Haushalt darf rein.
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
+# Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen
+QUICK_KEY_TABLE = "quarto"
 
 
 class EinkaufStack(Stack):
@@ -49,12 +51,14 @@ class EinkaufStack(Stack):
             code=lambda_.Code.from_asset(str(ROOT / "backend" / "src"), exclude=["**/__pycache__", "*.egg-info"]),
             memory_size=256,
             timeout=Duration.seconds(10),
-            environment={"TABLE_NAME": table.table_name},
+            # QUICK_KEY_TABLE: Siri-Schlüssel stehen (gehasht) in den Profilen der To-Do-Tabelle
+            environment={"TABLE_NAME": table.table_name, "QUICK_KEY_TABLE": QUICK_KEY_TABLE},
             log_group=logs.LogGroup(
                 self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY
             ),
         )
         table.grant_read_write_data(fn)
+        ddb.Table.from_table_name(self, "QuartoTable", QUICK_KEY_TABLE).grant_read_data(fn)
 
         pool_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_POOL_PARAM)
         client_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_CLIENT_PARAM)
@@ -69,6 +73,22 @@ class EinkaufStack(Stack):
                 jwt_audience=[client_id],
             ),
         )
+
+        # Siri-Kurzbefehl: ohne Cognito, api.py prüft den Schlüssel aus den To-Do-Profilen
+        quick_routes = http_api.add_routes(
+            path="/api/einkauf/quick",
+            methods=[apigw.HttpMethod.POST],
+            integration=integrations.HttpLambdaIntegration("QuickIntegration", fn),
+        )
+
+        # Drosselung: reicht für die App, aber Missbrauch kann keine Kosten treiben
+        stage = http_api.default_stage.node.default_child
+        stage.default_route_settings = apigw.CfnStage.RouteSettingsProperty(
+            throttling_rate_limit=20, throttling_burst_limit=50
+        )
+        # RouteSettings ist in CloudFormation eine freie Map, daher Schlüssel wie im Template
+        stage.route_settings = {"POST /api/einkauf/quick": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 5}}
+        stage.node.add_dependency(*quick_routes)
 
         # Für CloudFront im Stack QuartoWeb
         ssm.StringParameter(
