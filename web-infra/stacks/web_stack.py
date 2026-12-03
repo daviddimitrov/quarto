@@ -65,6 +65,32 @@ CONTENT_SECURITY_POLICY = "; ".join(
     ]
 )
 
+# Schaltet alle Browser-Schnittstellen ab, die Quarto nicht braucht. Erlaubt (nur für die eigene Seite):
+# Bildschirm wach halten (Kochansicht), Teilen und Zwischenablage (Finanz-Schnappschuss), Passkeys.
+PERMISSIONS_POLICY = ", ".join(
+    [
+        "camera=()",
+        "microphone=()",
+        "geolocation=()",
+        "payment=()",
+        "usb=()",
+        "serial=()",
+        "hid=()",
+        "bluetooth=()",
+        "midi=()",
+        "display-capture=()",
+        "accelerometer=()",
+        "gyroscope=()",
+        "magnetometer=()",
+        "browsing-topics=()",
+        "screen-wake-lock=(self)",
+        "web-share=(self)",
+        "clipboard-write=(self)",
+        "publickey-credentials-get=(self)",
+        "publickey-credentials-create=(self)",
+    ]
+)
+
 
 class QuartoWebStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
@@ -116,6 +142,13 @@ class QuartoWebStack(Stack):
                     access_control_max_age=Duration.days(365), include_subdomains=False, override=True
                 ),
                 xss_protection=cf.ResponseHeadersXSSProtection(protection=True, mode_block=True, override=True),
+            ),
+            custom_headers_behavior=cf.ResponseCustomHeadersBehavior(
+                custom_headers=[
+                    cf.ResponseCustomHeader(header="Permissions-Policy", value=PERMISSIONS_POLICY, override=True),
+                    # Eigenes Browsing-Fenster: fremde Seiten, die Quarto öffnen, bekommen keinen Zugriff darauf
+                    cf.ResponseCustomHeader(header="Cross-Origin-Opener-Policy", value="same-origin", override=True),
+                ]
             ),
         )
 
