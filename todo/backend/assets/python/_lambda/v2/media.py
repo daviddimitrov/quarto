@@ -617,7 +617,7 @@ def scheduled_handler(event, context):
             message = {
                 "title": lines[0],
                 "body": "\n".join(lines[1:]),
-                "url": push.APP_URL + "#kino",
+                "url": push.APP_URL + "#/todo/kino",
                 "tag": "quarto-kino",
             }
             results[user_id] = push.send_to_user(user_id, message, items)

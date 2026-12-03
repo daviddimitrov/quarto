@@ -172,6 +172,7 @@ body.dragging .done-list { display: none; }
 .konto { max-width: 420px; }
 .konto .actions { justify-content: flex-start; }
 .konto-msg { min-height: 18px; margin: 0 0 8px; }
+.konto .push-status { margin: 0 0 12px; color: var(--muted); }
 .konto-msg.ok { color: var(--accent); }
 .konto-msg.error { color: var(--danger); }
 .konto .vacation-help { margin: -6px 0 10px; line-height: 1.5; }

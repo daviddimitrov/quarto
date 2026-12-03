@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { logout } from "../auth";
-import { LEGACY_TODO_URL } from "../area";
 import { errorText, type TodoApi } from "./api";
+import { currentSubscription, pushStatusText, pushSupported, rememberDevice, testText, urlB64ToUint8Array, type PushState } from "./push";
 import { backlog, cleanNotification, demand, formatMinutes, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText } from "./konto";
 import type { TodoStore } from "./store";
 import type { Notification, Task } from "./types";
@@ -25,6 +25,85 @@ function Info({ children }: { children: ReactNode }) {
           {children}
         </button>
       )}
+    </>
+  );
+}
+
+/** Mitteilungen auf diesem Gerät: aktivieren, testen, ausschalten. */
+function PushDevice({ api }: { api: TodoApi }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const refresh = async (text?: string) => {
+    if (!pushSupported()) setState("unsupported");
+    else if (Notification.permission === "denied") setState("denied");
+    else setState((await currentSubscription().catch(() => null)) ? "on" : "off");
+    setMessage(text ?? null);
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const enable = async () => {
+    try {
+      // Muss als Erstes im Klick passieren, sonst blockiert iOS die Abfrage
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        await refresh("Ohne Erlaubnis keine Benachrichtigung.");
+        return;
+      }
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const { publicKey } = await api.pushKey();
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(publicKey) });
+      await rememberDevice(sub.endpoint);
+      await api.subscribePush(sub.toJSON());
+      await refresh("Aktiv. Mit „Test senden“ kannst du es gleich ausprobieren.");
+    } catch {
+      await refresh("Aktivieren hat nicht geklappt.");
+    }
+  };
+
+  const disable = async () => {
+    const sub = await currentSubscription().catch(() => null);
+    if (sub) {
+      api.unsubscribePush(sub.endpoint).catch(() => undefined);
+      await sub.unsubscribe().catch(() => false);
+    }
+    await rememberDevice(null);
+    await refresh("Auf diesem Gerät aus.");
+  };
+
+  const test = () => {
+    api
+      .testPush()
+      .then((r) => refresh(testText(r.sent)))
+      .catch(() => refresh("Test fehlgeschlagen."));
+  };
+
+  if (!state) return null;
+  return (
+    <>
+      <p className="muted small">Auf diesem Gerät:</p>
+      <p className="small push-status">{message ?? pushStatusText(state)}</p>
+      <div className="actions start">
+        {state === "off" && (
+          <button type="button" className="btn primary" onClick={() => void enable()}>
+            Aktivieren
+          </button>
+        )}
+        {state === "on" && (
+          <>
+            <button type="button" className="btn" onClick={test}>
+              Test senden
+            </button>
+            <button type="button" className="btn" onClick={() => void disable()}>
+              Deaktivieren
+            </button>
+          </>
+        )}
+      </div>
     </>
   );
 }
@@ -294,13 +373,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           </button>
         </div>
         <Message msg={notifMsg} />
-        <p className="muted small">
-          Mitteilungen auf diesem Gerät aktivieren: vorerst noch in der{" "}
-          <a href={`${LEGACY_TODO_URL}#konto`} target="_blank" rel="noopener noreferrer">
-            bisherigen App
-          </a>
-          .
-        </p>
+        <PushDevice api={api} />
       </div>
 
       <div className="panel">

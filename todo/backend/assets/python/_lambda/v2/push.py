@@ -28,7 +28,8 @@ from collect_today import AWS_CONFIG, query_all, table
 
 VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
 VAPID_SUB = os.environ.get("VAPID_SUB", "mailto:d.taureck@gmail.com")
-APP_URL = os.environ.get("APP_URL", "https://daviddimitrov.github.io/quarto/")
+# Die gemeinsame App; Hash-Routen wie #/todo/kino
+APP_URL = os.environ.get("APP_URL", "https://quarto.daviddimitrov.de/")
 
 
 def b64u(data):

@@ -238,4 +238,23 @@ describe("TodoApi", () => {
     expect(errorText(await api.profile().catch((e: unknown) => e), "Fehler")).toBe("Fehler");
     expect(errorText(new Error("x"), "Fehler")).toBe("Fehler");
   });
+
+  it("sends the device and handles push subscriptions", async () => {
+    store.setItem("quarto.todo.device", "dev1");
+    const fetch = mockFetch({ status: 200, body: { publicKey: "k" } });
+    const api = new TodoApi(config, () => "david");
+    expect(await api.pushKey()).toEqual({ publicKey: "k" });
+    await api.subscribePush({ endpoint: "e" });
+    await api.unsubscribePush("e");
+    await api.testPush();
+    // Der Schlüssel braucht keinen Nutzer, deshalb kommt die Nutzer-Abfrage erst danach
+    expect(calls(fetch)[0]).toEqual(["/api/todo/push/key", "GET"]);
+    expect(calls(fetch).slice(2)).toEqual([
+      ["/api/todo/user/7/push", "POST"],
+      ["/api/todo/user/7/push", "DELETE"],
+      ["/api/todo/user/7/push/test", "POST"],
+    ]);
+    expect(fetch.mock.calls[0][1]?.headers).toMatchObject({ "x-quarto-device": "dev1" });
+    expect(JSON.parse(String(fetch.mock.calls[3][1]?.body))).toEqual({ endpoint: "e" });
+  });
 });

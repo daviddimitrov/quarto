@@ -196,6 +196,8 @@ kbd {
 }
 
 .banner i { color: var(--accent); }
+.moved-banner { flex-wrap: wrap; }
+.moved-banner a { color: var(--accent); }
 
 /* ---------- Spalten ---------- */
 

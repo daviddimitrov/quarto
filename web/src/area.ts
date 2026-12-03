@@ -15,6 +15,3 @@ export function parseArea(hash: string): Area {
 }
 
 export const areaHash = (area: Area) => `#/${area}`;
-
-/** Die bisherige To-Do-App, solange To-Do noch nicht in der gemeinsamen App läuft. */
-export const LEGACY_TODO_URL = "https://daviddimitrov.github.io/quarto/";

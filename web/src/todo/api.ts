@@ -2,6 +2,7 @@
 
 import { idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
+import { storedDevice } from "./push";
 import type { AufbruchData, DoneItem, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
@@ -49,6 +50,11 @@ export interface PlantaResult {
   entfernt?: number;
 }
 
+function deviceHeader(): Record<string, string> {
+  const device = storedDevice();
+  return device ? { "x-quarto-device": device } : {};
+}
+
 function serverMessage(text: string): string | null {
   try {
     const m = (JSON.parse(text) as { message?: unknown } | null)?.message;
@@ -82,7 +88,12 @@ export class TodoApi {
     }
     const res = await fetch(TODO_BASE + path, {
       method,
-      headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        // Von diesem Gerät aus geändert: dann bekommt es selbst keine Status-Mitteilung
+        ...deviceHeader(),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     // Einmal mit frischem Token versuchen, danach abmelden
@@ -196,6 +207,24 @@ export class TodoApi {
     return this.request("POST", await this.userPath("/quick-key"));
   }
 
+  // ---------- Mitteilungen ----------
+
+  async pushKey(): Promise<{ publicKey: string }> {
+    return this.request("GET", "/push/key");
+  }
+
+  async subscribePush(subscription: unknown): Promise<void> {
+    await this.request("POST", await this.userPath("/push"), { subscription });
+  }
+
+  async unsubscribePush(endpoint: string): Promise<void> {
+    await this.request("DELETE", await this.userPath("/push"), { endpoint });
+  }
+
+  async testPush(): Promise<{ sent: number }> {
+    return this.request("POST", await this.userPath("/push/test"));
+  }
+
   // ---------- Aufbruch ----------
 
   async aufbruchData(): Promise<AufbruchData> {
@@ -251,7 +280,7 @@ export class TodoApi {
     void fetch(`${TODO_BASE}/user/${safeId(this.userId)}/task/${safeId(id)}/${ACTION_PATH[action]}`, {
       method: "PATCH",
       keepalive: true,
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, ...deviceHeader() },
     }).catch(() => undefined);
     return true;
   }
