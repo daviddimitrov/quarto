@@ -151,13 +151,17 @@ function AssistentDialog({ api, todo, einkauf, onClose }: { api: AssistentApi; t
 }
 
 /** Knopf in Tab-Leiste und Seitenleiste, öffnet den Assistenten über jedem Bereich. */
-export function AssistentButton({ className, api, todo, einkauf }: { className: string; api: AssistentApi; todo: TodoStore; einkauf: EinkaufApi }) {
+/** Schwebender Knopf mit Funken im Logo-Verlauf, unten rechts über allen Bereichen. */
+export function AssistentFab({ api, todo, einkauf }: { api: AssistentApi; todo: TodoStore; einkauf: EinkaufApi }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
-        <i className="bi bi-stars" />
-        <span>Assistent</span>
+      <button type="button" className="assistent-fab" aria-label="Assistent" title="Assistent" onClick={() => setOpen(true)}>
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path className="funke gross" d="M14 4c.9 5.6 3.4 8.1 9 9-5.6.9-8.1 3.4-9 9-.9-5.6-3.4-8.1-9-9 5.6-.9 8.1-3.4 9-9z" />
+          <path className="funke klein" d="M24.5 17.5c.45 2.6 1.4 3.55 4 4-2.6.45-3.55 1.4-4 4-.45-2.6-1.4-3.55-4-4 2.6-.45 3.55-1.4 4-4z" />
+          <circle className="funke punkt" cx="24" cy="7" r="1.6" />
+        </svg>
       </button>
       {open && <AssistentDialog api={api} todo={todo} einkauf={einkauf} onClose={() => setOpen(false)} />}
     </>
