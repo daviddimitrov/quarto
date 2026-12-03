@@ -1,6 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accessToken, AuthError, forgetOldLogin, idToken, isLoggedIn, login, logout, signOutEverywhere, storedIdToken, userName } from "./auth";
+import {
+  accessToken,
+  AuthError,
+  confirmLoginCode,
+  confirmLoginSetup,
+  finishAuthenticatorSetup,
+  forgetOldLogin,
+  hasAuthenticator,
+  idToken,
+  isLoggedIn,
+  login,
+  logout,
+  otpauthUrl,
+  signOutEverywhere,
+  startAuthenticatorSetup,
+  storedIdToken,
+  userName,
+} from "./auth";
 
 const config = { region: "eu-central-1", userPoolClientId: "client" };
 
@@ -178,5 +195,100 @@ describe("auth", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(authResult()).mockResolvedValueOnce(failure(500)));
     await expect(signOutEverywhere(config)).rejects.toBeInstanceOf(AuthError);
     expect(isLoggedIn()).toBe(true);
+  });
+
+  describe("Zwei-Faktor", () => {
+    const ok = (body: object) => ({ ok: true, status: 200, json: async () => body });
+    type Call = [string, { headers: Record<string, string>; body: string }];
+    const sent = (fetch: ReturnType<typeof vi.fn>) =>
+      (fetch.mock.calls as unknown as Call[]).map(([, init]) => ({
+        target: init.headers["x-amz-target"].split(".").pop(),
+        body: JSON.parse(init.body),
+      }));
+
+    it("asks for the authenticator code after the password", async () => {
+      const fetch = vi.fn().mockResolvedValueOnce(ok({ ChallengeName: "SOFTWARE_TOKEN_MFA", Session: "s1" })).mockResolvedValueOnce(authResult({ RefreshToken: "r" }));
+      vi.stubGlobal("fetch", fetch);
+      const step = await login(config, " david ", "pw");
+      expect(step).toEqual({ kind: "code", username: "david", session: "s1" });
+      expect(isLoggedIn()).toBe(false);
+      if (step.kind !== "code") throw new Error("Code erwartet");
+      expect(await confirmLoginCode(config, step, " 123 456 ")).toEqual({ kind: "done" });
+      expect(sent(fetch)[1]).toEqual({
+        target: "RespondToAuthChallenge",
+        body: { ChallengeName: "SOFTWARE_TOKEN_MFA", ClientId: "client", Session: "s1", ChallengeResponses: { USERNAME: "david", SOFTWARE_TOKEN_MFA_CODE: "123456" } },
+      });
+      expect(saved().refresh_token).toBe("r");
+    });
+
+    it("rejects malformed codes before asking cognito and explains an expired session", async () => {
+      const fetch = vi.fn(async () => failure(400, "NotAuthorizedException"));
+      vi.stubGlobal("fetch", fetch);
+      await expect(confirmLoginCode(config, { username: "d", session: "s" }, "12345")).rejects.toThrow("6 Ziffern");
+      expect(fetch).not.toHaveBeenCalled();
+      await expect(confirmLoginCode(config, { username: "d", session: "s" }, "123456")).rejects.toThrow("Zu lange gewartet");
+      vi.stubGlobal("fetch", vi.fn(async () => failure(400, "CodeMismatchException")));
+      await expect(confirmLoginCode(config, { username: "d", session: "s" }, "123456")).rejects.toThrow("Code stimmt nicht");
+    });
+
+    it("sets the authenticator up during login", async () => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(ok({ ChallengeName: "MFA_SETUP", Session: "s1" }))
+        .mockResolvedValueOnce(ok({ SecretCode: "ABCDEFGH", Session: "s2" }))
+        .mockResolvedValueOnce(ok({ Status: "SUCCESS", Session: "s3" }))
+        .mockResolvedValueOnce(authResult());
+      vi.stubGlobal("fetch", fetch);
+      const step = await login(config, "david", "pw");
+      expect(step).toEqual({ kind: "setup", username: "david", session: "s2", secret: "ABCDEFGH" });
+      if (step.kind !== "setup") throw new Error("Einrichtung erwartet");
+      expect(await confirmLoginSetup(config, step, "654321")).toEqual({ kind: "done" });
+      expect(sent(fetch).map((c) => c.target)).toEqual(["InitiateAuth", "AssociateSoftwareToken", "VerifySoftwareToken", "RespondToAuthChallenge"]);
+      expect(sent(fetch)[1].body).toEqual({ Session: "s1" });
+      expect(sent(fetch)[2].body).toEqual({ Session: "s2", UserCode: "654321", FriendlyDeviceName: "Quarto" });
+      expect(sent(fetch)[3].body).toEqual({ ChallengeName: "MFA_SETUP", ClientId: "client", Session: "s3", ChallengeResponses: { USERNAME: "david" } });
+      expect(isLoggedIn()).toBe(true);
+    });
+
+    it("may ask for a code right after the setup and refuses a failed verification", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(ok({ Status: "SUCCESS" })).mockResolvedValueOnce(ok({ ChallengeName: "SOFTWARE_TOKEN_MFA", Session: "s9" })));
+      expect(await confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).toEqual({ kind: "code", username: "d", session: "s9" });
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ Status: "ERROR" })));
+      await expect(confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).rejects.toThrow("Code stimmt nicht");
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ ChallengeName: "NEW_PASSWORD_REQUIRED" })));
+      await expect(login(config, "d", "p")).rejects.toThrow("NEW_PASSWORD_REQUIRED");
+    });
+
+    it("sets the authenticator up while signed in", async () => {
+      store.setItem("quarto.auth", JSON.stringify({ access_token: "acc", id_token: "x", refresh_token: "r", expires_at: Date.now() + 3_600_000 }));
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(ok({ UserMFASettingList: [] }))
+        .mockResolvedValueOnce(ok({ SecretCode: "SECRET" }))
+        .mockResolvedValueOnce(ok({ Status: "SUCCESS" }))
+        .mockResolvedValueOnce(ok({}))
+        .mockResolvedValueOnce(ok({ UserMFASettingList: ["SOFTWARE_TOKEN_MFA"] }));
+      vi.stubGlobal("fetch", fetch);
+      expect(await hasAuthenticator(config)).toBe(false);
+      expect(await startAuthenticatorSetup(config)).toBe("SECRET");
+      await finishAuthenticatorSetup(config, "222222");
+      expect(await hasAuthenticator(config)).toBe(true);
+      const calls = sent(fetch);
+      expect(calls.map((c) => c.target)).toEqual(["GetUser", "AssociateSoftwareToken", "VerifySoftwareToken", "SetUserMFAPreference", "GetUser"]);
+      expect(calls[1].body).toEqual({ AccessToken: "acc" });
+      expect(calls[3].body).toEqual({ AccessToken: "acc", SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ Status: "ERROR" })));
+      await expect(finishAuthenticatorSetup(config, "222222")).rejects.toThrow("Code stimmt nicht");
+    });
+
+    it("needs a login for the setup in the settings", async () => {
+      await expect(startAuthenticatorSetup(config)).rejects.toThrow("Nicht angemeldet");
+      await expect(finishAuthenticatorSetup(config, "123456")).rejects.toThrow("Nicht angemeldet");
+      expect(await hasAuthenticator(config)).toBe(false);
+    });
+
+    it("builds the otpauth link for authenticator apps", () => {
+      expect(otpauthUrl("david", "AB CD")).toBe("otpauth://totp/Quarto%3Adavid?secret=AB%20CD&issuer=Quarto");
+    });
   });
 });

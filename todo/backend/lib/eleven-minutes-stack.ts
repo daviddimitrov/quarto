@@ -145,6 +145,10 @@ export class ElevenMinutesStack extends cdk.Stack {
       signInCaseSensitive: false,
       passwordPolicy: { minLength: 10, requireSymbols: false, requireUppercase: false },
       accountRecovery: cognito.AccountRecovery.NONE,
+      // Zwei-Faktor für alle: Code aus einer Authenticator-App (TOTP), kein SMS. Wer noch keine App hat,
+      // richtet sie beim nächsten Login ein (MFA_SETUP). Bestehende Refresh-Tokens bleiben gültig.
+      mfa: cognito.Mfa.REQUIRED,
+      mfaSecondFactor: { sms: false, otp: true },
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
@@ -154,6 +158,8 @@ export class ElevenMinutesStack extends cdk.Stack {
       accessTokenValidity: cdk.Duration.hours(1),
       idTokenValidity: cdk.Duration.hours(1),
       refreshTokenValidity: cdk.Duration.days(365),
+      // Zeit zwischen Passwort und Code bzw. für das Einrichten der Authenticator-App (Standard 3 Minuten)
+      authSessionValidity: cdk.Duration.minutes(15),
     });
 
     // Für den Finanz-Stack: Er prüft Tokens aus diesem Pool und liest die Werte beim Deploy aus SSM

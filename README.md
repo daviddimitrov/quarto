@@ -165,6 +165,7 @@ Wichtig beim lokalen Deploy: vorher `export TMDB_TOKEN=…` setzen, sonst wird d
 - Passwort mindestens 10 Zeichen, keine Wiederherstellung per Mail oder SMS
 - App-Client `QuartoWeb` ohne Secret, Flow `USER_PASSWORD_AUTH`
 - ID- und Access-Token gelten 1 Stunde, Refresh-Token 365 Tage
+- Zwei-Faktor für alle Pflicht (`MfaConfiguration: ON`), nur per Authenticator-App (TOTP), kein SMS. Zwischen Passwort und Code bzw. zum Einrichten bleiben 15 Minuten (`authSessionValidity`).
 - `RETAIN`, der Pool überlebt ein Löschen des Stacks
 
 ### Outputs
@@ -196,7 +197,25 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 
 ### Neuen Nutzer anlegen
 
-Selbstregistrierung ist aus. Ein Nutzer braucht zwei Dinge: einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen.
+Selbstregistrierung ist aus. Ein Nutzer braucht zwei Dinge: einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen. Die Authenticator-App richtet der neue Nutzer beim ersten Login selbst ein.
+
+### Zwei-Faktor
+
+Nach Name und Passwort fragt die App nach dem 6-stelligen Code aus einer Authenticator-App (`SOFTWARE_TOKEN_MFA`, `web/src/Login.tsx`). Wer noch keine App eingerichtet hat, bekommt von Cognito `MFA_SETUP`: Die App zeigt einen QR-Code, einen Link `otpauth://…` (auf dem iPhone übernimmt die Passwörter-App den Code direkt) und das Geheimnis zum Abtippen, danach bestätigt man den ersten Code (`AssociateSoftwareToken`, `VerifySoftwareToken`, `RespondToAuthChallenge`).
+
+In den Einstellungen unter Sicherheit steht, ob Zwei-Faktor eingerichtet ist. Dort lässt sich die App auch im angemeldeten Zustand einrichten oder auf ein neues Handy umziehen (`SetUserMFAPreference`). Der alte Code gilt dann nicht mehr.
+
+Bestehende Anmeldungen bleiben gültig, der Code kommt erst bei der nächsten Anmeldung mit Passwort. Der Siri-Kurzbefehl läuft mit eigenem Schlüssel und braucht keinen Code.
+
+**Handy mit der Authenticator-App verloren:** Eine Wiederherstellung per Mail gibt es nicht. Mit Zugang zum AWS-Konto die App für den Nutzer zurücksetzen, danach richtet er sie beim nächsten Login neu ein:
+
+```sh
+aws cognito-idp admin-set-user-mfa-preference --region eu-central-1 \
+  --user-pool-id "$(aws ssm get-parameter --name /quarto/cognito/user-pool-id --query Parameter.Value --output text --region eu-central-1)" \
+  --username david --software-token-mfa-settings Enabled=false,PreferredMfa=false
+```
+
+Wer eine Authenticator-App mit Cloud-Backup nutzt (Passwörter-App von iOS, 1Password, Google Authenticator mit Konto), braucht das nie.
 
 ## Datenbank
 

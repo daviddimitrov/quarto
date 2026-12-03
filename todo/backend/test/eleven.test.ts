@@ -59,3 +59,14 @@ test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/cognito/web-client-id', Type: 'String' });
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/todo/api-host', Type: 'String' });
 });
+
+test('Zwei-Faktor per Authenticator-App für alle, ohne SMS', () => {
+  template.hasResourceProperties('AWS::Cognito::UserPool', {
+    MfaConfiguration: 'ON',
+    EnabledMfas: ['SOFTWARE_TOKEN_MFA'],
+  });
+  template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+    AuthSessionValidity: 15,
+    ExplicitAuthFlows: Match.arrayWith(['ALLOW_USER_PASSWORD_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH']),
+  });
+});
