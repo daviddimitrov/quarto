@@ -469,7 +469,8 @@ export class TodoStore {
   }
 
   /**
-   * Ziehen: neue Ordnung aus den Nachbarn an der Zielstelle. Von Einmalig nach Heute setzt today = 1,
+   * Ziehen: neue Ordnung aus den Nachbarn an der Zielstelle (in Einmalig immer hinten, die Anzeige sortiert
+   * dort nach Fälligkeit). Von Einmalig nach Heute setzt today = 1,
    * zurück nach Einmalig dürfen nur einmalige Aufgaben. Gibt false zurück, wenn der Zug nicht erlaubt ist.
    */
   move(id: string, to: ListKey, index: number): boolean {
@@ -477,7 +478,8 @@ export class TodoStore {
     const task = this.find(id);
     if (!from || !task || (to === "long" && !task.longTerm)) return false;
     const target = (to === "today" ? this.openToday() : (this.state.long ?? [])).filter((t) => String(t.id) !== id);
-    const at = Math.max(0, Math.min(index, target.length));
+    // Einmalig sortiert sich selbst, dort kommt die Aufgabe einfach hinten an
+    const at = to === "long" ? target.length : Math.max(0, Math.min(index, target.length));
     const ordnung = neighborOrdnung(target[at - 1]?.ordnung, target[at]?.ordnung);
     const moved: Task = { ...task, ordnung, today: to === "today" ? 1 : 0 };
     target.splice(at, 0, moved);

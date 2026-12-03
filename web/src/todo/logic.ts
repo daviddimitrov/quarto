@@ -25,6 +25,21 @@ export function sortByOrdnung(items: Task[]): Task[] {
   return [...items].sort((a, b) => (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity));
 }
 
+/**
+ * Einmalig ist immer sortiert: zuerst nach Fälligkeit (früheste oben, ohne Termin ans Ende),
+ * bei gleichem Termin privat vor Arbeit, danach in der Reihenfolge des Anlegens.
+ */
+export function sortLong(items: Task[]): Task[] {
+  const due = (t: Task) => t.deadline ?? t.dueDate ?? "9999-12-31";
+  return [...items].sort(
+    (a, b) =>
+      due(a).localeCompare(due(b)) ||
+      Number(isWork(a)) - Number(isWork(b)) ||
+      (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity) ||
+      a.name.localeCompare(b.name, "de"),
+  );
+}
+
 export const isWork = (t: { kontext?: string }) => (t.kontext ?? "privat") === "arbeit";
 
 /** Rechte Spalte einer Zeile in Heute: Deadline, Überfälligkeit, Dauer. */

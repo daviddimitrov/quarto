@@ -7,7 +7,7 @@ import { Aufbruch } from "./Aufbruch";
 import { todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, sortLong, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Kino } from "./Kino";
 import { Konto } from "./Konto";
@@ -115,7 +115,10 @@ function useSync(store: TodoStore, busy: () => boolean) {
   }, [store, busy]);
 }
 
-/** Ziehen innerhalb und zwischen Heute und Einmalig. Sortable verschiebt nur zur Anzeige, die Reihenfolge kommt aus dem Store. */
+/**
+ * Ziehen innerhalb von Heute und zwischen Heute und Einmalig. Einmalig sortiert sich selbst nach Fälligkeit,
+ * dort gibt es kein Umordnen per Hand. Sortable verschiebt nur zur Anzeige, die Reihenfolge kommt aus dem Store.
+ */
 function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement | null>, longRef: React.RefObject<HTMLDivElement | null>, view: TodoView) {
   useEffect(() => {
     if (view !== "heute") return;
@@ -144,8 +147,8 @@ function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement 
     };
     const sortables = [
       Sortable.create(today, { ...common, group: { name: "tasks", pull: true, put: true } }),
-      // In Einmalig dürfen nur einmalige Aufgaben zurück
-      Sortable.create(long, { ...common, group: { name: "tasks", pull: true, put: (_to, _from, el) => el.dataset.long === "true" } }),
+      // In Einmalig dürfen nur einmalige Aufgaben zurück, umsortieren per Hand geht dort nicht
+      Sortable.create(long, { ...common, sort: false, group: { name: "tasks", pull: true, put: (_to, _from, el) => el.dataset.long === "true" } }),
     ];
     return () => sortables.forEach((s) => s.destroy());
   }, [store, todayRef, longRef, view]);
@@ -204,7 +207,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   useEffect(() => {
     if (pushSupported()) void currentSubscription().then((sub) => rememberDevice(sub?.endpoint ?? null), () => undefined);
   }, []);
-  const long = state.long ?? [];
+  const long = sortLong(state.long ?? []);
   // Einmalig bleibt zu, solange Heute noch Offenes hat, außer man klappt es selbst auf oder zu
   const longCollapsed = longByHand ?? tasks.length > 0;
 
