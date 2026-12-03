@@ -1,5 +1,5 @@
 # Nur für Tests und Linting, die Lambdas brauchen nichts davon außer boto3 (in der Runtime) und cryptography (Layer)
-boto3==1.44.13
+boto3==1.44.14
 cryptography==50.0.2
 moto[dynamodb]==5.2.6
 pytest==9.2.0
