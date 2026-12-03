@@ -13,6 +13,8 @@ export interface Plan {
   antwort: string;
   aktionen: Aktion[];
   budget: { verbraucht: number; grenze: number };
+  /** Nur bei Spracheingabe: was verstanden wurde. */
+  text?: string;
 }
 
 const entry = (t: { id: string | number; name: string }) => ({ id: String(t.id), name: t.name });

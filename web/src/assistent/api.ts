@@ -7,13 +7,15 @@ export class AssistentError extends Error {}
 export class AssistentApi {
   constructor(private readonly config: AppConfig) {}
 
-  async plan(text: string, kontext: unknown): Promise<Plan> {
+  /** `eingabe` ist ein getippter Satz oder eine Aufnahme (Base64-PCM, siehe aufnahme.ts). */
+  async plan(eingabe: string | { audio: string }, kontext: unknown): Promise<Plan> {
+    const was = typeof eingabe === "string" ? { text: eingabe } : eingabe;
     const send = async (token: string) => {
       try {
         return await fetch("/api/assistent/plan", {
           method: "POST",
           headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-          body: JSON.stringify({ text, ...(kontext as object) }),
+          body: JSON.stringify({ ...was, ...(kontext as object) }),
           signal: AbortSignal.timeout(30_000),
         });
       } catch {

@@ -51,6 +51,7 @@ def test_drosselung(template):
 def test_darf_bedrock_aufrufen_ohne_schluessel(template):
     text = str(template.find_resources("AWS::IAM::Policy"))
     assert "bedrock-mantle:CreateInference" in text
+    assert "transcribe:StartStreamTranscription" in text
     assert "ssm:GetParameter" not in text
 
 

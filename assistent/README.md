@@ -12,6 +12,7 @@ assistent/
 │   ├── siri.py       ein Kurzbefehl für alles, führt über die bestehenden Kurzbefehle aus
 │   ├── kategorie.py  Ladenkategorie für neue Einkaufsartikel (für die Einkauf-Lambda)
 │   ├── claude.py     Aufruf von Claude Haiku 5.5 über Amazon Bedrock, Kosten pro Anfrage
+│   ├── sprache.py    Spracheingabe: Aufnahme aus der App -> Text mit Amazon Transcribe (Frankfurt)
 │   └── budget.py     harte Monatsgrenze
 └── infra/            CDK (Python), Stack QuartoAssistent: Lambda „quarto-assistent“, HTTP API, Zählertabelle
 ```
@@ -31,6 +32,14 @@ Finanzen bleiben bewusst außen vor: Die App schickt dem Assistenten nichts dara
 1. Die App lädt den aktuellen Stand von To-Do und Einkauf und schickt Satz + IDs/Namen an `POST /api/assistent/plan` (Cognito-Login).
 2. Die Lambda fragt Claude Haiku 5.5 über Amazon Bedrock (Frankfurt) mit fester JSON-Antwort (Structured Outputs) und prüft das Ergebnis: Nur IDs aus dem mitgeschickten Stand, nur bekannte Einheiten, keine Deadline in der Vergangenheit, höchstens 20 Aktionen.
 3. Die App zeigt Antwort und Aktionen. Nach „Ausführen“ ruft sie ihre normalen Funktionen auf (Schnelleingabe Einmalig, Abhaken mit Rückgängig, Einkauf-API). Es gelten also dieselben Rechte und dieselbe Logik wie beim Tippen.
+
+## Spracheingabe
+
+Ein Tipp auf den Funken-Knopf hört sofort zu (`web/src/assistent/aufnahme.ts`) und hört nach etwa 1,3 Sekunden Stille
+von selbst auf, höchstens nach 25 Sekunden. Die Spracherkennung von Safari geht in Apps auf dem Home-Bildschirm nicht
+(WebKit-Bug 225298). Deshalb schickt die App rohes PCM (16 kHz, 16 Bit, mono, Base64) als `audio` an `/plan`, und
+`sprache.py` wandelt es mit Amazon Transcribe Streaming (`de-DE`, `transcribe:StartStreamTranscription`) in Text.
+Die Antwort enthält dann zusätzlich `text`, das Verstandene. Vibration geht in iOS-Web-Apps nicht, Android summt kurz.
 
 ## Siri
 
@@ -55,6 +64,7 @@ oder aufgebrauchtem Budget kommt `{"kategorien": {}}` und Einkauf nimmt seine ei
 
 - Modell: Claude Haiku 5.5 über Amazon Bedrock, regionaler Endpunkt `eu-central-1` (Daten bleiben in Frankfurt), Aufwand `low`. Gerechnet wird mit 0,11 $ / 0,55 $ pro Million Tokens Ein-/Ausgabe (Haiku-Preis plus 10 % Aufschlag für den regionalen Endpunkt). Eine Anfrage mit dem Stand der App kostet etwa 0,1 bis 0,3 Cent und steht ganz normal auf der AWS-Rechnung.
 - Harte Grenze: 1,00 $ im Monat (knapp 1 €) für App, Siri und Kategorien zusammen, Zähler in der eigenen Tabelle (`pk=BUDGET`, `sk=JJJJ-MM`, Monat nach Berliner Zeit). Danach lehnt der Assistent bis zum Monatsersten ab, der Rest der App läuft normal. Ändern: `MONTHLY_LIMIT_USD` in `infra/stacks/assistent_stack.py`.
+- Spracheingabe: Transcribe rechnet pro Sekunde ab, mindestens 15 Sekunden. Gerechnet wird mit 0,03 $ pro Minute, also etwa 0,75 Cent pro Spracheingabe, im selben Deckel.
 - Gedrosselt auf 2 Anfragen pro Sekunde (Siri 1). Der bestehende AWS-Budget-Alarm ab 2 € greift zusätzlich.
 
 ## Einrichtung (einmalig, von Hand)

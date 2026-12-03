@@ -65,3 +65,45 @@ body:has(.toast) .assistent-fab { bottom: calc(env(safe-area-inset-bottom) + 136
 @media (prefers-reduced-motion: reduce) {
   .assistent-fab, .assistent-fab::before, .assistent-fab .funke { animation: none; }
 }
+
+/* Zuhören: Funken im Logo-Verlauf, Ringe wachsen mit der Stimme (--level 0 bis 1, aus aufnahme.ts) */
+.assistent-hoert { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 0 0; }
+.assistent-hoert .actions { align-self: stretch; }
+.assistent-welle {
+  --level: 0;
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: 18px 0 6px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 38px;
+  background: linear-gradient(135deg, #7b6cf6 0%, #ec4fa8 55%, #ffa84d 100%);
+  background-size: 160% 160%;
+  box-shadow: 0 0 calc(18px + var(--level) * 40px) rgba(236, 79, 168, calc(0.35 + var(--level) * 0.4));
+  transform: scale(calc(1 + var(--level) * 0.12));
+  transition: transform .08s linear, box-shadow .08s linear;
+  animation: fab-schimmer 4s ease-in-out infinite;
+}
+.assistent-welle::before, .assistent-welle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(236, 79, 168, 0.55);
+  animation: welle 1.8s ease-out infinite;
+}
+.assistent-welle::after { border-color: rgba(123, 108, 246, 0.55); animation-delay: .9s; }
+.assistent-welle.denkt { animation: fab-schimmer 1.6s ease-in-out infinite, denkt 1.2s ease-in-out infinite; }
+.assistent-welle.denkt::before, .assistent-welle.denkt::after { animation-duration: 1.2s; border-color: rgba(255, 168, 77, 0.5); }
+.assistent-status { margin: 0; color: var(--muted); font-size: 15px; }
+.assistent-hinweis { margin: 0 0 10px; color: var(--muted); }
+.assistent-gehoert { margin: 0 0 8px; color: var(--muted); font-style: italic; line-height: 1.45; }
+.assistent-mikro { margin-right: auto; }
+@keyframes welle { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes denkt { 50% { transform: scale(.94); } }
+@media (prefers-reduced-motion: reduce) {
+  .assistent-welle, .assistent-welle::before, .assistent-welle::after { animation: none; transition: none; }
+}

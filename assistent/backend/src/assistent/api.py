@@ -1,6 +1,7 @@
 """Lambda-Handler für das HTTP API (Payload-Format 2.0), Routen unter /api/assistent.
 
-- POST /api/assistent/plan  (Cognito) Satz + Stand der App -> Antwort und Aktionen zum Bestätigen
+- POST /api/assistent/plan  (Cognito) Satz oder Aufnahme ("audio", siehe sprache.py) + Stand der App
+  -> Antwort und Aktionen zum Bestätigen, bei einer Aufnahme auch der erkannte Text
 - POST /api/assistent/quick (Siri-Schlüssel) Satz -> wird über die bestehenden Kurzbefehle ausgeführt
 - direkter Aufruf {"aktion": "kategorie", …} von der Einkauf-Lambda, siehe kategorie.py
 """
@@ -9,11 +10,12 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from assistent import kategorie, plan, siri
+from assistent import kategorie, plan, siri, sprache
 from assistent.budget import BERLIN, Budget
 from assistent.claude import Claude, Failed, NoAccess
 
@@ -21,6 +23,8 @@ PREFIX = "/api/assistent"
 NO_ACCESS = "Der Assistent ist in Bedrock noch nicht freigeschaltet."
 EMPTY = "Das Monatsbudget des Assistenten ist aufgebraucht. Ab dem Ersten geht es wieder."
 FAILED = "Der Assistent ist gerade nicht erreichbar. Versuch es gleich noch mal."
+NOT_HEARD = "Ich habe nichts verstanden. Sag es noch mal oder tipp es ein."
+NO_SPEECH = "Die Spracherkennung ist gerade nicht erreichbar. Tipp es bitte ein."
 
 
 class Deps:
@@ -32,11 +36,13 @@ class Deps:
         budget: Budget | None = None,
         keys: siri.KeyCheck | None = None,
         sender: siri.Send | None = None,
+        transcribe: Callable[[bytes], str] | None = None,
     ) -> None:
         self.claude = claude or Claude()
         self.budget = budget or Budget()
         self.keys = keys or siri.KeyCheck()
         self.sender = sender or siri.send
+        self.transcribe = transcribe or sprache.transcribe
 
 
 def response(status: int, body: Any) -> dict[str, Any]:
@@ -62,23 +68,41 @@ def budget_info(budget: Budget, spent: Decimal) -> dict[str, float]:
     return {"verbraucht": float(round(spent, 4)), "grenze": float(budget.limit)}
 
 
-def make_plan(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
-    body = parse_body(event)
-    if body is None:
-        return response(400, {"error": "body must be a json object"})
-    text = " ".join(str(body.get("text") or "").split())[: plan.MAX_TEXT]
+class Reject(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def input_text(body: dict[str, Any], deps: Deps) -> str:
+    """Getippter Satz oder Aufnahme -> Text. Transcribe kostet auch, wenn nichts verstanden wurde."""
+    if "audio" not in body:
+        text = " ".join(str(body.get("text") or "").split())[: plan.MAX_TEXT]
+        if not text:
+            raise Reject(400, "Ich habe nichts verstanden.")
+        return text
+    try:
+        pcm = sprache.decode(body.get("audio"))
+        text = deps.transcribe(pcm)
+    except sprache.BadAudio as err:
+        raise Reject(400, NOT_HEARD) from err
+    except sprache.Failed as err:
+        raise Reject(502, NO_SPEECH) from err
+    deps.budget.add(sprache.cost_of(pcm))
     if not text:
-        return response(400, {"error": "Ich habe nichts verstanden."})
-    if deps.budget.exhausted():
-        return response(429, {"error": EMPTY})
+        raise Reject(400, NOT_HEARD)
+    return text[: plan.MAX_TEXT]
+
+
+def ask_plan(text: str, body: dict[str, Any], deps: Deps) -> dict[str, Any]:
     today = datetime.now(BERLIN).date()
     context = plan.context_from(body)
     try:
         answer = deps.claude.ask(plan.SYSTEM, plan.user_message(text, context, today), plan.SCHEMA)
-    except NoAccess:
-        return response(503, {"error": NO_ACCESS})
-    except Failed:
-        return response(502, {"error": FAILED})
+    except NoAccess as err:
+        raise Reject(503, NO_ACCESS) from err
+    except Failed as err:
+        raise Reject(502, FAILED) from err
     spent = deps.budget.add(answer.cost)
     if answer.data is None:
         result = {"antwort": "Dabei kann ich nicht helfen.", "aktionen": []}
@@ -87,7 +111,22 @@ def make_plan(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         reply = " ".join(str(answer.data.get("antwort") or "").split())[:400]
         fallback = "Soll ich das so machen?" if actions else "Das habe ich nicht verstanden."
         result = {"antwort": reply or fallback, "aktionen": actions}
-    return response(200, {**result, "budget": budget_info(deps.budget, spent)})
+    return {**result, "budget": budget_info(deps.budget, spent)}
+
+
+def make_plan(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
+    body = parse_body(event)
+    if body is None:
+        return response(400, {"error": "body must be a json object"})
+    if deps.budget.exhausted():
+        return response(429, {"error": EMPTY})
+    try:
+        text = input_text(body, deps)
+        result = ask_plan(text, body, deps)
+    except Reject as err:
+        return response(err.status, {"error": err.message})
+    # Bei einer Aufnahme sieht die Person, was verstanden wurde
+    return response(200, {**result, "text": text} if "audio" in body else result)
 
 
 def quick(event: dict[str, Any], deps: Deps) -> dict[str, Any]:

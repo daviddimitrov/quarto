@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from assistent import api, siri
+from assistent import api, siri, sprache
 from assistent.claude import Answer, Failed, NoAccess
 
 KEY = "geheimer-schluessel"
@@ -227,3 +227,49 @@ def test_kategorie_leer_oder_fehler(budget, sent):
     assert api.handler({"aktion": "kategorie", "artikel": ["Milch"], "kategorien": CATS}, deps=deps) == {
         "kategorien": {}
     }
+
+
+AUDIO = base64.b64encode(b"\x01\x00" * 16_000 * 2).decode()
+AUDIO_BODY = {"audio": AUDIO, "aufgaben": PLAN_BODY["aufgaben"]}
+
+
+def test_plan_mit_aufnahme(budget, sent):
+    deps = deps_with(budget, sent, data=ANSWER)
+    heard = []
+    deps.transcribe = lambda pcm: heard.append(len(pcm)) or "Küche saugen ist erledigt"
+    status, body = call(deps, http("/api/assistent/plan", AUDIO_BODY))
+    assert status == 200
+    assert body["text"] == "Küche saugen ist erledigt"
+    assert body["aktionen"][0]["ref"] == "t1"
+    assert heard == [64_000]
+    assert "Küche saugen ist erledigt" in deps.claude.calls[0]["user"]
+    # 15 Sekunden Transcribe (Minimum) plus Claude
+    assert budget.spent() == Decimal("0.002") + sprache.cost_of(b"\x00" * 64_000)
+
+
+def test_plan_aufnahme_ohne_sprache(budget, sent):
+    deps = deps_with(budget, sent, data=ANSWER)
+    deps.transcribe = lambda pcm: ""
+    status, body = call(deps, http("/api/assistent/plan", AUDIO_BODY))
+    assert (status, body["error"]) == (400, api.NOT_HEARD)
+    assert deps.claude.calls == []
+    assert budget.spent() > 0
+
+
+def test_plan_aufnahme_kaputt(budget, sent):
+    deps = deps_with(budget, sent, data=ANSWER)
+    status, body = call(deps, http("/api/assistent/plan", {"audio": "???"}))
+    assert (status, body["error"]) == (400, api.NOT_HEARD)
+    assert budget.spent() == 0
+
+
+def test_plan_transcribe_weg(budget, sent):
+    deps = deps_with(budget, sent, data=ANSWER)
+
+    def broken(pcm):
+        raise sprache.Failed
+
+    deps.transcribe = broken
+    status, body = call(deps, http("/api/assistent/plan", AUDIO_BODY))
+    assert (status, body["error"]) == (502, api.NO_SPEECH)
+    assert budget.spent() == 0
