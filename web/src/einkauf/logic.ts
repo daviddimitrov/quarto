@@ -1,0 +1,156 @@
+/** Fachlogik für Einkauf ohne React: Ansicht im Hash, Mengen, Schnelleingabe, Vorschläge. */
+
+export const UNITS = ["Stück", "g", "kg", "ml", "l", "EL", "TL", "Packung", "Dose", "Bund", "Prise"] as const;
+
+export type EinkaufView = "liste" | "dinner" | "haushalt" | "lebensmittel" | "kochen" | "rezept";
+
+const VIEW_KEYS: EinkaufView[] = ["dinner", "haushalt", "lebensmittel", "kochen", "rezept"];
+
+export interface Route {
+  view: EinkaufView;
+  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept. */
+  id?: string;
+}
+
+/** `#/einkauf`, `#/einkauf/haushalt`, `#/einkauf/kochen/<id>` usw. Alles andere zeigt die Einkaufsliste. */
+export function einkaufRoute(hash: string): Route {
+  const [, key, id] = hash.replace(/^#\/?/, "").split("/");
+  const view = VIEW_KEYS.find((v) => v === key);
+  if (!view) return { view: "liste" };
+  if (view === "kochen" || view === "rezept") return id ? { view, id: decodeURIComponent(id) } : { view: "dinner" };
+  return { view };
+}
+
+export function routeHash(route: Route): string {
+  if (route.view === "liste") return "#/einkauf";
+  return route.id ? `#/einkauf/${route.view}/${encodeURIComponent(route.id)}` : `#/einkauf/${route.view}`;
+}
+
+const PLURALS: Record<string, string> = { Packung: "Packungen", Dose: "Dosen", Prise: "Prisen" };
+
+/** Menge wie „450 g“, „0,5 l“, „2 Dosen“ oder nur „3“. Ohne Menge leer. */
+export function formatQty(qty: number | null | undefined, unit = ""): string {
+  if (qty === null || qty === undefined) return "";
+  const num = qty.toLocaleString("de-DE", { maximumFractionDigits: 3 });
+  if (!unit) return num;
+  return `${num} ${qty === 1 ? unit : (PLURALS[unit] ?? unit)}`;
+}
+
+/** Zahl aus einer Eingabe mit Komma oder Punkt, leer heißt keine Menge, ungültig heißt NaN. */
+export function parseQty(text: string): number | null {
+  const t = text.trim().replace(",", ".");
+  if (!t) return null;
+  if (!/^\d+(\.\d+)?$/.test(t)) return Number.NaN;
+  const n = Number(t);
+  return n > 0 ? n : Number.NaN;
+}
+
+const UNIT_ALIASES: Record<string, string> = {
+  stück: "Stück",
+  stk: "Stück",
+  st: "Stück",
+  x: "Stück",
+  g: "g",
+  gr: "g",
+  kg: "kg",
+  ml: "ml",
+  l: "l",
+  el: "EL",
+  tl: "TL",
+  packung: "Packung",
+  packungen: "Packung",
+  pck: "Packung",
+  pkg: "Packung",
+  dose: "Dose",
+  dosen: "Dose",
+  bund: "Bund",
+  prise: "Prise",
+};
+
+const unitOf = (token: string) => UNIT_ALIASES[token.toLowerCase()];
+
+export interface QuickItem {
+  name: string;
+  qty: number | null;
+  unit: string;
+}
+
+/**
+ * Schnelleingabe: „3 Eier“, „200 g Quark“, „200g Quark“, „Quark 200g“, „Milch 2 l“ oder nur „Brot“.
+ * Eine Zahl ohne Einheit vorn oder hinten gilt als Stückzahl.
+ */
+export function parseQuick(text: string): QuickItem {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  const num = (t: string) => /^\d+([.,]\d+)?$/.test(t);
+  const glued = (t: string) => t.match(/^(\d+(?:[.,]\d+)?)([a-zA-ZäöüÄÖÜ]+)$/);
+  const take = (qtyText: string, unitText: string | undefined, rest: string[]): QuickItem | null => {
+    const unit = unitText === undefined ? "" : unitOf(unitText);
+    if (unit === undefined || rest.length === 0) return null;
+    return { name: rest.join(" "), qty: parseQty(qtyText), unit };
+  };
+
+  if (tokens.length >= 2) {
+    const [first, second] = tokens;
+    const last = tokens.at(-1) as string;
+    const beforeLast = tokens.at(-2) as string;
+    const g = glued(first);
+    const gl = glued(last);
+    const found =
+      (g && take(g[1], g[2], tokens.slice(1))) ||
+      (num(first) && unitOf(second) && take(first, second, tokens.slice(2))) ||
+      (num(first) && take(first, undefined, tokens.slice(1))) ||
+      (gl && take(gl[1], gl[2], tokens.slice(0, -1))) ||
+      (num(beforeLast) && unitOf(last) && take(beforeLast, last, tokens.slice(0, -2))) ||
+      (num(last) && take(last, undefined, tokens.slice(0, -1)));
+    if (found) return { ...found, unit: found.unit || (found.qty === null ? "" : "Stück") };
+  }
+  return { name: tokens.join(" "), qty: null, unit: "" };
+}
+
+/** Vergleichsform: klein, ohne Akzente und doppelte Leerzeichen. */
+export function norm(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/ß/g, "ss")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/** Grobe Grundform, damit „Tomate“ und „Tomaten“ sich finden. */
+function stem(word: string): string {
+  return word.replace(/(en|n|e|s)$/, "");
+}
+
+export interface Suggestion {
+  name: string;
+  unit: string;
+}
+
+/**
+ * Bereits eingetragene Artikel passend zur Eingabe. Erst Treffer am Wortanfang, dann im Wort.
+ * Ist die Eingabe schon genau ein bekannter Artikel, gibt es keine Vorschläge mehr.
+ */
+export function matchSuggestions(input: string, all: Suggestion[], limit = 6): Suggestion[] {
+  const q = norm(input);
+  if (q.length < 2) return [];
+  if (all.some((s) => norm(s.name) === q)) return [];
+  const qs = stem(q);
+  const scored: [number, Suggestion][] = [];
+  for (const s of all) {
+    const n = norm(s.name);
+    let score = -1;
+    if (n.startsWith(q) || n.startsWith(qs)) score = 0;
+    else if (n.split(" ").some((w) => w.startsWith(qs))) score = 1;
+    else if (n.includes(qs)) score = 2;
+    if (score >= 0) scored.push([score, s]);
+  }
+  return scored
+    .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "de"))
+    .slice(0, limit)
+    .map(([, s]) => s);
+}
+
+/** Deutsche Sortierung ohne Groß/klein. */
+export const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, "de", { sensitivity: "base" });

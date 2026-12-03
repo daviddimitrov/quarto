@@ -7,11 +7,12 @@ describe("area", () => {
     expect(parseArea("#/todo")).toBe("todo");
     expect(parseArea("#/finanzen/abschluss")).toBe("finanzen");
     expect(parseArea("#todo")).toBe("todo");
+    expect(parseArea("#/einkauf/haushalt")).toBe("einkauf");
   });
 
   it("falls back to the default area", () => {
     expect(parseArea("")).toBe(DEFAULT_AREA);
-    expect(parseArea("#/einkauf")).toBe(DEFAULT_AREA);
+    expect(parseArea("#/garten")).toBe(DEFAULT_AREA);
   });
 
   it("builds the hash", () => {

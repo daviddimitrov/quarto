@@ -4,7 +4,7 @@ import { PRIORITIES, formFields, formOf, formTitle, emptyForm, type TaskForm } f
 import type { Kontext, Task } from "./types";
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
-function Dialog({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
