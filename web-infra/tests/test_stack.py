@@ -72,3 +72,14 @@ def test_session_api_hinter_cloudfront(template):
     dist = next(iter(template.find_resources("AWS::CloudFront::Distribution").values()))
     patterns = [b["PathPattern"] for b in dist["Properties"]["DistributionConfig"]["CacheBehaviors"]]
     assert "/api/auth/*" in patterns
+
+
+def test_site_sends_permissions_policy(template):
+    policies = template.find_resources("AWS::CloudFront::ResponseHeadersPolicy")
+    config = next(iter(policies.values()))["Properties"]["ResponseHeadersPolicyConfig"]
+    headers = {h["Header"]: h["Value"] for h in config["CustomHeadersConfig"]["Items"]}
+    policy = headers["Permissions-Policy"]
+    assert "camera=()" in policy and "geolocation=()" in policy
+    # Kochansicht und Finanz-Schnappschuss brauchen diese
+    assert "screen-wake-lock=(self)" in policy and "web-share=(self)" in policy
+    assert headers["Cross-Origin-Opener-Policy"] == "same-origin"
