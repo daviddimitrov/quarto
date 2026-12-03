@@ -286,3 +286,31 @@ def lambda_handler(event, context):
         results[user_id] = sent
     print(json.dumps({"slot": slot, **results}))
     return results
+
+
+# ---------- Kostenwarnung ----------
+
+
+def alert_users():
+    """Empfänger der Kostenwarnung: Login-Namen aus ALERT_USERS (beim Deploy = FINANZEN_USERS),
+    übersetzt in Nutzer-IDs über den Namen im Profil (wie api.user_from_token)."""
+    logins = {u.strip().lower() for u in os.environ.get("ALERT_USERS", "").split(",") if u.strip()}
+    if not logins:
+        return []
+    profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
+    return [p["PK"].removeprefix("USER#") for p in profiles if str(p.get("name", "")).lower() in logins]
+
+
+def alert_handler(event, context):
+    """AWS Budgets meldet über SNS, dass die Monatskosten das Limit überschreiten (oder es laut Prognose werden)."""
+    sent = {}
+    for record in event.get("Records", []):
+        sns = record.get("Sns", {})
+        subject = sns.get("Subject") or "AWS-Kosten über dem Limit"
+        body = (sns.get("Message") or "").strip()
+        # Budgets schickt langen Text, die Mitteilung zeigt nur den Anfang
+        message = {"title": "Quarto: " + subject[:80], "body": body[:200], "url": APP_URL, "tag": "quarto-kosten"}
+        for user_id in alert_users():
+            sent[user_id] = sent.get(user_id, 0) + send_to_user(user_id, message, urgency="normal")
+    print(json.dumps({"alert": sent}))
+    return sent

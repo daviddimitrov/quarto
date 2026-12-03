@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ALTS_MS, TodoStore, UNDO_MS } from "./store";
+import { ApiError, OfflineError } from "./api";
+import { ALTS_MS, RETRY_MS, TodoStore, UNDO_MS } from "./store";
 import type { Task } from "./types";
 
 class MemoryStorage {
@@ -101,7 +102,7 @@ describe("TodoStore", () => {
     expect(api.action).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(UNDO_MS);
-    expect(api.action).toHaveBeenCalledWith("done", "a");
+    expect(api.action).toHaveBeenCalledWith("done", "a", expect.any(String));
     expect(store.getState().pending).toBeNull();
     expect(api.today).toHaveBeenCalledTimes(2);
   });
@@ -133,7 +134,7 @@ describe("TodoStore", () => {
     expect(moved).toMatchObject({ today: 1, ordnung: 4000 });
 
     store.run("not-today", ["c"]);
-    expect(api.action).toHaveBeenCalledWith("to-today", "l2");
+    expect(api.action).toHaveBeenCalledWith("to-today", "l2", expect.any(String));
     expect(ids(store.getState().long)).toEqual(["l1", "c"]);
     expect(store.getState().long?.[1].today).toBe(0);
 
@@ -147,7 +148,7 @@ describe("TodoStore", () => {
     api.action.mockRejectedValueOnce(new Error("500"));
     store.run("done", ["a"]);
     await store.commit();
-    expect(store.getState().error).toBe("1 von 1 Aufgaben konnten nicht aktualisiert werden.");
+    expect(store.getState().error).toBe("Erledigt hat nicht geklappt.");
     store.dismissError();
     expect(store.getState().error).toBeNull();
     await store.commit();
@@ -168,12 +169,14 @@ describe("TodoStore", () => {
     expect(api.action).not.toHaveBeenCalled();
 
     store.takeAlt("r1");
-    expect(api.action).toHaveBeenCalledWith("next-week", "b");
-    expect(api.action).toHaveBeenCalledWith("to-today", "r1");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.action).toHaveBeenCalledWith("next-week", "b", expect.any(String));
+    expect(api.action).toHaveBeenCalledWith("to-today", "r1", expect.any(String));
     expect(store.getState()).toMatchObject({ pending: null, alts: { taken: ["r1"], minutes: 15, locked: true } });
     store.takeAlt("r2");
     store.takeAlt("r1");
-    expect(api.action).toHaveBeenCalledWith("not-today", "r1");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.action).toHaveBeenCalledWith("not-today", "r1", expect.any(String));
     expect(store.getState().alts).toMatchObject({ taken: ["r2"], minutes: 0 });
     store.takeAlt("nope");
     store.closeAlts();
@@ -210,21 +213,24 @@ describe("TodoStore", () => {
     store.run("tomorrow", ["b"]);
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(ALTS_MS);
-    expect(api.action).toHaveBeenCalledWith("tomorrow", "b");
+    expect(api.action).toHaveBeenCalledWith("tomorrow", "b", expect.any(String));
     expect(store.getState().alts).toBeNull();
   });
 
-  it("flushes with keepalive when the app goes away", async () => {
+  it("flushes with keepalive when the app goes away and keeps the changes until confirmed", async () => {
     await store.load();
     store.flush();
     store.run("done", ["a", "b"]);
-    api.sendOnClose.mockReturnValueOnce(false);
     store.flush();
-    expect(api.sendOnClose).toHaveBeenCalledWith("done", "b");
-    expect(api.action).toHaveBeenCalledWith("done", "a");
-    expect(store.getState().pending).toBeNull();
-    await vi.advanceTimersByTimeAsync(UNDO_MS);
-    expect(api.action).toHaveBeenCalledTimes(1);
+    expect(api.sendOnClose).toHaveBeenCalledWith("done", "a", expect.any(String));
+    expect(api.sendOnClose).toHaveBeenCalledWith("done", "b", expect.any(String));
+    expect(api.action).not.toHaveBeenCalled();
+    expect(store.getState()).toMatchObject({ pending: null, queued: 2 });
+    // Die App kommt zurück: dieselben Kennungen noch einmal, der Server erkennt sie wieder
+    const ops = api.sendOnClose.mock.calls.map((c) => (c as unknown as string[])[2]);
+    await store.load();
+    expect(api.action.mock.calls.map((c) => (c as unknown as string[])[2])).toEqual(ops);
+    expect(store.getState().queued).toBe(0);
   });
 
   it("ticks subtasks, saves details and deadlines", async () => {
@@ -241,9 +247,11 @@ describe("TodoStore", () => {
     store.saveDetails("nope", "x", "y");
 
     store.setDeadline("l1", "2026-12-24");
+    await vi.advanceTimersByTimeAsync(0);
     expect(api.putTask).toHaveBeenLastCalledWith("l1", { deadline: "2026-12-24" });
     store.setDeadline("l1", "");
     expect(store.find("l1")?.deadline).toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
     expect(api.putTask).toHaveBeenLastCalledWith("l1", { deadline: "" });
     store.setDeadline("nope", "");
 
@@ -251,6 +259,49 @@ describe("TodoStore", () => {
     store.toggleSubtask("b", "s1");
     await vi.advanceTimersByTimeAsync(0);
     expect(store.getState().error).toBe("Änderung konnte nicht gespeichert werden.");
+  });
+
+  it("keeps changes without a connection and sends them later, also after a restart", async () => {
+    await store.load();
+    api.action.mockRejectedValue(new OfflineError());
+    api.createTask.mockRejectedValue(new OfflineError());
+    store.run("done", ["a"]);
+    await store.commit();
+    store.quickAdd("Milch");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState()).toMatchObject({ offline: true, queued: 2, error: null });
+    expect(ids(store.openToday())).toEqual(["b", "c"]);
+
+    // Neu laden zeigt nicht den alten Stand vom Server, solange etwas wartet
+    api.today.mockClear();
+    await store.load();
+    expect(api.today).not.toHaveBeenCalled();
+    expect(ids(store.openToday())).toEqual(["b", "c"]);
+
+    // App wird geschlossen und neu geöffnet: die Warteschlange ist noch da
+    const again = new TodoStore(api, "t", storage as unknown as Storage);
+    expect(again.getState().queued).toBe(2);
+    expect(store.getState().long?.at(-1)?.name).toBe("Milch");
+
+    api.action.mockResolvedValue(undefined);
+    api.createTask.mockResolvedValue(undefined);
+    const op = (api.action.mock.calls[0] as unknown as string[])[2];
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(store.getState()).toMatchObject({ offline: false, queued: 0 });
+    expect((api.action.mock.calls.at(-1) as unknown as string[])[2]).toBe(op);
+    expect(api.createTask).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Milch", op: expect.stringMatching(/^[a-f0-9]{32}$/) }));
+    expect(api.today).toHaveBeenCalled();
+
+    await again.load();
+    expect(again.getState().queued).toBe(0);
+  });
+
+  it("drops changes for tasks that are already gone without an error", async () => {
+    await store.load();
+    api.action.mockRejectedValueOnce(new ApiError(404, "weg"));
+    store.run("done", ["a"]);
+    await store.commit();
+    expect(store.getState()).toMatchObject({ error: null, queued: 0 });
   });
 
   it("deletes right away", async () => {
@@ -275,12 +326,13 @@ describe("TodoStore", () => {
       ["Folien", "arbeit", null, 4000],
     ]);
     expect(created[0].id).toMatch(/^tmp-/);
-    expect(api.createTask).toHaveBeenCalledWith({ name: "Folien", spontan: false, longTerm: true, deadline: null, kontext: "arbeit", ordnung: 4000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.createTask).toHaveBeenCalledWith({ name: "Folien", spontan: false, longTerm: true, deadline: null, kontext: "arbeit", ordnung: 4000, op: expect.any(String) });
 
     api.createTask.mockRejectedValueOnce(new Error("500"));
     store.quickAdd("Keller");
     await vi.advanceTimersByTimeAsync(0);
-    expect(store.getState().error).toBe("1 von 1 To-dos konnten nicht angelegt werden.");
+    expect(store.getState().error).toBe("Keller konnte nicht angelegt werden.");
     const empty = new TodoStore(api, "u", null);
     empty.quickAdd("Erstes");
     expect(empty.getState().long?.[0].ordnung).toBe(1000);
@@ -291,7 +343,7 @@ describe("TodoStore", () => {
     store.evergreenToToday("e1");
     const copy = store.openToday()[0];
     expect(copy).toMatchObject({ name: "Einkaufen", spontan: true, today: 1, ordnung: 0, subtasks: [{ name: "Milch", done: false }] });
-    expect(api.createTask).toHaveBeenCalledWith({ name: "Einkaufen", kontext: "privat", subtasks: [{ id: "x", name: "Milch", done: false }], spontan: true });
+    expect(api.createTask).toHaveBeenCalledWith({ name: "Einkaufen", kontext: "privat", subtasks: [{ id: "x", name: "Milch", done: false }], spontan: true, op: expect.any(String) });
     store.evergreenToToday("nope");
     api.createTask.mockRejectedValueOnce(new Error("500"));
     store.evergreenToToday("e1");
@@ -386,7 +438,7 @@ describe("TodoStore", () => {
       expect(store.getState().pending?.label).toBe("Nicht heute: Staubsaugen");
       expect(api.replacements).not.toHaveBeenCalled();
       store.run("to-today", ["r2"]);
-      expect(api.action).toHaveBeenCalledWith("not-today", "r1");
+      expect(api.action).toHaveBeenCalledWith("not-today", "r1", expect.any(String));
       expect(store.find("r2")?.today).toBe(1);
       store.undo();
       expect(store.find("r2")?.today).toBe(0);
@@ -402,7 +454,7 @@ describe("TodoStore", () => {
       expect(ids(store.getState().all)).toContain("r1");
       expect(store.getState().pending).toMatchObject({ action: "done", ids: ["r1"] });
       await vi.advanceTimersByTimeAsync(UNDO_MS);
-      expect(api.action).toHaveBeenLastCalledWith("done", "r1");
+      expect(api.action).toHaveBeenLastCalledWith("done", "r1", expect.any(String));
     });
 
     it("saves the task dialog and keeps it open on errors", async () => {
@@ -441,7 +493,7 @@ describe("TodoStore", () => {
       store.remove("r2");
       expect(ids(store.getState().all)).not.toContain("r2");
       store.toggleSubtask("r1", "none");
-      expect(api.putTask).toHaveBeenLastCalledWith("r1", { subtasks: [] });
+      await vi.waitFor(() => expect(api.putTask).toHaveBeenLastCalledWith("r1", { subtasks: [] }));
     });
   });
 });
