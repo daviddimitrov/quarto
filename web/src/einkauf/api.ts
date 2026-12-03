@@ -63,17 +63,43 @@ export interface ItemInput {
   unit: string;
 }
 
+/** Keine Antwort vom Server: kein Netz, Funkloch oder Zeitüberschreitung. Die App merkt sich Änderungen dann. */
+export class OfflineError extends Error {
+  constructor() {
+    super("Keine Verbindung");
+  }
+}
+
+/** Der Server hat geantwortet, aber abgelehnt. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Länger warten lohnt im Laden nicht: lieber merken und später nachschicken. */
+export const TIMEOUT_MS = 15_000;
+
 export class EinkaufApi {
   constructor(private readonly config: AppConfig) {}
 
   private async request<T = State>(method: string, path: string, body?: unknown): Promise<T> {
-    const send = (token: string) =>
-      fetch(`/api/einkauf${path}`, {
-        method,
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-    const token = await accessToken(this.config);
+    const send = async (token: string) => {
+      try {
+        return await fetch(`/api/einkauf${path}`, {
+          method,
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+      } catch {
+        throw new OfflineError();
+      }
+    };
+    const token = await this.token();
     if (!token) {
       logout();
       throw new Error("Anmeldung erforderlich");
@@ -81,7 +107,7 @@ export class EinkaufApi {
     let res = await send(token);
     if (res.status === 401) {
       // Einmal erneuern und wiederholen, erst dann zurück zum Login
-      const fresh = await accessToken(this.config, { force: true });
+      const fresh = await this.token(true);
       if (fresh) res = await send(fresh);
       if (!fresh || res.status === 401) {
         logout();
@@ -89,22 +115,35 @@ export class EinkaufApi {
       }
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`${data.error ?? data.message ?? "Fehler"} (${res.status})`);
+    if (!res.ok) throw new ApiError(`${data.error ?? data.message ?? "Fehler"} (${res.status})`, res.status);
     return data as T;
+  }
+
+  /** Token erneuern geht ohne Netz auch nicht. Abgelehnte Anmeldungen kommen dagegen als null. */
+  private async token(force = false): Promise<string | null> {
+    try {
+      return await accessToken(this.config, { force });
+    } catch {
+      throw new OfflineError();
+    }
   }
 
   state = () => this.request("GET", "/state");
 
-  addLine = (item: ItemInput) => this.request("POST", "/lines", item);
+  /** Mit eigener ID, damit ein wiederholter Versuch nichts doppelt anlegt. */
+  addLine = (item: ItemInput, id?: string) => this.request("POST", "/lines", id ? { id, ...item } : item);
   checkLines = (ids: string[], done: boolean) => this.request("PATCH", "/lines", { ids, done });
   editLine = (id: string, qty: number | null, unit: string) => this.request("PATCH", `/lines/${id}`, { qty, unit });
   deleteLine = (id: string) => this.request("DELETE", `/lines/${id}`);
-  finish = () => this.request("POST", "/finish");
+  /** Ohne IDs alle abgehakten Zeilen, sonst nur diese. */
+  finish = (ids?: string[]) => this.request("POST", "/finish", ids ? { ids } : undefined);
 
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${id}`, { list, ...item });
   deleteStaple = (id: string) => this.request("DELETE", `/staples/${id}`);
-  toggleStaple = (id: string) => this.request("POST", `/staples/${id}/toggle`);
+  /** Ohne Ziel umschalten, mit `open` genau diesen Zustand setzen. `line` ist die ID der neuen Zeile. */
+  toggleStaple = (id: string, open?: boolean, line?: string) =>
+    this.request("POST", `/staples/${id}/toggle`, open === undefined ? undefined : { open, ...(line ? { line } : {}) });
 
   addRecipe = (recipe: RecipeInput) => this.request<State & { created: string }>("POST", "/recipes", recipe);
   editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${id}`, recipe);

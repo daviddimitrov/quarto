@@ -38,17 +38,25 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/api/einkauf/state` | Stand laden |
-| POST | `/api/einkauf/lines` | freier Artikel `{name, qty?, unit?}` |
+| POST | `/api/einkauf/lines` | freier Artikel `{id?, name, qty?, unit?}` |
 | PATCH | `/api/einkauf/lines` | abhaken `{ids, done}` |
 | PATCH/DELETE | `/api/einkauf/lines/{id}` | Menge ändern, löschen |
-| POST | `/api/einkauf/finish` | Einkauf abschließen |
+| POST | `/api/einkauf/finish` | Einkauf abschließen, mit `{ids}` nur diese Zeilen |
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |
-| POST | `/api/einkauf/staples/{id}/toggle` | auf die Einkaufsliste setzen oder herunternehmen |
+| POST | `/api/einkauf/staples/{id}/toggle` | auf die Einkaufsliste setzen oder herunternehmen, mit `{open, line?}` genau diesen Zustand |
 | POST | `/api/einkauf/recipes` | Rezept `{name, ingredients}` |
 | PUT/DELETE | `/api/einkauf/recipes/{id}` | ändern, löschen |
 | POST | `/api/einkauf/meals` | Essen aktivieren `{recipe}` |
 | DELETE | `/api/einkauf/meals/{id}` | deaktivieren oder gekocht |
+
+## Offline
+
+Im Laden ist das Netz oft schlecht. Die App startet dann trotzdem (der Service Worker `web/public/sw.js` hält Seite und
+Bundles vor) und zeigt den letzten Stand, der auf dem Gerät liegt. Abhaken, Hinzufügen, Haushalt/Lebensmittel abhaken
+und „Einkauf abschließen“ merkt sie sich und schickt sie der Reihe nach, sobald wieder Netz da ist
+(`web/src/einkauf/offline.ts`). Doppelt senden schadet nicht: neue Zeilen bringen ihre ID mit, Umschalten gibt das Ziel
+vor, Abschließen nennt die Zeilen. Rezepte und Artikel anlegen oder ändern geht nur mit Netz.
 
 ## Lokal
 

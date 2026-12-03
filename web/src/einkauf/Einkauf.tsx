@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
 import { byName, einkaufRoute, formatQty, routeHash, type EinkaufView, type Route } from "./logic";
 import { CookView, DinnerView, RecipeEditor } from "./dinner";
+import { EinkaufStore, newId } from "./offline";
 import { ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
 
@@ -25,49 +26,28 @@ function useRoute(): Route {
   return route;
 }
 
-/**
- * Stand vom Server. Jede Änderung liefert den ganzen Stand zurück. Eine ältere Antwort überschreibt nie eine neuere,
- * und beim Zurückkehren in die App wird neu geladen, damit Änderungen aus dem Haushalt ankommen.
- */
+/** Stand mit Offline-Speicher, siehe offline.ts. */
 function useEinkauf(api: EinkaufApi) {
-  const [state, setState] = useState<State | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const seq = useRef(0);
-  const applied = useRef(0);
-
-  const run = useCallback(async (call: () => Promise<State>) => {
-    const mine = ++seq.current;
-    try {
-      const next = await call();
-      if (mine >= applied.current) {
-        applied.current = mine;
-        setState(next);
-        setError(null);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
-
-  useEffect(() => {
-    void run(api.state);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void run(api.state);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [api, run]);
-
-  return { state, error, run, dismiss: () => setError(null) };
+  const [store] = useState(() => new EinkaufStore(api));
+  useEffect(() => store.start(), [store]);
+  return { store, ...useSyncExternalStore(store.subscribe, store.getView) };
 }
 
-/** Vorläufige Häkchen, bis die Antwort da ist. */
-function useOptimistic() {
-  const [marks, setMarks] = useState<Record<string, boolean>>({});
-  const mark = (key: string, value: boolean) => setMarks((m) => ({ ...m, [key]: value }));
-  const clear = (key: string) =>
-    setMarks((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== key)));
-  return { marks, mark, clear };
+function time(iso: string): string {
+  return new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Hinweis ohne Netz: welcher Stand zu sehen ist und was noch nachgeschickt wird. */
+function OfflineHint({ pending, savedAt }: { pending: number; savedAt: string | null }) {
+  const parts = ["Offline"];
+  if (savedAt) parts.push(`Stand ${time(savedAt)}`);
+  if (pending) parts.push(pending === 1 ? "1 Änderung wird nachgeschickt" : `${pending} Änderungen werden nachgeschickt`);
+  return (
+    <div className="banner offline">
+      <i className="bi bi-wifi-off" />
+      <span>{parts.join(" · ")}</span>
+    </div>
+  );
 }
 
 function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolean; onCheck: () => void; onEdit: () => void }) {
@@ -90,22 +70,17 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
   );
 }
 
-function ListView({ state, run, api }: { state: State; run: (call: () => Promise<State>) => Promise<void>; api: EinkaufApi }) {
-  const { marks, mark, clear } = useOptimistic();
+function ListView({ state, store, api }: { state: State; store: EinkaufStore; api: EinkaufApi }) {
   const [editing, setEditing] = useState<Group | null>(null);
-  const isDone = (g: Group) => marks[g.key] ?? g.done;
-  const open = state.list.filter((g) => !isDone(g)).sort(byName);
-  const done = state.list.filter(isDone).sort(byName);
+  const run = store.run;
+  const open = state.list.filter((g) => !g.done).sort(byName);
+  const done = state.list.filter((g) => g.done).sort(byName);
 
-  const check = (g: Group) => {
-    const next = !isDone(g);
-    mark(g.key, next);
-    void run(() => api.checkLines(g.ids, next)).finally(() => clear(g.key));
-  };
+  const check = (g: Group) => void store.push({ type: "check", ids: g.ids, done: !g.done });
 
   return (
     <>
-      <QuickAdd placeholder="Artikel: 3 Eier, Quark 200 g" suggestions={state.suggestions} onAdd={(item) => void run(() => api.addLine(item))} />
+      <QuickAdd placeholder="Artikel: 3 Eier, Quark 200 g" suggestions={state.suggestions} onAdd={(item) => void store.push({ type: "add", id: newId(), item })} />
       <div className="list">
         {state.list.length === 0 && <div className="empty">Nichts auf der Liste</div>}
         {open.map((g) => (
@@ -124,7 +99,7 @@ function ListView({ state, run, api }: { state: State; run: (call: () => Promise
               <GroupRow key={g.key} group={g} done onCheck={() => check(g)} onEdit={() => setEditing(g)} />
             ))}
           </div>
-          <button type="button" className="btn primary finish" onClick={() => void run(api.finish)}>
+          <button type="button" className="btn primary finish" onClick={() => void store.push({ type: "finish", ids: done.flatMap((g) => g.ids) })}>
             <i className="bi bi-bag-check" />
             Einkauf abschließen
           </button>
@@ -151,16 +126,12 @@ function ListView({ state, run, api }: { state: State; run: (call: () => Promise
   );
 }
 
-function StapleView({ kind, state, run, api }: { kind: ListKind; state: State; run: (call: () => Promise<State>) => Promise<void>; api: EinkaufApi }) {
-  const { marks, mark, clear } = useOptimistic();
+function StapleView({ kind, state, store, api }: { kind: ListKind; state: State; store: EinkaufStore; api: EinkaufApi }) {
   const [editing, setEditing] = useState<Staple | null>(null);
+  const run = store.run;
   const staples = state.staples.filter((s) => s.list === kind).sort(byName);
-  const isOpen = (s: Staple) => marks[s.id] ?? s.open;
 
-  const toggle = (s: Staple) => {
-    mark(s.id, !isOpen(s));
-    void run(() => api.toggleStaple(s.id)).finally(() => clear(s.id));
-  };
+  const toggle = (s: Staple) => void store.push({ type: "staple", id: s.id, open: !s.open, line: newId() });
 
   return (
     <>
@@ -170,8 +141,8 @@ function StapleView({ kind, state, run, api }: { kind: ListKind; state: State; r
         {staples.map((s) => {
           const qty = formatQty(s.qty, s.unit);
           return (
-            <div key={s.id} className={`row item-row${isOpen(s) ? " checked staple-on" : ""}`}>
-              <button type="button" className="check" aria-label={isOpen(s) ? "Von der Liste nehmen" : "Auf die Liste"} onClick={() => toggle(s)}>
+            <div key={s.id} className={`row item-row${s.open ? " checked staple-on" : ""}`}>
+              <button type="button" className="check" aria-label={s.open ? "Von der Liste nehmen" : "Auf die Liste"} onClick={() => toggle(s)}>
                 <i className="bi bi-check" />
               </button>
               <div className="row-main">
@@ -223,7 +194,8 @@ function counts(state: State | null): Partial<Record<MenuView, number>> {
 
 export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
   const route = useRoute();
-  const { state, error, run, dismiss } = useEinkauf(api);
+  const { store, state, error, offline, pending, savedAt } = useEinkauf(api);
+  const run = store.run;
   const [menuOpen, setMenuOpen] = useState(false);
   // Kochansicht und Rezept gehören im Menü zu Family Dinner
   const sub = route.view === "kochen" || route.view === "rezept";
@@ -280,18 +252,19 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
             </div>
           )}
 
+          {offline && <OfflineHint pending={pending} savedAt={savedAt} />}
           {error && (
-            <button type="button" className="banner warn" onClick={dismiss}>
+            <button type="button" className="banner warn" onClick={store.dismiss}>
               <i className="bi bi-exclamation-triangle" />
               <span>{error}</span>
             </button>
           )}
           {!state && !error && <div className="loading">Lädt …</div>}
-          {state && route.view === "liste" && <ListView state={state} run={run} api={api} />}
+          {state && route.view === "liste" && <ListView state={state} store={store} api={api} />}
           {state && route.view === "dinner" && <DinnerView state={state} run={run} api={api} />}
           {state && route.view === "rezept" && route.id && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}
           {state && route.view === "kochen" && route.id && <CookView key={route.id} id={route.id} state={state} run={run} api={api} />}
-          {state && (route.view === "haushalt" || route.view === "lebensmittel") && <StapleView key={route.view} kind={route.view} state={state} run={run} api={api} />}
+          {state && (route.view === "haushalt" || route.view === "lebensmittel") && <StapleView key={route.view} kind={route.view} state={state} store={store} api={api} />}
         </div>
       </main>
     </div>
