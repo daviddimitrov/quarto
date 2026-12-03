@@ -57,10 +57,19 @@ a { color: var(--accent); text-decoration: none; }
 .app { display: flex; min-height: 100vh; min-height: 100dvh; }
 .sidebar { display: none; }
 
+/* Abstand oben: Statusleiste plus etwas Luft. Als Home-Bildschirm-App legt iOS 26
+   unter die Statusleiste einen eigenen Weichzeichner, der gut 40 pt tiefer reicht als
+   die Statusleiste und sich per CSS nicht abschalten lässt. Die Kopfleiste beginnt
+   dort deshalb erst unterhalb dieses Streifens, damit sie scharf bleibt. */
+:root { --top-gap: calc(env(safe-area-inset-top) + 12px); }
+@media (display-mode: standalone) {
+  :root { --top-gap: max(calc(env(safe-area-inset-top) + 56px), 100px); }
+}
+
 .main {
   flex: 1;
   min-width: 0;
-  padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 32px);
+  padding: var(--top-gap) 16px calc(env(safe-area-inset-bottom) + 32px);
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
 }
@@ -76,7 +85,7 @@ a { color: var(--accent); text-decoration: none; }
 .menu-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 40; border: 0; }
 .menu {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 64px);
+  top: calc(var(--top-gap) + 52px);
   left: max(16px, env(safe-area-inset-left));
   right: max(16px, env(safe-area-inset-right));
   z-index: 41;
