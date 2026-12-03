@@ -6,6 +6,7 @@ import { CookView, DinnerView, RecipeEditor } from "./dinner";
 import { EinkaufStore, newId } from "./offline";
 import { ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
+import { EmptyState, Skeleton } from "../ui";
 
 type MenuView = Exclude<EinkaufView, "kochen" | "rezept">;
 
@@ -82,7 +83,16 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
     <>
       <QuickAdd placeholder="Artikel: 3 Eier, Quark 200 g" suggestions={state.suggestions} onAdd={(item) => void store.push({ type: "add", id: newId(), item })} />
       <div className="list">
-        {state.list.length === 0 && <div className="empty">Nichts auf der Liste</div>}
+        {state.list.length === 0 && (
+          <EmptyState icon="bi-cart-check" title="Die Liste ist leer" text={state.meals.length > 0 ? "Alles eingekauft. Fehlt noch etwas für die Woche?" : "Noch kein Essen für diese Woche geplant."}>
+            <a href={routeHash({ view: "dinner" })}>
+              <i className="bi bi-egg-fried" /> Essen planen
+            </a>
+            <a href={routeHash({ view: "haushalt" })}>
+              <i className="bi bi-house" /> Haushalt durchsehen
+            </a>
+          </EmptyState>
+        )}
         {open.map((g) => (
           <GroupRow key={g.key} group={g} done={false} onCheck={() => check(g)} onEdit={() => setEditing(g)} />
         ))}
@@ -259,7 +269,7 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
               <span>{error}</span>
             </button>
           )}
-          {!state && !error && <div className="loading">Lädt …</div>}
+          {!state && !error && <Skeleton rows={6} />}
           {state && route.view === "liste" && <ListView state={state} store={store} api={api} />}
           {state && route.view === "dinner" && <DinnerView state={state} run={run} api={api} />}
           {state && route.view === "rezept" && route.id && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}
