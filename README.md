@@ -590,6 +590,13 @@ Inspiriert von Linear und Raycast: dunkler Hintergrund, dichte Zeilen, Zahlen in
 
 Alle Werte stehen als CSS-Variablen in `:root`.
 
+Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do blau-lila `#7B6CF6`, Einkauf gold-orange `#FFA84D`, Finanzen pink `#EC4FA8`. Die Shell setzt dafür `data-area` am `<html>`, `styles.css` tauscht `--accent`. Plus und „im Soll“ bleiben überall grün (`--good`).
+
+- **Logo:** Diagonaler Verlauf durch die drei Bereichsfarben (blau-lila, pink, gold-orange), Stimmung wie GTA VI. Alle Icons, Favicon und Startbilder sind daraus erzeugt.
+- **Startbild:** `web/public/splash/` hat ein dunkles Startbild mit Logo pro iPhone-Größe (`apple-touch-startup-image`), `index.html` zeigt dasselbe Bild, bis React steht.
+- **Übergänge:** Bereichswechsel blenden mit der View Transitions API über (`web/src/motion.ts`), Tab- und Seitenleiste bleiben stehen. Bei „Bewegung reduzieren“ ohne Animation.
+- **Laden und leer:** Platzhalter-Zeilen statt „Lädt …“ und leere Zustände mit Symbol und Hinweis (`web/src/ui.tsx`).
+
 ### Layout
 
 - **iPhone (unter 900 px):** oben eine Umschaltleiste Heute / Alle / Kino und ein Konto-Knopf, darunter Budgetzeile, die Liste, die einklappbare Einmalig-Liste und ganz unten die Evergreen-Chips (nur Heute). Zeilen sind 44 px hoch, Eingabefelder nutzen 16 px Schrift, damit Safari nicht zoomt. Safe-Area-Abstände für Notch und Home-Indicator sind eingerechnet.

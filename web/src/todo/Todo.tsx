@@ -15,6 +15,7 @@ import { currentSubscription, pushSupported, rememberDevice, updateBadge } from 
 import type { TodoStore } from "./store";
 import type { Media } from "./types";
 import "./todo.css";
+import { EmptyState, Skeleton } from "../ui";
 
 const QUICK_INFO = (
   <>
@@ -374,8 +375,13 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
           <div className="columns">
             <section className="col-today">
               <div className="list" ref={todayRef}>
-                {state.today === null && <div className="empty">Lädt …</div>}
-                {state.today !== null && tasks.length === 0 && <div className="empty">Alles erledigt</div>}
+                {state.today === null && <Skeleton rows={6} />}
+                {state.today !== null && tasks.length === 0 &&
+                  (state.done.length > 0 ? (
+                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Heute alles erledigt" text={`${state.done.length} ${state.done.length === 1 ? "Aufgabe" : "Aufgaben"} geschafft. Der Rest des Tages gehört dir.`} />
+                  ) : (
+                    <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
+                  ))}
                 {tasks.map((t) => (
                   <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
