@@ -1,0 +1,341 @@
+"""Lambda-Handler für das HTTP API (Payload-Format 2.0). Alle Routen liegen unter /api/einkauf."""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from einkauf import logic
+from einkauf.repo import LINE, MEAL, RECIPE, STAPLE, Repo
+
+ID_RE = re.compile(r"^[a-f0-9]{32}$")
+PREFIX = "/api/einkauf"
+
+
+class HttpError(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _default(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, set):
+        return sorted(value)
+    raise TypeError(f"not serializable: {type(value)}")
+
+
+def response(status: int, body: Any) -> dict[str, Any]:
+    return {
+        "statusCode": status,
+        "headers": {"content-type": "application/json", "cache-control": "no-store"},
+        "body": json.dumps(body, default=_default, ensure_ascii=False),
+    }
+
+
+def parse_body(event: dict[str, Any]) -> dict[str, Any]:
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode()
+    try:
+        body = json.loads(raw, parse_float=Decimal)
+    except json.JSONDecodeError as exc:
+        raise HttpError(400, "invalid json") from exc
+    if not isinstance(body, dict):
+        raise HttpError(400, "body must be an object")
+    return body
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+def check_id(value: str) -> str:
+    if not ID_RE.match(value):
+        raise HttpError(404, "not found")
+    return value
+
+
+# --------------------------------------------------------------------------- #
+# Routing
+# --------------------------------------------------------------------------- #
+
+Handler = Callable[[Repo, dict[str, Any], dict[str, str]], Any]
+ROUTES: list[tuple[str, re.Pattern[str], Handler]] = []
+
+
+def route(method: str, pattern: str) -> Callable[[Handler], Handler]:
+    regex = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", PREFIX + pattern) + "$")
+
+    def register(fn: Handler) -> Handler:
+        ROUTES.append((method, regex, fn))
+        return fn
+
+    return register
+
+
+def match(method: str, path: str) -> tuple[Handler, dict[str, str]] | None:
+    for m, regex, fn in ROUTES:
+        found = regex.match(path)
+        if found and m == method:
+            return fn, found.groupdict()
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# Sicht für die App
+# --------------------------------------------------------------------------- #
+
+
+def view(state: dict[str, Any]) -> dict[str, Any]:
+    recipes = sorted(state["recipes"], key=lambda r: logic.sort_key(r["name"]))
+    names = {r["id"]: r["name"] for r in recipes}
+    staples = [
+        {**s, "open": logic.staple_open(s["id"], state["lines"])}
+        for s in sorted(state["staples"], key=lambda s: logic.sort_key(s["name"]))
+    ]
+    meals = [
+        {**m, "name": names.get(m["recipe"], m.get("label", ""))}
+        for m in sorted(state["meals"], key=lambda m: m.get("created", ""))
+    ]
+    return {
+        "units": logic.UNITS,
+        "list": logic.group_lines(state["lines"], names),
+        "staples": staples,
+        "recipes": recipes,
+        "meals": meals,
+        "suggestions": logic.suggestions(state),
+    }
+
+
+def fresh(repo: Repo) -> dict[str, Any]:
+    return view(repo.state())
+
+
+@route("GET", "/state")
+def get_state(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    return fresh(repo)
+
+
+# --------------------------------------------------------------------------- #
+# Einkaufsliste
+# --------------------------------------------------------------------------- #
+
+
+def line(name: str, qty: Decimal | None, unit: str, source: dict[str, Any]) -> dict[str, Any]:
+    return {"id": new_id(), "name": name, "qty": qty, "unit": unit, "done": False, "source": source, "created": now()}
+
+
+@route("POST", "/lines")
+def add_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    body = parse_body(event)
+    repo.put(
+        LINE,
+        line(
+            logic.clean_name(body.get("name")),
+            logic.clean_qty(body.get("qty")),
+            logic.clean_unit(body.get("unit")),
+            {"kind": "manual"},
+        ),
+    )
+    return fresh(repo)
+
+
+@route("PATCH", "/lines")
+def check_lines(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    body = parse_body(event)
+    ids = set(logic.clean_ids(body.get("ids")))
+    done = bool(body.get("done"))
+    lines = [x for x in repo.state()["lines"] if x["id"] in ids]
+    repo.put_many([(LINE, {**x, "done": done, "checked": now() if done else None}) for x in lines])
+    return fresh(repo)
+
+
+@route("PATCH", "/lines/{id}")
+def edit_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    body = parse_body(event)
+    current = repo.get(LINE, check_id(params["id"]))
+    if current is None:
+        raise HttpError(404, "not found")
+    current["qty"] = logic.clean_qty(body.get("qty"))
+    if "unit" in body:
+        current["unit"] = logic.clean_unit(body.get("unit"))
+    repo.put(LINE, current)
+    return fresh(repo)
+
+
+@route("DELETE", "/lines/{id}")
+def delete_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    repo.delete_many([(LINE, check_id(params["id"]))])
+    return fresh(repo)
+
+
+@route("POST", "/finish")
+def finish(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Einkauf abschließen: alle abgehakten Zeilen verschwinden."""
+    repo.delete_many([(LINE, x["id"]) for x in repo.state()["lines"] if x.get("done")])
+    return fresh(repo)
+
+
+# --------------------------------------------------------------------------- #
+# Haushalt und Lebensmittel
+# --------------------------------------------------------------------------- #
+
+
+def clean_staple(body: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "list": logic.clean_list(body.get("list")),
+        "name": logic.clean_name(body.get("name")),
+        "qty": logic.clean_qty(body.get("qty")),
+        "unit": logic.clean_unit(body.get("unit")),
+    }
+
+
+@route("POST", "/staples")
+def add_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    repo.put(STAPLE, {"id": new_id(), **clean_staple(parse_body(event))})
+    return fresh(repo)
+
+
+@route("PUT", "/staples/{id}")
+def edit_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    staple_id = check_id(params["id"])
+    if repo.get(STAPLE, staple_id) is None:
+        raise HttpError(404, "not found")
+    repo.put(STAPLE, {"id": staple_id, **clean_staple(parse_body(event))})
+    return fresh(repo)
+
+
+def open_staple_lines(lines: list[dict[str, Any]], staple_id: str) -> list[dict[str, Any]]:
+    return [
+        x
+        for x in lines
+        if (x.get("source") or {}).get("kind") == "staple" and x["source"].get("staple") == staple_id and not x["done"]
+    ]
+
+
+@route("DELETE", "/staples/{id}")
+def delete_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    staple_id = check_id(params["id"])
+    keys = [(LINE, x["id"]) for x in open_staple_lines(repo.state()["lines"], staple_id)]
+    repo.delete_many([*keys, (STAPLE, staple_id)])
+    return fresh(repo)
+
+
+@route("POST", "/staples/{id}/toggle")
+def toggle_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Abhaken setzt den Artikel auf die Einkaufsliste, nochmal tippen nimmt ihn wieder herunter."""
+    staple = repo.get(STAPLE, check_id(params["id"]))
+    if staple is None:
+        raise HttpError(404, "not found")
+    existing = open_staple_lines(repo.state()["lines"], staple["id"])
+    if existing:
+        repo.delete_many([(LINE, x["id"]) for x in existing])
+    else:
+        source = {"kind": "staple", "staple": staple["id"], "list": staple["list"]}
+        repo.put(LINE, line(staple["name"], staple.get("qty"), staple.get("unit", ""), source))
+    return fresh(repo)
+
+
+# --------------------------------------------------------------------------- #
+# Rezepte und Family Dinner
+# --------------------------------------------------------------------------- #
+
+
+@route("POST", "/recipes")
+def add_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    recipe = {"id": new_id(), **logic.clean_recipe(parse_body(event))}
+    repo.put(RECIPE, recipe)
+    return {**fresh(repo), "created": recipe["id"]}
+
+
+@route("PUT", "/recipes/{id}")
+def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    recipe_id = check_id(params["id"])
+    if repo.get(RECIPE, recipe_id) is None:
+        raise HttpError(404, "not found")
+    repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event))})
+    return fresh(repo)
+
+
+def meal_keys(state: dict[str, Any], meal_ids: set[str]) -> list[tuple[str, str]]:
+    """Schlüssel der Essen samt ihrer noch nicht gekauften Zutaten. Gekauftes bleibt auf der Liste."""
+    keys = [(MEAL, m) for m in meal_ids]
+    keys += [
+        (LINE, x["id"])
+        for x in state["lines"]
+        if (x.get("source") or {}).get("kind") == "meal" and x["source"].get("meal") in meal_ids and not x["done"]
+    ]
+    return keys
+
+
+@route("DELETE", "/recipes/{id}")
+def delete_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    recipe_id = check_id(params["id"])
+    state = repo.state()
+    meals = {m["id"] for m in state["meals"] if m["recipe"] == recipe_id}
+    repo.delete_many([*meal_keys(state, meals), (RECIPE, recipe_id)])
+    return fresh(repo)
+
+
+@route("POST", "/meals")
+def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Essen für diese Woche aktivieren: Zutaten außer Vorräten landen auf der Einkaufsliste."""
+    body = parse_body(event)
+    recipe_id = body.get("recipe")
+    recipe = repo.get(RECIPE, check_id(recipe_id)) if isinstance(recipe_id, str) else None
+    if recipe is None:
+        raise HttpError(404, "recipe not found")
+    meal = {"id": new_id(), "recipe": recipe["id"], "label": recipe["name"], "created": now()}
+    source = {"kind": "meal", "meal": meal["id"], "recipe": recipe["id"], "label": recipe["name"]}
+    lines = [
+        line(i["name"], i.get("qty"), i.get("unit", ""), source)
+        for i in recipe.get("ingredients", [])
+        if not i.get("pantry")
+    ]
+    repo.put_many([(MEAL, meal), *((LINE, x) for x in lines)])
+    return fresh(repo)
+
+
+@route("DELETE", "/meals/{id}")
+def deactivate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Deaktivieren oder „Gekocht“: noch nicht gekaufte Zutaten verschwinden von der Liste."""
+    repo.delete_many(meal_keys(repo.state(), {check_id(params["id"])}))
+    return fresh(repo)
+
+
+# --------------------------------------------------------------------------- #
+# Lambda
+# --------------------------------------------------------------------------- #
+
+_repo: Repo | None = None
+
+
+def handler(event: dict[str, Any], context: Any = None, repo: Repo | None = None) -> dict[str, Any]:
+    global _repo
+    http = event.get("requestContext", {}).get("http", {})
+    found = match(http.get("method", ""), event.get("rawPath", ""))
+    if found is None:
+        return response(404, {"error": "not found"})
+    fn, params = found
+    try:
+        if repo is None:
+            _repo = _repo or Repo()
+            repo = _repo
+        return response(200, fn(repo, event, params))
+    except HttpError as err:
+        return response(err.status, {"error": err.message})
+    except logic.InvalidInput as err:
+        return response(400, {"error": str(err)})

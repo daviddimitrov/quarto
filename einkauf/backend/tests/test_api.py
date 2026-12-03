@@ -1,0 +1,221 @@
+import base64
+import json
+
+import boto3
+import pytest
+from moto import mock_aws
+
+from einkauf import api
+from einkauf.repo import Repo
+
+
+@pytest.fixture
+def repo(monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-central-1")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    with mock_aws():
+        table = boto3.resource("dynamodb").create_table(
+            TableName="t",
+            KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
+            AttributeDefinitions=[
+                {"AttributeName": "pk", "AttributeType": "S"},
+                {"AttributeName": "sk", "AttributeType": "S"},
+            ],
+            BillingMode="PAY_PER_REQUEST",
+        )
+        yield Repo(table)
+
+
+def call(repo, method, path, body=None, status=200):
+    event = {
+        "rawPath": "/api/einkauf" + path,
+        "requestContext": {"http": {"method": method}},
+        "body": json.dumps(body) if body is not None else None,
+    }
+    res = api.handler(event, repo=repo)
+    assert res["statusCode"] == status, res["body"]
+    assert res["headers"]["cache-control"] == "no-store"
+    return json.loads(res["body"])
+
+
+def group(state, name):
+    return next(g for g in state["list"] if g["name"].casefold() == name.casefold())
+
+
+LASAGNE = {
+    "name": "Lasagne",
+    "ingredients": [
+        {"name": "Quark", "qty": 200, "unit": "g"},
+        {"name": "Eier", "qty": 3, "unit": "Stück"},
+        {"name": "Salz", "pantry": True},
+    ],
+}
+PFANNKUCHEN = {
+    "name": "Pfannkuchen",
+    "ingredients": [{"name": "quark ", "qty": "250", "unit": "g"}, {"name": "Milch", "qty": 0.5, "unit": "l"}],
+}
+
+
+def test_empty_state(repo):
+    state = call(repo, "GET", "/state")
+    assert state["list"] == []
+    assert "Stück" in state["units"]
+
+
+def test_manual_line_check_and_finish(repo):
+    state = call(repo, "POST", "/lines", {"name": "  Brot ", "unit": ""})
+    brot = group(state, "Brot")
+    assert brot["qty"] is None
+    assert brot["editable"] is True
+    state = call(repo, "PATCH", "/lines", {"ids": brot["ids"], "done": True})
+    assert group(state, "Brot")["done"] is True
+    state = call(repo, "POST", "/finish")
+    assert state["list"] == []
+
+
+def test_edit_and_delete_line(repo):
+    state = call(repo, "POST", "/lines", {"name": "Äpfel", "qty": 4, "unit": "Stück"})
+    line_id = group(state, "Äpfel")["ids"][0]
+    state = call(repo, "PATCH", f"/lines/{line_id}", {"qty": "6", "unit": "Stück"})
+    assert group(state, "Äpfel")["qty"] == 6
+    state = call(repo, "DELETE", f"/lines/{line_id}")
+    assert state["list"] == []
+    call(repo, "PATCH", f"/lines/{line_id}", {"qty": 1}, status=404)
+
+
+def test_meals_add_up_and_deactivate_keeps_bought(repo):
+    lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    pfannkuchen = call(repo, "POST", "/recipes", PFANNKUCHEN)["created"]
+    call(repo, "POST", "/meals", {"recipe": lasagne})
+    state = call(repo, "POST", "/meals", {"recipe": pfannkuchen})
+
+    quark = group(state, "Quark")
+    assert quark["qty"] == 450
+    assert quark["origins"] == ["Lasagne", "Pfannkuchen"]
+    assert quark["editable"] is False
+    assert [g["name"] for g in state["list"]] == ["Eier", "Milch", "Quark"]  # Salz ist Vorrat
+    assert group(state, "Milch")["qty"] == 0.5
+
+    # Eier gekauft, dann Lasagne deaktiviert: Eier bleiben, Quark nur noch vom Pfannkuchen
+    call(repo, "PATCH", "/lines", {"ids": group(state, "Eier")["ids"], "done": True})
+    meal = next(m for m in state["meals"] if m["recipe"] == lasagne)
+    assert meal["name"] == "Lasagne"
+    state = call(repo, "DELETE", f"/meals/{meal['id']}")
+    assert group(state, "Quark")["qty"] == 250
+    assert group(state, "Eier")["done"] is True
+    assert len(state["meals"]) == 1
+
+
+def test_same_meal_twice(repo):
+    lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    call(repo, "POST", "/meals", {"recipe": lasagne})
+    state = call(repo, "POST", "/meals", {"recipe": lasagne})
+    assert group(state, "Eier")["qty"] == 6
+    assert len(state["meals"]) == 2
+
+
+def test_edit_and_delete_recipe(repo):
+    lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    call(repo, "POST", "/meals", {"recipe": lasagne})
+    state = call(repo, "PUT", f"/recipes/{lasagne}", {**LASAGNE, "name": "Gemüselasagne"})
+    assert state["recipes"][0]["name"] == "Gemüselasagne"
+    assert group(state, "Eier")["origins"] == ["Gemüselasagne"]
+    state = call(repo, "DELETE", f"/recipes/{lasagne}")
+    assert state == {**state, "recipes": [], "meals": [], "list": []}
+    call(repo, "PUT", f"/recipes/{lasagne}", LASAGNE, status=404)
+    call(repo, "POST", "/meals", {"recipe": lasagne}, status=404)
+    call(repo, "POST", "/meals", {"recipe": 5}, status=404)
+
+
+def test_staples_toggle(repo):
+    state = call(repo, "POST", "/staples", {"list": "haushalt", "name": "Klopapier", "qty": 1, "unit": "Packung"})
+    staple = state["staples"][0]
+    assert staple["open"] is False
+    state = call(repo, "POST", f"/staples/{staple['id']}/toggle")
+    assert state["staples"][0]["open"] is True
+    assert group(state, "Klopapier")["origins"] == ["Haushalt"]
+    # Nochmal tippen nimmt ihn wieder herunter
+    state = call(repo, "POST", f"/staples/{staple['id']}/toggle")
+    assert state["list"] == []
+    # Gekauft: Häkchen in der Haushaltsliste ist wieder leer
+    state = call(repo, "POST", f"/staples/{staple['id']}/toggle")
+    call(repo, "PATCH", "/lines", {"ids": group(state, "Klopapier")["ids"], "done": True})
+    state = call(repo, "GET", "/state")
+    assert state["staples"][0]["open"] is False
+
+
+def test_staple_edit_and_delete(repo):
+    state = call(repo, "POST", "/staples", {"list": "lebensmittel", "name": "Milch", "qty": 2, "unit": "l"})
+    staple_id = state["staples"][0]["id"]
+    state = call(repo, "PUT", f"/staples/{staple_id}", {"list": "lebensmittel", "name": "Hafermilch", "unit": "l"})
+    assert state["staples"][0]["name"] == "Hafermilch"
+    assert "qty" not in state["staples"][0]
+    call(repo, "POST", f"/staples/{staple_id}/toggle")
+    state = call(repo, "DELETE", f"/staples/{staple_id}")
+    assert state["staples"] == []
+    assert state["list"] == []
+    call(repo, "PUT", f"/staples/{staple_id}", {"list": "haushalt", "name": "x"}, status=404)
+    call(repo, "POST", f"/staples/{staple_id}/toggle", status=404)
+
+
+def test_suggestions_are_shared(repo):
+    call(repo, "POST", "/recipes", LASAGNE)
+    call(repo, "POST", "/staples", {"list": "haushalt", "name": "Spülmittel"})
+    state = call(repo, "POST", "/lines", {"name": "eier"})
+    names = [s["name"] for s in state["suggestions"]]
+    assert names == ["Eier", "Quark", "Salz", "Spülmittel"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": ""},
+        {"name": "x" * 81},
+        {"name": 5},
+        {"name": "Ei", "qty": 0},
+        {"name": "Ei", "qty": "abc"},
+        {"name": "Ei", "qty": True},
+        {"name": "Ei", "qty": 1.0001},
+        {"name": "Ei", "qty": "Infinity"},
+        {"name": "Ei", "unit": "Zentner"},
+    ],
+)
+def test_invalid_lines(repo, body):
+    call(repo, "POST", "/lines", body, status=400)
+
+
+def test_invalid_requests(repo):
+    call(repo, "POST", "/staples", {"list": "garten", "name": "x"}, status=400)
+    call(repo, "POST", "/recipes", {"name": "x", "ingredients": "Eier"}, status=400)
+    call(repo, "POST", "/recipes", {"name": "x", "ingredients": [5]}, status=400)
+    call(repo, "PATCH", "/lines", {"ids": [], "done": True}, status=400)
+    call(repo, "DELETE", "/lines/../x", status=404)
+    call(repo, "DELETE", "/lines/nicht-hex", status=404)
+    call(repo, "GET", "/unbekannt", status=404)
+    call(repo, "GET", "/api/state", status=404)
+
+
+def test_bad_bodies(repo):
+    event = {"rawPath": "/api/einkauf/lines", "requestContext": {"http": {"method": "POST"}}, "body": "{"}
+    assert api.handler(event, repo=repo)["statusCode"] == 400
+    event["body"] = "[1]"
+    assert api.handler(event, repo=repo)["statusCode"] == 400
+    event["body"] = base64.b64encode(json.dumps({"name": "Brot"}).encode()).decode()
+    event["isBase64Encoded"] = True
+    assert api.handler(event, repo=repo)["statusCode"] == 200
+
+
+def test_comma_decimal_and_paging(repo):
+    state = call(repo, "POST", "/lines", {"name": "Mehl", "qty": "1,5", "unit": "kg"})
+    assert group(state, "Mehl")["qty"] == 1.5
+    for i in range(30):
+        repo.put("LINE#", {"id": f"{i:032x}", "name": f"x{i}", "done": False, "source": {"kind": "manual"}})
+    assert len(call(repo, "GET", "/state")["list"]) == 31
+
+
+def test_default_repo_uses_table_env(repo, monkeypatch):
+    monkeypatch.setenv("TABLE_NAME", "t")
+    monkeypatch.setattr(api, "_repo", None)
+    event = {"rawPath": "/api/einkauf/state", "requestContext": {"http": {"method": "GET"}}}
+    assert api.handler(event)["statusCode"] == 200
