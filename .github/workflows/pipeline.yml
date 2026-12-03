@@ -46,22 +46,6 @@ jobs:
           name: coverage
           path: coverage.xml
 
-  frontend:
-    name: Frontend (ESLint)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: todo/frontend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: todo/frontend/package-lock.json
-      - run: npm ci
-      - run: npx eslint . --max-warnings 0
-
   cdk:
     name: Infrastruktur (TypeScript, CDK-Tests, Synth)
     runs-on: ubuntu-latest
@@ -306,7 +290,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       todo_backend: ${{ steps.diff.outputs.todo_backend }}
-      todo_frontend: ${{ steps.diff.outputs.todo_frontend }}
       finanzen: ${{ steps.diff.outputs.finanzen }}
       web: ${{ steps.diff.outputs.web }}
       einkauf: ${{ steps.diff.outputs.einkauf }}
@@ -321,7 +304,7 @@ jobs:
         run: |
           # Von Hand gestartet oder ohne bekannten Vorgänger: alles deployen
           if [ "$EVENT" != "push" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            files=$(printf '%s\n' todo/backend/ todo/frontend/ finanzen/ web/ web-infra/ einkauf/)
+            files=$(printf '%s\n' todo/backend/ finanzen/ web/ web-infra/ einkauf/)
           else
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           fi
@@ -329,7 +312,6 @@ jobs:
           has() { if echo "$files" | grep -qE "$1"; then echo true; else echo false; fi; }
           {
             echo "todo_backend=$(has '^(todo/backend/|\.github/workflows/pipeline\.yml)')"
-            echo "todo_frontend=$(has '^(todo/frontend/|\.github/workflows/pipeline\.yml)')"
             # Die alte Finanz-Adresse liefert ebenfalls den Build aus web/ aus
             echo "finanzen=$(has '^(finanzen/|web/|\.github/workflows/pipeline\.yml)')"
             echo "web=$(has '^(web/|web-infra/|\.github/workflows/pipeline\.yml)')"
@@ -338,7 +320,7 @@ jobs:
 
   deploy-todo-backend:
     name: Deploy To-Do Backend
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar]
+    needs: [changes, python, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar]
     if: needs.changes.outputs.todo_backend == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -371,43 +353,11 @@ jobs:
           JSII_SILENCE_WARNING_UNTESTED_NODE_VERSION: "1"
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
 
-  deploy-todo-frontend:
-    name: Deploy To-Do Frontend (GitHub Pages)
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar]
-    if: needs.changes.outputs.todo_frontend == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      # Cache-Version im ausgelieferten HTML auf den Commit setzen
-      - name: Cache-Version setzen
-        run: |
-          v=${GITHUB_SHA::7}
-          sed -i -E "s/(main\.(js|css))\?v=[^\"]*/\1?v=$v/g" todo/frontend/index.html todo/frontend/login.html
-          grep -o 'main\.[a-z]*?v=[0-9a-f]*' todo/frontend/index.html
-      - name: Nur App-Dateien ausliefern
-        run: rm -rf todo/frontend/package.json todo/frontend/package-lock.json todo/frontend/eslint.config.js todo/frontend/node_modules todo/frontend/bump.sh
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: todo/frontend
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-
   deploy-finanzen:
     name: Deploy Finanzen
     # Nach To-Do, weil der Finanz-Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest.
     # Ein übersprungener To-Do-Deploy blockiert nicht, ein fehlgeschlagener schon.
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend]
+    needs: [changes, python, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.finanzen == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -459,7 +409,7 @@ jobs:
   deploy-einkauf:
     name: Deploy Einkauf
     # Nach To-Do, weil der Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend]
+    needs: [changes, python, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.einkauf == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -497,7 +447,7 @@ jobs:
   deploy-web:
     name: Deploy Web (quarto.daviddimitrov.de)
     # Zuletzt, weil CloudFront die API-Adressen aller Bereiche aus SSM liest
-    needs: [changes, python, frontend, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend, deploy-finanzen, deploy-einkauf]
+    needs: [changes, python, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, codeql, sonar, deploy-todo-backend, deploy-finanzen, deploy-einkauf]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     permissions:

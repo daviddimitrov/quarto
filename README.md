@@ -2,7 +2,7 @@
 
 Quarto ist meine persönliche To-do-App und der einzige Ort für alle Aufgaben: Haushalt, Arbeit, Einmaliges und Kleinigkeiten, die immer wieder anfallen. Sie ersetzt Telegram-Bot, Microsoft To-Do und die alte Postgres-Version von Quarto.
 
-> **Umbau zum Monorepo:** Quarto wird zur einen App für den Alltag mit den Bereichen To-Do, Finanzen und später Einkauf. Das frühere Repo `haushaltsgeld` liegt jetzt mit Historie unter [`finanzen/`](finanzen/README.md), Quarto selbst unter `todo/`. Die gemeinsame React-App liegt unter [`web/`](#gemeinsame-app-web), erreichbar unter https://quarto.daviddimitrov.de. Finanzen und To-Do laufen dort. Die alte To-Do-App auf GitHub Pages zeigt nur noch einen Umzugshinweis und kann ihre Mitteilungen abschalten; dieses README beschreibt vor allem den Bereich To-Do.
+> **Monorepo:** Quarto ist die eine App für den Alltag mit den Bereichen To-Do, Finanzen und Einkauf, erreichbar unter https://quarto.daviddimitrov.de. Die React-App liegt unter [`web/`](#gemeinsame-app-web), das To-Do-Backend unter `todo/backend/`, Finanzen unter [`finanzen/`](finanzen/README.md) (früher Repo `haushaltsgeld`) und Einkauf unter [`einkauf/`](einkauf/README.md). Die alte To-Do-App auf GitHub Pages (`todo/frontend/`) ist abgebaut. Dieses README beschreibt vor allem den Bereich To-Do.
 
 Die Leitidee kommt vom Vorgänger „Eleven Minutes“: Jeden Tag stellt Quarto eine kleine Liste privater Aufgaben zusammen, die in ein festes Zeitbudget passt. Wer jeden Tag ein paar Minuten investiert, hält den Haushalt sauber, ohne jemals einen Putzmarathon zu brauchen. Dazu kommen die Arbeitsaufgaben, Evergreens, die man mit einem Tipp auf den Tag holt, und eine Liste einmaliger Aufgaben mit optionaler Deadline.
 
@@ -37,9 +37,9 @@ iPhone (PWA) / Mac (Dock-App)
         │
         │  HTTPS, statische Dateien
         ▼
-GitHub Pages ── todo/frontend/ (HTML, CSS, jQuery)
+CloudFront ── quarto.daviddimitrov.de, React-App aus web/ (S3)
         │
-        │  fetch mit Cognito-ID-Token
+        │  /api/todo/*, fetch mit Cognito-ID-Token
         ▼
 API Gateway HTTP API ── JWT-Authorizer (Cognito)
         │
@@ -60,7 +60,7 @@ Lambda PushFn (push.py) ──────────────────�
 Apple / Google Push-Dienst ──► Service Worker (sw.js) ──► Mitteilung
 ```
 
-- **Frontend:** statische Seite auf GitHub Pages, ohne Build-Schritt.
+- **Frontend:** React-App in `web/`, ausgeliefert über CloudFront (Stack `QuartoWeb`), siehe [Gemeinsame App](#gemeinsame-app-web).
 - **Backend:** AWS CDK Stack in eu-central-1 mit HTTP API, zwei Python-Lambdas, einer DynamoDB-Tabelle und einem Cognito User Pool.
 - **Nachtlauf:** Der Collector stellt jede Nacht die Heute-Liste neu zusammen, und berechnet das Budget. Per Evergreen angelegte To-dos bleiben stehen, bis sie erledigt sind.
 - **Tagesgrenze 2 Uhr:** Bis 2 Uhr nachts gilt noch der Vortag. Wer um 0:30 die Zahnseide abhakt, erledigt sie für den Vortag: Sie zählt dort, und die nächste Fälligkeit wird ab dem Vortag berechnet. Backend (`api.today()`, Collector) und Frontend (Datum oben, „morgen“/„-1d“) nutzen dieselbe Grenze.
@@ -74,16 +74,9 @@ quarto/
 ├── .github/workflows/pipeline.yml  Quality Gates und Deploy für alle Bereiche
 ├── finanzen/                     früheres Repo haushaltsgeld, siehe finanzen/README.md
 ├── einkauf/                      Einkaufsliste, Rezepte, Family Dinner, siehe einkauf/README.md
-├── web/                          gemeinsame React-App (Vite, TypeScript), Bereiche To-Do und Finanzen
+├── web/                          gemeinsame React-App (Vite, TypeScript): To-Do, Finanzen, Einkauf
 ├── web-infra/                    CDK (Python), Stack QuartoWeb: CloudFront, Zertifikat, DNS
 └── todo/
-    ├── frontend/
-    │   ├── index.html            die App
-    │   ├── login.html            Login-Seite
-    │   ├── js/main.js            gesamte Frontend-Logik
-    │   ├── css/main.css          Design „Dicht & dunkel“
-    │   ├── assets/images/        Favicon, Logo, Apple-Touch-Icon
-    │   └── bump.sh               setzt die Cache-Version in den HTML-Dateien
     └── backend/
         ├── bin/eleven-minutes.ts CDK-App, instanziiert den Stack
         ├── lib/eleven-minutes-stack.ts  gesamte Infrastruktur
@@ -126,7 +119,7 @@ Alle drei bekommen den Layer `CryptoLayer` mit der Bibliothek `cryptography` fü
 ### API Gateway
 
 - HTTP API (v2), günstiger und schneller als REST API
-- CORS erlaubt `https://daviddimitrov.github.io` und `http://localhost:8000` für lokale Tests, Methoden `ANY`, Header `Content-Type` und `Authorization`
+- Kein CORS: Die App ruft die API über CloudFront unter derselben Adresse auf (`/api/todo/*`)
 - Jede Route hängt am `HttpJwtAuthorizer`, ohne gültiges Cognito-Token kommt nichts durch
 - Alle Routen zeigen auf dieselbe Lambda-Integration, `api.py` verteilt anhand von `event.routeKey`
 
@@ -169,19 +162,19 @@ Wichtig beim lokalen Deploy: vorher `export TMDB_TOKEN=…` setzen, sonst wird d
 
 ### Outputs
 
-Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` aus. Die Werte landen in `cdk-outputs.json` (nicht im Git). API-URL und Client-ID stehen fest im Frontend (`apiPrefix` und `COGNITO_CLIENT_ID` in `main.js`).
+Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` aus. Die Werte landen in `cdk-outputs.json` (nicht im Git). Die App liest die Client-ID zur Laufzeit aus `config.json`, die der Stack `QuartoWeb` aus SSM schreibt.
 
 ## Authentifizierung
 
 ### Login
 
-1. `login.html` schickt Name und Passwort direkt an Cognito (`InitiateAuth` mit `USER_PASSWORD_AUTH`). Ein eigenes Backend für den Login gibt es nicht.
-2. Cognito liefert ID-Token, Ablaufzeit und Refresh-Token. Die landen im `localStorage` unter `quarto_id_token`, `quarto_token_exp` und `quarto_refresh_token`.
-3. Danach fragt das Frontend `GET /user?user_name=…` ab und speichert die interne Nutzer-ID im Cookie `user_id` (365 Tage).
+1. Die Login-Seite der App (`web/src/Login.tsx`, `web/src/auth.ts`) schickt Name und Passwort direkt an Cognito (`InitiateAuth` mit `USER_PASSWORD_AUTH`). Ein eigenes Backend für den Login gibt es nicht.
+2. Cognito liefert Access-, ID- und Refresh-Token. Sie landen zusammen mit der Ablaufzeit im `localStorage` unter `quarto.auth`.
+3. Danach fragt To-Do `GET /user?user_name=…` ab und merkt sich die interne Nutzer-ID unter `quarto.todo.user`.
 
 ### Token im Alltag
 
-- Jeder Aufruf an die eigene API bekommt `Authorization: Bearer <ID-Token>` (`$.ajaxSetup`). Aufrufe an Cognito selbst bekommen den Header nicht.
+- Jeder Aufruf an die To-Do-API bekommt `Authorization: Bearer <ID-Token>`, Finanzen und Einkauf das Access-Token. Aufrufe an Cognito selbst bekommen den Header nicht.
 - Läuft das Token in weniger als 5 Minuten ab, erneuert die App es beim Start und wenn sie aus dem Hintergrund zurückkommt (`REFRESH_TOKEN_AUTH`).
 - Antwortet die API mit 401, wird einmal erneuert und neu geladen, höchstens einmal pro Minute, damit keine Schleife entsteht.
 - Lehnt Cognito den Refresh-Token ab (HTTP 400), wird ausgeloggt. Bei Netzfehlern nicht, damit ein Funkloch niemanden rauswirft.
@@ -564,7 +557,7 @@ Rückgabe: Anzahl ausgewählter Aufgaben, verplante Minuten, Budget, Anzahl Arbe
 
 ## Frontend
 
-Vanilla JavaScript mit jQuery 3.6, jQuery Cookie und SortableJS 1.15.6, alles vom CDN. Icons sind Bootstrap Icons, Schrift Geist und Geist Mono von Google Fonts. Es gibt kein Framework, keinen Build-Schritt und kein npm. Die drei Dateien `index.html`, `main.js` und `main.css` sind die ganze App.
+React 18 mit TypeScript und Vite in `web/src/todo/`, SortableJS fürs Ziehen, Icons von Bootstrap Icons, Schrift Geist und Geist Mono, alles per npm gebündelt und von der eigenen Adresse ausgeliefert. Die React-Version ist eine 1:1-Übernahme der früheren jQuery-App (`todo/frontend/`, abgebaut); die folgenden Abschnitte beschreiben das Verhalten, das beide teilen.
 
 ### Design „Dicht & dunkel“
 
@@ -692,7 +685,7 @@ Auf Touch-Geräten sind die Tastenhinweise ausgeblendet.
 
 `manifest.json` macht Quarto zur installierbaren Web-App (`display: standalone`). Auf dem iPhone ist das Voraussetzung für Push: Mitteilungen gibt es nur für Apps auf dem Homescreen, nicht in Safari.
 
-`sw.js` ist nur für Push da und cacht nichts. Er zeigt eingehende Nachrichten als Mitteilung an und öffnet bei Tipp die App bzw. holt sie nach vorn.
+`web/public/sw.js` zeigt eingehende Nachrichten als Mitteilung an, öffnet bei Tipp die App bzw. holt sie nach vorn und hält Seite und Bundles für den Start ohne Netz vor. Daten cacht er nicht, die liegen im `localStorage` der App.
 
 Auf der Konto-Seite schaltet der Bereich „Benachrichtigungen“ Push pro Gerät ein und aus. Aktivieren fragt die Erlaubnis ab, registriert den Service Worker, abonniert beim Push-Dienst mit dem öffentlichen VAPID-Schlüssel und speichert das Abo. „Test senden“ schickt sofort an alle Geräte.
 
@@ -705,16 +698,14 @@ Das Icon auf dem Homescreen bzw. im Dock zeigt die Zahl offener Aufgaben von Heu
 - **Änderung von außen:** Ändert eine Aktion die Zahl offener Aufgaben von Heute, etwa Abhaken am Mac oder per Siri, schickt die API eine Mitteilung mit dem neuen Stand („Noch 2 Aufgaben · 5 min“ bzw. „Heute alles erledigt“) an alle anderen Geräte. Jede neue ersetzt die vorige (`tag: quarto-status`). Das Gerät, von dem die Änderung kam, schickt seine Kennung im Header `X-Quarto-Device` mit (die ersten 32 Zeichen des SHA-256 seines Push-Endpoints, wie im SK des Abos) und bekommt nichts, dort ist die App ja offen. Siri schickt keine Kennung, also kommt die Mitteilung auf allen Geräten an.
 - Nach dem Nachtlauf stimmt die Zahl erst mit der ersten Benachrichtigung oder beim Öffnen der App.
 
-### Cache-Busting
+### Neue Versionen
 
-`main.js` und `main.css` werden mit `?v=<commit>` eingebunden. Der Pages-Workflow setzt den Wert bei jedem Deployment auf den Commit-Hash, sodass Browser und PWA die neuen Dateien laden statt alter Kopien.
+Gebaute Dateien unter `/assets` tragen einen Hash im Namen. Der Service Worker (`web/public/sw.js`) holt `index.html` und `config.json` zuerst vom Netz (mit Rückfall auf den Cache nach 4 Sekunden), ein Deploy kommt also beim nächsten Öffnen an.
 
 ### PWA und Dock-App
 
 - **iPhone:** Safari, Teilen, „Zum Home-Bildschirm“. Die Meta-Tags sorgen für Vollbild, dunkle Statusleiste und das Apple-Touch-Icon.
 - **Mac:** Safari, Ablage, „Zum Dock hinzufügen“.
-
-Die Statusleiste ist mit der Hintergrundfarbe abgedeckt (`.app::before` mit `env(safe-area-inset-top)`), damit beim Scrollen nichts unter Uhrzeit und Akku läuft.
 
 Homescreen- und Dock-Apps haben eigenen Speicher, getrennt von Safari. Nach dem Hinzufügen muss man sich dort einmal neu einloggen.
 
@@ -742,10 +733,6 @@ Neue wiederkehrende Aufgaben legt man in Alle an, Rhythmus und Dauer ehrlich sch
 - Python 3 (lokaler Testserver, optional `todo/backend/.venv` mit boto3 für Skripte)
 - Git mit Push-Rechten auf `daviddimitrov/quarto`
 
-### Neue Versionen ohne Neustart
-
-Die App merkt sich beim Laden ihre Version (`main.js?v=<commit>`). Beim Zurückkommen in die App, beim Fokus und alle 5 Minuten lädt sie `index.html` ohne Cache und vergleicht. Steht dort eine andere Version, lädt sie neu, sobald nichts offen ist: kein Rückgängig-Hinweis, kein Menü, kein Dialog, kein Eingabefeld im Fokus, kein Ziehen. Sonst versucht sie es 6 Sekunden nach dem nächsten Klick wieder.
-
 ### Qualität und Quality Gates
 
 Jeder PR und jeder Push auf main läuft durch `.github/workflows/pipeline.yml`, eine Pipeline für To-Do und Finanzen. Der Branch-Schutz (`main-ruleset.json`) verlangt, dass alle Gate-Jobs grün sind, bevor gemergt werden kann. Deployt wird erst danach, nur auf main und nur, was sich geändert hat.
@@ -753,7 +740,6 @@ Jeder PR und jeder Push auf main läuft durch `.github/workflows/pipeline.yml`, 
 | Job | Prüft |
 |---|---|
 | Python | Ruff Lint und Format (`pyproject.toml`), pytest mit mindestens 85 % Zeilen- und Zweigabdeckung, pip-audit für Layer und Dev-Abhängigkeiten |
-| Frontend | ESLint (`todo/frontend/eslint.config.js`), keine Warnungen erlaubt |
 | Infrastruktur | `tsc --noEmit`, CDK-Tests mit Jest (`todo/backend/test`), `cdk synth` inklusive Layer-Build, `npm audit` ab high |
 | Finanzen Backend | Ruff, pytest mit moto, mindestens 85 % Abdeckung |
 | Web | ESLint, `tsc`, vitest mit Abdeckung, Build, `npm audit` ab high (`web/`) |
@@ -763,7 +749,7 @@ Jeder PR und jeder Push auf main läuft durch `.github/workflows/pipeline.yml`, 
 | SonarQube Cloud | ein Projekt für alles, Analyse mit Abdeckung aus den Python-Jobs und vitest, wartet auf das Quality Gate. Ohne `SONAR_TOKEN` übersprungen mit Warnung |
 | Abhängigkeiten | Dependency Review auf PRs, bricht bei neuen Abhängigkeiten mit Schwachstellen ab high ab |
 
-Dazu `.github/dependabot.yml` (wöchentlich gruppierte Updates für Actions, pip und npm). Alle Actions sind auf Commit-SHAs gepinnt, Dependabot hält sie aktuell. Fremde Skripte im Frontend haben Subresource-Integrity-Hashes.
+Dazu `.github/dependabot.yml` (wöchentlich gruppierte Updates für Actions, pip und npm). Alle Actions sind auf Commit-SHAs gepinnt, Dependabot hält sie aktuell. Die App lädt keine fremden Skripte, die Content-Security-Policy erlaubt nur die eigene Adresse.
 
 Lokal:
 
@@ -771,7 +757,6 @@ Lokal:
 pip install -r todo/backend/requirements-dev.txt
 ruff check . && ruff format --check .
 pytest --cov
-(cd todo/frontend && npm ci && npx eslint .)
 (cd todo/backend && npx tsc --noEmit && npx jest)
 ```
 
@@ -783,7 +768,7 @@ Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Pl
 
 `web/` ist die neue React-App für alle Bereiche. Eine Shell zeigt die Bereiche links in der Seitenleiste und am iPhone als Tab-Leiste unten; der Bereich steht im Hash (`#todo`, `#finanzen`). Login über den Quarto-Pool wie in Finanzen.
 
-To-Do zieht Schritt für Schritt nach `web/src/todo/` um (Plan: vier PRs, die alte App läuft bis zum Schluss parallel). Heute ist komplett: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Kino & TV (`#/todo/kino`), Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel) sind ebenfalls umgezogen, die App startet jetzt in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Kino & TV, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät, die Gerätekennung (`quarto.todo.device`) geht als `X-Quarto-Device` mit, damit eigene Änderungen keine Mitteilung an dasselbe Gerät auslösen. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Abos gelten je Adresse: Nach dem Umzug in der alten App einmal „Mitteilungen hier aus“ tippen, sonst kommen sie doppelt. Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
+To-Do liegt in `web/src/todo/`. Heute: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Dazu Kino & TV (`#/todo/kino`), Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel). Die App startet in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Kino & TV, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät, die Gerätekennung (`quarto.todo.device`) geht als `X-Quarto-Device` mit, damit eigene Änderungen keine Mitteilung an dasselbe Gerät auslösen. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
 
 Der Stack `QuartoWeb` (`web-infra/`) stellt eine CloudFront-Verteilung auf `quarto.daviddimitrov.de` bereit:
 
@@ -805,16 +790,10 @@ Lokal:
 ### Frontend lokal testen
 
 ```sh
-cd todo/frontend && python3 -m http.server 8000
+cd web && npm ci && VITE_API_PROXY=https://quarto.daviddimitrov.de npm run dev
 ```
 
-Dann `http://localhost:8000` öffnen. Localhost hat eigene Cookies und eigenen `localStorage`, man loggt sich dort einmal separat ein. Der lokale Server spricht mit der echten API, Änderungen an Daten sind also echt.
-
-### Frontend deployen
-
-Ein Push auf `main` mit Änderungen in `todo/frontend/` oder an der Pipeline startet nach grünen Gates den Job `Deploy To-Do Frontend`. Er setzt im ausgelieferten HTML die Cache-Version (`?v=`) von `main.js` und `main.css` auf den Commit-Hash, lädt `todo/frontend/` als Pages-Artefakt hoch und veröffentlicht es. `concurrency` bricht ältere Läufe ab. Nach ein bis zwei Minuten ist die neue Version live.
-
-`bump.sh` setzt die Version lokal und ist nur noch für Tests auf localhost interessant.
+Der Dev-Server leitet `/api` und `config.json` an die echte App weiter, Änderungen an Daten sind also echt. Deployt wird die App mit dem Job `Deploy Web`, siehe [Gemeinsame App](#gemeinsame-app-web).
 
 ### Backend deployen
 
@@ -871,7 +850,7 @@ Bei einem Nutzer praktisch null:
 | EventBridge und Scheduler | rund 3.000 Aufrufe im Monat | kostenlos |
 | SSM Parameter Store | ein Standard-Parameter | kostenlos |
 | Web Push | Apple und Google stellen kostenlos zu | kostenlos |
-| GitHub Pages | statische Dateien | kostenlos |
+| CloudFront, S3 | die App, wenige MB im Monat | Free Tier |
 
 Das Budget von unter 1 € im Monat wird deutlich unterschritten.
 

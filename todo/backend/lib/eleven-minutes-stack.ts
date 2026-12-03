@@ -170,13 +170,8 @@ export class ElevenMinutesStack extends cdk.Stack {
       jwtAudience: [webClient.userPoolClientId],
     });
 
-    const api = new apigw.HttpApi(this, 'QuartoApi', {
-      corsPreflight: {
-        allowOrigins: ['https://daviddimitrov.github.io', 'http://localhost:8000'],
-        allowMethods: [apigw.CorsHttpMethod.ANY],
-        allowHeaders: ['Content-Type', 'Authorization', 'X-Quarto-Device'],
-      },
-    });
+    // Ohne CORS: Die App ruft die API über CloudFront unter derselben Adresse auf (/api/todo), Siri braucht keins
+    const api = new apigw.HttpApi(this, 'QuartoApi');
 
     const integration = new HttpLambdaIntegration('ApiIntegration', apiFn);
     const M = apigw.HttpMethod;
