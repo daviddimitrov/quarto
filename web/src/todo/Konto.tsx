@@ -1,0 +1,399 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+
+import { logout } from "../auth";
+import { LEGACY_TODO_URL } from "../area";
+import { errorText, type TodoApi } from "./api";
+import { backlog, cleanNotification, demand, formatMinutes, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText } from "./konto";
+import type { TodoStore } from "./store";
+import type { Notification, Task } from "./types";
+
+type Msg = { text: string; ok: boolean } | null;
+
+function Message({ msg }: { msg: Msg }) {
+  return <p className={`small konto-msg${msg ? (msg.ok ? " ok" : " error") : ""}`}>{msg?.text ?? ""}</p>;
+}
+
+function Info({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setOpen(!open)}>
+        <i className="bi bi-info-circle" />
+      </button>
+      {open && (
+        <button type="button" className="pop-inline konto-pop" onClick={() => setOpen(false)}>
+          {children}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Konto: Zeitlimits, Urlaub, Bedarf, Benachrichtigungen, Planta, Siri-Kurzbefehl, Logout. */
+export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
+  const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "" });
+  const [budget, setBudget] = useState<number | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [notifs, setNotifs] = useState<Notification[] | null>(null);
+  const [notifMsg, setNotifMsg] = useState<Msg>(null);
+  const [planta, setPlanta] = useState<boolean | null>(null);
+  const [plantaMsg, setPlantaMsg] = useState("");
+  const [code, setCode] = useState("");
+  const [key, setKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState("Kopieren");
+
+  const loadDemand = () => {
+    api
+      .all("privat")
+      .then(setTasks)
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    api
+      .profile()
+      .then((p) => {
+        setForm({
+          dailyLimit: String(p.dailyLimit ?? ""),
+          maxLimit: String(p.maxLimit ?? ""),
+          vacationFrom: p.vacationFrom ?? "",
+          vacationTo: p.vacationTo ?? "",
+        });
+        setBudget(p.budgetToday ?? null);
+        setNotifs((p.notifications ?? []).map(cleanNotification));
+        setPlanta(!!p.plantaConnected);
+      })
+      .catch(() => setMsg({ text: "Konto konnte nicht geladen werden.", ok: false }));
+    loadDemand();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
+
+  const save = (override?: Partial<typeof form>) => {
+    const f = { ...form, ...override };
+    api
+      .putProfile({
+        dailyLimit: Number.parseInt(f.dailyLimit, 10),
+        maxLimit: Number.parseInt(f.maxLimit, 10),
+        vacationFrom: f.vacationFrom || null,
+        vacationTo: f.vacationTo || null,
+      })
+      .then((p) => {
+        setBudget(p.budgetToday ?? null);
+        setMsg({ text: "Gespeichert.", ok: true });
+        loadDemand();
+        void store.load();
+      })
+      .catch((e: unknown) => setMsg({ text: errorText(e, "Speichern fehlgeschlagen."), ok: false }));
+  };
+
+  const daily = Number.parseInt(form.dailyLimit, 10) || 0;
+  const need = demand(tasks, daily);
+  const late = backlog(tasks);
+  const field = (k: keyof typeof form) => ({ value: form[k], onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) });
+
+  const applyLimit = () => {
+    const value = Math.min(240, need.needed);
+    const max = Math.max(Number.parseInt(form.maxLimit, 10) || 0, value);
+    setForm({ ...form, dailyLimit: String(value), maxLimit: String(max) });
+    save({ dailyLimit: String(value), maxLimit: String(max) });
+  };
+
+  const redistribute = () => {
+    if (!window.confirm("Überfällige Aufgaben auf die nächsten Tage verteilen?")) return;
+    api
+      .redistribute()
+      .then((r) => {
+        setMsg({ text: redistributeText(r), ok: true });
+        loadDemand();
+      })
+      .catch(() => setMsg({ text: "Verteilen hat nicht geklappt.", ok: false }));
+  };
+
+  const saveNotifs = () => {
+    api
+      .putNotifications((notifs ?? []).map(cleanNotification))
+      .then((r) => {
+        setNotifs(r.notifications.map(cleanNotification));
+        setNotifMsg({ text: "Gespeichert.", ok: true });
+      })
+      .catch((e: unknown) => setNotifMsg({ text: errorText(e, "Speichern fehlgeschlagen."), ok: false }));
+  };
+  const setNotif = (i: number, change: Partial<Notification>) => setNotifs((list) => (list ?? []).map((n, j) => (j === i ? { ...n, ...change } : n)));
+
+  const plantaCall = (action: "connect" | "sync" | "disconnect") => {
+    if (action === "connect" && !code.trim()) return;
+    if (action === "disconnect" && !window.confirm("Planta trennen? Bestehende Pflanzenaufgaben bleiben, es kommen nur keine neuen mehr.")) return;
+    setPlantaMsg("…");
+    api
+      .planta(action, code.trim())
+      .then((r) => {
+        if (action === "disconnect") {
+          setPlanta(false);
+          setPlantaMsg("Getrennt.");
+          return;
+        }
+        setCode("");
+        setPlanta(true);
+        setPlantaMsg(plantaText(r));
+      })
+      .catch((e: unknown) => setPlantaMsg(errorText(e, "Das hat nicht geklappt.")));
+  };
+
+  const createKey = () => {
+    if (!window.confirm("Neuen Schlüssel erzeugen? Ein bestehender Kurzbefehl funktioniert dann erst wieder mit dem neuen Schlüssel.")) return;
+    api
+      .quickKey()
+      .then((r) => setKey(r.key))
+      .catch(() => window.alert("Schlüssel konnte nicht erzeugt werden."));
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save();
+  };
+
+  return (
+    <section className="konto">
+      <form onSubmit={submit}>
+        <label className="field">
+          <span>Tägliches Zeitlimit</span>
+          <div className="with-unit">
+            <input type="number" min="1" max="240" inputMode="numeric" {...field("dailyLimit")} />
+            <span className="mono muted">min</span>
+          </div>
+        </label>
+        <label className="field">
+          <span>Maximal mit Übertrag</span>
+          <div className="with-unit">
+            <input type="number" min="1" max="240" inputMode="numeric" {...field("maxLimit")} />
+            <span className="mono muted">min</span>
+          </div>
+        </label>
+        <div className="grid2">
+          <label className="field">
+            <span>Urlaub von</span>
+            <input type="date" {...field("vacationFrom")} />
+          </label>
+          <label className="field">
+            <span>Urlaub bis</span>
+            <input type="date" {...field("vacationTo")} />
+          </label>
+        </div>
+        <p className="muted small vacation-help">
+          Im Urlaub bleibt Heute leer. In der ersten Nacht danach rücken alle Fälligkeiten um die Urlaubstage nach hinten, Wochentage um volle Wochen.
+          Monatsregeln und Deadlines bleiben. Früher zurück? Enddatum auf gestern setzen.
+        </p>
+        <p className="muted small">
+          Heutiges Budget: <span className="mono">{budget ?? "–"}</span> min
+        </p>
+
+        {need.items.length > 0 && (
+          <div className="demand">
+            <div className="demand-head">
+              <span>Bedarf</span>
+              <span className={`mono${need.over ? " overdue" : ""}`}>
+                {formatMinutes(need.total)} min/Tag · Limit {daily}
+              </span>
+              <Info>
+                Durchschnittliche Minuten pro Tag, die deine wiederkehrenden privaten Aufgaben brauchen: Dauer geteilt durch Rhythmus.
+                <br />
+                Liegt der Bedarf über dem Tageslimit, wächst der Rückstand.
+              </Info>
+            </div>
+            <div className="muted small demand-hint">
+              {need.over ? (
+                <>
+                  Rückstand wächst. Limit auf {need.needed} erhöhen oder Rhythmen strecken.{" "}
+                  <button type="button" className="link-btn" onClick={applyLimit}>
+                    Limit auf {need.needed} setzen
+                  </button>
+                </>
+              ) : (
+                `Passt. ${formatMinutes(daily - need.total)} min/Tag Luft für spontane Aufgaben und Rückstand.`
+              )}
+            </div>
+            {need.items.map((x) => (
+              <div key={x.task.id} className="demand-row">
+                <span className="name">{x.task.name}</span>
+                <span className="mono muted">
+                  {x.task.duration}m / {x.task.rhythm}
+                </span>
+                <span className="mono">{formatMinutes(x.perDay)}</span>
+              </div>
+            ))}
+            {late.count > 0 && (
+              <div className="backlog">
+                <div className="small">
+                  {late.count} überfällig · {late.minutes} min. Neu verteilen legt sie gleichmäßig auf die nächsten Tage, so viel wie neben dem Bedarf
+                  ins Limit passt.
+                </div>
+                <button type="button" className="btn" onClick={redistribute}>
+                  Neu verteilen
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <Message msg={msg} />
+        <div className="actions start">
+          <button type="submit" className="btn primary">
+            Speichern
+          </button>
+          <button type="button" className="btn" onClick={logout}>
+            Logout
+          </button>
+        </div>
+      </form>
+
+      <div className="panel">
+        <div className="demand-head">
+          <i className="bi bi-bell" />
+          <span>Benachrichtigungen</span>
+          <Info>
+            <b>ASAP und Deadlines</b>: ASAP-Aufgaben von heute und fällige Deadlines
+            <br />
+            <b>Was noch offen ist</b>: offene Aufgaben von Heute mit Minuten
+            <br />
+            Es kommt nur etwas, wenn es etwas zu sagen gibt, und im Urlaub nie.
+            <br />
+            Uhrzeiten in 15-Minuten-Schritten, sie gelten für alle Geräte.
+          </Info>
+        </div>
+        <div className="notif-list">
+          {notifs?.length === 0 && <p className="muted small">Keine Benachrichtigungen.</p>}
+          {notifs?.map((n, i) => (
+            <div key={i} className="notif-row">
+              <input type="time" step="900" aria-label="Uhrzeit" value={n.time} onChange={(e) => setNotif(i, { time: e.target.value })} />
+              <select aria-label="Tage" value={n.days} onChange={(e) => setNotif(i, { days: e.target.value })}>
+                {Object.entries(NOTIF_DAYS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <select className="notif-kind" aria-label="Inhalt" value={n.kind} onChange={(e) => setNotif(i, { kind: e.target.value })}>
+                {Object.entries(NOTIF_KINDS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="icon-btn small" aria-label="Entfernen" onClick={() => setNotifs((list) => (list ?? []).filter((_, j) => j !== i))}>
+                <i className="bi bi-x-lg" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="actions start">
+          <button type="button" className="btn" onClick={() => setNotifs((list) => [...(list ?? []), { time: "19:00", days: "taeglich", kind: "offen" }])}>
+            <i className="bi bi-plus-lg" /> Hinzufügen
+          </button>
+          <button type="button" className="btn primary" onClick={saveNotifs}>
+            Speichern
+          </button>
+        </div>
+        <Message msg={notifMsg} />
+        <p className="muted small">
+          Mitteilungen auf diesem Gerät aktivieren: vorerst noch in der{" "}
+          <a href={`${LEGACY_TODO_URL}#konto`} target="_blank" rel="noopener noreferrer">
+            bisherigen App
+          </a>
+          .
+        </p>
+      </div>
+
+      <div className="panel">
+        <div className="demand-head">
+          <i className="bi bi-flower1" />
+          <span>Planta</span>
+        </div>
+        <p className="muted small">
+          Was in Planta zu gießen oder zu düngen ist, steht jeden Morgen als ASAP-Aufgabe ohne Dauer auf heute, eine pro Pflanze mit Raum. Abhaken hakt
+          auch in Planta ab. Braucht Planta Premium.
+        </p>
+        {planta === false && (
+          <>
+            <p className="small">
+              Code auf <span className="mono">getplanta.com/apps/manage</span> erzeugen und hier einfügen:
+            </p>
+            <div className="keybox">
+              <input type="text" aria-label="Planta-Verbindungscode" className="mono" placeholder="Code" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+              <button type="button" className="btn primary" onClick={() => plantaCall("connect")}>
+                Verbinden
+              </button>
+            </div>
+          </>
+        )}
+        {planta && (
+          <div className="actions start">
+            <button type="button" className="btn" onClick={() => plantaCall("sync")}>
+              Jetzt abgleichen
+            </button>
+            <button type="button" className="btn" onClick={() => plantaCall("disconnect")}>
+              Trennen
+            </button>
+          </div>
+        )}
+        <p className="small">{plantaMsg}</p>
+      </div>
+
+      <div className="panel">
+        <div className="demand-head">
+          <i className="bi bi-mic" />
+          <span>Siri-Kurzbefehl</span>
+        </div>
+        <p className="muted small">
+          „Hey Siri, Quarto“, dann sagen:
+          <br />
+          <span className="mono">Was steht heute an?</span> liest die offenen Aufgaben vor
+          <br />
+          <span className="mono">Küche erledigt</span> hakt ab
+          <br />
+          <span className="mono">Einkaufen</span> holt den Evergreen auf heute
+          <br />
+          <span className="mono">Steuer bis Freitag</span> landet unter Einmalig, mit <span className="mono">Arbeit …</span> als Arbeit
+        </p>
+        <button type="button" className="btn" onClick={createKey}>
+          Schlüssel erzeugen
+        </button>
+        {key && (
+          <div className="quick-key">
+            <p className="small">Schlüssel, nur jetzt sichtbar. Ein neuer macht den alten ungültig.</p>
+            <div className="keybox">
+              <span className="mono key">{key}</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(key)
+                    .then(() => setCopied("Kopiert"))
+                    .catch(() => setCopied("Bitte von Hand kopieren"))
+                }
+              >
+                {copied}
+              </button>
+            </div>
+            <ol className="small steps">
+              <li>
+                Kurzbefehle-App, neuer Kurzbefehl mit dem Namen <b>Quarto</b>
+              </li>
+              <li>
+                Aktion <b>Nach Eingabe fragen</b>, Text, Frage „Was soll rein?“
+              </li>
+              <li>
+                Aktion <b>Inhalte von URL abrufen</b> mit der URL <span className="mono">{`${window.location.origin}/api/todo/quick`}</span>, Methode <b>POST</b>,
+                Header <span className="mono">X-Quarto-Key</span> mit dem Schlüssel, Anfragetext <b>JSON</b> mit dem Feld <span className="mono">text</span> ={" "}
+                <b>Bereitgestellte Eingabe</b>
+              </li>
+              <li>
+                Aktion <b>Ergebnis anzeigen</b> mit <b>Inhalte von URL</b>, dann sagt Siri, was angelegt wurde
+              </li>
+            </ol>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

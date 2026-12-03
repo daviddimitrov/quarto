@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Sortable from "sortablejs";
 
-import { LEGACY_TODO_URL } from "../area";
 import { AllView } from "./AllView";
+import type { TodoApi } from "./api";
+import { Aufbruch } from "./Aufbruch";
 import { todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
+import { Kino } from "./Kino";
+import { Konto } from "./Konto";
 import type { TodoStore } from "./store";
+import type { Media } from "./types";
 import "./todo.css";
-
-/** Ansichten, die noch in der bisherigen App laufen, bis sie umgezogen sind. */
-const LATER = [
-  { hash: "#kino", label: "Kino & TV", short: "Kino", icon: "bi-film" },
-  { hash: "#aufbruch", label: "Aufbruch", short: "Aufbruch", icon: "bi-alarm" },
-];
-
-const legacy = (hash: string) => `${LEGACY_TODO_URL}${hash}`;
 
 const QUICK_INFO = (
   <>
@@ -33,12 +29,16 @@ const QUICK_INFO = (
 
 type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } | { kind: "new" } | null;
 
-const VIEWS: { view: TodoView; label: string; icon: string }[] = [
-  { view: "heute", label: "Heute", icon: "bi-sun" },
-  { view: "alle", label: "Alle", icon: "bi-list-ul" },
+const VIEWS: { view: TodoView; label: string; short: string; icon: string }[] = [
+  { view: "heute", label: "Heute", short: "Heute", icon: "bi-sun" },
+  { view: "alle", label: "Alle", short: "Alle", icon: "bi-list-ul" },
+  { view: "kino", label: "Kino & TV", short: "Kino", icon: "bi-film" },
+  { view: "aufbruch", label: "Aufbruch", short: "Aufbruch", icon: "bi-alarm" },
 ];
 
-/** Heute oder Alle, steht im Hash (`#/todo`, `#/todo/alle`). */
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", aufbruch: "Aufbruch", konto: "Konto" };
+
+/** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
   const [view, setView] = useState<TodoView>(() => todoView(window.location.hash));
   useEffect(() => {
@@ -154,7 +154,7 @@ function AufbruchStrip({ store }: { store: TodoStore }) {
   const next = aufbruchNext(aufbruch, isoDate(startOfToday()), now.getHours() * 60 + now.getMinutes());
   if (!next) return null;
   return (
-    <a className="ab-strip" href={legacy("#aufbruch")}>
+    <a className="ab-strip" href={viewHash("aufbruch")}>
       <i className="bi bi-alarm" />
       <span>
         <span className="mono">{next.next.start}</span> {next.next.name}
@@ -168,7 +168,7 @@ function AufbruchStrip({ store }: { store: TodoStore }) {
   );
 }
 
-export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
+export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?: ReactNode }) {
   const view = useView();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   useEffect(() => store.setView(view), [store, view]);
@@ -211,13 +211,12 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
-      if (store.getState().view === "alle") {
-        if (e.key.toLowerCase() === "n") {
-          e.preventDefault();
-          setDialog({ kind: "new" });
-        }
-        return;
+      const current = store.getState().view;
+      if (current === "alle" && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setDialog({ kind: "new" });
       }
+      if (current !== "heute") return;
       if (e.key.toLowerCase() === "n" || e.key.toLowerCase() === "l") {
         e.preventDefault();
         setLongByHand(false);
@@ -262,6 +261,10 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
 
   const dialogTask = dialog && dialog.kind !== "new" ? store.find(dialog.id) : undefined;
   const alle = view === "alle";
+  const heute = view === "heute";
+  // Wie bisher: Zahl der verfügbaren Filme und Serien neben Kino & TV
+  const mediaCount = (store.cached<Media[]>("media") ?? []).filter((m) => m.available).length;
+  const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
   const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
 
@@ -275,21 +278,13 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
             <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)}>
               <i className={`bi ${v.icon}`} />
               <span>{v.label}</span>
-              {v.view === "heute" && <span className="count mono">{tasks.length || ""}</span>}
-            </a>
-          ))}
-          {LATER.map((v) => (
-            <a key={v.hash} className="side-link" href={legacy(v.hash)}>
-              <i className={`bi ${v.icon}`} />
-              <span>{v.label}</span>
-              <i className="bi bi-box-arrow-up-right later" />
+              <span className="count mono">{counts[v.view] || ""}</span>
             </a>
           ))}
         </nav>
-        <a className="side-link side-account" href={legacy("#konto")}>
+        <a className={`side-link side-account${view === "konto" ? " active" : ""}`} href={viewHash("konto")}>
           <i className="bi bi-person-circle" />
           <span>Konto</span>
-          <i className="bi bi-box-arrow-up-right later" />
         </a>
       </aside>
 
@@ -299,27 +294,22 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
             <div className="seg" role="tablist">
               {VIEWS.map((v) => (
                 <a key={v.view} className={view === v.view ? "active" : ""} href={viewHash(v.view)}>
-                  {v.label}
-                </a>
-              ))}
-              {LATER.map((v) => (
-                <a key={v.hash} href={legacy(v.hash)}>
                   {v.short}
                 </a>
               ))}
             </div>
-            <a className="icon-btn" href={legacy("#konto")} aria-label="Konto">
+            <a className={`icon-btn${view === "konto" ? " active" : ""}`} href={viewHash("konto")} aria-label="Konto">
               <i className="bi bi-person-circle" />
             </a>
           </header>
 
           <div className="page-head">
-            <h1>{alle ? "Alle" : "Heute"}</h1>
+            <h1>{TITLES[view]}</h1>
             <span className="mono muted">{formatDay(startOfToday())}</span>
-            {!alle && <span className="mono muted view-count">{progressText(tasks.length, state.done.length)}</span>}
+            {heute && <span className="mono muted view-count">{progressText(tasks.length, state.done.length)}</span>}
           </div>
 
-          {!alle && vacation && (
+          {heute && vacation && (
             <div className="banner">
               <i className="bi bi-sun" />
               <span>{vacation}</span>
@@ -331,9 +321,13 @@ export function Todo({ store, nav }: { store: TodoStore; nav?: ReactNode }) {
               <span>{state.error}</span>
             </button>
           )}
-          {alle ? (
+          {view === "kino" && <Kino api={api} store={store} />}
+          {view === "aufbruch" && <Aufbruch api={api} store={store} />}
+          {view === "konto" && <Konto api={api} store={store} />}
+          {alle && (
             <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
-          ) : (
+          )}
+          {heute && (
             <>
           <AufbruchStrip store={store} />
 

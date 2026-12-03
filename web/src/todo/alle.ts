@@ -4,14 +4,17 @@ import { addDays, daysUntil, isoDate, shortDays, startOfToday } from "./dates";
 import { isWork, splitKontext, type Meta } from "./logic";
 import type { Kontext, Subtask, Task } from "./types";
 
-export type TodoView = "heute" | "alle";
+export type TodoView = "heute" | "alle" | "kino" | "aufbruch" | "konto";
 
-/** `#/todo/alle` zeigt Alle, alles andere in To-Do zeigt Heute. */
+const VIEW_KEYS: TodoView[] = ["alle", "kino", "aufbruch", "konto"];
+
+/** `#/todo/alle`, `#/todo/kino` usw., alles andere in To-Do zeigt Heute. */
 export function todoView(hash: string): TodoView {
-  return hash.replace(/^#\/?/, "").split("/")[1] === "alle" ? "alle" : "heute";
+  const key = hash.replace(/^#\/?/, "").split("/")[1] as TodoView;
+  return VIEW_KEYS.includes(key) ? key : "heute";
 }
 
-export const viewHash = (view: TodoView) => (view === "alle" ? "#/todo/alle" : "#/todo");
+export const viewHash = (view: TodoView) => (view === "heute" ? "#/todo" : `#/todo/${view}`);
 
 export const PRIORITIES = [
   { id: 4, label: "Niedrig" },

@@ -23,9 +23,10 @@ async function start() {
       );
       return;
     }
+    const todoApi = new TodoApi(config, userName);
     root.render(
       <StrictMode>
-        <Shell api={new Api(config)} todo={new TodoStore(new TodoApi(config, userName), `quarto.todo.${userName() ?? ""}`)} />
+        <Shell api={new Api(config)} todo={new TodoStore(todoApi, `quarto.todo.${userName() ?? ""}`)} todoApi={todoApi} />
       </StrictMode>,
     );
   } catch (err) {
