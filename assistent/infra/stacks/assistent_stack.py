@@ -116,6 +116,8 @@ class AssistentStack(Stack):
         ddb.Table.from_table_name(self, "QuartoTable", QUICK_KEY_TABLE).grant_read_data(fn)
         # Claude in Amazon Bedrock (Mantle-Endpunkt). Den Modellzugang schaltet man einmal in der Bedrock-Konsole frei.
         fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock-mantle:CreateInference"], resources=["*"]))
+        # Spracheingabe aus der App (sprache.py), Transcribe Streaming kennt keine Ressourcen-ARNs
+        fn.add_to_role_policy(iam.PolicyStatement(actions=["transcribe:StartStreamTranscription"], resources=["*"]))
 
         pool_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_POOL_PARAM)
         client_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_CLIENT_PARAM)

@@ -5,13 +5,28 @@ import type { EinkaufApi, State as EinkaufState } from "../einkauf/api";
 import { Dialog } from "../todo/dialogs";
 import type { TodoStore } from "../todo/store";
 import { AssistentError, type AssistentApi } from "./api";
+import { Aufnahme } from "./aufnahme";
 import { budgetText, buildKontext, schritte, type Aktion, type Plan } from "./logic";
 import "./assistent.css";
 
 /** Nach Änderungen an der Einkaufsliste, damit eine offene Einkauf-Ansicht neu lädt (EinkaufStore.start). */
 export const EINKAUF_CHANGED = "quarto:einkauf-geaendert";
 
-type Phase = { kind: "eingabe" } | { kind: "denkt" } | { kind: "plan"; plan: Plan; einkauf: EinkaufState | null } | { kind: "fehler"; text: string };
+type Phase =
+  | { kind: "hoert" }
+  | { kind: "eingabe"; hinweis?: string }
+  | { kind: "denkt"; gesprochen: boolean }
+  | { kind: "plan"; plan: Plan; einkauf: EinkaufState | null }
+  | { kind: "fehler"; text: string };
+
+/** Startet eine Aufnahme. Nur direkt aus einem Tipp aufrufen (iOS). Kurzes Summen, wo das Gerät es kann. */
+function neueAufnahme(): Aufnahme | null {
+  if (!Aufnahme.moeglich()) return null;
+  const a = new Aufnahme();
+  a.start();
+  navigator.vibrate?.(15);
+  return a;
+}
 
 async function einkaufAusfuehren(api: EinkaufApi, aktionen: Aktion[], state: EinkaufState | null) {
   for (const a of aktionen) {
@@ -24,29 +39,80 @@ async function einkaufAusfuehren(api: EinkaufApi, aktionen: Aktion[], state: Ein
   }
 }
 
-function AssistentDialog({ api, todo, einkauf, onClose }: { api: AssistentApi; todo: TodoStore; einkauf: EinkaufApi; onClose: () => void }) {
+function AssistentDialog({
+  api,
+  todo,
+  einkauf,
+  aufnahme: erste,
+  onClose: zu,
+}: {
+  api: AssistentApi;
+  todo: TodoStore;
+  einkauf: EinkaufApi;
+  aufnahme: Aufnahme | null;
+  onClose: () => void;
+}) {
   const [text, setText] = useState("");
-  const [phase, setPhase] = useState<Phase>({ kind: "eingabe" });
+  const [phase, setPhase] = useState<Phase>(erste ? { kind: "hoert" } : { kind: "eingabe" });
+  const [aufnahme, setAufnahme] = useState<Aufnahme | null>(erste);
   const [aus, setAus] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  const welle = useRef<HTMLDivElement>(null);
+  // Beim Schließen das Mikrofon sofort freigeben
+  const onClose = () => {
+    aufnahme?.abbrechen();
+    zu();
+  };
 
-  const fragen = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    setPhase({ kind: "denkt" });
+  useEffect(() => {
+    if (phase.kind === "eingabe") input.current?.focus();
+  }, [phase.kind]);
+
+  const fragen = async (eingabe: string | { audio: string }) => {
+    setPhase({ kind: "denkt", gesprochen: typeof eingabe !== "string" });
     try {
       // Frischer Stand, damit der Assistent mit den richtigen IDs plant
       const [, state] = await Promise.all([todo.load(), einkauf.state().catch(() => null)]);
       const s = todo.getState();
       const kontext = buildKontext({ today: todo.openToday(), long: s.long ?? [], evergreens: s.evergreens }, state);
-      const plan = await api.plan(text.trim(), kontext);
+      const plan = await api.plan(eingabe, kontext);
       setAus(new Set());
+      if (plan.text) setText(plan.text);
       setPhase({ kind: "plan", plan, einkauf: state });
     } catch (err) {
-      setPhase({ kind: "fehler", text: err instanceof AssistentError ? err.message : "Das hat nicht geklappt." });
+      const msg = err instanceof AssistentError ? err.message : "Das hat nicht geklappt.";
+      setPhase(typeof eingabe === "string" ? { kind: "fehler", text: msg } : { kind: "eingabe", hinweis: msg });
     }
+  };
+
+  // Laufende Aufnahme: Lautstärke in die Animation, am Ende fragen
+  useEffect(() => {
+    if (!aufnahme) return;
+    aufnahme.onLevel = (level) => welle.current?.style.setProperty("--level", level.toFixed(2));
+    let aktiv = true;
+    void aufnahme.fertig.then((ende) => {
+      if (!aktiv) return;
+      if ("audio" in ende) void fragen({ audio: ende.audio });
+      else if (ende.fehler) setPhase({ kind: "eingabe", hinweis: ende.fehler });
+    });
+    return () => {
+      aktiv = false;
+    };
+    // fragen hängt nur an stabilen Props
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aufnahme]);
+
+  const sprechen = () => {
+    const a = neueAufnahme();
+    if (!a) return;
+    setAufnahme(a);
+    setPhase({ kind: "hoert" });
+  };
+
+  const tippen = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) void fragen(text.trim());
   };
 
   const ausfuehren = async (plan: Plan, state: EinkaufState | null) => {
@@ -73,8 +139,37 @@ function AssistentDialog({ api, todo, einkauf, onClose }: { api: AssistentApi; t
 
   return (
     <Dialog title="Assistent" onClose={onClose}>
-      {phase.kind !== "plan" && (
-        <form onSubmit={fragen} className="assistent-form">
+      {phase.kind === "hoert" && (
+        <div className="assistent-hoert">
+          <div className="assistent-welle" ref={welle} aria-hidden="true">
+            <i className="bi bi-stars" />
+          </div>
+          <p className="assistent-status" role="status">
+            Ich höre zu …
+          </p>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => { aufnahme?.abbrechen(); setPhase({ kind: "eingabe" }); }}>
+              Tippen
+            </button>
+            <button type="button" className="btn primary" onClick={() => aufnahme?.stop()}>
+              Fertig
+            </button>
+          </div>
+        </div>
+      )}
+      {phase.kind === "denkt" && phase.gesprochen && (
+        <div className="assistent-hoert">
+          <div className="assistent-welle denkt" aria-hidden="true">
+            <i className="bi bi-stars" />
+          </div>
+          <p className="assistent-status" role="status">
+            Denkt nach …
+          </p>
+        </div>
+      )}
+      {(phase.kind === "eingabe" || phase.kind === "fehler" || (phase.kind === "denkt" && !phase.gesprochen)) && (
+        <form onSubmit={tippen} className="assistent-form">
+          {phase.kind === "eingabe" && phase.hinweis && <p className="assistent-hinweis">{phase.hinweis}</p>}
           <textarea
             ref={input}
             rows={3}
@@ -91,6 +186,11 @@ function AssistentDialog({ api, todo, einkauf, onClose }: { api: AssistentApi; t
           />
           {phase.kind === "fehler" && <p className="assistent-fehler">{phase.text}</p>}
           <div className="actions">
+            {Aufnahme.moeglich() && (
+              <button type="button" className="btn assistent-mikro" onClick={sprechen} disabled={phase.kind === "denkt"} aria-label="Sprechen">
+                <i className="bi bi-mic-fill" />
+              </button>
+            )}
             <button type="button" className="btn" onClick={onClose}>
               Schließen
             </button>
@@ -102,6 +202,7 @@ function AssistentDialog({ api, todo, einkauf, onClose }: { api: AssistentApi; t
       )}
       {phase.kind === "plan" && (
         <div className="assistent-plan">
+          {phase.plan.text && <p className="assistent-gehoert">„{phase.plan.text}“</p>}
           <p className="assistent-antwort">{phase.plan.antwort}</p>
           {phase.plan.aktionen.length > 0 && (
             <ul className="assistent-aktionen">
@@ -151,19 +252,20 @@ function AssistentDialog({ api, todo, einkauf, onClose }: { api: AssistentApi; t
 }
 
 /** Knopf in Tab-Leiste und Seitenleiste, öffnet den Assistenten über jedem Bereich. */
-/** Schwebender Knopf mit Funken im Logo-Verlauf, unten rechts über allen Bereichen. */
+/** Schwebender Knopf mit Funken im Logo-Verlauf, unten rechts über allen Bereichen. Ein Tipp hört sofort zu. */
 export function AssistentFab({ api, todo, einkauf }: { api: AssistentApi; todo: TodoStore; einkauf: EinkaufApi }) {
-  const [open, setOpen] = useState(false);
+  // null: zu. Sonst offen, mit der Aufnahme, die der Tipp gestartet hat (oder ohne, wenn es kein Mikrofon gibt)
+  const [open, setOpen] = useState<{ aufnahme: Aufnahme | null } | null>(null);
   return (
     <>
-      <button type="button" className="assistent-fab" aria-label="Assistent" title="Assistent" onClick={() => setOpen(true)}>
+      <button type="button" className="assistent-fab" aria-label="Assistent" title="Assistent" onClick={() => setOpen({ aufnahme: neueAufnahme() })}>
         <svg viewBox="0 0 32 32" aria-hidden="true">
           <path className="funke gross" d="M14 4c.9 5.6 3.4 8.1 9 9-5.6.9-8.1 3.4-9 9-.9-5.6-3.4-8.1-9-9 5.6-.9 8.1-3.4 9-9z" />
           <path className="funke klein" d="M24.5 17.5c.45 2.6 1.4 3.55 4 4-2.6.45-3.55 1.4-4 4-.45-2.6-1.4-3.55-4-4 2.6-.45 3.55-1.4 4-4z" />
           <circle className="funke punkt" cx="24" cy="7" r="1.6" />
         </svg>
       </button>
-      {open && <AssistentDialog api={api} todo={todo} einkauf={einkauf} onClose={() => setOpen(false)} />}
+      {open && <AssistentDialog api={api} todo={todo} einkauf={einkauf} aufnahme={open.aufnahme} onClose={() => setOpen(null)} />}
     </>
   );
 }

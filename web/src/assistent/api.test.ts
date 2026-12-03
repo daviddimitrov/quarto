@@ -36,6 +36,12 @@ describe("AssistentApi", () => {
     expect(JSON.parse(init.body)).toEqual({ text: "Milch", aufgaben: { heute: [] } });
   });
 
+  it("schickt eine Aufnahme statt Text", async () => {
+    const fetch = mockFetch([200, { ...PLAN, text: "Milch" }]);
+    expect((await new AssistentApi(config).plan({ audio: "AQD/" }, { aufgaben: {} })).text).toBe("Milch");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ audio: "AQD/", aufgaben: {} });
+  });
+
   it("zeigt die Meldung des Servers", async () => {
     mockFetch([429, { error: "Budget aufgebraucht" }]);
     await expect(new AssistentApi(config).plan("x", {})).rejects.toThrow("Budget aufgebraucht");
