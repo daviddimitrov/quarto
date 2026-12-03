@@ -13,6 +13,7 @@ import {
   plannedCount,
   recipeFromForm,
   routeHash,
+  splitPlanned,
 } from "./logic";
 
 describe("route", () => {
@@ -132,5 +133,12 @@ describe("recipe form", () => {
 
   it("counts planned meals", () => {
     expect(plannedCount([{ recipe: "a" }, { recipe: "b" }, { recipe: "a" }])).toEqual({ a: 2, b: 1 });
+  });
+});
+
+describe("family dinner", () => {
+  it("puts planned meals first", () => {
+    const recipes = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(splitPlanned(recipes, { b: 2, c: 0 })).toEqual({ week: [{ id: "b" }], rest: [{ id: "a" }, { id: "c" }] });
   });
 });
