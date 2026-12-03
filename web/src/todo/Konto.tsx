@@ -5,7 +5,7 @@ import { errorText, type TodoApi } from "./api";
 import { currentSubscription, pushStatusText, pushSupported, rememberDevice, testText, urlB64ToUint8Array, type PushState } from "./push";
 import { backlog, cleanNotification, demand, formatMinutes, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText } from "./konto";
 import type { TodoStore } from "./store";
-import type { Notification, Task } from "./types";
+import type { Notification as NotifTime, Task } from "./types";
 
 type Msg = { text: string; ok: boolean } | null;
 
@@ -114,7 +114,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [budget, setBudget] = useState<number | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<Msg>(null);
-  const [notifs, setNotifs] = useState<Notification[] | null>(null);
+  const [notifs, setNotifs] = useState<NotifTime[] | null>(null);
   const [notifMsg, setNotifMsg] = useState<Msg>(null);
   const [planta, setPlanta] = useState<boolean | null>(null);
   const [plantaMsg, setPlantaMsg] = useState("");
@@ -198,7 +198,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
       })
       .catch((e: unknown) => setNotifMsg({ text: errorText(e, "Speichern fehlgeschlagen."), ok: false }));
   };
-  const setNotif = (i: number, change: Partial<Notification>) => setNotifs((list) => (list ?? []).map((n, j) => (j === i ? { ...n, ...change } : n)));
+  const setNotif = (i: number, change: Partial<NotifTime>) => setNotifs((list) => (list ?? []).map((n, j) => (j === i ? { ...n, ...change } : n)));
 
   const plantaCall = (action: "connect" | "sync" | "disconnect") => {
     if (action === "connect" && !code.trim()) return;
