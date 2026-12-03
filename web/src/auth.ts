@@ -278,7 +278,19 @@ export async function hasAuthenticator(config: AppConfig): Promise<boolean> {
   const token = await accessToken(config);
   if (!token) return false;
   const user = await cognito<{ UserMFASettingList?: string[] }>(config, "GetUser", { AccessToken: token });
-  return (user.UserMFASettingList ?? []).includes("SOFTWARE_TOKEN_MFA");
+  if ((user.UserMFASettingList ?? []).includes("SOFTWARE_TOKEN_MFA")) return true;
+  // Bei der Einrichtung im Login (MFA_SETUP) setzt Cognito keine Präferenz, die Liste bleibt leer.
+  // Gegenprobe: Die Präferenz lässt sich nur setzen, wenn eine bestätigte App existiert.
+  try {
+    await cognito(config, "SetUserMFAPreference", {
+      AccessToken: token,
+      SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof AuthError) return false;
+    throw err;
+  }
 }
 
 /** Einrichtung im angemeldeten Zustand, Schritt 1: neues Geheimnis für die App. */
