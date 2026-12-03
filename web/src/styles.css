@@ -629,3 +629,9 @@ a { color: var(--accent); text-decoration: none; }
     letter-spacing: .06em;
   }
 }
+
+/* Finanzen-Sperre (finanzen/lock.ts) */
+.lock-screen { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 56px 16px; }
+.lock-screen > i { font-size: 36px; color: var(--accent); margin-bottom: 4px; }
+.lock-screen .lock-title { font-weight: 600; font-size: 16px; }
+.lock-screen .btn { margin-top: 12px; }
