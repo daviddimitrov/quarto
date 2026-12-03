@@ -39,7 +39,11 @@ def test_api_route_requires_auth(template):
     template.has_resource_properties(
         "AWS::ApiGatewayV2::Route", {"RouteKey": "ANY /api/einkauf/{proxy+}", "AuthorizationType": "JWT"}
     )
-    template.resource_count_is("AWS::ApiGatewayV2::Route", 1)
+    routes = template.find_resources("AWS::ApiGatewayV2::Route")
+    props = [r["Properties"] for r in routes.values()]
+    open_routes = [p["RouteKey"] for p in props if p.get("AuthorizationType") != "JWT"]
+    assert open_routes == ["POST /api/einkauf/quick"]
+    assert len(routes) == 2
 
 
 def test_api_host_for_cloudfront(template):
@@ -58,3 +62,17 @@ def test_api_is_throttled(template):
         "AWS::ApiGatewayV2::Stage",
         {"DefaultRouteSettings": {"ThrottlingRateLimit": 20, "ThrottlingBurstLimit": 50}},
     )
+
+
+def test_siri_route_is_throttled_and_reads_quarto_profiles(template):
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Stage",
+        {"RouteSettings": {"POST /api/einkauf/quick": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 5}}},
+    )
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {"Environment": {"Variables": Match.object_like({"QUICK_KEY_TABLE": "quarto"})}},
+    )
+    policies = template.find_resources("AWS::IAM::Policy")
+    text = str(policies)
+    assert ":table/quarto" in text
