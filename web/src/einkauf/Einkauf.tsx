@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
 import { byName, einkaufRoute, formatQty, routeHash, type EinkaufView, type Route } from "./logic";
+import { CookView, DinnerView, RecipeEditor } from "./dinner";
 import { ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
 
@@ -9,6 +10,7 @@ type MenuView = Exclude<EinkaufView, "kochen" | "rezept">;
 
 const VIEWS: { view: MenuView; label: string; icon: string }[] = [
   { view: "liste", label: "Einkaufsliste", icon: "bi-cart3" },
+  { view: "dinner", label: "Family Dinner", icon: "bi-egg-fried" },
   { view: "haushalt", label: "Haushalt", icon: "bi-house" },
   { view: "lebensmittel", label: "Lebensmittel", icon: "bi-basket" },
 ];
@@ -215,6 +217,7 @@ function counts(state: State | null): Partial<Record<MenuView, number>> {
     liste: state.list.filter((g) => !g.done).length,
     haushalt: openStaples("haushalt"),
     lebensmittel: openStaples("lebensmittel"),
+    dinner: state.meals.length,
   };
 }
 
@@ -222,8 +225,18 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
   const route = useRoute();
   const { state, error, run, dismiss } = useEinkauf(api);
   const [menuOpen, setMenuOpen] = useState(false);
-  const view = VIEWS.find((v) => v.view === route.view) ?? VIEWS[0];
+  // Kochansicht und Rezept gehören im Menü zu Family Dinner
+  const sub = route.view === "kochen" || route.view === "rezept";
+  const view = VIEWS.find((v) => v.view === (sub ? "dinner" : route.view)) ?? VIEWS[0];
   const count = counts(state);
+  const title = route.view === "rezept" ? (route.id === "neu" ? "Neues Essen" : "Essen bearbeiten") : view.label;
+  const headMeta = (): string | null => {
+    const n = count[view.view];
+    if (!n) return null;
+    if (view.view === "liste") return `${n} offen`;
+    if (view.view === "dinner") return `${n} geplant`;
+    return `${n} auf der Liste`;
+  };
 
   const links = (onClick?: () => void) =>
     VIEWS.map((v) => (
@@ -260,10 +273,12 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
             </>
           )}
 
-          <div className="page-head">
-            <h1>{view.label}</h1>
-            {count[view.view] ? <span className="mono muted">{view.view === "liste" ? `${count.liste} offen` : `${count[view.view]} auf der Liste`}</span> : null}
-          </div>
+          {route.view !== "kochen" && (
+            <div className="page-head">
+              <h1>{title}</h1>
+              {route.view !== "rezept" && headMeta() && <span className="mono muted">{headMeta()}</span>}
+            </div>
+          )}
 
           {error && (
             <button type="button" className="banner warn" onClick={dismiss}>
@@ -272,8 +287,11 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
             </button>
           )}
           {!state && !error && <div className="loading">Lädt …</div>}
-          {state && view.view === "liste" && <ListView state={state} run={run} api={api} />}
-          {state && (view.view === "haushalt" || view.view === "lebensmittel") && <StapleView key={view.view} kind={view.view} state={state} run={run} api={api} />}
+          {state && route.view === "liste" && <ListView state={state} run={run} api={api} />}
+          {state && route.view === "dinner" && <DinnerView state={state} run={run} api={api} />}
+          {state && route.view === "rezept" && route.id && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}
+          {state && route.view === "kochen" && route.id && <CookView key={route.id} id={route.id} state={state} run={run} api={api} />}
+          {state && (route.view === "haushalt" || route.view === "lebensmittel") && <StapleView key={route.view} kind={route.view} state={state} run={run} api={api} />}
         </div>
       </main>
     </div>

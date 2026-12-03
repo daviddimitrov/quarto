@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { byName, einkaufRoute, formatQty, matchSuggestions, norm, parseQty, parseQuick, routeHash } from "./logic";
+import {
+  byName,
+  einkaufRoute,
+  emptyIngredient,
+  formatQty,
+  ingredientForms,
+  matchSuggestions,
+  norm,
+  parseQty,
+  parseQuick,
+  plannedCount,
+  recipeFromForm,
+  routeHash,
+} from "./logic";
 
 describe("route", () => {
   it("reads views from the hash", () => {
@@ -88,5 +101,36 @@ describe("suggestions", () => {
   it("normalises names", () => {
     expect(norm("  Groß  Äpfel ")).toBe("gross apfel");
     expect([{ name: "Zucker" }, { name: "äpfel" }, { name: "Brot" }].sort(byName).map((x) => x.name)).toEqual(["äpfel", "Brot", "Zucker"]);
+  });
+});
+
+describe("recipe form", () => {
+  it("round-trips ingredients", () => {
+    const rows = ingredientForms([{ name: "Milch", qty: 0.5, unit: "l" }, { name: "Salz", pantry: true }]);
+    expect(rows.map((r) => ({ name: r.name, qty: r.qty, unit: r.unit, pantry: r.pantry }))).toEqual([
+      { name: "Milch", qty: "0,5", unit: "l", pantry: false },
+      { name: "Salz", qty: "", unit: "", pantry: true },
+    ]);
+    expect(recipeFromForm(" Pfannkuchen ", [...rows, emptyIngredient()])).toEqual({
+      name: "Pfannkuchen",
+      ingredients: [
+        { name: "Milch", qty: 0.5, unit: "l", pantry: false },
+        { name: "Salz", qty: null, unit: "", pantry: true },
+      ],
+    });
+  });
+
+  it("defaults to pieces and reports errors", () => {
+    expect(recipeFromForm("Rührei", [{ ...emptyIngredient(), name: "Eier", qty: "3" }])).toEqual({
+      name: "Rührei",
+      ingredients: [{ name: "Eier", qty: 3, unit: "Stück", pantry: false }],
+    });
+    expect(recipeFromForm(" ", [])).toBe("Name fehlt");
+    expect(recipeFromForm("X", [{ ...emptyIngredient(), name: "Eier", qty: "drei" }])).toBe("Menge bei Eier ungültig");
+    expect(emptyIngredient().key).not.toBe(emptyIngredient().key);
+  });
+
+  it("counts planned meals", () => {
+    expect(plannedCount([{ recipe: "a" }, { recipe: "b" }, { recipe: "a" }])).toEqual({ a: 2, b: 1 });
   });
 });

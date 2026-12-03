@@ -29,7 +29,7 @@ describe("EinkaufApi", () => {
   });
 
   it("calls every route with token and body", async () => {
-    const fetch = mockFetch(...Array.from({ length: 10 }, () => [200, { list: [] }] as [number, unknown]));
+    const fetch = mockFetch(...Array.from({ length: 15 }, () => [200, { list: [] }] as [number, unknown]));
     const api = new EinkaufApi(config);
     const item = { name: "Eier", qty: 3, unit: "Stück" };
     expect(await api.state()).toEqual({ list: [] });
@@ -42,6 +42,12 @@ describe("EinkaufApi", () => {
     await api.editStaple("s", "lebensmittel", item);
     await api.deleteStaple("s");
     await api.toggleStaple("s");
+    const recipe = { name: "Rührei", ingredients: [] };
+    await api.addRecipe(recipe);
+    await api.editRecipe("r", recipe);
+    await api.deleteRecipe("r");
+    await api.activateMeal("r");
+    await api.deactivateMeal("m");
     expect(sent(fetch)).toEqual([
       ["GET", "/api/einkauf/state", undefined],
       ["POST", "/api/einkauf/lines", item],
@@ -53,6 +59,11 @@ describe("EinkaufApi", () => {
       ["PUT", "/api/einkauf/staples/s", { list: "lebensmittel", ...item }],
       ["DELETE", "/api/einkauf/staples/s", undefined],
       ["POST", "/api/einkauf/staples/s/toggle", undefined],
+      ["POST", "/api/einkauf/recipes", recipe],
+      ["PUT", "/api/einkauf/recipes/r", recipe],
+      ["DELETE", "/api/einkauf/recipes/r", undefined],
+      ["POST", "/api/einkauf/meals", { recipe: "r" }],
+      ["DELETE", "/api/einkauf/meals/m", undefined],
     ]);
     expect(fetch.mock.calls[0][1].headers.authorization).toBe("Bearer tok");
   });

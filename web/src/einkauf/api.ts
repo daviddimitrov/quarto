@@ -1,4 +1,5 @@
 import { accessToken, logout, type AppConfig } from "../auth";
+import type { RecipeInput } from "./logic";
 
 export type ListKind = "haushalt" | "lebensmittel";
 
@@ -104,4 +105,10 @@ export class EinkaufApi {
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${id}`, { list, ...item });
   deleteStaple = (id: string) => this.request("DELETE", `/staples/${id}`);
   toggleStaple = (id: string) => this.request("POST", `/staples/${id}/toggle`);
+
+  addRecipe = (recipe: RecipeInput) => this.request<State & { created: string }>("POST", "/recipes", recipe);
+  editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${id}`, recipe);
+  deleteRecipe = (id: string) => this.request("DELETE", `/recipes/${id}`);
+  activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
+  deactivateMeal = (id: string) => this.request("DELETE", `/meals/${id}`);
 }

@@ -154,3 +154,51 @@ export function matchSuggestions(input: string, all: Suggestion[], limit = 6): S
 
 /** Deutsche Sortierung ohne Groß/klein. */
 export const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, "de", { sensitivity: "base" });
+
+/** Zutat im Formular: Menge als Text, damit „0,5“ beim Tippen stehen bleibt. */
+export interface IngredientForm {
+  key: string;
+  name: string;
+  qty: string;
+  unit: string;
+  pantry: boolean;
+}
+
+let formKey = 0;
+export const emptyIngredient = (): IngredientForm => ({ key: `i${++formKey}`, name: "", qty: "", unit: "", pantry: false });
+
+export function ingredientForms(ingredients: { name: string; qty?: number | null; unit?: string; pantry?: boolean }[]): IngredientForm[] {
+  return ingredients.map((i) => ({
+    key: `i${++formKey}`,
+    name: i.name,
+    qty: i.qty === null || i.qty === undefined ? "" : String(i.qty).replace(".", ","),
+    unit: i.unit ?? "",
+    pantry: !!i.pantry,
+  }));
+}
+
+export interface RecipeInput {
+  name: string;
+  ingredients: { name: string; qty: number | null; unit: string; pantry: boolean }[];
+}
+
+/** Formular in Rezept umwandeln. Leere Zeilen fallen weg, eine Menge ohne Einheit zählt als Stück. Fehler als Text. */
+export function recipeFromForm(name: string, rows: IngredientForm[]): RecipeInput | string {
+  if (!name.trim()) return "Name fehlt";
+  const ingredients: RecipeInput["ingredients"] = [];
+  for (const row of rows) {
+    if (!row.name.trim()) continue;
+    const qty = parseQty(row.qty);
+    if (Number.isNaN(qty)) return `Menge bei ${row.name.trim()} ungültig`;
+    const unit = row.unit || (qty === null ? "" : "Stück");
+    ingredients.push({ name: row.name.trim(), qty, unit, pantry: row.pantry });
+  }
+  return { name: name.trim(), ingredients };
+}
+
+/** Wie oft ein Rezept gerade eingeplant ist, je Rezept-ID. */
+export function plannedCount(meals: { recipe: string }[]): Record<string, number> {
+  const count: Record<string, number> = {};
+  for (const m of meals) count[m.recipe] = (count[m.recipe] ?? 0) + 1;
+  return count;
+}
