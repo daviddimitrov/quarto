@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, errorText, TodoApi } from "./api";
+import { ApiError, errorText, OfflineError, TodoApi } from "./api";
 
 vi.mock("../auth", () => ({
+  AuthError: class AuthError extends Error {},
   idToken: vi.fn(async () => "id"),
   storedIdToken: vi.fn(() => "id"),
   logout: vi.fn(),
@@ -78,14 +79,16 @@ describe("TodoApi", () => {
   it("sends actions and task changes", async () => {
     const fetch = mockFetch({ status: 200 }, { status: 200 }, { status: 204 });
     const api = new TodoApi(config, () => "david");
-    await api.action("done", "a");
-    await api.action("not-today", "b");
+    await api.action("done", "a", "0123456789abcdef0123456789abcdef");
+    await api.action("not-today", "b", "0123456789abcdef0123456789abcdef");
     await api.putTask("c", { subtasks: [] });
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/task/a/done", "PATCH"],
       ["/api/todo/user/7/task/b/today", "PATCH"],
       ["/api/todo/user/7/task/c", "PUT"],
     ]);
+    expect(JSON.parse(String((fetch.mock.calls[1][1] as RequestInit).body))).toEqual({ op: "0123456789abcdef0123456789abcdef" });
+    expect(JSON.parse(String((fetch.mock.calls[2][1] as RequestInit).body))).toEqual({ op: "0123456789abcdef0123456789abcdef", today: 0 });
     const put = fetch.mock.calls[3][1] as RequestInit;
     expect(put.body).toBe('{"subtasks":[]}');
     expect(put.headers).toMatchObject({ "content-type": "application/json" });
@@ -115,16 +118,17 @@ describe("TodoApi", () => {
   it("sends on close with keepalive once the user is known", async () => {
     const fetch = mockFetch({ status: 200, body: [] });
     const api = new TodoApi(config, () => "david");
-    expect(api.sendOnClose("done", "a")).toBe(false);
+    expect(api.sendOnClose("done", "a", "0123456789abcdef0123456789abcdef")).toBe(false);
     await api.today();
-    expect(api.sendOnClose("tomorrow", "a")).toBe(true);
-    expect(fetch).toHaveBeenLastCalledWith("/api/todo/user/7/task/a/tomorrow", {
+    expect(api.sendOnClose("to-today", "a", "0123456789abcdef0123456789abcdef")).toBe(true);
+    expect(fetch).toHaveBeenLastCalledWith("/api/todo/user/7/task/a/today", {
       method: "PATCH",
       keepalive: true,
-      headers: { authorization: "Bearer id" },
+      headers: { authorization: "Bearer id", "content-type": "application/json" },
+      body: JSON.stringify({ op: "0123456789abcdef0123456789abcdef", today: 1 }),
     });
     vi.mocked(auth.storedIdToken).mockReturnValue(null);
-    expect(api.sendOnClose("done", "a")).toBe(false);
+    expect(api.sendOnClose("done", "a", "0123456789abcdef0123456789abcdef")).toBe(false);
   });
 
   it("reads Einmalig, evergreens, replacements and the departure plan, creates and deletes", async () => {
@@ -160,14 +164,25 @@ describe("TodoApi", () => {
     expect(JSON.parse(String(fetch.mock.calls[5][1]?.body))).toEqual({ user_id: "7", name: "Keller", longTerm: true });
   });
 
+  it("reports a missing connection as offline, also when the token cannot be refreshed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Load failed"))));
+    store.setItem("quarto.todo.user", JSON.stringify({ name: "david", id: "7" }));
+    const api = new TodoApi(config, () => "david");
+    await expect(api.today()).rejects.toBeInstanceOf(OfflineError);
+    vi.mocked(auth.idToken).mockRejectedValueOnce(new TypeError("Load failed"));
+    await expect(api.today()).rejects.toBeInstanceOf(OfflineError);
+    vi.mocked(auth.idToken).mockRejectedValueOnce(new auth.AuthError("abgelehnt"));
+    await expect(api.today()).rejects.toThrow("abgelehnt");
+  });
+
   it("only puts plain ids into paths", async () => {
     store.setItem("quarto.todo.user", JSON.stringify({ name: "david", id: "../admin" }));
     const fetch = mockFetch({ status: 200, body: [] });
     const api = new TodoApi(config, () => "david");
     await api.today();
     expect(fetch.mock.calls[1][0]).toBe("/api/todo/user/7/tasks/today?kontext=alle");
-    await expect(api.action("done", "a/../b")).rejects.toThrow("Ungültige ID");
-    expect(api.sendOnClose("done", "a?x")).toBe(false);
+    await expect(api.action("done", "a/../b", "0123456789abcdef0123456789abcdef")).rejects.toThrow("Ungültige ID");
+    expect(api.sendOnClose("done", "a?x", "0123456789abcdef0123456789abcdef")).toBe(false);
   });
 
   it("works without storage", async () => {
