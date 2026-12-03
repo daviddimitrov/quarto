@@ -180,11 +180,37 @@ export function ingredientForms(ingredients: { name: string; qty?: number | null
 export interface RecipeInput {
   name: string;
   ingredients: { name: string; qty: number | null; unit: string; pantry: boolean }[];
+  url?: string;
+}
+
+/** Link zum Originalrezept prüfen. Ohne http(s):// wird https:// ergänzt („chefkoch.de/…“). Leer ist erlaubt, ungültig gibt null. */
+export function cleanUrl(value: string): string | null {
+  let url = value.trim();
+  if (!url) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
+  try {
+    const parsed = new URL(url);
+    if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname.includes(".") || /\s/.test(url)) return null;
+  } catch {
+    return null;
+  }
+  return url.length > 2000 ? null : url;
+}
+
+/** Anzeige für den Link in der Kochansicht: „Originalrezept“ und die Seite, z. B. „chefkoch.de“. */
+export function urlHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 /** Formular in Rezept umwandeln. Leere Zeilen fallen weg, eine Menge ohne Einheit zählt als Stück. Fehler als Text. */
-export function recipeFromForm(name: string, rows: IngredientForm[]): RecipeInput | string {
+export function recipeFromForm(name: string, rows: IngredientForm[], link = ""): RecipeInput | string {
   if (!name.trim()) return "Name fehlt";
+  const url = cleanUrl(link);
+  if (url === null) return "Link ungültig, bitte die ganze Adresse einfügen";
   const ingredients: RecipeInput["ingredients"] = [];
   for (const row of rows) {
     if (!row.name.trim()) continue;
@@ -193,7 +219,7 @@ export function recipeFromForm(name: string, rows: IngredientForm[]): RecipeInpu
     const unit = row.unit || (qty === null ? "" : "Stück");
     ingredients.push({ name: row.name.trim(), qty, unit, pantry: row.pantry });
   }
-  return { name: name.trim(), ingredients };
+  return { name: name.trim(), ingredients, url };
 }
 
 /** Wie oft ein Rezept gerade eingeplant ist, je Rezept-ID. */
