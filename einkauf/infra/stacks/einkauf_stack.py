@@ -1,0 +1,82 @@
+"""Einkauf: eigene Tabelle und eigenes HTTP API, erreichbar über quarto.daviddimitrov.de/api/einkauf."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_apigatewayv2 as apigw
+from aws_cdk import aws_apigatewayv2_authorizers as authorizers
+from aws_cdk import aws_apigatewayv2_integrations as integrations
+from aws_cdk import aws_dynamodb as ddb
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_logs as logs
+from aws_cdk import aws_ssm as ssm
+from constructs import Construct
+
+ROOT = Path(__file__).resolve().parents[2]
+API_HOST_PARAM = "/quarto/einkauf/api-host"
+
+# Login über den User Pool von Quarto (Stack ElevenMinutesStack). Jeder Quarto-Nutzer im Haushalt darf rein.
+QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
+QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
+
+
+class EinkaufStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+
+        # Eigene Tabelle, damit To-Do- und Finanzdaten unberührt bleiben. Geschützt wie die Finanzen.
+        table = ddb.TableV2(
+            self,
+            "Table",
+            partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
+            sort_key=ddb.Attribute(name="sk", type=ddb.AttributeType.STRING),
+            billing=ddb.Billing.on_demand(),
+            point_in_time_recovery_specification=ddb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True
+            ),
+            deletion_protection=True,
+            removal_policy=RemovalPolicy.RETAIN,
+        )
+
+        fn = lambda_.Function(
+            self,
+            "Api",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="einkauf.api.handler",
+            code=lambda_.Code.from_asset(str(ROOT / "backend" / "src"), exclude=["**/__pycache__", "*.egg-info"]),
+            memory_size=256,
+            timeout=Duration.seconds(10),
+            environment={"TABLE_NAME": table.table_name},
+            log_group=logs.LogGroup(
+                self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY
+            ),
+        )
+        table.grant_read_write_data(fn)
+
+        pool_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_POOL_PARAM)
+        client_id = ssm.StringParameter.value_for_string_parameter(self, QUARTO_CLIENT_PARAM)
+        http_api = apigw.HttpApi(self, "HttpApi", create_default_stage=True)
+        http_api.add_routes(
+            path="/api/einkauf/{proxy+}",
+            methods=[apigw.HttpMethod.ANY],
+            integration=integrations.HttpLambdaIntegration("ApiIntegration", fn),
+            authorizer=authorizers.HttpJwtAuthorizer(
+                "QuartoAuth",
+                f"https://cognito-idp.{self.region}.amazonaws.com/{pool_id}",
+                jwt_audience=[client_id],
+            ),
+        )
+
+        # Für CloudFront im Stack QuartoWeb
+        ssm.StringParameter(
+            self,
+            "ApiHostParam",
+            parameter_name=API_HOST_PARAM,
+            string_value=f"{http_api.api_id}.execute-api.{self.region}.amazonaws.com",
+        )
+
+        CfnOutput(self, "TableName", value=table.table_name)
+        CfnOutput(self, "ApiHost", value=f"{http_api.api_id}.execute-api.{self.region}.amazonaws.com")

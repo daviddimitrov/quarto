@@ -2,7 +2,7 @@ import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
 
-from stacks.web_stack import DOMAIN, FINANZEN_API_PARAM, TODO_API_PARAM, QuartoWebStack
+from stacks.web_stack import DOMAIN, EINKAUF_API_PARAM, FINANZEN_API_PARAM, TODO_API_PARAM, QuartoWebStack
 
 
 @pytest.fixture(scope="module")
@@ -23,15 +23,15 @@ def test_domain_and_certificate(template):
     template.resource_count_is("AWS::Route53::RecordSet", 2)
 
 
-def test_both_apis_behind_cloudfront(template):
+def test_all_apis_behind_cloudfront(template):
     behaviors = template.find_resources("AWS::CloudFront::Distribution")
     config = next(iter(behaviors.values()))["Properties"]["DistributionConfig"]
     patterns = [b["PathPattern"] for b in config["CacheBehaviors"]]
-    assert patterns == ["/api/todo/*", "/api/finanzen/*"]
+    assert patterns == ["/api/todo/*", "/api/finanzen/*", "/api/einkauf/*"]
     todo = config["CacheBehaviors"][0]
     assert todo["FunctionAssociations"][0]["EventType"] == "viewer-request"
     params = {p.get("Default") for p in template.to_json()["Parameters"].values()}
-    assert {TODO_API_PARAM, FINANZEN_API_PARAM} <= params
+    assert {TODO_API_PARAM, FINANZEN_API_PARAM, EINKAUF_API_PARAM} <= params
 
 
 def test_strip_function_only_touches_todo_prefix(template):

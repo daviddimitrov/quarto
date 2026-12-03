@@ -73,6 +73,7 @@ quarto/
 ├── README.md                     diese Datei
 ├── .github/workflows/pipeline.yml  Quality Gates und Deploy für alle Bereiche
 ├── finanzen/                     früheres Repo haushaltsgeld, siehe finanzen/README.md
+├── einkauf/                      Einkaufsliste, Rezepte, Family Dinner, siehe einkauf/README.md
 ├── web/                          gemeinsame React-App (Vite, TypeScript), Bereiche To-Do und Finanzen
 ├── web-infra/                    CDK (Python), Stack QuartoWeb: CloudFront, Zertifikat, DNS
 └── todo/
