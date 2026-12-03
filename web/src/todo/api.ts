@@ -1,11 +1,13 @@
 /** Zugriff auf die To-Do-API über CloudFront (`/api/todo/…`, das Präfix schneidet CloudFront ab). */
 
-import { idToken, logout, storedIdToken, type AppConfig } from "../auth";
+import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
 import type { AufbruchData, DoneItem, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
+/** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
+const TIMEOUT_MS = 30_000;
 
 /** Aktionen, die wie in der bisherigen App erst nach Ablauf von Rückgängig an den Server gehen. */
 export type TaskAction = "done" | "not-today" | "to-today" | "tomorrow" | "next-week";
@@ -26,6 +28,20 @@ const SAFE_ID = /^[\w-]{1,64}$/;
 export function safeId(id: string): string {
   if (!SAFE_ID.test(id)) throw new ApiError(400, `Ungültige ID ${JSON.stringify(id).slice(0, 40)}`);
   return encodeURIComponent(id);
+}
+
+/** Kein Netz (oder keine Antwort): die Änderung bleibt in der Warteschlange und geht später raus. */
+export class OfflineError extends Error {
+  constructor() {
+    super("Keine Verbindung");
+  }
+}
+
+/** Ziel von Auf heute/Nicht heute, damit ein wiederholter Versuch nichts umschaltet. */
+function actionBody(action: TaskAction, op: string): Record<string, unknown> {
+  if (action === "to-today") return { op, today: 1 };
+  if (action === "not-today") return { op, today: 0 };
+  return { op };
 }
 
 export class ApiError extends Error {
@@ -81,21 +97,34 @@ export class TodoApi {
   ) {}
 
   private async request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-    const token = await idToken(this.config, { force: !retry });
+    let token: string | null;
+    try {
+      token = await idToken(this.config, { force: !retry });
+    } catch (err) {
+      // Cognito nicht erreichbar: wie jede andere Anfrage ohne Netz behandeln
+      if (err instanceof AuthError) throw err;
+      throw new OfflineError();
+    }
     if (!token) {
       logout();
       throw new ApiError(401, "Nicht angemeldet");
     }
-    const res = await fetch(TODO_BASE + path, {
-      method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-        // Von diesem Gerät aus geändert: dann bekommt es selbst keine Status-Mitteilung
-        ...deviceHeader(),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(TODO_BASE + path, {
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          // Von diesem Gerät aus geändert: dann bekommt es selbst keine Status-Mitteilung
+          ...deviceHeader(),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      throw new OfflineError();
+    }
     // Einmal mit frischem Token versuchen, danach abmelden
     if (res.status === 401 && retry) return this.request<T>(method, path, body, false);
     if (res.status === 401) logout();
@@ -175,8 +204,9 @@ export class TodoApi {
     return this.request<Profile>("GET", await this.userPath("/profile"));
   }
 
-  async action(action: TaskAction, id: string): Promise<void> {
-    await this.request("PATCH", await this.userPath(`/task/${safeId(id)}/${ACTION_PATH[action]}`));
+  /** `op` macht die Aktion wiederholbar: der Server führt dieselbe Kennung nur einmal aus. */
+  async action(action: TaskAction, id: string, op: string): Promise<void> {
+    await this.request("PATCH", await this.userPath(`/task/${safeId(id)}/${ACTION_PATH[action]}`), actionBody(action, op));
   }
 
   async putTask(id: string, body: Partial<Task>): Promise<void> {
@@ -274,13 +304,14 @@ export class TodoApi {
   }
 
   /** Beim Schließen der App: sofort und mit keepalive, damit der Request das Schließen überlebt. */
-  sendOnClose(action: TaskAction, id: string): boolean {
+  sendOnClose(action: TaskAction, id: string, op: string): boolean {
     const token = storedIdToken();
     if (!token || !this.userId || !SAFE_ID.test(id)) return false;
     void fetch(`${TODO_BASE}/user/${safeId(this.userId)}/task/${safeId(id)}/${ACTION_PATH[action]}`, {
       method: "PATCH",
       keepalive: true,
-      headers: { authorization: `Bearer ${token}`, ...deviceHeader() },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...deviceHeader() },
+      body: JSON.stringify(actionBody(action, op)),
     }).catch(() => undefined);
     return true;
   }

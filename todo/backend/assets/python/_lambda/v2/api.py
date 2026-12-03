@@ -555,6 +555,12 @@ def evergreen_copy(user_id, ev):
     }
 
 
+def op_id(body):
+    """Kennung einer Änderung aus der Offline-Warteschlange der App. Kommt sie doppelt, passiert nichts doppelt."""
+    op = body.get("op") if isinstance(body, dict) else None
+    return op if isinstance(op, str) and re.fullmatch(r"[a-f0-9]{32}", op) else None
+
+
 def create_task(p, body):
     user_id = str(body.get("user_id") or body.get("userId") or "")
     profile = get_profile(user_id)
@@ -564,9 +570,13 @@ def create_task(p, body):
     if not data.get("name"):
         return 400, {"message": "name is required"}
     existing = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith("TASK#")]
+    op = op_id(body)
+    again = next((i for i in existing if op and i.get("op") == op), None)
+    if again is not None:
+        return 201, {"message": "Task created successfully", "task": to_dto(again, user_id, profile)}
     max_order = max((i.get("ordnung", 0) for i in existing), default=0)
     task_id = uuid.uuid4().hex
-    item = {"today": 0, "spontan": False, "long_term": False, **data, **key(user_id, task_id), "id": task_id}
+    item = {"today": 0, "spontan": False, "long_term": False, **data, **key(user_id, task_id), "id": task_id, "op": op}
     if item["spontan"]:
         item["today"] = 1
     if item.get("ordnung") is None:
@@ -643,6 +653,9 @@ def set_done(p, body):
     item = get_item(p["userId"], p["taskId"])
     if item is None:
         return 404, {"message": "Task not found"}
+    op = op_id(body)
+    if op and item.get("last_op") == op:
+        return 202, {"message": "Task set to done successfully"}
     count_done(p["userId"], item)
     record_done(p["userId"], item)
     if item.get("planta_key"):
@@ -660,6 +673,9 @@ def set_done(p, body):
         # Wiederkehrend: nächste Fälligkeit setzen und alle Unteraufgaben zurücksetzen
         expr = "SET due_date = :d, today = :z"
         values = {":d": nxt.isoformat(), ":z": 0}
+        if op:
+            expr += ", last_op = :op"
+            values[":op"] = op
         if item.get("subtasks"):
             expr += ", subtasks = :s"
             values[":s"] = [{**s, "done": False} for s in item["subtasks"]]
@@ -675,7 +691,11 @@ def toggle_today(p, body):
     item = get_item(p["userId"], p["taskId"])
     if item is None:
         return 404, {"message": "Task not found"}
-    new = 0 if item.get("today") == 1 else 1
+    # Mit {"today": 0/1} gibt die App das Ziel vor, dann ändert ein wiederholter Versuch nichts mehr
+    target = body.get("today") if isinstance(body, dict) else None
+    new = int(target) if target in (0, 1) else (0 if item.get("today") == 1 else 1)
+    if target in (0, 1) and item.get("today", 0) == new:
+        return 202, {"message": f"Task today set to {new} successfully"}
     expr, values = "SET today = :v", {":v": new}
     if new == 1:
         # Auf heute geholt: ans Ende der eigenen Gruppe, Einmaliges also ganz unten
