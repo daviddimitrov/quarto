@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 
 import { Dialog } from "../todo/dialogs";
-import type { Category, ItemInput } from "./api";
-import { OTHER_CATEGORY, UNITS, matchSuggestions, parseQty, parseQuick, type Suggestion } from "./logic";
+import type { ItemInput } from "./api";
+import { UNITS, matchSuggestions, parseQty, parseQuick, type Suggestion } from "./logic";
 
 /** Vorschläge unter einem Eingabefeld. onMouseDown statt onClick, damit das Feld den Fokus behält. */
 function SuggestionList({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
@@ -160,57 +160,35 @@ export function QtyFields({
 
 const qtyText = (qty: number | null | undefined) => (qty === null || qty === undefined ? "" : String(qty).replace(".", ","));
 
-/** Auswahl der Ladenkategorie. */
-export function CategoryField({ value, categories, onChange }: { value: string; categories: Category[]; onChange: (key: string) => void }) {
-  return (
-    <label className="field">
-      <span>Kategorie im Laden</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {categories.map((c) => (
-          <option key={c.key} value={c.key}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 /**
  * Artikel bearbeiten. Mit `nameEditable` (Haushalt, Lebensmittel) auch der Name, sonst nur Menge und Einheit.
- * Mit `qtyEditable={false}` (Zeilen aus Rezepten, Sammelzeilen) keine Menge. Mit `categories` auch die Ladenkategorie,
- * die gewählte Kategorie kommt als zweites Argument von `onSave`. Ohne `onDelete` gibt es keinen Löschen-Knopf.
+ * Ohne `onDelete` gibt es keinen Löschen-Knopf.
  */
 export function ItemDialog({
   title,
   item,
   nameEditable,
-  qtyEditable = true,
   suggestions,
-  categories,
   onSave,
   onDelete,
   onClose,
 }: {
   title: string;
-  item: { name: string; qty?: number | null; unit?: string; category?: string };
+  item: { name: string; qty?: number | null; unit?: string };
   nameEditable: boolean;
-  qtyEditable?: boolean;
   suggestions: Suggestion[];
-  categories?: Category[];
-  onSave: (item: ItemInput, category: string | undefined) => void;
+  onSave: (item: ItemInput) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(qtyText(item.qty));
   const [unit, setUnit] = useState(item.unit ?? "");
-  const [category, setCategory] = useState(item.category ?? OTHER_CATEGORY);
   const parsed = parseQty(qty);
   const valid = name.trim() !== "" && !Number.isNaN(parsed);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit }, categories ? category : undefined);
+    if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit });
   };
   return (
     <Dialog title={title} small onClose={onClose}>
@@ -226,8 +204,7 @@ export function ItemDialog({
             />
           </label>
         )}
-        {qtyEditable && <QtyFields qty={qty} unit={unit} onQty={setQty} onUnit={setUnit} />}
-        {categories && categories.length > 0 && <CategoryField value={category} categories={categories} onChange={setCategory} />}
+        <QtyFields qty={qty} unit={unit} onQty={setQty} onUnit={setUnit} />
         <div className="actions">
           {onDelete && (
             <button type="button" className="btn danger" onClick={onDelete} style={{ marginRight: "auto" }}>

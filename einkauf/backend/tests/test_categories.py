@@ -1,6 +1,10 @@
+import json
+
+import boto3
 import pytest
 
-from einkauf import categories, logic
+from conftest import FakeLambda
+from einkauf import categories, ki, logic
 from test_api import call, group
 
 
@@ -69,22 +73,74 @@ def test_done_lines_stay_at_the_bottom(repo):
     assert [(g["name"], g["done"]) for g in state["list"]] == [("Zahnpasta", False), ("Äpfel", True)]
 
 
-def test_change_category_everywhere(repo):
+def test_assistant_files_new_names_once(repo, assistant):
+    assistant.answer = {"Geschenkband": "haushalt", "Hafermilch": "kuehlregal"}
     call(repo, "POST", "/lines", {"name": "Geschenkband"})
-    state = call(repo, "PUT", "/categories", {"name": "geschenkband ", "category": "haushalt"})
+    state = call(repo, "POST", "/lines", {"name": "Hafermilch"})
     assert group(state, "Geschenkband")["category"] == "haushalt"
+    assert group(state, "Hafermilch")["category"] == "kuehlregal"
     assert next(s for s in state["suggestions"] if s["name"] == "Geschenkband")["category"] == "haushalt"
-    # Back to the guess: nothing is stored any more
-    state = call(repo, "PUT", "/categories", {"name": "Geschenkband", "category": "sonstiges"})
-    assert group(state, "Geschenkband")["category"] == "sonstiges"
+    # Jeder Name kostet nur einmal, auch bei anderer Schreibweise
+    call(repo, "POST", "/lines", {"name": "geschenkband"})
+    assert assistant.calls == [["Geschenkband"], ["Hafermilch"]]
+    stored = {c["name"]: (c["category"], c["source"]) for c in repo.state()["categories"]}
+    assert stored == {"Geschenkband": ("haushalt", "ki"), "Hafermilch": ("kuehlregal", "ki")}
+
+
+def test_names_left_out_by_the_assistant_get_the_guess(repo, assistant):
+    assistant.answer = {"Äpfel": "obst-gemuese"}
+    call(repo, "POST", "/recipes", {"name": "Kuchen", "ingredients": [{"name": "Äpfel"}, {"name": "Mehl"}]})
+    stored = {c["name"]: (c["category"], c["source"]) for c in repo.state()["categories"]}
+    assert stored == {"Äpfel": ("obst-gemuese", "ki"), "Mehl": ("backen-gewuerze", "schaetzung")}
+
+
+def test_without_assistant_the_guess_applies_and_nothing_is_stored(repo, assistant):
+    state = call(repo, "POST", "/lines", {"name": "Zahnpasta"})
+    assert group(state, "Zahnpasta")["category"] == "drogerie"
     assert repo.state()["categories"] == []
+    # Danach pausiert die Nachfrage, statt bei jedem Aufruf zu warten
+    call(repo, "POST", "/lines", {"name": "Bier"})
+    assert assistant.calls == [["Zahnpasta"]]
 
 
-def test_change_category_rejects_unknown(repo):
-    call(repo, "PUT", "/categories", {"name": "Milch", "category": "garten"}, status=400)
-    call(repo, "PUT", "/categories", {"category": "haushalt"}, status=400)
+def test_classifier_handles_errors_and_pauses():
+    now = [0.0]
+    broken = ki.Classifier(FakeLambda(error=True), clock=lambda: now[0])
+    assert broken.classify(["Milch"]) is None
+    assert broken.client.calls == [["Milch"]]
+    assert broken.classify(["Milch"]) is None
+    assert broken.client.calls == [["Milch"]]
+    now[0] = ki.PAUSE_SECONDS + 1
+    broken.client.error = False
+    broken.client.answer = {"Milch": "kuehlregal", "Brot": "garten"}
+    assert broken.classify(["Milch", "Brot"]) == {"Milch": "kuehlregal"}
+    assert broken.classify([]) is None
+
+
+def test_classifier_sends_keys_and_labels():
+    fake = FakeLambda(answer={"Milch": "kuehlregal"})
+    seen = {}
+
+    def invoke(FunctionName, Payload):
+        seen.update(name=FunctionName, body=json.loads(Payload))
+        return FakeLambda.invoke(fake, FunctionName, Payload)
+
+    fake.invoke = invoke
+    ki.Classifier(fake).classify(["Milch"])
+    assert seen["name"] == "quarto-assistent"
+    assert seen["body"]["aktion"] == "kategorie"
+    assert seen["body"]["kategorien"][0] == {"key": "obst-gemuese", "label": "Obst & Gemüse"}
+    assert len(seen["body"]["kategorien"]) == 12
 
 
 def test_category_map_ignores_unknown_keys():
     state = {"categories": [{"name": "Milch", "category": "weg"}, {"name": "Band", "category": "haushalt"}]}
     assert logic.category_map(state) == {"band": "haushalt"}
+
+
+def test_classifier_builds_a_lambda_client_with_short_timeouts(monkeypatch):
+    made = {}
+    monkeypatch.setattr(boto3, "client", lambda name, config: made.update(name=name, config=config) or "client")
+    assert ki.Classifier().client == "client"
+    assert made["name"] == "lambda"
+    assert made["config"].read_timeout == 5

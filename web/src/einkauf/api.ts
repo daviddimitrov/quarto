@@ -147,9 +147,6 @@ export class EinkaufApi {
   /** Ohne IDs alle abgehakten Zeilen, sonst nur diese. */
   finish = (ids?: string[]) => this.request("POST", "/finish", ids ? { ids } : undefined);
 
-  /** Ladenkategorie eines Artikels, gilt für den Namen überall. */
-  setCategory = (name: string, category: string) => this.request("PUT", "/categories", { name, category });
-
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${id}`, { list, ...item });
   deleteStaple = (id: string) => this.request("DELETE", `/staples/${id}`);

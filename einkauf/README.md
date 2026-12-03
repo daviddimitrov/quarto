@@ -7,7 +7,8 @@ Der ganze Haushalt teilt sich die Daten, jeder Quarto-Login darf rein.
 einkauf/
 ├── backend/src/einkauf/
 │   ├── api.py     HTTP API unter /api/einkauf
-│   ├── categories.py  Ladenkategorien, Reihenfolge und Schätzung aus dem Namen
+│   ├── categories.py  Ladenkategorien, Reihenfolge und Stichwort-Schätzung
+│   ├── ki.py      fragt den KI-Assistenten (Lambda quarto-assistent) nach Kategorien
 │   ├── logic.py   Prüfen der Eingaben, Zusammenfassen der Einkaufsliste, Artikelkatalog
 │   └── repo.py    DynamoDB, eine Partition HH#default
 └── infra/         CDK (Python), Stack QuartoEinkauf: eigene Tabelle, Lambda, HTTP API
@@ -23,7 +24,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 | `STAPLE#<id>` | Artikel der Liste Haushalt oder Lebensmittel mit Standardmenge |
 | `LINE#<id>` | Zeile der Einkaufsliste, Herkunft `manual`, `staple` oder `meal` |
 | `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein |
-| `CAT#<hash>` | Eigene Ladenkategorie eines Artikels (ID aus dem normalisierten Namen), nur wenn sie von der Schätzung abweicht |
+| `CAT#<hash>` | Ladenkategorie eines Artikelnamens (ID aus dem normalisierten Namen), `source` = `ki` oder `schaetzung` |
 
 ## Regeln
 
@@ -32,7 +33,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 - Haushalt/Lebensmittel: abgehakt heißt „steht offen auf der Liste“. Nach dem Kauf ist das Häkchen wieder leer.
 - „Einkauf abschließen“ löscht alle abgehakten Zeilen.
 - Die Vorschläge beim Tippen kommen aus allen Namen in Rezepten, Listen und Einkaufsliste.
-- Die Einkaufsliste ist nach Ladenkategorie gruppiert, in der Reihenfolge eines typischen Supermarkts (Obst & Gemüse zuerst, Tiefkühl zuletzt), darin alphabetisch. Die Kategorie wird aus Stichwörtern im Namen geraten (längstes Stichwort gewinnt), Unbekanntes landet unter „Sonstiges“. Eine in der App geänderte Kategorie gilt für den Namen überall. Offline Hinzugefügtes bekommt die Kategorie aus dem Katalog, sonst bis zum nächsten Stand „Sonstiges“.
+- Die Einkaufsliste ist nach Ladenkategorie gruppiert, in der Reihenfolge eines typischen Supermarkts (Obst & Gemüse zuerst, Tiefkühl zuletzt), darin alphabetisch. Die Kategorien sind fest (`categories.py`). Jeden neuen Artikelnamen ordnet der KI-Assistent einmal zu (Lambda `quarto-assistent`, Claude Haiku 5.5, gemeinsamer Monatsdeckel), bis zu 50 Namen pro Anfrage, das Ergebnis wird gemerkt. Antwortet er nicht (noch nicht deployt, Deckel erreicht, Fehler), gilt eine Stichwort-Schätzung und der Container fragt 10 Minuten nicht nach. Von Hand legt niemand Kategorien fest. Offline Hinzugefügtes bekommt die Kategorie aus dem Katalog, sonst bis zum nächsten Stand „Sonstiges“.
 
 ## API
 
@@ -44,7 +45,6 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | POST | `/api/einkauf/lines` | freier Artikel `{id?, name, qty?, unit?}` |
 | PATCH | `/api/einkauf/lines` | abhaken `{ids, done}` |
 | PATCH/DELETE | `/api/einkauf/lines/{id}` | Menge ändern, löschen |
-| PUT | `/api/einkauf/categories` | Ladenkategorie eines Artikels setzen `{name, category}` |
 | POST | `/api/einkauf/finish` | Einkauf abschließen, mit `{ids}` nur diese Zeilen |
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |

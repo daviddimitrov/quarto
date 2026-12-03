@@ -131,18 +131,12 @@ def finish_qty(group: dict[str, Any]) -> None:
 
 
 def category_map(state: dict[str, Any]) -> dict[str, str]:
-    """Eigene Kategorien je normalisiertem Namen. Was hier fehlt, wird aus dem Namen geraten."""
+    """Gemerkte Kategorien (vom KI-Assistenten) je normalisiertem Namen. Was fehlt, wird aus dem Namen geraten."""
     return {norm(c["name"]): c["category"] for c in state.get("categories", []) if c.get("category") in cat.ORDER}
 
 
 def category_of(name: str, overrides: dict[str, str]) -> str:
     return overrides.get(norm(name)) or cat.guess(name)
-
-
-def clean_category(value: Any) -> str:
-    if value not in cat.ORDER:
-        raise InvalidInput(f"category muss eine von {', '.join(cat.KEYS)} sein")
-    return str(value)
 
 
 def group_lines(
@@ -200,6 +194,23 @@ def sort_key(name: str) -> str:
     """Alphabetisch wie im Deutschen üblich: Umlaute wie ihr Grundbuchstabe."""
     decomposed = unicodedata.normalize("NFD", name.casefold())
     return "".join(c for c in decomposed if not unicodedata.combining(c)).replace("ß", "ss")
+
+
+def catalog_names(state: dict[str, Any]) -> list[str]:
+    """Alle Artikelnamen aus Rezepten, Haushalt/Lebensmittel und Einkaufsliste, jeder einmal."""
+    seen: dict[str, str] = {}
+    for recipe in state["recipes"]:
+        for ing in recipe.get("ingredients", []):
+            seen.setdefault(norm(ing["name"]), ing["name"])
+    for item in [*state["staples"], *state["lines"]]:
+        seen.setdefault(norm(item["name"]), item["name"])
+    return list(seen.values())
+
+
+def uncategorized(state: dict[str, Any]) -> list[str]:
+    """Namen, für die der KI-Assistent noch keine Kategorie geliefert hat. Neueste Zeilen zuerst."""
+    known = {norm(c["name"]) for c in state.get("categories", [])}
+    return [name for name in reversed(catalog_names(state)) if norm(name) not in known]
 
 
 def suggestions(state: dict[str, Any]) -> list[dict[str, Any]]:
