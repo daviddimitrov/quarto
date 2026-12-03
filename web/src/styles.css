@@ -17,10 +17,10 @@
   --muted: #9A9DA5;
   --faint: #82868F;   /* mind. 4,5:1 auf allen Flächen (WCAG AA) */
   --control: #666A73; /* Rahmen von Kästchen, mind. 3:1 */
-  /* Akzent des Bereichs, siehe unten; --good bleibt überall grün (Plus, im Soll) */
-  --accent: #4ADE80;
-  --accent-dim: rgba(74, 222, 128, 0.4);
-  --on-accent: #07140C;
+  /* Akzent des Bereichs, siehe unten (ohne Bereich, z. B. Login: blau-lila wie To-Do); --good bleibt überall grün (Plus, im Soll) */
+  --accent: #7B6CF6;
+  --accent-dim: rgba(123, 108, 246, 0.4);
+  --on-accent: #0E0A26;
   --good: #4ADE80;
   --overdue: #F08C5A;
   --danger: #F06A6A;
@@ -29,9 +29,10 @@
   --radius: 8px;
 }
 
-/* Jeder Bereich hat seine Farbe: To-Do grün, Einkauf bernstein, Finanzen blau */
-:root[data-area="einkauf"] { --accent: #FBBF24; --accent-dim: rgba(251, 191, 36, 0.4); --on-accent: #1A1303; }
-:root[data-area="finanzen"] { --accent: #60A5FA; --accent-dim: rgba(96, 165, 250, 0.4); --on-accent: #06111F; }
+/* Jeder Bereich hat seine Farbe, Palette wie der Verlauf im Logo: To-Do blau-lila, Einkauf gold-orange, Finanzen pink */
+:root[data-area="todo"] { --accent: #7B6CF6; --accent-dim: rgba(123, 108, 246, 0.4); --on-accent: #0E0A26; }
+:root[data-area="einkauf"] { --accent: #FFA84D; --accent-dim: rgba(255, 168, 77, 0.4); --on-accent: #1F1204; }
+:root[data-area="finanzen"] { --accent: #EC4FA8; --accent-dim: rgba(236, 79, 168, 0.4); --on-accent: #22061A; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -149,8 +150,8 @@ a { color: var(--accent); text-decoration: none; }
   gap: 10px;
   padding: 10px 12px;
   margin: 8px 0 14px;
-  border: 1px solid rgba(74, 222, 128, 0.3);
-  background: rgba(74, 222, 128, 0.06);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
   border-radius: var(--radius);
   font-size: 13px;
   line-height: 1.45;
@@ -442,12 +443,12 @@ a { color: var(--accent); text-decoration: none; }
 .action-card {
   display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
   padding: 12px 14px; margin: 8px 0 4px; border-radius: 10px;
-  border: 1px solid rgba(74, 222, 128, 0.35); background: rgba(74, 222, 128, 0.07);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .action-card > span { flex: 1; }
 .action-card > i:first-child { color: var(--accent); font-size: 16px; }
 .action-card > i:last-child { color: var(--faint); }
-@media (hover: hover) { .action-card:hover { background: rgba(74, 222, 128, 0.11); } }
+@media (hover: hover) { .action-card:hover { background: color-mix(in srgb, var(--accent) 11%, transparent); } }
 
 .debt-form { margin: 10px 0; }
 .debt-form .seg-small { margin-bottom: 8px; }
@@ -492,7 +493,7 @@ a { color: var(--accent); text-decoration: none; }
 .banner-icon { flex: none; color: var(--accent); }
 .banner.warn .banner-icon { color: var(--overdue); }
 .btn.share { border-color: var(--accent); color: var(--accent); background: transparent; }
-@media (hover: hover) { .btn.share:hover:not(:disabled) { background: rgba(74, 222, 128, 0.08); } }
+@media (hover: hover) { .btn.share:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 8%, transparent); } }
 .nowrap { white-space: nowrap; }
 .capture + .actions { margin-top: -6px; }
 

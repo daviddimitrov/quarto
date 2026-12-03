@@ -583,7 +583,7 @@ Inspiriert von Linear und Raycast: dunkler Hintergrund, dichte Zeilen, Zahlen in
 
 Alle Werte stehen als CSS-Variablen in `:root`.
 
-Jeder Bereich hat seine eigene Akzentfarbe: To-Do grün `#4ADE80`, Einkauf bernstein `#FBBF24`, Finanzen blau `#60A5FA`. Die Shell setzt dafür `data-area` am `<html>`, `styles.css` tauscht `--accent`. Plus und „im Soll“ bleiben überall grün (`--good`).
+Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do blau-lila `#7B6CF6`, Einkauf gold-orange `#FFA84D`, Finanzen pink `#EC4FA8`. Die Shell setzt dafür `data-area` am `<html>`, `styles.css` tauscht `--accent`. Plus und „im Soll“ bleiben überall grün (`--good`).
 
 - **Logo:** Der Ring verläuft rundherum durch die drei Bereichsfarben (grün, bernstein, blau). Alle Icons, Favicon und Startbilder sind daraus erzeugt.
 - **Startbild:** `web/public/splash/` hat ein dunkles Startbild mit Logo pro iPhone-Größe (`apple-touch-startup-image`), `index.html` zeigt dasselbe Bild, bis React steht.
