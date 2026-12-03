@@ -39,8 +39,10 @@ test('Alle Lambdas laufen mit Python 3.13 auf ARM', () => {
   }
 });
 
-test('Zeitpläne nach deutscher Zeit', () => {
-  template.resourceCountIs('AWS::Scheduler::Schedule', 2);
+test('Zeitpläne nach deutscher Zeit, auch der Nachtlauf', () => {
+  template.resourceCountIs('AWS::Scheduler::Schedule', 3);
+  template.resourceCountIs('AWS::Events::Rule', 0);
+  template.hasResourceProperties('AWS::Scheduler::Schedule', { ScheduleExpression: 'cron(0 3 * * ? *)' });
   template.allResourcesProperties('AWS::Scheduler::Schedule', {
     ScheduleExpressionTimezone: 'Europe/Berlin',
   });
@@ -58,4 +60,38 @@ test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/cognito/user-pool-id', Type: 'String' });
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/cognito/web-client-id', Type: 'String' });
   template.hasResourceProperties('AWS::SSM::Parameter', { Name: '/quarto/todo/api-host', Type: 'String' });
+});
+
+test('Logs der Lambdas werden nach einem Monat gelöscht', () => {
+  const retention = template.findResources('Custom::LogRetention');
+  expect(Object.keys(retention).length).toBeGreaterThanOrEqual(5);
+  for (const r of Object.values(retention)) {
+    expect((r as { Properties: { RetentionInDays: number } }).Properties.RetentionInDays).toBe(30);
+  }
+});
+
+test('API ist gedrosselt, /quick besonders eng', () => {
+  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+    DefaultRouteSettings: { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 50 },
+    RouteSettings: { 'POST /quick': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 } },
+  });
+});
+
+test('Budget von 2 $ im Monat meldet per SNS an die Push-Lambda', () => {
+  template.hasResourceProperties('AWS::Budgets::Budget', {
+    Budget: Match.objectLike({ BudgetLimit: { Amount: 2, Unit: 'USD' }, TimeUnit: 'MONTHLY', BudgetType: 'COST' }),
+    NotificationsWithSubscribers: Match.arrayWith([
+      Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'FORECASTED', Threshold: 100 }) }),
+      Match.objectLike({ Notification: Match.objectLike({ NotificationType: 'ACTUAL', Threshold: 100 }) }),
+    ]),
+  });
+  template.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'lambda' });
+  template.hasResourceProperties('AWS::Lambda::Function', { Handler: 'push.alert_handler' });
+  template.hasResourceProperties('AWS::SNS::TopicPolicy', {
+    PolicyDocument: Match.objectLike({
+      Statement: Match.arrayWith([
+        Match.objectLike({ Action: 'sns:Publish', Principal: { Service: 'budgets.amazonaws.com' } }),
+      ]),
+    }),
+  });
 });

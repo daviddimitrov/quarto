@@ -467,6 +467,12 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
             </ol>
           </div>
         )}
+        <p className="muted small siri-einkauf">
+          <b>Einkaufsliste per Siri:</b> „Hey Siri, Einkauf“, dann zum Beispiel <span className="mono">Milch, 2 Liter Hafermilch und Brot</span>{" "}
+          oder <span className="mono">Was steht auf der Liste?</span>. Artikel aus Haushalt und Lebensmittel werden dort abgehakt. Dafür den Kurzbefehl{" "}
+          <b>Quarto</b> duplizieren, <b>Einkauf</b> nennen und nur die URL ändern auf{" "}
+          <span className="mono url">{`${window.location.origin}/api/einkauf/quick`}</span>. Der Schlüssel bleibt derselbe.
+        </p>
       </div>
 
       <Sicherheit config={api.config} />
