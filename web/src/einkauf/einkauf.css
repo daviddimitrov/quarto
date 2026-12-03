@@ -40,3 +40,44 @@
 
 .dialog .name-field input { width: 100%; }
 .dialog select { width: 100%; }
+
+/* Family Dinner */
+.dinner-row .row-line { text-decoration: none; color: inherit; }
+.row-tools { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.row-tools .icon-btn { color: var(--faint); text-decoration: none; }
+.einkauf .ghost-btn { text-decoration: none; }
+
+/* Rezept bearbeiten */
+.recipe-form { max-width: 640px; }
+.ing-list { display: flex; flex-direction: column; gap: 8px; }
+.ing-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 84px auto auto; gap: 6px; align-items: center; }
+.ing-row .name-field input { width: 100%; }
+.ing-row input, .ing-row select { padding: 9px 8px; }
+.icon-btn.pantry.active { color: var(--accent); border-color: var(--accent-dim); }
+.pantry-hint { color: var(--accent); }
+.recipe-actions { margin-top: 18px; }
+.recipe-actions a.btn { text-decoration: none; }
+.ing-row .name-field input, .ing-row .ing-qty, .ing-row .ing-unit {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 16px;
+  outline: none;
+  color-scheme: dark;
+}
+.ing-row .name-field input { padding: 9px 10px; }
+@media (min-width: 900px) { .ing-row .name-field input, .ing-row .ing-qty, .ing-row .ing-unit { font-size: 14px; } }
+
+/* Kochansicht: groß und gut lesbar auf Abstand */
+.cook-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cook-head .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.cook-title { margin: 6px 0 14px; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.cook-row { width: 100%; text-align: left; min-height: 56px; }
+.cook-row .check { width: 22px; height: 22px; margin-top: 17px; border-radius: 6px; }
+.cook-row .check i { font-size: 17px; }
+.cook-row .row-line { min-height: 56px; }
+.cook-row .name { font-size: 18px; }
+.cook-row .qty { font-size: 15px; }
+.cook-actions { margin-top: 18px; }
+.cook-actions a.btn { text-decoration: none; }
