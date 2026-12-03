@@ -107,6 +107,18 @@ def test_edit_and_delete_recipe(repo):
     call(repo, "POST", "/meals", {"recipe": 5}, status=404)
 
 
+def test_recipe_url(repo):
+    url = "https://www.chefkoch.de/rezepte/123/lasagne.html"
+    lasagne = call(repo, "POST", "/recipes", {**LASAGNE, "url": f"  {url} "})["created"]
+    state = call(repo, "GET", "/state")
+    assert state["recipes"][0]["url"] == url
+    # Leer lassen entfernt den Link wieder
+    state = call(repo, "PUT", f"/recipes/{lasagne}", {**LASAGNE, "url": ""})
+    assert "url" not in state["recipes"][0]
+    for bad in ["javascript:alert(1)", "chefkoch.de/x", "https://", "https://a b", 5, "https://x/" + "a" * 2000]:
+        call(repo, "PUT", f"/recipes/{lasagne}", {**LASAGNE, "url": bad}, status=400)
+
+
 def test_staples_toggle(repo):
     state = call(repo, "POST", "/staples", {"list": "haushalt", "name": "Klopapier", "qty": 1, "unit": "Packung"})
     staple = state["staples"][0]

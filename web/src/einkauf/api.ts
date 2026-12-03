@@ -39,6 +39,8 @@ export interface Recipe {
   id: string;
   name: string;
   ingredients: Ingredient[];
+  /** Link zum Originalrezept, optional */
+  url?: string;
 }
 
 export interface Meal {
