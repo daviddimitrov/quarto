@@ -126,6 +126,7 @@ function stem(word: string): string {
 export interface Suggestion {
   name: string;
   unit: string;
+  category?: string;
 }
 
 /**
@@ -235,4 +236,36 @@ export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Re
     week: recipes.filter((r) => (planned[r.id] ?? 0) > 0),
     rest: recipes.filter((r) => !((planned[r.id] ?? 0) > 0)),
   };
+}
+
+export const OTHER_CATEGORY = "sonstiges";
+
+/** Kategorie eines Namens aus dem Katalog, sonst „Sonstiges“ (offline hinzugefügt, der Server rät beim nächsten Stand). */
+export function categoryFor(name: string, suggestions: Suggestion[]): string {
+  const key = norm(name);
+  return suggestions.find((s) => norm(s.name) === key)?.category ?? OTHER_CATEGORY;
+}
+
+export interface CategorySection<T> {
+  key: string;
+  label: string;
+  items: T[];
+}
+
+/**
+ * Offene Zeilen nach Ladenkategorie in der Reihenfolge der Kategorien, darin alphabetisch. Leere Kategorien fallen weg.
+ * Unbekannte Kategorien (oder ein alter Stand ohne Kategorien) landen unter „Sonstiges“.
+ */
+export function sectionsByCategory<T extends { name: string; category?: string }>(
+  items: T[],
+  categories: { key: string; label: string }[],
+): CategorySection<T>[] {
+  const known = new Set(categories.map((c) => c.key));
+  const all = known.has(OTHER_CATEGORY) ? categories : [...categories, { key: OTHER_CATEGORY, label: "Sonstiges" }];
+  return all
+    .map((c) => ({
+      ...c,
+      items: items.filter((i) => (i.category && known.has(i.category) ? i.category : OTHER_CATEGORY) === c.key).sort(byName),
+    }))
+    .filter((c) => c.items.length > 0);
 }

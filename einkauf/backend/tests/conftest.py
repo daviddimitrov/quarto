@@ -1,7 +1,11 @@
+import io
+import json
+
 import boto3
 import pytest
 from moto import mock_aws
 
+from einkauf import api, ki
 from einkauf.repo import Repo
 
 
@@ -21,3 +25,28 @@ def repo(monkeypatch):
             BillingMode="PAY_PER_REQUEST",
         )
         yield Repo(table)
+
+
+class FakeLambda:
+    """Steht für den KI-Assistenten. `answer` ist die Zuordnung, die er liefert, `calls` die gefragten Namen."""
+
+    def __init__(self, answer=None, error=False):
+        self.answer = answer or {}
+        self.error = error
+        self.calls = []
+
+    def invoke(self, FunctionName, Payload):
+        body = json.loads(Payload)
+        self.calls.append(body["artikel"])
+        if self.error:
+            raise RuntimeError("weg")
+        found = {n: self.answer[n] for n in body["artikel"] if n in self.answer}
+        return {"Payload": io.BytesIO(json.dumps({"kategorien": found}).encode())}
+
+
+@pytest.fixture(autouse=True)
+def assistant(monkeypatch):
+    """Ohne KI-Antwort, wie wenn der Assistent noch nicht deployt ist. Tests setzen `answer` bei Bedarf."""
+    fake = FakeLambda()
+    monkeypatch.setattr(api, "_classifier", ki.Classifier(fake))
+    return fake

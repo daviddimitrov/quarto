@@ -6,7 +6,7 @@
  */
 
 import { ApiError, OfflineError, type EinkaufApi, type Group, type ItemInput, type ListKind, type State } from "./api";
-import { norm } from "./logic";
+import { categoryFor, norm } from "./logic";
 
 export type Op =
   | { type: "check"; ids: string[]; done: boolean }
@@ -52,9 +52,11 @@ function merge(list: Group[]): Group[] {
   return [...byKey.values()];
 }
 
-function addGroup(list: Group[], id: string, item: ItemInput, origins: string[]): Group[] {
+function addGroup(state: State, id: string, item: ItemInput, origins: string[]): Group[] {
   const key = `${norm(item.name)}|${item.unit}|0`;
-  return merge([...list, { key, name: item.name, unit: item.unit, qty: item.qty, done: false, ids: [id], origins, editable: origins.length === 0 }]);
+  const category = categoryFor(item.name, [...state.list, ...state.suggestions]);
+  const group = { key, name: item.name, unit: item.unit, qty: item.qty, done: false, ids: [id], origins, editable: origins.length === 0, category };
+  return merge([...state.list, group]);
 }
 
 /** Eine gemerkte Änderung so auf den Stand anwenden, wie der Server es tun wird. Der nächste Stand vom Server korrigiert Details. */
@@ -66,7 +68,7 @@ export function applyOp(state: State, op: Op): State {
       return { ...state, list: merge(list) };
     }
     case "add":
-      return { ...state, list: addGroup(state.list, op.id, op.item, []) };
+      return { ...state, list: addGroup(state, op.id, op.item, []) };
     case "finish": {
       const ids = new Set(op.ids);
       return { ...state, list: state.list.filter((g) => !(g.done && g.ids.every((i) => ids.has(i)))) };
@@ -78,7 +80,7 @@ export function applyOp(state: State, op: Op): State {
       const label = LABELS[staple.list];
       if (op.open) {
         const item = { name: staple.name, qty: staple.qty ?? null, unit: staple.unit ?? "" };
-        return { ...state, staples, list: addGroup(state.list, op.line, item, [label]) };
+        return { ...state, staples, list: addGroup(state, op.line, item, [label]) };
       }
       // Herunternehmen: die offene Zeile, die nur aus dieser Liste kommt. Steckt sie in einer Sammelzeile, richtet es der Server.
       const list = state.list.filter(
