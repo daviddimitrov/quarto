@@ -139,7 +139,8 @@ def group_lines(lines: list[dict[str, Any]], recipes: dict[str, str]) -> list[di
     result = list(groups.values())
     for group in result:
         # Menge ändern geht nur bei einer einzelnen, nicht aus einem Rezept stammenden Zeile
-        group["editable"] = len(group["ids"]) == 1 and "meal" not in group.pop("kinds")
+        kinds = group.pop("kinds")
+        group["editable"] = len(group["ids"]) == 1 and "meal" not in kinds
     result.sort(key=lambda g: (g["done"], sort_key(g["name"])))
     return result
 
