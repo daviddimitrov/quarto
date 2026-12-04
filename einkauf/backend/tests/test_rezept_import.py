@@ -280,3 +280,22 @@ def test_rezeptdaten_varianten():
     assert rezept_import._steps({"name": "Nur Name"}) == ["Nur Name"]
     assert rezept_import._steps(5) == []
     assert rezept_import._steps([[[[["x"]]]]]) == []
+
+
+def test_rezept_doppelt_speichern_legt_eins_an(repo, assistant):
+    body = {"id": "e" * 32, "name": "Quesadillas", "ingredients": [{"name": "Tortillas", "qty": 8, "unit": "Stück"}]}
+    first = call(repo, "POST", "/recipes", body)
+    second = call(repo, "POST", "/recipes", body)
+    assert first["created"] == second["created"] == "e" * 32
+    assert len(call(repo, "GET", "/state")["recipes"]) == 1
+    call(repo, "POST", "/recipes", {**body, "id": "kaputt"}, status=400)
+
+
+def test_rezept_speichern_wartet_nicht_auf_ki(repo, assistant):
+    call(repo, "POST", "/recipes", {"name": "Dal", "ingredients": [{"name": "Rote Linsen"}]})
+    lasagne = call(repo, "POST", "/recipes", {"name": "Lasagne", "ingredients": []})["created"]
+    call(repo, "PUT", f"/recipes/{lasagne}", {"name": "Lasagne", "ingredients": [{"name": "Nudeln"}]})
+    assert assistant.calls == []
+    # Der nächste normale Aufruf fragt die neuen Namen ab
+    call(repo, "GET", "/state")
+    assert sorted(assistant.calls[0]) == ["Nudeln", "Rote Linsen"]

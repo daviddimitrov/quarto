@@ -90,6 +90,7 @@ def test_assistant_files_new_names_once(repo, assistant):
 def test_names_left_out_by_the_assistant_get_the_guess(repo, assistant):
     assistant.answer = {"Äpfel": "obst-gemuese"}
     call(repo, "POST", "/recipes", {"name": "Kuchen", "ingredients": [{"name": "Äpfel"}, {"name": "Mehl"}]})
+    call(repo, "GET", "/state")
     stored = {c["name"]: (c["category"], c["source"]) for c in repo.state()["categories"]}
     assert stored == {"Äpfel": ("obst-gemuese", "ki"), "Mehl": ("backen-gewuerze", "schaetzung")}
 

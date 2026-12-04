@@ -307,9 +307,11 @@ def toggle_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
 
 @route("POST", "/recipes")
 def add_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    recipe = {"id": new_id(), **logic.clean_recipe(parse_body(event))}
+    """Neues Rezept. Mit `id` vom Gerät legt ein doppelter Tipp auf Speichern nichts doppelt an."""
+    body = parse_body(event)
+    recipe = {"id": client_id(body) or new_id(), **logic.clean_recipe(body)}
     repo.put(RECIPE, recipe)
-    return {**fresh(repo), "created": recipe["id"]}
+    return {**quick_view(repo), "created": recipe["id"]}
 
 
 @route("PUT", "/recipes/{id}")
@@ -318,7 +320,13 @@ def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> An
     if repo.get(RECIPE, recipe_id) is None:
         raise HttpError(404, "not found")
     repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event))})
-    return fresh(repo)
+    return quick_view(repo)
+
+
+def quick_view(repo: Repo) -> dict[str, Any]:
+    """Stand ohne KI-Kategorien. Zutaten eines Rezepts brauchen erst eine Ladenkategorie, wenn sie auf der Liste
+    stehen. Die fragt der nächste andere Aufruf ab. So wartet Speichern nicht auf den Assistenten (mehrere Sekunden)."""
+    return view(repo.state())
 
 
 _importer = ki.Importer()

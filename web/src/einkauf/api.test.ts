@@ -29,7 +29,7 @@ describe("EinkaufApi", () => {
   });
 
   it("calls every route with token and body", async () => {
-    const fetch = mockFetch(...Array.from({ length: 15 }, () => [200, { list: [] }] as [number, unknown]));
+    const fetch = mockFetch(...Array.from({ length: 16 }, () => [200, { list: [] }] as [number, unknown]));
     const api = new EinkaufApi(config);
     const item = { name: "Eier", qty: 3, unit: "Stück" };
     expect(await api.state()).toEqual({ list: [] });
@@ -44,6 +44,7 @@ describe("EinkaufApi", () => {
     await api.toggleStaple("s");
     const recipe = { name: "Rührei", ingredients: [] };
     await api.addRecipe(recipe);
+    await api.addRecipe(recipe, "x1");
     await api.editRecipe("r", recipe);
     await api.deleteRecipe("r");
     await api.activateMeal("r");
@@ -60,6 +61,7 @@ describe("EinkaufApi", () => {
       ["DELETE", "/api/einkauf/staples/s", undefined],
       ["POST", "/api/einkauf/staples/s/toggle", undefined],
       ["POST", "/api/einkauf/recipes", recipe],
+      ["POST", "/api/einkauf/recipes", { id: "x1", ...recipe }],
       ["PUT", "/api/einkauf/recipes/r", recipe],
       ["DELETE", "/api/einkauf/recipes/r", undefined],
       ["POST", "/api/einkauf/meals", { recipe: "r" }],

@@ -182,7 +182,8 @@ export class EinkaufApi {
   toggleStaple = (id: string, open?: boolean, line?: string) =>
     this.request("POST", `/staples/${id}/toggle`, open === undefined ? undefined : { open, ...(line ? { line } : {}) });
 
-  addRecipe = (recipe: RecipeInput) => this.request<State & { created: string }>("POST", "/recipes", recipe);
+  /** Mit eigener ID, damit ein doppelter Tipp auf Speichern nichts doppelt anlegt. */
+  addRecipe = (recipe: RecipeInput, id?: string) => this.request<State & { created: string }>("POST", "/recipes", id ? { id, ...recipe } : recipe);
   editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${id}`, recipe);
   deleteRecipe = (id: string) => this.request("DELETE", `/recipes/${id}`);
   /** Rezept aus Link, eingefügtem Text oder Fotos lesen. Bei Text und Fotos kommt ein mitgeschickter Link ins Rezept. Speichert nichts, das Ergebnis ist eine Vorschau. */
