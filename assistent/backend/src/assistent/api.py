@@ -100,7 +100,8 @@ def ask_plan(text: str, body: dict[str, Any], deps: Deps) -> dict[str, Any]:
     try:
         answer = deps.claude.ask(plan.SYSTEM, plan.user_message(text, context, today), plan.SCHEMA)
     except NoAccess as err:
-        raise Reject(503, NO_ACCESS) from err
+        # Mit dem Grund von Bedrock, damit man ohne Logs sieht, was fehlt
+        raise Reject(503, f"{NO_ACCESS} ({err})" if str(err) else NO_ACCESS) from err
     except Failed as err:
         raise Reject(502, FAILED) from err
     spent = deps.budget.add(answer.cost)
