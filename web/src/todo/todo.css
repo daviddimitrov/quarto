@@ -297,3 +297,46 @@ body.dragging .done-section { display: none; }
 /* Ohne Netz: gedämpft wie im Einkauf, keine Warnfarbe, es geht ja nichts verloren */
 .banner.offline { border-color: var(--border); background: var(--surface); color: var(--muted); }
 .banner.offline i { color: var(--muted); }
+
+/* Geschenke: aufklappbare Karte pro Person, Ideen darin, Verschenktes darunter */
+.gifts { max-width: 760px; }
+.gifts > .quick { margin: 0 0 14px; }
+.gift-msg { margin: -6px 0 12px; }
+.gift-person { margin-bottom: 8px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; }
+.gift-person.open { border-color: var(--border); }
+.gift-head { display: flex; align-items: center; padding-right: 6px; }
+.gift-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 4px 0 14px; text-align: left; color: var(--text); }
+.gift-person.open .gift-toggle .chevron { transform: rotate(90deg); }
+.gift-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gift-hidden { color: var(--faint); font-size: 13px; }
+.gift-sum { margin-left: auto; white-space: nowrap; }
+.gift-body { padding: 0 12px 12px; }
+.gift-note { margin: -4px 0 6px 22px; }
+.gift-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 48px; border-bottom: 1px solid var(--border-soft); text-align: left; color: var(--text); }
+.gift-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 0 8px 4px; text-align: left; color: var(--text); }
+.gift-title { font-size: 14px; line-height: 1.35; }
+.gift-sub { display: flex; gap: 10px; font-size: 12px; color: var(--muted); min-width: 0; }
+.gift-sub .mono { flex: none; font-size: 11px; color: var(--accent); }
+.gift-notiz { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo .gift-link { display: grid; place-items: center; width: 36px; height: 40px; font-size: 14px; }
+.gift-give { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 18px; color: var(--accent); font-size: 15px; transition: background .12s, border-color .12s; }
+@media (hover: hover) { .gift-give:hover { background: var(--hover); border-color: var(--accent-dim); } }
+.gift-give:active { background: var(--accent-dim); }
+.todo .gift-body .quick { margin-top: 10px; }
+.gift-given-head { margin-top: 14px !important; }
+.gift-row.given { border-bottom-color: transparent; min-height: 44px; }
+.gift-row.given .tick { flex: none; width: 20px; text-align: center; color: var(--accent); font-size: 15px; }
+.gift-row.given .gift-title { color: var(--muted); }
+.gift-row.given .gift-sub { color: var(--faint); font-size: 11px; }
+.gift-check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--text); }
+.gift-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.gift-anlaesse { margin-bottom: 4px; }
+.gift-done { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--accent-dim); border-radius: var(--radius); font-size: 13px; }
+.gift-done i { color: var(--accent); }
+.gift-done .link-btn { margin-left: auto; }
+.gift-give-btn { margin: 0 0 14px; }
+.gifts .actions .spacer, .dialog .actions .spacer { flex: 1; }
+.gifts .field textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 10px; font-size: 16px; outline: none; resize: vertical; color: var(--text); font-family: var(--font); }
+.gifts .field textarea:focus { border-color: #4A4D55; }
+.gifts .field .gift-check input { flex: none; width: 18px; height: 18px; padding: 0; }
+@media (min-width: 900px) { .gifts .field textarea { font-size: 14px; } }

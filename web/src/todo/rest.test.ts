@@ -27,7 +27,7 @@ const planOf = (d: AufbruchData): AufbruchPlan => d.plan as AufbruchPlan;
 
 describe("Ansichten", () => {
   it("reads every To-Do view from the hash", () => {
-    expect(["#/todo/kino", "#/todo/aufbruch", "#/todo/konto", "#/todo/quatsch"].map((h) => todoView(h))).toEqual(["kino", "aufbruch", "konto", "heute"]);
+    expect(["#/todo/kino", "#/todo/geschenke", "#/todo/aufbruch", "#/todo/konto", "#/todo/quatsch"].map((h) => todoView(h))).toEqual(["kino", "geschenke", "aufbruch", "konto", "heute"]);
     expect(viewHash("konto")).toBe("#/todo/konto");
   });
 });

@@ -211,7 +211,7 @@ Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
 
 **Wie gesperrt wird:** Die Gruppen stehen im Token (`cognito:groups`, im HTTP-API als Text `[familie]`). Beide APIs lesen `rollen.json` beim Deploy als Umgebungsvariable `ROLLEN` (`rechte.py` in To-Do und Einkauf). Ein Konto ohne Gruppe darf alles, eine Gruppe, die es in `rollen.json` nicht gibt, darf nichts.
 
-- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch` oder (mit Geschenkideen) `geschenke` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Kino & TV ist eine Liste für den ganzen Haushalt: Sie liegt beim Hauptkonto `HAUSHALT_USER` (GitHub-Variable, Standard ist der erste Eintrag aus `FINANZEN_USERS`), Konten mit Rolle lesen und ändern dort.
+- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch` oder `geschenke` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Bei Geschenken sehen Konten mit Rolle keine `mitglieder` und keine `hiddenFrom`-Listen und können die Sichtbarkeit nicht ändern (`person_body`), vor ihnen verborgene Personen fehlen wie bei allen. Kino & TV ist eine Liste für den ganzen Haushalt: Sie liegt beim Hauptkonto `HAUSHALT_USER` (GitHub-Variable, Standard ist der erste Eintrag aus `FINANZEN_USERS`), Konten mit Rolle lesen und ändern dort.
 - Einkauf-API: Jede Route nennt ihren Bereich in `@route`. `GET /state` und alle Antworten mit dem Stand leeren Felder ohne Recht (`staples` ohne `vorrat`, `recipes` und `meals` ohne `dinner`, `list` ohne `einkauf`).
 - Finanzen: wie bisher nur `FINANZEN_USERS`.
 - App (`web/src/rechte.ts`): Navigation nach denselben Regeln. Ohne `todo` heißt der To-Do-Bereich „Freizeit“, rückt hinter den Einkauf, und die App startet in der Einkaufsliste. Einstellungen zeigen dann nur Sicherheit und Abmelden. Gesperrt wird trotzdem auf dem Server.
@@ -316,6 +316,13 @@ Dazu `SK = MEDIA_NO#<movie|tv>-<tmdb-id>` für weggeklickte Vorschläge mit ihre
 
 Ein Eintrag pro Gerät. Antwortet der Push-Dienst mit 404 oder 410, ist das Abo abgelaufen und wird gelöscht.
 
+### Geschenke
+
+Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
+
+- `SK = PERSON#<id>`: `id`, `name`, `created`, `hidden_from` (Nutzer-IDs, die diese Person samt Ideen nicht sehen und nicht ändern können, die API antwortet dann mit 404).
+- `SK = IDEE#<personId>#<id>`: `id`, `person`, `name`, `link` (nur http/https, ohne Schema wird `https://` ergänzt), `notiz`, `created`, `by` und nach dem Verschenken `verschenkt` mit `anlass` und `datum` (YYYY-MM-DD).
+
 ### Aufbruch
 
 `PK = USER#<id>`, `SK = AUFBRUCH#PLAN`: der aktuelle Plan mit `date`, `arrival` (HH:MM) und `steps` in zeitlicher Reihenfolge. Jeder Schritt hat `name`, `start` (HH:MM), `fixed` (feste Startzeit wie die Bahn) und optional `minutes`. Ist der Tag vorbei, liefert die API keinen Plan mehr.
@@ -382,6 +389,13 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PATCH /user/{userId}/task/{taskId}/today` | `toggle_today` | Heute-Markierung umschalten |
 | `PATCH /user/{userId}/task/{taskId}/tomorrow` | `shift(1)` | fällig morgen, runter von heute |
 | `PATCH /user/{userId}/task/{taskId}/next-week` | `shift(7)` | fällig in 7 Tagen, runter von heute |
+| `GET /user/{userId}/geschenke` | `geschenke_get` | Personen mit Ideen (ohne die vor einem verborgenen), Anlässe (Standard plus bisher benutzte), Mitglieder für „Verbergen vor …“ |
+| `POST /user/{userId}/geschenke/personen` | `person_add` | Person anlegen (`name`, `hiddenFrom`) |
+| `PUT /user/{userId}/geschenke/personen/{personId}` | `person_put` | umbenennen, Sichtbarkeit ändern |
+| `DELETE /user/{userId}/geschenke/personen/{personId}` | `person_delete` | Person mit allen Ideen löschen |
+| `POST /user/{userId}/geschenke/personen/{personId}/ideen` | `idee_add` | Idee anlegen (`name`, `link`, `notiz`) |
+| `PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_put` | Idee ändern, `verschenkt` setzen (`{anlass, datum}`) oder mit `null` zurücknehmen |
+| `DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_delete` | Idee löschen |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
 | `PUT /user/{userId}/aufbruch` | `aufbruch_put` | Plan speichern, aktualisiert den Verlauf |
 | `DELETE /user/{userId}/aufbruch` | `aufbruch_delete` | Plan verwerfen |
@@ -501,6 +515,10 @@ Heute und Einmalig zeigen Privat und Arbeit gemeinsam, Arbeit nur Montag bis Fre
 3. Wiederkehrende bekommen die nächste Fälligkeit, `today = 0` und alle Unteraufgaben wieder auf offen.
 
 Unteraufgaben werden nie automatisch erledigt, auch wenn alle abgehakt sind. Die Hauptaufgabe hakt man selbst ab.
+
+### Geschenke
+
+Geschenkideen pro Person, für den ganzen Haushalt. Oben legt man Personen an, jede Person ist eine aufklappbare Karte (offene Karten gemerkt unter `quarto.todo.<name>.giftsOpen`). Darin die offenen Ideen mit Link (nur der Host, daneben ein Knopf zum Öffnen) und Notiz, darunter ein Feld für neue Ideen. Der Geschenk-Knopf markiert eine Idee als verschenkt: Anlass als Chip (Geburtstag, Weihnachten, Jahrestag, Hochzeit, Mitbringsel und alle bisher benutzten) oder frei eingetippt, dazu das Datum (Standard heute). Vorgeschlagen ist bis zum 26. Dezember Weihnachten, sonst der letzte Anlass dieser Person. Verschenktes steht unter „Verschenkt“ mit Anlass und Datum, das Neueste zuerst. Antippen einer Idee öffnet Name, Link, Notiz, Verschenkt zurücknehmen und Löschen. Das Menü einer Person ändert den Namen, löscht sie samt Ideen und kann sie vor anderen Konten verbergen (etwa die eigene Liste vor Judith); verborgene Personen zeigt ein durchgestrichenes Auge.
 
 ### Aufbruch
 
@@ -828,7 +846,7 @@ Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Pl
 
 `web/` ist die neue React-App für alle Bereiche. Eine Shell zeigt die Bereiche links in der Seitenleiste und am iPhone als Tab-Leiste unten; der Bereich steht im Hash (`#todo`, `#finanzen`). Login über den Quarto-Pool wie in Finanzen.
 
-To-Do liegt in `web/src/todo/`. Heute: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Dazu Kino & TV (`#/todo/kino`), Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel). Die App startet in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Kino & TV, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät, die Gerätekennung (`quarto.todo.device`) geht als `X-Quarto-Device` mit, damit eigene Änderungen keine Mitteilung an dasselbe Gerät auslösen. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
+To-Do liegt in `web/src/todo/`. Heute: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Dazu Kino & TV (`#/todo/kino`), Geschenke (`#/todo/geschenke`), Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel). Die App startet in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Kino & TV, Geschenke, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät, die Gerätekennung (`quarto.todo.device`) geht als `X-Quarto-Device` mit, damit eigene Änderungen keine Mitteilung an dasselbe Gerät auslösen. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
 
 **Offline (To-Do):** Die App startet ohne Netz aus dem Service Worker und zeigt den letzten Stand. Änderungen kommen in eine Warteschlange (`quarto.todo.<name>.queue` im `localStorage`) und gehen der Reihe nach raus, sobald wieder Netz da ist: alle 20 Sekunden ein Versuch, sofort beim Zurückkommen in die App und beim Ereignis `online`. Solange etwas wartet, überschreibt der Stand vom Server die Anzeige nicht, und oben steht ein gedämpfter Hinweis „Keine Verbindung. N Änderungen warten“. Beim Schließen der App wird die Warteschlange zuerst gespeichert und dann per `keepalive` gesendet; beim nächsten Start geht sie noch einmal raus. Doppeltes Senden schadet nicht: Jede Änderung trägt eine Kennung `op` (32 Hex-Zeichen). `PATCH …/done` merkt sich die letzte Kennung (`last_op`) und tut beim zweiten Mal nichts, `POST /task` gibt bei bekannter Kennung die schon angelegte Aufgabe zurück, `PATCH …/today` bekommt mit `{"today": 0|1}` das Ziel statt umzuschalten, Morgen/Nächste Woche, Bearbeiten und Löschen sind ohnehin wiederholbar. Antwortet der Server mit 404 (Aufgabe schon weg), wird die Änderung still verworfen, andere Fehler zeigen einen Hinweis. Neu angelegte To-dos behalten ihre vorläufige ID `tmp-…`, bis sie beim Server sind, und lassen sich bis dahin nicht abhaken.
 
@@ -922,7 +940,7 @@ Das Budget von unter 1 € im Monat wird deutlich unterschritten.
 
 ## Bekannte Grenzen und Ideen
 
-- **Offline nur für den Alltag:** Abhaken, Verschieben, Unteraufgaben, Details, Deadline, Ziehen, Löschen, Schnelleingabe und Evergreen-Chips funktionieren ohne Netz (siehe „Offline“ unter Gemeinsame App). Der Dialog Neu/Bearbeiten, Evergreens anlegen, Kino & TV, Aufbruch und Einstellungen brauchen Netz.
+- **Offline nur für den Alltag:** Abhaken, Verschieben, Unteraufgaben, Details, Deadline, Ziehen, Löschen, Schnelleingabe und Evergreen-Chips funktionieren ohne Netz (siehe „Offline“ unter Gemeinsame App). Der Dialog Neu/Bearbeiten, Evergreens anlegen, Kino & TV, Geschenke, Aufbruch und Einstellungen brauchen Netz.
 - **Fortschritt nur privat:** Arbeit hat kein Budget und daher keinen Balken.
 - **Zeitzone fest:** Backend, Collector und alle Zeitpläne rechnen in Europe/Berlin.
 - **Polling statt Push:** genügt für einen Nutzer mit zwei Geräten. WebSockets würden mehr kosten als sie bringen.

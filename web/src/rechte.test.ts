@@ -44,8 +44,8 @@ describe("Navigation je Rolle", () => {
     expect(parseArea("#/todo/kino", FAMILIE)).toBe("todo");
   });
 
-  it("Familie: in To-Do nur Kino & TV und Einstellungen", () => {
-    expect(allowedViews(FAMILIE)).toEqual(["kino", "konto"]);
+  it("Familie: in To-Do nur Kino & TV, Geschenke und Einstellungen", () => {
+    expect(allowedViews(FAMILIE)).toEqual(["kino", "geschenke", "konto"]);
     expect(todoView("#/todo", FAMILIE)).toBe("kino");
     expect(todoView("#/todo/aufbruch", FAMILIE)).toBe("kino");
     expect(todoView("#/todo/konto", FAMILIE)).toBe("konto");

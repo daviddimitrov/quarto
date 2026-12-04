@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from boto3.dynamodb.conditions import Attr
 
 import aufbruch
+import geschenke
 import media
 import planta
 import push
@@ -830,6 +831,8 @@ def route_area(route_key):
         return "kino"
     if "/aufbruch" in path:
         return "aufbruch"
+    if "/geschenke" in path:
+        return "geschenke"
     return "todo"
 
 
@@ -1029,11 +1032,70 @@ def aufbruch_steps(p, body):
     return 200, {"steps": aufbruch.save_steps(p["userId"], body.get("steps"))}
 
 
+def geschenke_get(p, body):
+    result = geschenke.load(p["userId"])
+    if p.get("eingeschraenkt"):
+        # Wer vor wem verborgen ist, geht Konten mit Rolle nichts an
+        result = {**result, "mitglieder": [], "personen": [{**x, "hiddenFrom": []} for x in result["personen"]]}
+    return 200, result
+
+
+def person_body(p, body):
+    """Konten mit Rolle dürfen die Sichtbarkeit nicht ändern, sonst könnten sie verborgene Listen freilegen."""
+    if p.get("eingeschraenkt"):
+        body = {k: v for k, v in body.items() if k != "hiddenFrom"}
+    return body
+
+
+def geschenke_saved(result, status=200):
+    item, error = result
+    if error:
+        return 400, {"message": error}
+    if item is None:
+        return 404, {"message": "Nicht gefunden"}
+    return status, item
+
+
+def person_add(p, body):
+    return geschenke_saved(geschenke.save_person(p["userId"], person_body(p, body)), 201)
+
+
+def person_put(p, body):
+    return geschenke_saved(geschenke.save_person(p["userId"], person_body(p, body), p["personId"]))
+
+
+def person_delete(p, body):
+    if not geschenke.delete_person(p["userId"], p["personId"]):
+        return 404, {"message": "Nicht gefunden"}
+    return 200, {"message": "Gelöscht"}
+
+
+def idee_add(p, body):
+    return geschenke_saved(geschenke.save_idea(p["userId"], p["personId"], body), 201)
+
+
+def idee_put(p, body):
+    return geschenke_saved(geschenke.save_idea(p["userId"], p["personId"], body, p["ideaId"]))
+
+
+def idee_delete(p, body):
+    if not geschenke.delete_idea(p["userId"], p["personId"], p["ideaId"]):
+        return 404, {"message": "Nicht gefunden"}
+    return 200, {"message": "Gelöscht"}
+
+
 ROUTES = {
     "GET /user/{userId}/aufbruch": aufbruch_get,
     "PUT /user/{userId}/aufbruch": aufbruch_put,
     "DELETE /user/{userId}/aufbruch": aufbruch_delete,
     "PUT /user/{userId}/aufbruch/steps": aufbruch_steps,
+    "GET /user/{userId}/geschenke": geschenke_get,
+    "POST /user/{userId}/geschenke/personen": person_add,
+    "PUT /user/{userId}/geschenke/personen/{personId}": person_put,
+    "DELETE /user/{userId}/geschenke/personen/{personId}": person_delete,
+    "POST /user/{userId}/geschenke/personen/{personId}/ideen": idee_add,
+    "PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}": idee_put,
+    "DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}": idee_delete,
     "GET /user": list_users,
     "GET /user/{userId}/profile": get_profile_route,
     "PUT /user/{userId}/profile": put_profile_route,
@@ -1105,6 +1167,7 @@ def lambda_handler(event, context):
                 status, payload = 403, {"message": "Forbidden"}
             else:
                 params["userId"] = owner
+                params["eingeschraenkt"] = erlaubt != rechte.ALLE
                 params["user_name"] = login
                 if isinstance(body, dict):
                     body["user_id"] = uid

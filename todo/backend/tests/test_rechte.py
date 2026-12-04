@@ -67,6 +67,7 @@ def test_route_area():
     assert api.route_area("GET /user/{userId}/tasks/today") == "todo"
     assert api.route_area("POST /task") == "todo"
     assert api.route_area("POST /user/{userId}/push") == "todo"
+    assert api.route_area("PUT /user/{userId}/geschenke/personen/{personId}") == "geschenke"
 
 
 def test_profil_wird_beim_ersten_aufruf_angelegt(profile, db):
@@ -146,3 +147,36 @@ def test_hauptkonto_unveraendert(profile):
     assert call("GET /user/{userId}/tasks")[0] == 200
     assert call("GET /user/{userId}/aufbruch")[0] == 200
     assert call("GET /user/{userId}/media")[0] == 200
+
+
+def test_geschenke_familie_sieht_nur_freigegebene_listen(profile):
+    uid = judith_id()
+    base = "/user/{userId}/geschenke"
+    status, fuer_judith = call(f"POST {base}/personen", {"name": "Judith", "hiddenFrom": [uid]})
+    assert status == 201
+    call(f"POST {base}/personen", {"name": "Mama"})
+    status, body = as_judith(f"GET {base}", user_id=uid)
+    assert status == 200
+    assert [x["name"] for x in body["personen"]] == ["Mama"]
+    # Wer vor wem verborgen ist, sieht sie nicht
+    assert body["mitglieder"] == []
+    route = f"PUT {base}/personen/{{personId}}"
+    assert as_judith(route, {"name": "Judith"}, path={"personId": fuer_judith["id"]}, user_id=uid)[0] == 404
+
+
+def test_geschenke_familie_kann_sichtbarkeit_nicht_aendern(profile):
+    uid = judith_id()
+    base = "/user/{userId}/geschenke"
+    status, papa = as_judith(f"POST {base}/personen", {"name": "Papa", "hiddenFrom": [USER]}, user_id=uid)
+    assert status == 201
+    assert papa["hiddenFrom"] == []
+    _, mama = call(f"POST {base}/personen", {"name": "Mama", "hiddenFrom": ["jemand"]})
+    route = f"PUT {base}/personen/{{personId}}"
+    status, _ = as_judith(route, {"name": "Mama", "hiddenFrom": []}, path={"personId": mama["id"]}, user_id=uid)
+    assert status == 200
+    davids = {x["name"]: x for x in call(f"GET {base}")[1]["personen"]}
+    assert davids["Papa"]["hiddenFrom"] == []
+    assert davids["Mama"]["hiddenFrom"] == ["jemand"]
+    # Ideen eintragen darf sie
+    idea = f"POST {base}/personen/{{personId}}/ideen"
+    assert as_judith(idea, {"name": "Buch"}, path={"personId": mama["id"]}, user_id=uid)[0] == 201
