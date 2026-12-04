@@ -20,7 +20,7 @@ def test_lambda_hat_festen_namen_und_grenze(template):
             "FunctionName": FUNCTION_NAME,
             "Handler": "assistent.api.handler",
             "Architectures": ["arm64"],
-            "Timeout": 25,
+            "Timeout": 28,
             "Environment": {
                 "Variables": Match.object_like(
                     {

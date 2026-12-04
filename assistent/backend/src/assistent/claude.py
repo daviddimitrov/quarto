@@ -77,23 +77,43 @@ class Claude:
             self._client = anthropic.AnthropicBedrock(aws_region=REGION, timeout=12.0, max_retries=1)
         return self._client
 
-    def ask(self, system: str, user: str, schema: dict[str, Any], max_tokens: int = 2000) -> Answer:
+    def ask(
+        self,
+        system: str,
+        user: str | list[dict[str, Any]],
+        schema: dict[str, Any],
+        max_tokens: int = 2000,
+        timeout: float | None = None,
+    ) -> Answer:
         """Gibt die JSON-Antwort zurück, bei einer Ablehnung data=None. Kosten fallen in beiden Fällen an.
 
+        `user` ist Text oder eine Liste von Inhaltsblöcken (Bilder plus Text). `timeout` für längere Antworten
+        wie ein ganzes Rezept, dann ohne Wiederholung, damit das 30-Sekunden-Limit des HTTP API hält.
         Probiert die Modelle der Reihe nach: Sperrt Bedrock eines, kommt das nächste dran.
         """
         models = [m for m in MODELS if m.id not in _blocked] or [MODELS[-1]]
         for model in models:
             try:
-                return self._ask(model, system, user, schema, max_tokens)
+                return self._ask(model, system, user, schema, max_tokens=max_tokens, timeout=timeout)
             except NoAccess:
                 if model is models[-1]:
                     raise
                 _blocked.add(model.id)
         raise AssertionError  # pragma: no cover - die Schleife endet immer mit return oder raise
 
-    def _ask(self, model: Model, system: str, user: str, schema: dict[str, Any], max_tokens: int) -> Answer:
+    def _ask(
+        self,
+        model: Model,
+        system: str,
+        user: str | list[dict[str, Any]],
+        schema: dict[str, Any],
+        *,
+        max_tokens: int,
+        timeout: float | None,
+    ) -> Answer:
         client = self.client()
+        if timeout is not None:
+            client = client.with_options(timeout=timeout, max_retries=0)
         try:
             response = client.messages.create(
                 model=model.id,

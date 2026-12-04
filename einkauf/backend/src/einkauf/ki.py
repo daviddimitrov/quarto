@@ -1,4 +1,4 @@
-"""Ladenkategorien vom KI-Assistenten (Lambda „quarto-assistent“, Claude Haiku 5.5).
+"""Ladenkategorien und Rezept-Import über den KI-Assistenten (Lambda „quarto-assistent“, Claude Haiku 5.5).
 
 Die Einkauf-Lambda ruft Claude nie selbst auf: Schlüssel und Monatsdeckel liegen beim Assistenten.
 Für jeden Artikelnamen wird nur einmal gefragt, das Ergebnis steht danach als CAT# in der Tabelle.
@@ -55,3 +55,33 @@ class Classifier:
             self._paused_until = self._clock() + PAUSE_SECONDS
             return None
         return {name: key for name, key in found.items() if isinstance(name, str) and key in categories.ORDER}
+
+
+class Importer:
+    """Rezept-Import über den Assistenten (aktion „rezept“). Gibt seine Antwort zurück, bei Fehlern {"fehler": …}."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    @property
+    def client(self) -> Any:
+        if self._client is None:
+            import boto3  # noqa: PLC0415
+            from botocore.config import Config  # noqa: PLC0415
+
+            # Ein Rezept vom Foto dauert bis zu ~20 s, das HTTP API wartet höchstens 30 s
+            config = Config(connect_timeout=2, read_timeout=27, retries={"max_attempts": 1})
+            self._client = boto3.client("lambda", config=config)
+        return self._client
+
+    def ask(self, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            body = json.dumps({"aktion": "rezept", **payload}, ensure_ascii=False).encode()
+            res = self.client.invoke(FunctionName=FUNCTION, Payload=body)
+            answer = json.loads(res["Payload"].read() or b"{}")
+        except Exception as err:  # Assistent fehlt oder antwortet nicht
+            print(f"Rezept-Import: Assistent nicht erreichbar: {type(err).__name__}: {err}")
+            return {"fehler": "fehler"}
+        if res.get("FunctionError") or not isinstance(answer, dict):
+            return {"fehler": "fehler"}
+        return answer
