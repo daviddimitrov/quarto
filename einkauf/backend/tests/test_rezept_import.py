@@ -140,7 +140,7 @@ def test_foto(repo, importer):
     assert res["recipe"]["url"] == ""
     assert res["recipe"]["steps"] == ["Kochen."]
     assert fake.calls[0]["bilder"] == [bild]
-    call(repo, "POST", "/recipes/import", {"bilder": [bild] * 4}, status=422)
+    call(repo, "POST", "/recipes/import", {"bilder": [bild] * 6}, status=422)
     importer({"fehler": "kein-zugang"})
     res = call(repo, "POST", "/recipes/import", {"bilder": [bild]}, status=422)
     assert "Bedrock" in res["error"]
@@ -148,6 +148,23 @@ def test_foto(repo, importer):
     fake.invoke = lambda **kw: {"FunctionError": "Unhandled", "Payload": io.BytesIO(b"{}")}
     api._importer = ki.Importer(fake)
     call(repo, "POST", "/recipes/import", {"bilder": [bild]}, status=422)
+
+
+def test_eingefuegter_text_mit_link(repo, importer):
+    answer = {"rezept": {"name": "Riegel", "zutaten": [], "schritte": ["Backen."]}, "usd": 0.0003}
+    fake = importer(answer)
+    text = "Erdnuss-Hafer-Riegel\n200 g Haferflocken\n100 g Erdnussbutter"
+    res = call(repo, "POST", "/recipes/import", {"text": f"  {text} ", "url": "rewe.de/rezepte/riegel/"})
+    assert res["recipe"]["name"] == "Riegel"
+    assert res["recipe"]["url"] == "https://rewe.de/rezepte/riegel/"
+    assert fake.calls[0]["text"] == text
+    # Ohne Link geht es auch, zu kurz nicht
+    assert call(repo, "POST", "/recipes/import", {"text": text})["recipe"]["url"] == ""
+    assert "ganzen Rezepttext" in call(repo, "POST", "/recipes/import", {"text": "kurz"}, status=422)["error"]
+    call(repo, "POST", "/recipes/import", {"text": text, "url": "javascript:x"}, status=422)
+    bild = {"media_type": "image/jpeg", "data": "aGFsbG8="}
+    res = call(repo, "POST", "/recipes/import", {"bilder": [bild] * 5, "url": "https://rewe.de/r"})
+    assert res["recipe"]["url"] == "https://rewe.de/r"
 
 
 def test_link_ungueltig(repo, importer):
@@ -225,7 +242,8 @@ def test_fetch(monkeypatch):
     assert rezept_import.fetch("https://example.com/r") == "ok"
 
     for error, text in [
-        (urllib.error.HTTPError("u", 403, "nein", {}, None), "Fehler 403"),
+        (urllib.error.HTTPError("u", 404, "nein", {}, None), "Fehler 404"),
+        (urllib.error.HTTPError("u", 403, "nein", {}, None), "keine automatischen Abrufe"),
         (urllib.error.URLError("weg"), "nicht erreichbar"),
         (TimeoutError(), "nicht erreichbar"),
     ]:

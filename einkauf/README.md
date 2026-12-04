@@ -59,13 +59,15 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 
 ## Rezept-Import
 
-Family Dinner → „Rezept importieren“: Link einfügen oder bis zu 3 Fotos einer Kochbuchseite. Die Antwort ist nur eine
+Family Dinner → „Rezept importieren“: Link einfügen, Rezepttext einfügen oder bis zu 5 Fotos/Screenshots. Die Antwort ist nur eine
 Vorschau im Rezept-Editor, gespeichert wird erst mit „Speichern“.
 
 - **Link:** Die Lambda lädt die Seite (nur öffentliche Adressen, auch bei Umleitungen, höchstens 3 MB, 8 s). Hat sie
   schema.org-Rezeptdaten (JSON-LD, z. B. Chefkoch), kommen Name, Zubereitung und Zutatenzeilen ohne KI. Der Assistent
   bringt dann nur die Zutaten in die festen Einheiten und auf die Namen des Artikelkatalogs. Ohne Rezeptdaten bekommt er
   den Seitentext (höchstens 12.000 Zeichen). Ist die KI nicht verfügbar, zerlegt Einkauf die Zutatenzeilen selbst grob.
+- **Seite blockt:** Manche Seiten (z. B. rewe.de) lassen keine automatischen Abrufe zu (403). Das umgehen wir nicht.
+  Die App öffnet dann das Feld „Rezepttext“; Text oder Screenshots werden gelesen, der Link kommt trotzdem ins Rezept.
 - **Foto:** Die App verkleinert auf 1568 px und schickt JPEG, der Assistent liest Name, Zutaten und Schritte.
 - Zutaten, die in einem anderen Rezept „hab ich meist da“ sind, werden es auch hier.
 - Kosten mit Haiku 5.5 etwa 0,05 Cent pro Link und 0,1 Cent pro Foto, mit dem Ersatz Haiku 4.5 etwa zehnmal so viel.

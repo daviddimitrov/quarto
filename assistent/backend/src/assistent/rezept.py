@@ -24,7 +24,7 @@ MAX_ZUTATEN = 60
 MAX_SCHRITTE = 40
 MAX_KATALOG = 400
 MAX_TEXT = 12_000
-MAX_BILDER = 3
+MAX_BILDER = 5
 MAX_BILD_BASE64 = 2_000_000
 BILD_TYPEN = ("image/jpeg", "image/png", "image/webp")
 MAX_NAME = 80
@@ -112,7 +112,13 @@ def inhalt(event: dict[str, Any], units: list[str], names: list[str]) -> tuple[s
             {"type": "image", "source": {"type": "base64", "media_type": b["media_type"], "data": b["data"]}}
             for b in images
         ]
-        return [*blocks, {"type": "text", "text": f"{kopf}{auftrag} Die Bilder zeigen eine Kochbuchseite."}], True
+        return [
+            *blocks,
+            {
+                "type": "text",
+                "text": f"{kopf}{auftrag} Die Bilder zeigen eine Kochbuchseite oder Screenshots einer Rezeptseite.",
+            },
+        ], True
     text = str(event.get("text") or "").strip()[:MAX_TEXT]
     if text:
         return f"{kopf}{auftrag}\n\n<seite>\n{text}\n</seite>", True

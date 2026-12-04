@@ -28,6 +28,13 @@ MAX_BYTES = 3_000_000
 TIMEOUT = 8
 MAX_REDIRECTS = 5
 MAX_TEXT = 12_000
+# Fotos einer Kochbuchseite oder Screenshots einer langen Rezeptseite
+MAX_IMAGES = 5
+# Seite lässt keine automatischen Abrufe zu (Bot-Schutz). Das umgehen wir nicht, die App bietet Text/Screenshots an.
+BLOCKED = (
+    "Die Seite lässt keine automatischen Abrufe zu. Kopiere den Rezepttext von der Seite und füge ihn ins Feld "
+    "„Rezepttext“ ein, oder importiere Screenshots der Seite."
+)
 # Wie ein Browser, sonst liefern manche Seiten nur eine Fehlerseite
 USER_AGENT = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
@@ -92,6 +99,8 @@ def fetch(url: str) -> str:
             raw = res.read(MAX_BYTES + 1)
             charset = res.headers.get_content_charset() or "utf-8"
     except urllib.error.HTTPError as err:
+        if err.code in (401, 403, 429, 503):
+            raise ImportFailed(BLOCKED) from err
         raise ImportFailed(f"Seite antwortet mit Fehler {err.code}") from err
     except (urllib.error.URLError, TimeoutError, OSError) as err:
         raise ImportFailed("Seite nicht erreichbar") from err

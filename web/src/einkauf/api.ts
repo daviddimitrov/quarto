@@ -185,8 +185,8 @@ export class EinkaufApi {
   addRecipe = (recipe: RecipeInput) => this.request<State & { created: string }>("POST", "/recipes", recipe);
   editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${id}`, recipe);
   deleteRecipe = (id: string) => this.request("DELETE", `/recipes/${id}`);
-  /** Rezept aus Link oder Fotos lesen. Speichert nichts, das Ergebnis ist eine Vorschau. */
-  importRecipe = (source: { url: string } | { bilder: ImportImage[] }) =>
+  /** Rezept aus Link, eingefügtem Text oder Fotos lesen. Bei Text und Fotos kommt ein mitgeschickter Link ins Rezept. Speichert nichts, das Ergebnis ist eine Vorschau. */
+  importRecipe = (source: { url: string } | { bilder: ImportImage[]; url?: string } | { text: string; url?: string }) =>
     this.request<ImportResult>("POST", "/recipes/import", source, IMPORT_TIMEOUT_MS);
   activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
   deactivateMeal = (id: string) => this.request("DELETE", `/meals/${id}`);
