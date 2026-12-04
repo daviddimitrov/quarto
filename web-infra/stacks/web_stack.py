@@ -30,8 +30,6 @@ TODO_API_PARAM = "/quarto/todo/api-host"
 FINANZEN_API_PARAM = "/quarto/finanzen/api-host"
 # Aus dem Stack QuartoEinkauf
 EINKAUF_API_PARAM = "/quarto/einkauf/api-host"
-# Aus dem Stack QuartoAssistent
-ASSISTENT_API_PARAM = "/quarto/assistent/api-host"
 CLIENT_PARAM = "/quarto/cognito/web-client-id"
 
 # Die To-Do-API kennt ihre Routen ohne Präfix (/user/…), also wird /api/todo vorne abgeschnitten
@@ -210,7 +208,6 @@ class QuartoWebStack(Stack):
         )
         distribution.add_behavior("/api/finanzen/*", **api_behavior(FINANZEN_API_PARAM))
         distribution.add_behavior("/api/einkauf/*", **api_behavior(EINKAUF_API_PARAM))
-        distribution.add_behavior("/api/assistent/*", **api_behavior(ASSISTENT_API_PARAM))
 
         # Refresh-Token im HttpOnly-Cookie (auth/session.py). Gleiche Domain wie die App, damit das Cookie
         # SameSite=Strict sein kann. CloudFront leitet Cookies weiter (ALL_VIEWER_EXCEPT_HOST_HEADER).

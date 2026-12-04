@@ -1,6 +1,6 @@
 """Harte Monatsgrenze für die Kosten des Assistenten, gemeinsam für den ganzen Haushalt.
 
-Gezählt wird in US-Dollar, so rechnet Anthropic ab. Standard sind 1,00 $ im Monat (knapp 1 €), änderbar
+Gezählt wird in US-Dollar, so rechnet AWS ab. Standard sind 1,00 $ im Monat (knapp 1 €), änderbar
 über MONTHLY_LIMIT_USD. Ist die Grenze erreicht, lehnt der Assistent bis zum Monatsende ab.
 """
 

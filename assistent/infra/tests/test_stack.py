@@ -2,7 +2,7 @@ import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
 
-from stacks.assistent_stack import API_HOST_PARAM, FUNCTION_NAME, AssistentStack
+from stacks.assistent_stack import FUNCTION_NAME, AssistentStack
 
 
 @pytest.fixture(scope="module")
@@ -33,24 +33,10 @@ def test_lambda_hat_festen_namen_und_grenze(template):
     )
 
 
-def test_plan_braucht_login_siri_nicht(template):
-    template.has_resource_properties(
-        "AWS::ApiGatewayV2::Route", {"RouteKey": "POST /api/assistent/plan", "AuthorizationType": "JWT"}
-    )
-    template.has_resource_properties(
-        "AWS::ApiGatewayV2::Route", {"RouteKey": "POST /api/assistent/quick", "AuthorizationType": "NONE"}
-    )
-    assert len(template.find_resources("AWS::ApiGatewayV2::Route")) == 2
-
-
-def test_drosselung(template):
-    template.has_resource_properties(
-        "AWS::ApiGatewayV2::Stage",
-        {
-            "DefaultRouteSettings": {"ThrottlingRateLimit": 2, "ThrottlingBurstLimit": 5},
-            "RouteSettings": {"POST /api/assistent/quick": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 3}},
-        },
-    )
+def test_kein_http_api_und_kein_transcribe(template):
+    assert template.find_resources("AWS::ApiGatewayV2::Api") == {}
+    assert template.find_resources("AWS::SSM::Parameter") == {}
+    assert "transcribe" not in str(template.find_resources("AWS::IAM::Policy"))
 
 
 def test_darf_bedrock_aufrufen_ohne_schluessel(template):
@@ -60,9 +46,4 @@ def test_darf_bedrock_aufrufen_ohne_schluessel(template):
     assert "foundation-model/anthropic.claude-haiku-5-5" in text
     assert "inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0" in text
     assert "foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0" in text
-    assert "transcribe:StartStreamTranscription" in text
     assert "ssm:GetParameter" not in text
-
-
-def test_api_host_fuer_cloudfront(template):
-    template.has_resource_properties("AWS::SSM::Parameter", {"Name": API_HOST_PARAM})

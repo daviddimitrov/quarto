@@ -2,7 +2,7 @@
 
 Läuft im eigenen AWS-Konto über Bedrock (bedrock-runtime) in Frankfurt mit dem EU-Inferenzprofil, angemeldet
 mit der IAM-Rolle der Lambda. Es gibt also keinen API-Schlüssel, und die Daten bleiben in der EU. Haiku ist das
-kleinste Modell: eine Anfrage mit dem Stand der App kostet etwa 0,2 Cent. Die Monatsgrenze steht in budget.py.
+kleinste Modell. Die Monatsgrenze steht in budget.py.
 """
 
 from __future__ import annotations
