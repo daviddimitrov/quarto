@@ -22,7 +22,13 @@ def test_lambda_hat_festen_namen_und_grenze(template):
             "Architectures": ["arm64"],
             "Timeout": 25,
             "Environment": {
-                "Variables": Match.object_like({"MONTHLY_LIMIT_USD": "1.00", "BEDROCK_REGION": "eu-west-1"})
+                "Variables": Match.object_like(
+                    {
+                        "MONTHLY_LIMIT_USD": "1.00",
+                        "BEDROCK_REGION": "eu-central-1",
+                        "BEDROCK_MODEL": "eu.anthropic.claude-haiku-5-5",
+                    }
+                )
             },
         },
     )
@@ -50,7 +56,9 @@ def test_drosselung(template):
 
 def test_darf_bedrock_aufrufen_ohne_schluessel(template):
     text = str(template.find_resources("AWS::IAM::Policy"))
-    assert "bedrock-mantle:CreateInference" in text
+    assert "bedrock:InvokeModel" in text
+    assert "inference-profile/eu.anthropic.claude-haiku-5-5" in text
+    assert "foundation-model/anthropic.claude-haiku-5-5" in text
     assert "transcribe:StartStreamTranscription" in text
     assert "ssm:GetParameter" not in text
 
