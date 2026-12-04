@@ -63,19 +63,19 @@ def test_ask_ablehnung_und_fehler():
 
 
 def test_kein_modellzugang():
-    request = httpx2.Request("POST", "https://bedrock-mantle.eu-central-1.api.aws/anthropic/v1/messages")
+    request = httpx2.Request("POST", "https://bedrock-mantle.eu-west-1.api.aws/anthropic/v1/messages")
     response = httpx2.Response(403, request=request)
     error = anthropic.PermissionDeniedError("kein Zugang", response=response, body=None)
-    with pytest.raises(NoAccess):
+    with pytest.raises(NoAccess, match="PermissionDeniedError: kein Zugang"):
         Claude(client=fake(error=error)).ask("s", "u", {})
 
 
-def test_bedrock_client_in_frankfurt(monkeypatch):
+def test_bedrock_client_in_irland(monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     client = Claude().client()
     assert isinstance(client, anthropic.AnthropicBedrockMantle)
-    assert str(client.base_url) == "https://bedrock-mantle.eu-central-1.api.aws/anthropic/"
+    assert str(client.base_url) == "https://bedrock-mantle.eu-west-1.api.aws/anthropic/"
     assert Claude(client=client).client() is client
 
 

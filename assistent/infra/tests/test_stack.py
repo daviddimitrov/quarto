@@ -22,7 +22,7 @@ def test_lambda_hat_festen_namen_und_grenze(template):
             "Architectures": ["arm64"],
             "Timeout": 25,
             "Environment": {
-                "Variables": Match.object_like({"MONTHLY_LIMIT_USD": "1.00", "BEDROCK_REGION": "eu-central-1"})
+                "Variables": Match.object_like({"MONTHLY_LIMIT_USD": "1.00", "BEDROCK_REGION": "eu-west-1"})
             },
         },
     )
