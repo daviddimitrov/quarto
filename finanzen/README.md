@@ -14,7 +14,8 @@ Schritt für Schritt durch den Abschluss:
 6. Hohe Kante / ETF tauschen – nur wenn das Soll erreicht ist
 7. Entgeltbescheinigung speichern – PDF-Upload nach S3
 8. Delta Log – Kontostände, Deltas pro Monat, Quartal, Jahr
-9. Check Up – Monatsrückblick; zusätzlich Zwischenstand im laufenden Monat
+9. Check Up – Monatsrückblick, auf Knopfdruck mit KI-Rückblick in drei bis fünf Sätzen (Claude Haiku über den
+   Assistenten, siehe `assistent/README.md`); zusätzlich Zwischenstand im laufenden Monat
 
 ## Aufbau
 

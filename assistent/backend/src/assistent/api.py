@@ -1,14 +1,14 @@
-"""Lambda-Handler: ordnet Einkaufsartikel einer Ladenkategorie zu.
+"""Lambda-Handler: Ladenkategorien für Einkauf und Monatsrückblick für Finanzen.
 
-Aufgerufen wird sie nur direkt von der Einkauf-Lambda mit {"aktion": "kategorie", …}, siehe kategorie.py.
-Es gibt kein HTTP API.
+Aufgerufen wird sie nur direkt von anderen Lambdas: Einkauf mit {"aktion": "kategorie", …} (kategorie.py),
+Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py). Es gibt kein HTTP API.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from assistent import kategorie
+from assistent import kategorie, rueckblick
 from assistent.budget import Budget
 from assistent.claude import Claude, Failed, NoAccess
 
@@ -36,6 +36,23 @@ def categorize(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     return {"kategorien": kategorie.result(answer.data, names, cats)}
 
 
+def review(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
+    data = rueckblick.facts(event.get("fakten"))
+    if data is None:
+        return {"error": "fakten"}
+    if deps.budget.exhausted():
+        return {"error": "budget"}
+    try:
+        answer = deps.claude.ask(rueckblick.SYSTEM, rueckblick.prompt(data), rueckblick.schema(), max_tokens=1000)
+    except NoAccess:
+        return {"error": "zugang"}
+    except Failed:
+        return {"error": "fehler"}
+    deps.budget.add(answer.cost)
+    sentences = rueckblick.result(answer.data)
+    return {"saetze": sentences} if sentences else {"error": "fehler"}
+
+
 _deps: Deps | None = None
 
 
@@ -46,4 +63,6 @@ def handler(event: dict[str, Any], context: Any = None, deps: Deps | None = None
         deps = _deps
     if event.get("aktion") == "kategorie":
         return categorize(event, deps)
+    if event.get("aktion") == "rueckblick":
+        return review(event, deps)
     return {"error": "unbekannte Aktion"}
