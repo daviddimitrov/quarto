@@ -103,7 +103,7 @@ def ask_plan(text: str, body: dict[str, Any], deps: Deps) -> dict[str, Any]:
         # Mit dem Grund von Bedrock, damit man ohne Logs sieht, was fehlt
         raise Reject(503, f"{NO_ACCESS} ({err})" if str(err) else NO_ACCESS) from err
     except Failed as err:
-        raise Reject(502, FAILED) from err
+        raise Reject(502, f"{FAILED} ({err})" if str(err) else FAILED) from err
     spent = deps.budget.add(answer.cost)
     if answer.data is None:
         result = {"antwort": "Dabei kann ich nicht helfen.", "aktionen": []}

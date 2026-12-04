@@ -45,8 +45,8 @@ def test_ask():
     assert answer.data == {"a": 1}
     assert answer.cost == Decimal("0.00022")
     kw = client.messages.kwargs
-    assert kw["model"] == "anthropic.claude-haiku-5-5"
-    assert kw["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": {"type": "object"}}}
+    assert kw["output_config"] == {"format": {"type": "json_schema", "schema": {"type": "object"}}}
+    assert kw["model"] == "eu.anthropic.claude-haiku-5-5"
     assert kw["messages"] == [{"role": "user", "content": "user"}]
 
 
@@ -63,19 +63,19 @@ def test_ask_ablehnung_und_fehler():
 
 
 def test_kein_modellzugang():
-    request = httpx2.Request("POST", "https://bedrock-mantle.eu-west-1.api.aws/anthropic/v1/messages")
+    request = httpx2.Request("POST", "https://bedrock-runtime.eu-central-1.amazonaws.com/model/x/invoke")
     response = httpx2.Response(403, request=request)
     error = anthropic.PermissionDeniedError("kein Zugang", response=response, body=None)
     with pytest.raises(NoAccess, match="PermissionDeniedError: kein Zugang"):
         Claude(client=fake(error=error)).ask("s", "u", {})
 
 
-def test_bedrock_client_in_irland(monkeypatch):
+def test_bedrock_client_in_frankfurt(monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     client = Claude().client()
-    assert isinstance(client, anthropic.AnthropicBedrockMantle)
-    assert str(client.base_url) == "https://bedrock-mantle.eu-west-1.api.aws/anthropic/"
+    assert isinstance(client, anthropic.AnthropicBedrock)
+    assert str(client.base_url).startswith("https://bedrock-runtime.eu-central-1.amazonaws.com")
     assert Claude(client=client).client() is client
 
 

@@ -27,9 +27,9 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
 FUNCTION_NAME = "quarto-assistent"
 API_HOST_PARAM = "/quarto/assistent/api-host"
-# Bedrock-Endpunkt in Irland: Daten bleiben in der EU, angemeldet wird mit der Rolle der Lambda. Frankfurt bedient
-# Claude nur über Inferenzprofile, Irland direkt in der Region.
-BEDROCK_REGION = "eu-west-1"
+# Bedrock in Frankfurt mit dem EU-Inferenzprofil: Daten bleiben in der EU, angemeldet wird mit der Rolle der Lambda
+BEDROCK_REGION = "eu-central-1"
+BEDROCK_MODEL = "eu.anthropic.claude-haiku-5-5"
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 # Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen: Siri-Schlüssel in den Profilen
@@ -106,6 +106,7 @@ class AssistentStack(Stack):
                 "TABLE_NAME": table.table_name,
                 "QUICK_KEY_TABLE": QUICK_KEY_TABLE,
                 "BEDROCK_REGION": BEDROCK_REGION,
+                "BEDROCK_MODEL": BEDROCK_MODEL,
                 "MONTHLY_LIMIT_USD": MONTHLY_LIMIT_USD,
                 "QUARTO_URL": "https://quarto.daviddimitrov.de",
             },
@@ -115,8 +116,17 @@ class AssistentStack(Stack):
         )
         table.grant_read_write_data(fn)
         ddb.Table.from_table_name(self, "QuartoTable", QUICK_KEY_TABLE).grant_read_data(fn)
-        # Claude in Amazon Bedrock (Mantle-Endpunkt). Den Modellzugang schaltet man einmal in der Bedrock-Konsole frei.
-        fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock-mantle:CreateInference"], resources=["*"]))
+        # Claude über bedrock-runtime mit dem EU-Inferenzprofil (claude.py). Das Profil liegt in Frankfurt, ausgeführt
+        # wird in einer der EU-Regionen des Profils, deshalb das Modell in allen Regionen.
+        fn.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                resources=[
+                    f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/{BEDROCK_MODEL}",
+                    "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5",
+                ],
+            )
+        )
         # Spracheingabe aus der App (sprache.py), Transcribe Streaming kennt keine Ressourcen-ARNs
         fn.add_to_role_policy(iam.PolicyStatement(actions=["transcribe:StartStreamTranscription"], resources=["*"]))
 
