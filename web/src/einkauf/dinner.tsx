@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
+import { newId } from "./offline";
 import { byName, cleanUrl, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
@@ -172,6 +173,9 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Fest pro Formular: tippt man zweimal auf Speichern, legt der Server das Rezept trotzdem nur einmal an
+  const [newRecipeId] = useState(newId);
+  const [saving, setSaving] = useState(false);
 
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
@@ -181,7 +185,11 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       setProblem(recipe);
       return;
     }
-    void run(() => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe))).then(() => go(routeHash({ view: "dinner" })));
+    if (saving) return;
+    setSaving(true);
+    void run(() => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe, newRecipeId)))
+      .then(() => go(routeHash({ view: "dinner" })))
+      .finally(() => setSaving(false));
   };
   const add = () => {
     const row = emptyIngredient();
@@ -263,8 +271,9 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
             Abbrechen
           </a>
         )}
-        <button type="submit" className="btn primary">
-          Speichern
+        <button type="submit" className="btn primary" disabled={saving}>
+          {saving && <span className="spinner" />}
+          {saving ? "Speichert …" : "Speichern"}
         </button>
       </div>
     </form>
