@@ -9,6 +9,7 @@ import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, sortLong, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
+import { Geschenke } from "./Geschenke";
 import { Kino } from "./Kino";
 import { Konto } from "./Konto";
 import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
@@ -35,12 +36,13 @@ const VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "heute", label: "Heute", icon: "bi-sun" },
   { view: "alle", label: "Alle", icon: "bi-list-ul" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
+  { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
 ];
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", aufbruch: "Aufbruch", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -363,6 +365,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
             </button>
           )}
           {view === "kino" && <Kino api={api} store={store} />}
+          {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
           {view === "konto" && <Konto api={api} store={store} />}
           {alle && (
