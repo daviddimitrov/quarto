@@ -62,7 +62,7 @@ ANSWER = {
     "aktionen": [
         {
             "typ": "aufgabe_erledigt",
-            "ref": "t1",
+            "ref": "h1",
             "name": "",
             "menge": "",
             "einheit": "",

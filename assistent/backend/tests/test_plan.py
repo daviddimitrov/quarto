@@ -41,7 +41,37 @@ def test_nachricht_enthaelt_datum_und_satz():
     msg = plan.user_message("Milch", ctx(), TODAY)
     assert "Donnerstag, der 2026-12-03" in msg
     assert "<satz>\nMilch\n</satz>" in msg
-    assert '"Küche saugen"' in msg
+    assert "aufgaben.heute: h1 Küche saugen\n" in msg
+    assert "aufgaben.einmalig: e1 Steuer (bis 2026-12-10)\n" in msg
+    assert "einkauf.liste: l1 Milch 2 l\n" in msg
+    assert "einkauf.katalog: Milch\n" in msg
+    assert plan.relevant(["Hafermilch", "Haferflocken", "Brot", "Milch"], "Ich brauche noch Hafermilch") == [
+        "Hafermilch",
+        "Haferflocken",
+    ]
+    assert "t1" not in msg
+
+
+def test_kuerzel_werden_zu_ids():
+    c = plan.context_from(
+        {
+            **BODY,
+            "einkauf": {
+                **BODY["einkauf"],
+                "liste": [*BODY["einkauf"]["liste"], {"id": "brot", "name": "Brot", "erledigt": True}],
+                "vorrat": [{"id": "s1", "name": "Klo;papier", "offen": True}],
+            },
+        }
+    )
+    assert plan.refs(c) == {"h1": "t1", "e1": "t2", "g1": "e1", "l1": "milch|l", "v1": "s1", "r1": "r1"}
+    assert "v1 Klo,papier (offen)" in plan.render(c)
+    assert plan.render(c).endswith("einkauf.katalog: -")
+    assert "Brot" not in plan.render(c).split("katalog")[0]
+    raw = [action(typ="aufgabe_erledigt", ref=" h1 "), action(typ="einkauf_abhaken", ref="milch|l"), "kaputt"]
+    assert [a["ref"] if isinstance(a, dict) else a for a in plan.resolve(raw, c)] == ["t1", "", "kaputt"]
+    assert plan.resolve("x", c) == []
+    out = plan.check(plan.resolve(raw, c), c, TODAY)
+    assert [a["text"] for a in out] == ["Erledigt: Küche saugen"]
 
 
 def action(**kw):

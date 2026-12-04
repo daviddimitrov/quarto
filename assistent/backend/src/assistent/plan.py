@@ -1,6 +1,7 @@
 """Aus einem Satz und dem aktuellen Stand der App wird ein Plan: eine kurze Antwort und Aktionen.
 
-Die App schickt mit, was gerade in To-Do und Einkauf steht (nur IDs und Namen). Claude wählt daraus
+Die App schickt mit, was gerade in To-Do und Einkauf steht (nur IDs und Namen). Claude bekommt das als knappe
+Textliste mit kurzen Kürzeln (h1, e2 …) statt langer IDs, weil jedes Token Geld kostet. Claude wählt daraus
 Aktionen eines festen Katalogs. Ausgeführt wird hier nichts: Die App zeigt den Plan, und erst nach dem
 Tipp auf „Ausführen“ ruft sie ihre normalen APIs auf. Was Claude liefert, wird vorher streng geprüft:
 unbekannte IDs, Einheiten oder Daten fliegen raus.
@@ -8,7 +9,6 @@ unbekannte IDs, Einheiten oder Daten fliegen raus.
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -70,19 +70,21 @@ Plan und bestätigt ihn.
 Aktionen (Feld "typ"):
 - aufgabe_neu: neue einmalige Aufgabe. "name" kurz und klar, groß anfangen. "deadline" als JJJJ-MM-TT, wenn ein
   Termin genannt ist ("bis Freitag", "morgen", "am 3."), sonst "". "arbeit" true nur bei Arbeitsaufgaben.
-- aufgabe_erledigt: Aufgabe abhaken. "ref" = ID aus aufgaben.heute oder aufgaben.einmalig.
-- aufgabe_heute: Aufgabe auf heute holen. "ref" = ID aus aufgaben.einmalig oder aufgaben.evergreens.
-- aufgabe_morgen / aufgabe_naechste_woche: Aufgabe verschieben. "ref" = ID aus aufgaben.heute oder aufgaben.einmalig.
+- aufgabe_erledigt: Aufgabe abhaken. "ref" = Kürzel aus aufgaben.heute oder aufgaben.einmalig.
+- aufgabe_heute: Aufgabe auf heute holen. "ref" = Kürzel aus aufgaben.einmalig oder aufgaben.evergreens.
+- aufgabe_morgen / aufgabe_naechste_woche: Aufgabe verschieben. "ref" = Kürzel aus aufgaben.heute oder
+  aufgaben.einmalig.
 - einkauf_neu: Artikel auf die Einkaufsliste. "name" im Singular wie im Katalog (einkauf.katalog), wenn es dort
   passt. "menge" als Zahl mit Punkt ("2", "0.5") oder "", "einheit" genau eine von {", ".join(UNITS)} oder "".
-- einkauf_abhaken: Artikel auf der Liste als gekauft abhaken. "ref" = ID aus einkauf.liste.
-- vorrat_auf_liste: Artikel aus den Listen Haushalt/Lebensmittel auf die Einkaufsliste. "ref" = ID aus einkauf.vorrat.
-  Nimm das statt einkauf_neu, wenn der Artikel dort steht.
-- rezept_einplanen: Rezept für Family Dinner einplanen, seine Zutaten kommen auf die Liste. "ref" = ID aus
+- einkauf_abhaken: Artikel auf der Liste als gekauft abhaken. "ref" = Kürzel aus einkauf.liste.
+- vorrat_auf_liste: Artikel aus den Listen Haushalt/Lebensmittel auf die Einkaufsliste. "ref" = Kürzel aus
+  einkauf.vorrat. Nimm das statt einkauf_neu, wenn der Artikel dort steht.
+- rezept_einplanen: Rezept für Family Dinner einplanen, seine Zutaten kommen auf die Liste. "ref" = Kürzel aus
   einkauf.rezepte.
 
 Regeln:
-- Nutze nur IDs aus dem Kontext. Felder, die eine Aktion nicht braucht, sind "" bzw. false.
+- Im Kontext steht vor jedem Eintrag sein Kürzel ("h1 Küche saugen"). Nutze nur diese Kürzel. Felder, die eine
+  Aktion nicht braucht, sind "" bzw. false.
 - Passt eine Aufgabe oder ein Artikel nicht eindeutig, rate nicht: keine Aktion, frag in "antwort" nach.
 - Fragen ("Was steht heute an?", "Was fehlt noch?") beantwortest du nur in "antwort", ohne Aktionen.
 - "antwort" ist ein bis zwei kurze Sätze, sagt bei Aktionen knapp, was passieren wird, duzt, ohne Emojis.
@@ -128,7 +130,12 @@ def context_from(body: dict[str, Any]) -> dict[str, Any]:
             "evergreens": _entries(tasks.get("evergreens")),
         },
         "einkauf": {
-            "liste": _entries(shop.get("liste"), ("menge", "einheit", "erledigt")),
+            # Schon gekaufte Artikel braucht Claude nicht
+            "liste": [
+                e
+                for e in _entries(shop.get("liste"), ("menge", "einheit", "erledigt"))
+                if e.get("erledigt") is not True
+            ],
             "vorrat": _entries(shop.get("vorrat"), ("offen",)),
             "rezepte": _entries(shop.get("rezepte")),
             "katalog": [n for n in katalog if n][:MAX_ENTRIES],
@@ -136,13 +143,71 @@ def context_from(body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Kürzel je Liste: Buchstabe plus laufende Nummer
+PREFIX = {
+    ("aufgaben", "heute"): "h",
+    ("aufgaben", "einmalig"): "e",
+    ("aufgaben", "evergreens"): "g",
+    ("einkauf", "liste"): "l",
+    ("einkauf", "vorrat"): "v",
+    ("einkauf", "rezepte"): "r",
+}
+
+
+def refs(context: dict[str, Any]) -> dict[str, str]:
+    """Kürzel -> echte ID."""
+    return {
+        f"{prefix}{i}": entry["id"]
+        for (area, key), prefix in PREFIX.items()
+        for i, entry in enumerate(context[area][key], 1)
+    }
+
+
+def _line(entry: dict[str, Any]) -> str:
+    text = entry["name"].replace(";", ",")
+    if entry.get("deadline"):
+        text += f" (bis {entry['deadline']})"
+    if entry.get("menge") not in (None, ""):
+        text += f" {entry['menge']} {entry.get('einheit') or ''}".rstrip()
+    if entry.get("offen") is True:
+        text += " (offen)"
+    return text
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:4] for w in re.findall(r"\w+", text.lower()) if len(w) >= 3}
+
+
+def relevant(katalog: list[str], text: str) -> list[str]:
+    """Nur Katalognamen, die im Satz vorkommen könnten (gleicher Wortanfang). Der Katalog ist nur eine
+    Schreibhilfe für einkauf_neu und sonst der größte Teil des Kontexts."""
+    stems = _stems(text)
+    return [n for n in katalog if _stems(n) & stems]
+
+
+def render(context: dict[str, Any], text: str = "") -> str:
+    lines = []
+    for (area, key), prefix in PREFIX.items():
+        entries = context[area][key]
+        body = "; ".join(f"{prefix}{i} {_line(e)}" for i, e in enumerate(entries, 1))
+        lines.append(f"{area}.{key}: {body or '-'}")
+    lines.append(f"einkauf.katalog: {', '.join(relevant(context['einkauf']['katalog'], text)) or '-'}")
+    return "\n".join(lines)
+
+
 def user_message(text: str, context: dict[str, Any], today: date) -> str:
     weekday = WEEKDAYS[today.weekday()]
-    return (
-        f"Heute ist {weekday}, der {today.isoformat()}.\n\n"
-        f"<kontext>\n{json.dumps(context, ensure_ascii=False, default=str)}\n</kontext>\n\n"
-        f"<satz>\n{text}\n</satz>"
-    )
+    head = f"Heute ist {weekday}, der {today.isoformat()}."
+    return f"{head}\n\n<kontext>\n{render(context, text)}\n</kontext>\n\n<satz>\n{text}\n</satz>"
+
+
+def resolve(raw: Any, context: dict[str, Any]) -> list[Any]:
+    """Ersetzt die Kürzel in "ref" durch die echten IDs. Unbekannte Kürzel werden leer und fallen in check() raus."""
+    table = refs(context)
+    return [
+        {**item, "ref": table.get(str(item.get("ref") or "").strip(), "")} if isinstance(item, dict) else item
+        for item in (raw if isinstance(raw, list) else [])
+    ]
 
 
 def _qty(value: Any) -> Decimal | None:

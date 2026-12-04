@@ -108,7 +108,7 @@ def ask_plan(text: str, body: dict[str, Any], deps: Deps) -> dict[str, Any]:
     if answer.data is None:
         result = {"antwort": "Dabei kann ich nicht helfen.", "aktionen": []}
     else:
-        actions = plan.check(answer.data.get("aktionen"), context, today)
+        actions = plan.check(plan.resolve(answer.data.get("aktionen"), context), context, today)
         reply = " ".join(str(answer.data.get("antwort") or "").split())[:400]
         fallback = "Soll ich das so machen?" if actions else "Das habe ich nicht verstanden."
         result = {"antwort": reply or fallback, "aktionen": actions}
