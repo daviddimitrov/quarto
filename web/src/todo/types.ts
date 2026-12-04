@@ -114,3 +114,33 @@ export interface Suggestion extends Omit<Media, "id"> {
   reason: string;
   genreIds?: number[];
 }
+
+/** Geschenke (`geschenke.py`): Ideen pro Person, für den ganzen Haushalt. */
+export interface Verschenkt {
+  anlass: string;
+  /** YYYY-MM-DD */
+  datum: string;
+}
+
+export interface GiftIdea {
+  id: string;
+  name: string;
+  link: string;
+  notiz: string;
+  created: string;
+  verschenkt: Verschenkt | null;
+}
+
+export interface GiftPerson {
+  id: string;
+  name: string;
+  /** Nutzer-IDs, die diese Person nicht sehen (etwa wenn es um Geschenke für sie selbst geht). */
+  hiddenFrom: string[];
+  ideen: GiftIdea[];
+}
+
+export interface GiftData {
+  personen: GiftPerson[];
+  anlaesse: string[];
+  mitglieder: { id: string; name: string }[];
+}

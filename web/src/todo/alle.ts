@@ -4,9 +4,9 @@ import { addDays, daysUntil, isoDate, shortDays, startOfToday } from "./dates";
 import { isWork, splitKontext, type Meta } from "./logic";
 import type { Kontext, Subtask, Task } from "./types";
 
-export type TodoView = "heute" | "alle" | "kino" | "aufbruch" | "konto";
+export type TodoView = "heute" | "alle" | "kino" | "geschenke" | "aufbruch" | "konto";
 
-const VIEW_KEYS: TodoView[] = ["alle", "kino", "aufbruch", "konto"];
+const VIEW_KEYS: TodoView[] = ["alle", "kino", "geschenke", "aufbruch", "konto"];
 
 /** `#/todo/alle`, `#/todo/kino` usw., alles andere in To-Do zeigt Heute. */
 export function todoView(hash: string): TodoView {

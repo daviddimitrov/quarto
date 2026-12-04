@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, DoneItem, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
+import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -263,6 +263,36 @@ export class TodoApi {
 
   async saveAufbruch(plan: AufbruchPlan | null): Promise<void> {
     await (plan ? this.request("PUT", await this.userPath("/aufbruch"), plan) : this.request("DELETE", await this.userPath("/aufbruch")));
+  }
+
+  // ---------- Geschenke ----------
+
+  async gifts(): Promise<GiftData> {
+    return this.request<GiftData>("GET", await this.userPath("/geschenke"));
+  }
+
+  async addPerson(name: string, hiddenFrom: string[] = []): Promise<GiftPerson> {
+    return this.request<GiftPerson>("POST", await this.userPath("/geschenke/personen"), { name, hiddenFrom });
+  }
+
+  async savePerson(id: string, fields: { name: string; hiddenFrom: string[] }): Promise<GiftPerson> {
+    return this.request<GiftPerson>("PUT", await this.userPath(`/geschenke/personen/${safeId(id)}`), fields);
+  }
+
+  async deletePerson(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/geschenke/personen/${safeId(id)}`));
+  }
+
+  async addIdea(personId: string, fields: Pick<GiftIdea, "name"> & Partial<Pick<GiftIdea, "link" | "notiz">>): Promise<GiftIdea> {
+    return this.request<GiftIdea>("POST", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen`), fields);
+  }
+
+  async saveIdea(personId: string, id: string, fields: Partial<Pick<GiftIdea, "name" | "link" | "notiz" | "verschenkt">>): Promise<GiftIdea> {
+    return this.request<GiftIdea>("PUT", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen/${safeId(id)}`), fields);
+  }
+
+  async deleteIdea(personId: string, id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen/${safeId(id)}`));
   }
 
   // ---------- Kino & TV ----------

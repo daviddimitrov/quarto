@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from boto3.dynamodb.conditions import Attr
 
 import aufbruch
+import geschenke
 import media
 import planta
 import push
@@ -973,11 +974,59 @@ def aufbruch_steps(p, body):
     return 200, {"steps": aufbruch.save_steps(p["userId"], body.get("steps"))}
 
 
+def geschenke_get(p, body):
+    return 200, geschenke.load(p["userId"])
+
+
+def geschenke_saved(result, status=200):
+    item, error = result
+    if error:
+        return 400, {"message": error}
+    if item is None:
+        return 404, {"message": "Nicht gefunden"}
+    return status, item
+
+
+def person_add(p, body):
+    return geschenke_saved(geschenke.save_person(p["userId"], body), 201)
+
+
+def person_put(p, body):
+    return geschenke_saved(geschenke.save_person(p["userId"], body, p["personId"]))
+
+
+def person_delete(p, body):
+    if not geschenke.delete_person(p["userId"], p["personId"]):
+        return 404, {"message": "Nicht gefunden"}
+    return 200, {"message": "Gelöscht"}
+
+
+def idee_add(p, body):
+    return geschenke_saved(geschenke.save_idea(p["userId"], p["personId"], body), 201)
+
+
+def idee_put(p, body):
+    return geschenke_saved(geschenke.save_idea(p["userId"], p["personId"], body, p["ideaId"]))
+
+
+def idee_delete(p, body):
+    if not geschenke.delete_idea(p["userId"], p["personId"], p["ideaId"]):
+        return 404, {"message": "Nicht gefunden"}
+    return 200, {"message": "Gelöscht"}
+
+
 ROUTES = {
     "GET /user/{userId}/aufbruch": aufbruch_get,
     "PUT /user/{userId}/aufbruch": aufbruch_put,
     "DELETE /user/{userId}/aufbruch": aufbruch_delete,
     "PUT /user/{userId}/aufbruch/steps": aufbruch_steps,
+    "GET /user/{userId}/geschenke": geschenke_get,
+    "POST /user/{userId}/geschenke/personen": person_add,
+    "PUT /user/{userId}/geschenke/personen/{personId}": person_put,
+    "DELETE /user/{userId}/geschenke/personen/{personId}": person_delete,
+    "POST /user/{userId}/geschenke/personen/{personId}/ideen": idee_add,
+    "PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}": idee_put,
+    "DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}": idee_delete,
     "GET /user": list_users,
     "GET /user/{userId}/profile": get_profile_route,
     "PUT /user/{userId}/profile": put_profile_route,
