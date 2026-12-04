@@ -26,7 +26,6 @@ def test_lambda_hat_festen_namen_und_grenze(template):
                     {
                         "MONTHLY_LIMIT_USD": "1.00",
                         "BEDROCK_REGION": "eu-central-1",
-                        "BEDROCK_MODEL": "eu.anthropic.claude-haiku-5-5",
                     }
                 )
             },
@@ -59,6 +58,8 @@ def test_darf_bedrock_aufrufen_ohne_schluessel(template):
     assert "bedrock:InvokeModel" in text
     assert "inference-profile/eu.anthropic.claude-haiku-5-5" in text
     assert "foundation-model/anthropic.claude-haiku-5-5" in text
+    assert "inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0" in text
+    assert "foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0" in text
     assert "transcribe:StartStreamTranscription" in text
     assert "ssm:GetParameter" not in text
 

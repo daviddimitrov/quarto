@@ -15,6 +15,13 @@ def usage(i=1000, o=200, **kw):
     return SimpleNamespace(input_tokens=i, output_tokens=o, **kw)
 
 
+@pytest.fixture(autouse=True)
+def frei():
+    claude._blocked.clear()
+    yield
+    claude._blocked.clear()
+
+
 def test_kosten():
     assert claude.cost_of(usage()) == Decimal("0.00022")
     assert claude.cost_of(usage(0, 0, cache_creation_input_tokens=1000, cache_read_input_tokens=1000)) == Decimal(
@@ -23,19 +30,27 @@ def test_kosten():
 
 
 class FakeMessages:
-    def __init__(self, response=None, error=None):
-        self.response, self.error, self.kwargs = response, error, None
+    def __init__(self, response=None, error=None, blocked=()):
+        self.response, self.error, self.kwargs, self.blocked, self.calls = response, error, None, blocked, []
 
     def create(self, **kwargs):
         self.kwargs = kwargs
+        self.calls.append(kwargs["model"])
         if self.error:
             raise self.error
+        if kwargs["model"] in self.blocked:
+            raise denied()
         return self.response
 
 
-def fake(stop="end_turn", text='{"a": 1}', error=None):
+def denied(text="kein Zugang"):
+    request = httpx2.Request("POST", "https://bedrock-runtime.eu-central-1.amazonaws.com/model/x/invoke")
+    return anthropic.PermissionDeniedError(text, response=httpx2.Response(403, request=request), body=None)
+
+
+def fake(stop="end_turn", text='{"a": 1}', error=None, blocked=()):
     content = [SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text)]
-    messages = FakeMessages(SimpleNamespace(stop_reason=stop, content=content, usage=usage()), error)
+    messages = FakeMessages(SimpleNamespace(stop_reason=stop, content=content, usage=usage()), error, blocked)
     return SimpleNamespace(messages=messages)
 
 
@@ -47,6 +62,7 @@ def test_ask():
     kw = client.messages.kwargs
     assert kw["output_config"] == {"format": {"type": "json_schema", "schema": {"type": "object"}}}
     assert kw["model"] == "eu.anthropic.claude-haiku-5-5"
+    assert kw["extra_body"] is None
     assert kw["messages"] == [{"role": "user", "content": "user"}]
 
 
@@ -63,11 +79,31 @@ def test_ask_ablehnung_und_fehler():
 
 
 def test_kein_modellzugang():
-    request = httpx2.Request("POST", "https://bedrock-runtime.eu-central-1.amazonaws.com/model/x/invoke")
-    response = httpx2.Response(403, request=request)
-    error = anthropic.PermissionDeniedError("kein Zugang", response=response, body=None)
     with pytest.raises(NoAccess, match="PermissionDeniedError: kein Zugang"):
-        Claude(client=fake(error=error)).ask("s", "u", {})
+        Claude(client=fake(error=denied())).ask("s", "u", {})
+
+
+def test_ersatzmodell_wenn_haiku_5_5_gesperrt():
+    client = fake(blocked={"eu.anthropic.claude-haiku-5-5"})
+    answer = Claude(client=client).ask("s", "u", {})
+    assert answer.data == {"a": 1}
+    assert answer.cost == Decimal("0.0022")
+    assert client.messages.calls == ["eu.anthropic.claude-haiku-5-5", "eu.anthropic.claude-haiku-4-5-20251001-v1:0"]
+    assert client.messages.kwargs["extra_body"] == {"anthropic_version": "bedrock-2023-05-31"}
+    # Beim nächsten Mal gleich das Ersatzmodell
+    client.messages.calls.clear()
+    Claude(client=client).ask("s", "u", {})
+    assert client.messages.calls == ["eu.anthropic.claude-haiku-4-5-20251001-v1:0"]
+
+
+def test_beide_gesperrt():
+    client = fake(blocked={m.id for m in claude.MODELS})
+    with pytest.raises(NoAccess):
+        Claude(client=client).ask("s", "u", {})
+    client.messages.calls.clear()
+    with pytest.raises(NoAccess):
+        Claude(client=client).ask("s", "u", {})
+    assert client.messages.calls == ["eu.anthropic.claude-haiku-4-5-20251001-v1:0"]
 
 
 def test_bedrock_client_in_frankfurt(monkeypatch):

@@ -1,4 +1,4 @@
-"""Aufruf von Claude Haiku 5.5 über Amazon Bedrock mit fester JSON-Antwort, plus Kosten der Anfrage.
+"""Aufruf von Claude Haiku (5.5, sonst 4.5) über Amazon Bedrock mit fester JSON-Antwort, plus Kosten der Anfrage.
 
 Läuft im eigenen AWS-Konto über Bedrock (bedrock-runtime) in Frankfurt mit dem EU-Inferenzprofil, angemeldet
 mit der IAM-Rolle der Lambda. Es gibt also keinen API-Schlüssel, und die Daten bleiben in der EU. Haiku ist das
@@ -9,20 +9,40 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
 import anthropic
 
-# EU-Inferenzprofil: Bedrock verteilt auf Rechenzentren in der EU. Der Mantle-Endpunkt kennt Haiku 5.5 in der
-# EU nicht (404 in Irland), und ohne Profil lehnt bedrock-runtime den Aufruf ab.
-MODEL = os.environ.get("BEDROCK_MODEL", "eu.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "eu-central-1")
-# US-Dollar pro Token: Haiku 5.5 für Prompts bis 100.000 Tokens (unsere sind weit darunter), plus 10 %
-# Aufschlag für den regionalen Bedrock-Endpunkt. Lieber etwas zu hoch geschätzt als zu niedrig.
-PRICE_IN = Decimal("0.11") / 1_000_000
-PRICE_OUT = Decimal("0.55") / 1_000_000
+
+
+@dataclass(frozen=True)
+class Model:
+    """Ein Modell über ein EU-Inferenzprofil: Bedrock verteilt auf Rechenzentren in der EU."""
+
+    id: str
+    # US-Dollar pro Token, inklusive 10 % Aufschlag für den regionalen Endpunkt. Lieber zu hoch als zu niedrig.
+    price_in: Decimal
+    price_out: Decimal
+    # Zusätzliche Felder im Anfragetext
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+# Haiku 5.5 (Preis für Prompts bis 100.000 Tokens, unsere sind weit darunter)
+HAIKU_5_5 = Model("eu.anthropic.claude-haiku-5-5", Decimal("0.11") / 1_000_000, Decimal("0.55") / 1_000_000)
+# Ersatz, solange Bedrock Haiku 5.5 für das Konto sperrt (neue Konten haben für neue Modelle ein Kontingent von 0).
+# Bedrock nimmt für Modelle vor Claude 4.7 nur die alte API-Version an. Etwa zehnmal so teuer wie Haiku 5.5.
+HAIKU_4_5 = Model(
+    "eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+    Decimal("1.10") / 1_000_000,
+    Decimal("5.50") / 1_000_000,
+    {"anthropic_version": "bedrock-2023-05-31"},
+)
+MODELS = (HAIKU_5_5, HAIKU_4_5)
+# Modelle, die Bedrock in dieser Lambda-Instanz schon abgelehnt hat. Spart den vergeblichen Aufruf.
+_blocked: set[str] = set()
 
 
 class NoAccess(Exception):
@@ -39,12 +59,12 @@ class Answer:
     cost: Decimal
 
 
-def cost_of(usage: Any) -> Decimal:
+def cost_of(usage: Any, model: Model = HAIKU_5_5) -> Decimal:
     tokens_in = Decimal(getattr(usage, "input_tokens", 0) or 0)
     tokens_in += Decimal(getattr(usage, "cache_creation_input_tokens", 0) or 0) * Decimal("1.25")
     tokens_in += Decimal(getattr(usage, "cache_read_input_tokens", 0) or 0) * Decimal("0.1")
     tokens_out = Decimal(getattr(usage, "output_tokens", 0) or 0)
-    return tokens_in * PRICE_IN + tokens_out * PRICE_OUT
+    return tokens_in * model.price_in + tokens_out * model.price_out
 
 
 class Claude:
@@ -58,23 +78,38 @@ class Claude:
         return self._client
 
     def ask(self, system: str, user: str, schema: dict[str, Any], max_tokens: int = 2000) -> Answer:
-        """Gibt die JSON-Antwort zurück, bei einer Ablehnung data=None. Kosten fallen in beiden Fällen an."""
+        """Gibt die JSON-Antwort zurück, bei einer Ablehnung data=None. Kosten fallen in beiden Fällen an.
+
+        Probiert die Modelle der Reihe nach: Sperrt Bedrock eines, kommt das nächste dran.
+        """
+        models = [m for m in MODELS if m.id not in _blocked] or [MODELS[-1]]
+        for model in models:
+            try:
+                return self._ask(model, system, user, schema, max_tokens)
+            except NoAccess:
+                if model is models[-1]:
+                    raise
+                _blocked.add(model.id)
+        raise AssertionError  # pragma: no cover - die Schleife endet immer mit return oder raise
+
+    def _ask(self, model: Model, system: str, user: str, schema: dict[str, Any], max_tokens: int) -> Answer:
         client = self.client()
         try:
             response = client.messages.create(
-                model=MODEL,
+                model=model.id,
                 max_tokens=max_tokens,
                 system=system,
                 messages=[{"role": "user", "content": user}],
                 output_config={"format": {"type": "json_schema", "schema": schema}},
+                extra_body=model.extra or None,
             )
         except (anthropic.PermissionDeniedError, anthropic.NotFoundError) as err:
-            print(f"Bedrock lehnt ab: {type(err).__name__}: {err}")
+            print(f"Bedrock lehnt {model.id} ab: {type(err).__name__}: {err}")
             raise NoAccess(f"{type(err).__name__}: {getattr(err, 'message', err)}"[:300]) from err
         except anthropic.APIError as err:
-            print(f"Claude-Fehler: {type(err).__name__}: {err}")
+            print(f"Claude-Fehler ({model.id}): {type(err).__name__}: {err}")
             raise Failed(f"{type(err).__name__}: {getattr(err, 'message', err)}"[:300]) from err
-        cost = cost_of(response.usage)
+        cost = cost_of(response.usage, model)
         if response.stop_reason == "refusal":
             return Answer(None, cost)
         if response.stop_reason == "max_tokens":

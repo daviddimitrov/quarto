@@ -29,7 +29,11 @@ FUNCTION_NAME = "quarto-assistent"
 API_HOST_PARAM = "/quarto/assistent/api-host"
 # Bedrock in Frankfurt mit dem EU-Inferenzprofil: Daten bleiben in der EU, angemeldet wird mit der Rolle der Lambda
 BEDROCK_REGION = "eu-central-1"
-BEDROCK_MODEL = "eu.anthropic.claude-haiku-5-5"
+# EU-Inferenzprofile: Haiku 5.5, Haiku 4.5 als Ersatz, solange Bedrock 5.5 für das Konto sperrt (claude.py)
+BEDROCK_MODELS = {
+    "eu.anthropic.claude-haiku-5-5": "anthropic.claude-haiku-5-5",
+    "eu.anthropic.claude-haiku-4-5-20251001-v1:0": "anthropic.claude-haiku-4-5-20251001-v1:0",
+}
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 # Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen: Siri-Schlüssel in den Profilen
@@ -106,7 +110,6 @@ class AssistentStack(Stack):
                 "TABLE_NAME": table.table_name,
                 "QUICK_KEY_TABLE": QUICK_KEY_TABLE,
                 "BEDROCK_REGION": BEDROCK_REGION,
-                "BEDROCK_MODEL": BEDROCK_MODEL,
                 "MONTHLY_LIMIT_USD": MONTHLY_LIMIT_USD,
                 "QUARTO_URL": "https://quarto.daviddimitrov.de",
             },
@@ -122,8 +125,12 @@ class AssistentStack(Stack):
             iam.PolicyStatement(
                 actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
                 resources=[
-                    f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/{BEDROCK_MODEL}",
-                    "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5",
+                    arn
+                    for profile, model in BEDROCK_MODELS.items()
+                    for arn in (
+                        f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/{profile}",
+                        f"arn:aws:bedrock:*::foundation-model/{model}",
+                    )
                 ],
             )
         )

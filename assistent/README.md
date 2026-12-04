@@ -11,7 +11,7 @@ assistent/
 │   ├── plan.py       Satz + Stand der App -> Antwort und geprüfte Aktionen
 │   ├── siri.py       ein Kurzbefehl für alles, führt über die bestehenden Kurzbefehle aus
 │   ├── kategorie.py  Ladenkategorie für neue Einkaufsartikel (für die Einkauf-Lambda)
-│   ├── claude.py     Aufruf von Claude Haiku 5.5 über Amazon Bedrock, Kosten pro Anfrage
+│   ├── claude.py     Aufruf von Claude Haiku (5.5, sonst 4.5) über Amazon Bedrock, Kosten pro Anfrage
 │   ├── sprache.py    Spracheingabe: Aufnahme aus der App -> Text mit Amazon Transcribe (Frankfurt)
 │   └── budget.py     harte Monatsgrenze
 └── infra/            CDK (Python), Stack QuartoAssistent: Lambda „quarto-assistent“, HTTP API, Zählertabelle
@@ -62,7 +62,7 @@ oder aufgebrauchtem Budget kommt `{"kategorien": {}}` und Einkauf nimmt seine ei
 
 ## Kosten
 
-- Modell: Claude Haiku 5.5 über Amazon Bedrock, `bedrock-runtime` in `eu-central-1` mit dem EU-Inferenzprofil (gerechnet wird nur in EU-Regionen; der Mantle-Endpunkt kennt Haiku 5.5 in der EU nicht). Gerechnet wird mit 0,11 $ / 0,55 $ pro Million Tokens Ein-/Ausgabe (Haiku-Preis plus 10 % Aufschlag für den regionalen Endpunkt). Eine Anfrage mit dem Stand der App kostet etwa 0,1 bis 0,3 Cent und steht ganz normal auf der AWS-Rechnung.
+- Modell: Claude Haiku 5.5 über Amazon Bedrock, `bedrock-runtime` in `eu-central-1` mit dem EU-Inferenzprofil (gerechnet wird nur in EU-Regionen; der Mantle-Endpunkt kennt Haiku 5.5 in der EU nicht). Gerechnet wird mit 0,11 $ / 0,55 $ pro Million Tokens Ein-/Ausgabe (Haiku-Preis plus 10 % Aufschlag für den regionalen Endpunkt). Sperrt Bedrock Haiku 5.5 für das Konto (neue AWS-Konten haben für die neuesten Modelle ein Kontingent von 0, Meldung „not available for this account“), nimmt die Lambda automatisch Claude Haiku 4.5 (`eu.anthropic.claude-haiku-4-5-20251001-v1:0`, 1,10 $ / 5,50 $, etwa zehnmal so teuer, also eher 0,3 Cent pro Anfrage). Eine Anfrage mit dem Stand der App kostet etwa 0,1 bis 0,3 Cent und steht ganz normal auf der AWS-Rechnung.
 - Harte Grenze: 1,00 $ im Monat (knapp 1 €) für App, Siri und Kategorien zusammen, Zähler in der eigenen Tabelle (`pk=BUDGET`, `sk=JJJJ-MM`, Monat nach Berliner Zeit). Danach lehnt der Assistent bis zum Monatsersten ab, der Rest der App läuft normal. Ändern: `MONTHLY_LIMIT_USD` in `infra/stacks/assistent_stack.py`.
 - Spracheingabe: Transcribe rechnet pro Sekunde ab, mindestens 15 Sekunden. Gerechnet wird mit 0,03 $ pro Minute, also etwa 0,75 Cent pro Spracheingabe, im selben Deckel.
 - Gedrosselt auf 2 Anfragen pro Sekunde (Siri 1). Der bestehende AWS-Budget-Alarm ab 2 € greift zusätzlich.
@@ -70,8 +70,13 @@ oder aufgebrauchtem Budget kommt `{"kategorien": {}}` und Einkauf nimmt seine ei
 ## Einrichtung (einmalig, von Hand)
 
 Kein API-Schlüssel nötig: Die Lambda meldet sich mit ihrer IAM-Rolle bei Bedrock an (`bedrock:InvokeModel` auf das EU-Profil und das Modell).
-Einmal in der AWS-Konsole unter **Amazon Bedrock → Model access** (Region Frankfurt) den Zugang für **Claude Haiku 5.5**
-freischalten. Ohne Freischaltung deployt alles normal, der Assistent sagt dann nur „in Bedrock noch nicht freigeschaltet“.
+Einmal in der AWS-Konsole unter **Amazon Bedrock → Model access** (Region Frankfurt) den Zugang für Claude freischalten
+(Anthropic-Formular zum Anwendungsfall). Ohne Freischaltung deployt alles normal, der Assistent sagt dann nur „in Bedrock
+noch nicht freigeschaltet“ mit dem Grund von Bedrock in Klammern.
+
+Für Haiku 5.5 bei neuem Konto: in **Service Quotas → Amazon Bedrock** (Frankfurt) nach „Haiku 5.5“ suchen und für die
+Cross-Region-Kontingente (Tokens pro Minute) eine Erhöhung auf den AWS-Standardwert beantragen. Bis das durch ist, läuft
+der Assistent mit Haiku 4.5.
 
 ## Lokal
 
