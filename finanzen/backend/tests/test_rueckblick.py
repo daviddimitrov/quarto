@@ -122,7 +122,8 @@ class FakeLambda:
 
 def test_writer_ruft_den_assistenten():
     client = FakeLambda({"saetze": ["a", "b"]})
-    assert rueckblick.Writer(client).write({"monat": "November 2026"}) == ["a", "b"]
+    sentences = rueckblick.Writer(client).write({"monat": "November 2026"})
+    assert sentences == ["a", "b"]
     assert client.calls == [("quarto-assistent", {"aktion": "rueckblick", "fakten": {"monat": "November 2026"}})]
 
 
