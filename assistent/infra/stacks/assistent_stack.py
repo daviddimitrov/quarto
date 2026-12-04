@@ -1,4 +1,4 @@
-"""KI für Quarto: Lambda mit Claude Haiku über Amazon Bedrock, ordnet Einkaufsartikel Ladenkategorien zu.
+"""KI für Quarto: Lambda mit Claude Haiku über Amazon Bedrock für Ladenkategorien und den Rezept-Import.
 
 Die Lambda heißt fest „quarto-assistent“, damit die Einkauf-Lambda sie direkt aufrufen kann, ohne dass die
 Stacks voneinander wissen müssen. Ein HTTP API gibt es nicht mehr (Assistent mit Sprache und Siri entfernt).
@@ -95,8 +95,8 @@ class AssistentStack(Stack):
             handler="assistent.api.handler",
             code=code,
             memory_size=512,
-            # Bis zu 50 Artikel pro Aufruf, die Einkauf-Lambda wartet nicht länger
-            timeout=Duration.seconds(25),
+            # Ein Rezept vom Foto braucht bis zu ~20 s. Das HTTP API von Einkauf wartet höchstens 30 s.
+            timeout=Duration.seconds(28),
             environment={
                 "TABLE_NAME": table.table_name,
                 "BEDROCK_REGION": BEDROCK_REGION,

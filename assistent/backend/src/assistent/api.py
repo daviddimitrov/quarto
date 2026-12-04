@@ -1,14 +1,14 @@
-"""Lambda-Handler: Ladenkategorien für Einkauf und Monatsrückblick für Finanzen.
+"""Lambda-Handler: Ladenkategorien und Rezept-Import für Einkauf, Monatsrückblick für Finanzen.
 
-Aufgerufen wird sie nur direkt von anderen Lambdas: Einkauf mit {"aktion": "kategorie", …} (kategorie.py),
-Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py). Es gibt kein HTTP API.
+Aufgerufen wird sie nur direkt von anderen Lambdas: Einkauf mit {"aktion": "kategorie", …} (kategorie.py) oder
+{"aktion": "rezept", …} (rezept.py), Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py). Es gibt kein HTTP API.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from assistent import kategorie, rueckblick
+from assistent import kategorie, rezept, rueckblick
 from assistent.budget import Budget
 from assistent.claude import Claude, Failed, NoAccess
 
@@ -53,6 +53,31 @@ def review(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     return {"saetze": sentences} if sentences else {"error": "fehler"}
 
 
+def import_recipe(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
+    units = rezept.einheiten(event.get("einheiten"))
+    names = rezept.katalog(event.get("katalog"))
+    found = rezept.inhalt(event, units, names)
+    if found is None or not units:
+        return {"fehler": "kein-rezept"}
+    if deps.budget.exhausted():
+        return {"fehler": "budget"}
+    content, ganz = found
+    try:
+        # Ein ganzes Rezept mit Schritten braucht mehr Platz und Zeit als nur die Zutaten
+        answer = deps.claude.ask(
+            rezept.SYSTEM, content, rezept.schema(units, ganz), max_tokens=4000 if ganz else 2500, timeout=24.0
+        )
+    except NoAccess:
+        return {"fehler": "kein-zugang"}
+    except Failed:
+        return {"fehler": "fehler"}
+    deps.budget.add(answer.cost)
+    result = rezept.ergebnis(answer.data, units, names, ganz)
+    if result is None:
+        return {"fehler": "kein-rezept", "usd": float(answer.cost)}
+    return {"rezept": result, "usd": float(answer.cost)}
+
+
 _deps: Deps | None = None
 
 
@@ -65,4 +90,6 @@ def handler(event: dict[str, Any], context: Any = None, deps: Deps | None = None
         return categorize(event, deps)
     if event.get("aktion") == "rueckblick":
         return review(event, deps)
+    if event.get("aktion") == "rezept":
+        return import_recipe(event, deps)
     return {"error": "unbekannte Aktion"}

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from einkauf import categories, ki, logic, quick
+from einkauf import categories, ki, logic, quick, rezept_import
 from einkauf.repo import CATEGORY, LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -319,6 +319,70 @@ def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> An
         raise HttpError(404, "not found")
     repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event))})
     return fresh(repo)
+
+
+_importer = ki.Importer()
+
+IMPORT_ERRORS = {
+    "budget": "Das KI-Budget für diesen Monat ist aufgebraucht. Ab dem Monatsersten geht es wieder.",
+    "kein-zugang": "Die KI ist in Bedrock noch nicht freigeschaltet.",
+    "kein-rezept": "Darin ist kein Rezept zu erkennen.",
+}
+
+
+def import_payload(state: dict[str, Any]) -> dict[str, Any]:
+    names = [s["name"] for s in logic.suggestions(state)]
+    return {"einheiten": list(logic.UNITS), "katalog": names[:400]}
+
+
+@route("POST", "/recipes/import")
+def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Rezept aus einem Link oder Fotos lesen, nur als Vorschau. Gespeichert wird erst mit POST /recipes."""
+    body = parse_body(event)
+    state = repo.state()
+    url = ""
+    steps: list[Any] = []
+    found: dict[str, Any] | None = None
+    try:
+        if body.get("bilder"):
+            if not isinstance(body["bilder"], list) or len(body["bilder"]) > 3:
+                raise rezept_import.ImportFailed("Höchstens 3 Fotos")
+            name, answer = "", _importer.ask({**import_payload(state), "bilder": body["bilder"]})
+        else:
+            url = rezept_import.normalize_url(body.get("url"))
+            page = rezept_import.fetch(url)
+            found = rezept_import.recipe_data(page)
+            if found:
+                name, steps = found["name"], found["steps"]
+                answer = _importer.ask({**import_payload(state), "zutaten": found["lines"]})
+            else:
+                name, answer = "", _importer.ask({**import_payload(state), "text": rezept_import.page_text(page)})
+    except rezept_import.ImportFailed as err:
+        raise HttpError(422, str(err)) from err
+
+    result = answer.get("rezept") if isinstance(answer.get("rezept"), dict) else None
+    if result is not None:
+        ingredients = rezept_import.from_ki(result.get("zutaten") or [])
+        name = name or str(result.get("name") or "")
+        steps = steps or result.get("schritte") or []
+    elif url and found:
+        # Ohne KI: Zutaten einfach zerlegen, der Rest kommt aus den Rezeptdaten der Seite
+        ingredients = [rezept_import.simple_ingredient(line) for line in found["lines"]]
+    else:
+        problem = answer.get("fehler")
+        raise HttpError(422, IMPORT_ERRORS.get(problem, "Die KI ist gerade nicht erreichbar. Bitte später nochmal."))
+    rezept_import.known_pantry(ingredients, state["recipes"])
+    usd = answer.get("usd")
+    return {
+        "recipe": {
+            "name": " ".join(name.split())[: logic.MAX_NAME],
+            "url": url,
+            "ingredients": ingredients[: logic.MAX_INGREDIENTS],
+            "steps": rezept_import.clean_steps(steps),
+        },
+        "ki": result is not None,
+        "usd": usd if isinstance(usd, int | float) else None,
+    }
 
 
 def meal_keys(state: dict[str, Any], meal_ids: set[str]) -> list[tuple[str, str]]:

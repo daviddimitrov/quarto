@@ -23,7 +23,7 @@ QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 # Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen
 QUICK_KEY_TABLE = "quarto"
-# KI-Assistent (Stack QuartoAssistent) ordnet neue Artikel einer Ladenkategorie zu.
+# KI-Assistent (Stack QuartoAssistent) ordnet neue Artikel einer Ladenkategorie zu und liest importierte Rezepte.
 # Fehlt er, gilt die Stichwort-Schätzung.
 ASSISTENT_FUNCTION = "quarto-assistent"
 
@@ -54,7 +54,8 @@ class EinkaufStack(Stack):
             handler="einkauf.api.handler",
             code=lambda_.Code.from_asset(str(ROOT / "backend" / "src"), exclude=["**/__pycache__", "*.egg-info"]),
             memory_size=256,
-            timeout=Duration.seconds(10),
+            # Rezept-Import vom Foto wartet bis zu ~25 s auf die KI. Das HTTP API bricht nach 30 s ab.
+            timeout=Duration.seconds(29),
             # QUICK_KEY_TABLE: Siri-Schlüssel stehen (gehasht) in den Profilen der To-Do-Tabelle
             environment={
                 "TABLE_NAME": table.table_name,

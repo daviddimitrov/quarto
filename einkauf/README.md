@@ -10,6 +10,7 @@ einkauf/
 │   ├── categories.py  Ladenkategorien, Reihenfolge und Stichwort-Schätzung
 │   ├── ki.py      fragt den KI-Assistenten (Lambda quarto-assistent) nach Kategorien
 │   ├── logic.py   Prüfen der Eingaben, Zusammenfassen der Einkaufsliste, Artikelkatalog
+│   ├── rezept_import.py  Rezept-Import: Seite laden, schema.org-Rezeptdaten lesen
 │   └── repo.py    DynamoDB, eine Partition HH#default
 └── infra/         CDK (Python), Stack QuartoEinkauf: eigene Tabelle, Lambda, HTTP API
 ```
@@ -20,7 +21,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 
 | Sortierschlüssel | Inhalt |
 |---|---|
-| `RECIPE#<id>` | Rezept: Name, Zutaten (Name, Menge, Einheit, `pantry` = „hab ich meist da“) |
+| `RECIPE#<id>` | Rezept: Name, Zutaten (Name, Menge, Einheit, `pantry` = „hab ich meist da“), optional `url` und `steps` (Zubereitung) |
 | `STAPLE#<id>` | Artikel der Liste Haushalt oder Lebensmittel mit Standardmenge |
 | `LINE#<id>` | Zeile der Einkaufsliste, Herkunft `manual`, `staple` oder `meal` |
 | `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein |
@@ -49,11 +50,26 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |
 | POST | `/api/einkauf/staples/{id}/toggle` | auf die Einkaufsliste setzen oder herunternehmen, mit `{open, line?}` genau diesen Zustand |
-| POST | `/api/einkauf/recipes` | Rezept `{name, ingredients}` |
+| POST | `/api/einkauf/recipes` | Rezept `{name, ingredients, url?, steps?}` |
+| POST | `/api/einkauf/recipes/import` | Rezept aus `{url}` oder `{bilder}` lesen, nur Vorschau (siehe unten) |
 | PUT/DELETE | `/api/einkauf/recipes/{id}` | ändern, löschen |
 | POST | `/api/einkauf/meals` | Essen aktivieren `{recipe}` |
 | DELETE | `/api/einkauf/meals/{id}` | deaktivieren oder gekocht |
 | POST | `/api/einkauf/quick` | Siri-Kurzbefehl, ohne Cognito, siehe unten |
+
+## Rezept-Import
+
+Family Dinner → „Rezept importieren“: Link einfügen oder bis zu 3 Fotos einer Kochbuchseite. Die Antwort ist nur eine
+Vorschau im Rezept-Editor, gespeichert wird erst mit „Speichern“.
+
+- **Link:** Die Lambda lädt die Seite (nur öffentliche Adressen, auch bei Umleitungen, höchstens 3 MB, 8 s). Hat sie
+  schema.org-Rezeptdaten (JSON-LD, z. B. Chefkoch), kommen Name, Zubereitung und Zutatenzeilen ohne KI. Der Assistent
+  bringt dann nur die Zutaten in die festen Einheiten und auf die Namen des Artikelkatalogs. Ohne Rezeptdaten bekommt er
+  den Seitentext (höchstens 12.000 Zeichen). Ist die KI nicht verfügbar, zerlegt Einkauf die Zutatenzeilen selbst grob.
+- **Foto:** Die App verkleinert auf 1568 px und schickt JPEG, der Assistent liest Name, Zutaten und Schritte.
+- Zutaten, die in einem anderen Rezept „hab ich meist da“ sind, werden es auch hier.
+- Kosten mit Haiku 5.5 etwa 0,05 Cent pro Link und 0,1 Cent pro Foto, mit dem Ersatz Haiku 4.5 etwa zehnmal so viel.
+  Alles im gemeinsamen Monatsdeckel von 1 $.
 
 ## Siri
 

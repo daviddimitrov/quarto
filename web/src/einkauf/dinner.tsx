@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
-import type { EinkaufApi, Recipe, State } from "./api";
-import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, UNITS, urlHost, type IngredientForm } from "./logic";
+import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
+import { shrinkImage } from "./foto";
+import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -96,10 +97,16 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
           <div className="list">{rest.map(row)}</div>
         </>
       )}
-      <a className="ghost-btn" href={routeHash({ view: "rezept", id: "neu" })}>
-        <i className="bi bi-plus-lg" />
-        Neues Essen
-      </a>
+      <div className="dinner-add">
+        <a className="ghost-btn" href={routeHash({ view: "rezept", id: "neu" })}>
+          <i className="bi bi-plus-lg" />
+          Neues Essen
+        </a>
+        <a className="ghost-btn" href={routeHash({ view: "rezept", id: "import" })}>
+          <i className="bi bi-magic" />
+          Rezept importieren
+        </a>
+      </div>
     </>
   );
 }
@@ -154,12 +161,14 @@ function IngredientRow({
   );
 }
 
-/** Rezept anlegen oder bearbeiten: Name und Zutaten mit Menge, Einheit und „hab ich meist da“. */
-export function RecipeEditor({ id, state, run, api }: { id: string; state: State; run: Run; api: EinkaufApi }) {
+/** Rezept anlegen oder bearbeiten: Name und Zutaten mit Menge, Einheit und „hab ich meist da“. Mit `draft` als Vorschau eines Imports. */
+export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: string; state: State; run: Run; api: EinkaufApi; draft?: RecipeDraft; onBack?: () => void }) {
   const existing = state.recipes.find((r) => r.id === id);
-  const [name, setName] = useState(existing?.name ?? "");
-  const [link, setLink] = useState(existing?.url ?? "");
-  const [rows, setRows] = useState<IngredientForm[]>(() => (existing ? ingredientForms(existing.ingredients) : [emptyIngredient()]));
+  const start = existing ?? draft;
+  const [name, setName] = useState(start?.name ?? "");
+  const [link, setLink] = useState(start?.url ?? "");
+  const [steps, setSteps] = useState(stepsText(start?.steps));
+  const [rows, setRows] = useState<IngredientForm[]>(() => (start?.ingredients.length ? ingredientForms(start.ingredients) : [emptyIngredient()]));
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -167,7 +176,7 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
   const save = () => {
-    const recipe = recipeFromForm(name, rows, link);
+    const recipe = recipeFromForm(name, rows, link, steps);
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
@@ -229,6 +238,10 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
       <p className="hint">
         <i className="bi bi-house-check-fill pantry-hint" /> heißt „hab ich meist da“: steht in der Kochansicht, kommt aber nicht auf die Einkaufsliste.
       </p>
+      <label className="field steps-field">
+        <span>Zubereitung, ein Schritt pro Zeile (optional)</span>
+        <textarea value={steps} rows={Math.min(12, Math.max(3, steps.split("\n").length + 1))} placeholder="Zwiebeln anbraten" onChange={(e) => setSteps(e.target.value)} />
+      </label>
       {problem && <p className="error">{problem}</p>}
       <div className="actions recipe-actions">
         {existing && (
@@ -241,9 +254,15 @@ export function RecipeEditor({ id, state, run, api }: { id: string; state: State
             {confirmDelete ? "Wirklich löschen?" : "Löschen"}
           </button>
         )}
-        <a className="btn" href={routeHash({ view: "dinner" })}>
-          Abbrechen
-        </a>
+        {onBack ? (
+          <button type="button" className="btn" onClick={onBack}>
+            Zurück
+          </button>
+        ) : (
+          <a className="btn" href={routeHash({ view: "dinner" })}>
+            Abbrechen
+          </a>
+        )}
         <button type="submit" className="btn primary">
           Speichern
         </button>
@@ -356,6 +375,19 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           );
         })}
       </div>
+      {recipe.steps && recipe.steps.length > 0 && (
+        <>
+          <div className="section-head cook-steps-head">
+            <span>Zubereitung</span>
+            <span className="rule" />
+          </div>
+          <ol className="cook-steps">
+            {recipe.steps.map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ol>
+        </>
+      )}
       <div className="actions start cook-actions">
         <button type="button" className="btn primary" onClick={cooked}>
           <i className="bi bi-check2-circle" />
@@ -367,6 +399,123 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
         </a>
       </div>
       {meal && <p className="hint">„Gekocht“ nimmt das Essen aus der Planung. Noch nicht gekaufte Zutaten verschwinden von der Einkaufsliste.</p>}
+    </div>
+  );
+}
+
+/** Fehlertext für den Import: Serverantwort ohne Statuscode, sonst ein Hinweis zur Verbindung. */
+function importProblem(err: unknown): string {
+  if (err instanceof OfflineError) return "Keine Verbindung oder die Seite hat zu lange gebraucht. Bitte nochmal versuchen.";
+  if (err instanceof ApiError) return err.message.replace(/ \(\d+\)$/, "");
+  return err instanceof Error ? err.message : "Import fehlgeschlagen";
+}
+
+/** Kosten in Cent, z. B. „0,04 Cent“. Dollar und Euro sind bei Bruchteilen eines Cents gleich genug. */
+export function costLabel(usd: number | null): string | null {
+  if (usd === null) return null;
+  const cent = usd * 100;
+  return `${cent.toLocaleString("de-DE", { maximumFractionDigits: cent < 0.1 ? 3 : 2 })} Cent`;
+}
+
+/** Rezept aus einem Link oder Fotos einer Kochbuchseite lesen, dann als Vorschau im Editor prüfen und speichern. */
+export function ImportView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState<"link" | "foto" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+
+  const start = async (load: () => Promise<ImportResult>, kind: "link" | "foto") => {
+    setBusy(kind);
+    setProblem(null);
+    try {
+      setResult(await load());
+    } catch (err) {
+      setProblem(importProblem(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const fromLink = () => {
+    if (!link.trim()) return setProblem("Bitte einen Link einfügen");
+    void start(() => api.importRecipe({ url: link.trim() }), "link");
+  };
+
+  const fromPhotos = (files: FileList | null) => {
+    const list = Array.from(files ?? []).slice(0, 3);
+    if (!list.length) return;
+    void start(async () => api.importRecipe({ bilder: await Promise.all(list.map(shrinkImage)) }), "foto");
+  };
+
+  if (result) {
+    const cost = costLabel(result.usd);
+    return (
+      <>
+        <div className="banner import-note">
+          <i className={`bi ${result.ki ? "bi-magic" : "bi-info-circle"}`} />
+          <span>
+            {result.ki ? "Vorschau: bitte prüfen und speichern." : "KI gerade nicht verfügbar: Zutaten nur grob zerlegt, bitte Mengen prüfen."}
+            {cost && <span className="muted"> KI-Kosten {cost}.</span>}
+          </span>
+        </div>
+        <RecipeEditor id="neu" state={state} run={run} api={api} draft={result.recipe} onBack={() => setResult(null)} />
+      </>
+    );
+  }
+
+  return (
+    <div className="import">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          fromLink();
+        }}
+      >
+        <label className="field">
+          <span>Link zum Rezept</span>
+          <input
+            inputMode="url"
+            value={link}
+            placeholder="https://www.chefkoch.de/rezepte/…"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            disabled={busy !== null}
+            onChange={(e) => setLink(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn primary import-btn" disabled={busy !== null}>
+          {busy === "link" ? <span className="spinner" /> : <i className="bi bi-link-45deg" />}
+          {busy === "link" ? "Lese Rezept …" : "Rezept laden"}
+        </button>
+      </form>
+      <div className="import-or">
+        <span className="rule" />
+        <span>oder</span>
+        <span className="rule" />
+      </div>
+      <label className={`btn import-btn import-photo${busy !== null ? " disabled" : ""}`}>
+        {busy === "foto" ? <span className="spinner" /> : <i className="bi bi-camera" />}
+        {busy === "foto" ? "Lese Foto …" : "Kochbuchseite fotografieren"}
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          disabled={busy !== null}
+          onChange={(e) => {
+            fromPhotos(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      <p className="hint">Bis zu 3 Fotos, wenn das Rezept über mehrere Seiten geht. Das Lesen dauert ein paar Sekunden.</p>
+      {problem && <p className="error">{problem}</p>}
+      <p className="hint import-info">
+        Bei einem Link nimmt Quarto die Rezeptdaten der Seite, die KI rechnet nur die Zutaten in deine Einheiten um und ordnet sie deinen Artikeln zu. Gespeichert wird erst, wenn du in der Vorschau auf Speichern tippst.
+      </p>
+      <a className="btn import-cancel" href={routeHash({ view: "dinner" })}>
+        Abbrechen
+      </a>
     </div>
   );
 }

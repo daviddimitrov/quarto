@@ -48,6 +48,30 @@ export interface Recipe {
   ingredients: Ingredient[];
   /** Link zum Originalrezept, optional */
   url?: string;
+  /** Zubereitung, optional (vor allem bei Rezepten vom Foto) */
+  steps?: string[];
+}
+
+/** Vom Import gelesenes Rezept, noch nicht gespeichert. Die App zeigt es als Vorschau im Rezept-Editor. */
+export interface RecipeDraft {
+  name: string;
+  url: string;
+  ingredients: Ingredient[];
+  steps: string[];
+}
+
+export interface ImportResult {
+  recipe: RecipeDraft;
+  /** false: KI war nicht verfügbar, die Zutaten wurden nur einfach zerlegt. */
+  ki: boolean;
+  /** Kosten der KI-Anfrage in US-Dollar */
+  usd: number | null;
+}
+
+/** Ein Foto für den Import, verkleinert und als JPEG in Base64. */
+export interface ImportImage {
+  media_type: "image/jpeg";
+  data: string;
 }
 
 export interface Meal {
@@ -93,18 +117,20 @@ export class ApiError extends Error {
 
 /** Länger warten lohnt im Laden nicht: lieber merken und später nachschicken. */
 export const TIMEOUT_MS = 15_000;
+/** Ein Rezept vom Foto liest die KI in bis zu ~25 Sekunden. */
+export const IMPORT_TIMEOUT_MS = 35_000;
 
 export class EinkaufApi {
   constructor(private readonly config: AppConfig) {}
 
-  private async request<T = State>(method: string, path: string, body?: unknown): Promise<T> {
+  private async request<T = State>(method: string, path: string, body?: unknown, timeout = TIMEOUT_MS): Promise<T> {
     const send = async (token: string) => {
       try {
         return await fetch(`/api/einkauf${path}`, {
           method,
           headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
           body: body === undefined ? undefined : JSON.stringify(body),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeout),
         });
       } catch {
         throw new OfflineError();
@@ -159,6 +185,9 @@ export class EinkaufApi {
   addRecipe = (recipe: RecipeInput) => this.request<State & { created: string }>("POST", "/recipes", recipe);
   editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${id}`, recipe);
   deleteRecipe = (id: string) => this.request("DELETE", `/recipes/${id}`);
+  /** Rezept aus Link oder Fotos lesen. Speichert nichts, das Ergebnis ist eine Vorschau. */
+  importRecipe = (source: { url: string } | { bilder: ImportImage[] }) =>
+    this.request<ImportResult>("POST", "/recipes/import", source, IMPORT_TIMEOUT_MS);
   activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
   deactivateMeal = (id: string) => this.request("DELETE", `/meals/${id}`);
 }

@@ -1,7 +1,9 @@
-# Assistent (KI für Ladenkategorien und Monatsrückblick)
+# Assistent (KI für Ladenkategorien, Rezept-Import und Monatsrückblick)
 
 Ordnet neue Einkaufsartikel einer Ladenkategorie zu, damit die Einkaufsliste nach Supermarkt-Gängen gruppiert ist,
-und schreibt auf Knopfdruck den Rückblick im Check Up des Finanz-Abschlusses. Mehr macht die KI in Quarto nicht: Der Assistent mit Tab, Spracheingabe (Amazon Transcribe) und Siri-Kurzbefehl
+liest importierte Rezepte (Zutaten einer Rezeptseite, Seitentext oder Foto einer Kochbuchseite, siehe `rezept.py` und
+einkauf/README.md) und schreibt auf Knopfdruck den Rückblick im Check Up des Finanz-Abschlusses. Mehr macht die KI in
+Quarto nicht: Der Assistent mit Tab, Spracheingabe (Amazon Transcribe) und Siri-Kurzbefehl
 wurde am 04.12.2026 wieder entfernt, weil die Spracheingabe zu teuer war (mindestens 15 Sekunden Abrechnung pro Aufnahme).
 
 ```
@@ -10,6 +12,7 @@ assistent/
 │   ├── api.py        Lambda-Handler, nur direkter Aufruf {"aktion": "kategorie"}
 │   ├── kategorie.py  Prompt, Schema und Prüfung der Zuordnung
 │   ├── rueckblick.py Prompt und Schema für den Monatsrückblick (Finanzen)
+│   ├── rezept.py     Prompt, Schema und Prüfung für den Rezept-Import
 │   ├── claude.py     Aufruf von Claude Haiku (5.5, sonst 4.5) über Amazon Bedrock, Kosten pro Anfrage
 │   └── budget.py     harte Monatsgrenze
 └── infra/            CDK (Python), Stack QuartoAssistent: Lambda „quarto-assistent“, Zählertabelle
