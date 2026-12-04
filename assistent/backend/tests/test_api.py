@@ -123,6 +123,13 @@ def test_plan_ohne_claude(budget, sent, error, status):
     assert budget.spent() == 0
 
 
+def test_plan_zeigt_grund_von_bedrock(budget, sent):
+    error = NoAccess("NotFoundError: model not found")
+    code, body = call(deps_with(budget, sent, error=error), http("/api/assistent/plan", PLAN_BODY))
+    assert code == 503
+    assert body["error"] == f"{api.NO_ACCESS} (NotFoundError: model not found)"
+
+
 def test_budget_aufgebraucht(budget, sent):
     budget.add(Decimal("1.00"))
     deps = deps_with(budget, sent, data=ANSWER)

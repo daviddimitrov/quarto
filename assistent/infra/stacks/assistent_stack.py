@@ -27,8 +27,9 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
 FUNCTION_NAME = "quarto-assistent"
 API_HOST_PARAM = "/quarto/assistent/api-host"
-# Bedrock-Endpunkt in Frankfurt: Daten bleiben in der EU, angemeldet wird mit der Rolle der Lambda
-BEDROCK_REGION = "eu-central-1"
+# Bedrock-Endpunkt in Irland: Daten bleiben in der EU, angemeldet wird mit der Rolle der Lambda. Frankfurt bedient
+# Claude nur über Inferenzprofile, Irland direkt in der Region.
+BEDROCK_REGION = "eu-west-1"
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
 # Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen: Siri-Schlüssel in den Profilen

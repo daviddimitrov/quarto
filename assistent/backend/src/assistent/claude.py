@@ -1,6 +1,6 @@
 """Aufruf von Claude Haiku 5.5 über Amazon Bedrock mit fester JSON-Antwort, plus Kosten der Anfrage.
 
-Läuft im eigenen AWS-Konto über den Bedrock-Endpunkt in Frankfurt (eu-central-1), angemeldet mit der
+Läuft im eigenen AWS-Konto über den Bedrock-Endpunkt in Irland (eu-west-1), angemeldet mit der
 IAM-Rolle der Lambda. Es gibt also keinen API-Schlüssel, und die Daten bleiben in der EU. Haiku ist das
 kleinste Modell: eine Anfrage mit dem Stand der App kostet etwa 0,2 Cent. Die Monatsgrenze steht in budget.py.
 """
@@ -16,7 +16,9 @@ from typing import Any
 import anthropic
 
 MODEL = "anthropic.claude-haiku-5-5"
-REGION = os.environ.get("BEDROCK_REGION", "eu-central-1")
+# Irland, weil Bedrock Claude dort direkt in der Region bedient („In-region only“). In Frankfurt ginge es nur
+# über ein EU-Inferenzprofil, ein direkter Aufruf dort wird abgelehnt.
+REGION = os.environ.get("BEDROCK_REGION", "eu-west-1")
 # US-Dollar pro Token: Haiku 5.5 für Prompts bis 100.000 Tokens (unsere sind weit darunter), plus 10 %
 # Aufschlag für den regionalen Bedrock-Endpunkt. Lieber etwas zu hoch geschätzt als zu niedrig.
 PRICE_IN = Decimal("0.11") / 1_000_000
@@ -69,7 +71,7 @@ class Claude:
             )
         except (anthropic.PermissionDeniedError, anthropic.NotFoundError) as err:
             print(f"Bedrock lehnt ab: {type(err).__name__}: {err}")
-            raise NoAccess from err
+            raise NoAccess(f"{type(err).__name__}: {getattr(err, 'message', err)}"[:300]) from err
         except anthropic.APIError as err:
             print(f"Claude-Fehler: {type(err).__name__}: {err}")
             raise Failed from err
