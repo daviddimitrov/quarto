@@ -481,3 +481,17 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
     </section>
   );
 }
+
+/** Einstellungen für Konten mit Rolle (ohne To-Do): nur Sicherheit und Abmelden. */
+export function KontoEinfach({ api }: { api: TodoApi }) {
+  return (
+    <section className="konto">
+      <Sicherheit config={api.config} />
+      <div className="actions start">
+        <button type="button" className="btn" onClick={logout}>
+          <i className="bi bi-box-arrow-right" /> Abmelden
+        </button>
+      </div>
+    </section>
+  );
+}

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from einkauf import categories, ki, logic, quick, rezept_import
+from einkauf import categories, ki, logic, quick, rechte, rezept_import
 from einkauf.repo import CATEGORY, LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -68,25 +68,36 @@ def check_id(value: str) -> str:
 # --------------------------------------------------------------------------- #
 
 Handler = Callable[[Repo, dict[str, Any], dict[str, str]], Any]
-ROUTES: list[tuple[str, re.Pattern[str], Handler]] = []
+ROUTES: list[tuple[str, re.Pattern[str], Handler, str | None]] = []
 
 
-def route(method: str, pattern: str) -> Callable[[Handler], Handler]:
+def route(method: str, pattern: str, area: str | None) -> Callable[[Handler], Handler]:
+    """`area` ist der Bereich aus rollen.json, None heißt: jedes Konto (die Antwort wird dann gefiltert)."""
     regex = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", PREFIX + pattern) + "$")
 
     def register(fn: Handler) -> Handler:
-        ROUTES.append((method, regex, fn))
+        ROUTES.append((method, regex, fn, area))
         return fn
 
     return register
 
 
-def match(method: str, path: str) -> tuple[Handler, dict[str, str]] | None:
-    for m, regex, fn in ROUTES:
+def match(method: str, path: str) -> tuple[Handler, dict[str, str], str | None] | None:
+    for m, regex, fn, area in ROUTES:
         found = regex.match(path)
         if found and m == method:
-            return fn, found.groupdict()
+            return fn, found.groupdict(), area
     return None
+
+
+# Was ein Bereich in der Sicht für die App ausmacht. Ohne den Bereich bleibt das Feld leer.
+VIEW_AREAS = {"list": "einkauf", "staples": "vorrat", "recipes": "dinner", "meals": "dinner"}
+
+
+def restrict(body: Any, erlaubt: rechte.Erlaubt) -> Any:
+    if erlaubt == rechte.ALLE or not isinstance(body, dict) or "list" not in body:
+        return body
+    return {k: [] if k in VIEW_AREAS and not rechte.darf(erlaubt, VIEW_AREAS[k]) else v for k, v in body.items()}
 
 
 # --------------------------------------------------------------------------- #
@@ -144,7 +155,7 @@ def fresh(repo: Repo) -> dict[str, Any]:
     return view(state)
 
 
-@route("GET", "/state")
+@route("GET", "/state", None)
 def get_state(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     return fresh(repo)
 
@@ -178,7 +189,7 @@ def client_id(body: dict[str, Any], field: str = "id") -> str | None:
     return value
 
 
-@route("POST", "/lines")
+@route("POST", "/lines", "einkauf")
 def add_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     body = parse_body(event)
     item = line(
@@ -193,7 +204,7 @@ def add_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     return fresh(repo)
 
 
-@route("PATCH", "/lines")
+@route("PATCH", "/lines", "einkauf")
 def check_lines(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     body = parse_body(event)
     ids = set(logic.clean_ids(body.get("ids")))
@@ -203,7 +214,7 @@ def check_lines(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> An
     return fresh(repo)
 
 
-@route("PATCH", "/lines/{id}")
+@route("PATCH", "/lines/{id}", "einkauf")
 def edit_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     body = parse_body(event)
     current = repo.get(LINE, check_id(params["id"]))
@@ -216,13 +227,13 @@ def edit_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     return fresh(repo)
 
 
-@route("DELETE", "/lines/{id}")
+@route("DELETE", "/lines/{id}", "einkauf")
 def delete_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     repo.delete_many([(LINE, check_id(params["id"]))])
     return fresh(repo)
 
 
-@route("POST", "/finish")
+@route("POST", "/finish", "einkauf")
 def finish(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Einkauf abschließen: alle abgehakten Zeilen verschwinden.
 
@@ -249,13 +260,13 @@ def clean_staple(body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-@route("POST", "/staples")
+@route("POST", "/staples", "vorrat")
 def add_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     repo.put(STAPLE, {"id": new_id(), **clean_staple(parse_body(event))})
     return fresh(repo)
 
 
-@route("PUT", "/staples/{id}")
+@route("PUT", "/staples/{id}", "vorrat")
 def edit_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     staple_id = check_id(params["id"])
     if repo.get(STAPLE, staple_id) is None:
@@ -272,7 +283,7 @@ def open_staple_lines(lines: list[dict[str, Any]], staple_id: str) -> list[dict[
     ]
 
 
-@route("DELETE", "/staples/{id}")
+@route("DELETE", "/staples/{id}", "vorrat")
 def delete_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     staple_id = check_id(params["id"])
     keys = [(LINE, x["id"]) for x in open_staple_lines(repo.state()["lines"], staple_id)]
@@ -280,7 +291,7 @@ def delete_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     return fresh(repo)
 
 
-@route("POST", "/staples/{id}/toggle")
+@route("POST", "/staples/{id}/toggle", "vorrat")
 def toggle_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Abhaken setzt den Artikel auf die Einkaufsliste, nochmal tippen nimmt ihn wieder herunter.
 
@@ -305,7 +316,7 @@ def toggle_staple(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
 # --------------------------------------------------------------------------- #
 
 
-@route("POST", "/recipes")
+@route("POST", "/recipes", "dinner")
 def add_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Neues Rezept. Mit `id` vom Gerät legt ein doppelter Tipp auf Speichern nichts doppelt an."""
     body = parse_body(event)
@@ -314,7 +325,7 @@ def add_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any
     return {**quick_view(repo), "created": recipe["id"]}
 
 
-@route("PUT", "/recipes/{id}")
+@route("PUT", "/recipes/{id}", "dinner")
 def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     recipe_id = check_id(params["id"])
     if repo.get(RECIPE, recipe_id) is None:
@@ -343,7 +354,7 @@ def import_payload(state: dict[str, Any]) -> dict[str, Any]:
     return {"einheiten": list(logic.UNITS), "katalog": names[:400]}
 
 
-@route("POST", "/recipes/import")
+@route("POST", "/recipes/import", "dinner")
 def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Rezept aus Link, eingefügtem Text oder Fotos lesen, nur als Vorschau. Gespeichert wird mit POST /recipes.
 
@@ -414,7 +425,7 @@ def meal_keys(state: dict[str, Any], meal_ids: set[str]) -> list[tuple[str, str]
     return keys
 
 
-@route("DELETE", "/recipes/{id}")
+@route("DELETE", "/recipes/{id}", "dinner")
 def delete_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     recipe_id = check_id(params["id"])
     state = repo.state()
@@ -423,7 +434,7 @@ def delete_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     return fresh(repo)
 
 
-@route("POST", "/meals")
+@route("POST", "/meals", "dinner")
 def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Essen für diese Woche aktivieren: Zutaten außer Vorräten landen auf der Einkaufsliste."""
     body = parse_body(event)
@@ -442,7 +453,7 @@ def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     return fresh(repo)
 
 
-@route("DELETE", "/meals/{id}")
+@route("DELETE", "/meals/{id}", "dinner")
 def deactivate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Deaktivieren oder „Gekocht“: noch nicht gekaufte Zutaten verschwinden von der Liste."""
     repo.delete_many(meal_keys(repo.state(), {check_id(params["id"])}))
@@ -539,12 +550,17 @@ def handler(
     found = match(http.get("method", ""), event.get("rawPath", ""))
     if found is None:
         return response(404, {"error": "not found"})
-    fn, params = found
+    fn, params, area = found
+    erlaubt = rechte.bereiche(rechte.claims(event))
+    # Die Sicht für die App braucht irgendeinen Bereich des Einkaufs, jede andere Route genau ihren
+    needed = [area] if area else sorted(set(VIEW_AREAS.values()))
+    if not any(rechte.darf(erlaubt, a) for a in needed):
+        return response(403, {"error": "forbidden"})
     try:
         if repo is None:
             _repo = _repo or Repo()
             repo = _repo
-        return response(200, fn(repo, event, params))
+        return response(200, restrict(fn(repo, event, params), erlaubt))
     except HttpError as err:
         return response(err.status, {"error": str(err)})
     except logic.InvalidInput as err:

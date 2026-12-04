@@ -16,7 +16,7 @@ ignore = ["PLR2004", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
 "finanzen/scripts/**" = ["PLC0415"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["api", "collect_today", "media", "planta", "push", "conftest"]
+known-first-party = ["api", "collect_today", "media", "planta", "push", "rechte", "conftest"]
 
 [tool.ruff.format]
 quote-style = "double"

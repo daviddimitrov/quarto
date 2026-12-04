@@ -11,6 +11,7 @@ import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type 
 import { ApiError, OfflineError, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortByOrdnung, toDoneItem, type AufbruchPlan } from "./logic";
 import type { DoneItem, Kontext, Profile, Task } from "./types";
+import { darf } from "../rechte";
 
 export const UNDO_MS = 5000;
 /** Ohne Netz alle 20 Sekunden ein neuer Versuch. */
@@ -187,7 +188,8 @@ export class TodoStore {
 
   /** Aktuellen Stand vom Server holen. Solange eine Aktion auf Rückgängig wartet, nicht, sonst käme sie kurz zurück. */
   load(): Promise<void> {
-    if (this.state.pending) return Promise.resolve();
+    // Konten ohne To-Do (Rolle, siehe rollen.json) laden keine Aufgaben, die API würde ohnehin ablehnen
+    if (this.state.pending || !darf("todo")) return Promise.resolve();
     // Erst die Warteschlange leeren, sonst käme der alte Stand vom Server zurück. Danach lädt sie selbst neu.
     if (this.queue.length) return this.drain();
     const main = this.loadMain();

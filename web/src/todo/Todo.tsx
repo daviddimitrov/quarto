@@ -4,19 +4,20 @@ import Sortable from "sortablejs";
 import { AllView } from "./AllView";
 import type { TodoApi } from "./api";
 import { Aufbruch } from "./Aufbruch";
-import { todoView, viewHash, type TodoView } from "./alle";
+import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, sortLong, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Kino } from "./Kino";
-import { Konto } from "./Konto";
+import { Konto, KontoEinfach } from "./Konto";
 import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
 import type { TodoStore } from "./store";
 import type { Media } from "./types";
 import "./todo.css";
 import { EmptyState, Skeleton } from "../ui";
+import { darf } from "../rechte";
 
 const QUICK_INFO = (
   <>
@@ -32,7 +33,7 @@ const QUICK_INFO = (
 
 type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } | { kind: "new" } | null;
 
-const VIEWS: { view: TodoView; label: string; icon: string }[] = [
+const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "heute", label: "Heute", icon: "bi-sun" },
   { view: "alle", label: "Alle", icon: "bi-list-ul" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
@@ -286,6 +287,8 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   const closeMenu = useCallback(() => setMenu(null), []);
 
   const dialogTask = dialog && dialog.kind !== "new" ? store.find(dialog.id) : undefined;
+  // Konten mit Rolle sehen nur ihre Ansichten (rollen.json), Einstellungen immer
+  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view));
   const alle = view === "alle";
   const heute = view === "heute";
   // Wie bisher: Zahl der verfügbaren Filme und Serien neben Kino & TV
@@ -298,7 +301,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
     <div className="app todo">
       <aside className="sidebar">
         {nav}
-        <div className="side-section">To-Do</div>
+        <div className="side-section">{darf("todo") ? "To-Do" : "Freizeit"}</div>
         <nav className="side-nav">
           {VIEWS.map((v) => (
             <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)}>
@@ -367,7 +370,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
           {view === "kino" && <Kino api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
-          {view === "konto" && <Konto api={api} store={store} />}
+          {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}
           {alle && (
             <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
           )}

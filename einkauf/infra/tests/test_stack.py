@@ -1,3 +1,5 @@
+import json
+
 import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
@@ -86,3 +88,9 @@ def test_lambda_may_ask_the_assistant_for_categories(template):
     text = str(template.find_resources("AWS::IAM::Policy"))
     assert "lambda:InvokeFunction" in text
     assert "function:quarto-assistent" in text
+
+
+def test_lambda_knows_the_roles(template):
+    fns = template.find_resources("AWS::Lambda::Function", {"Properties": {"Handler": "einkauf.api.handler"}})
+    env = next(iter(fns.values()))["Properties"]["Environment"]["Variables"]
+    assert "einkauf" in json.loads(env["ROLLEN"])["rollen"]["familie"]["bereiche"]

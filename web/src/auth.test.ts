@@ -13,9 +13,11 @@ import {
   login,
   logout,
   otpauthUrl,
+  setNewPassword,
   signOutEverywhere,
   startAuthenticatorSetup,
   storedIdToken,
+  userGroups,
   userName,
 } from "./auth";
 
@@ -79,6 +81,16 @@ describe("auth", () => {
     expect(await accessToken(config)).toBe(saved().access_token);
   });
 
+  it("reads the roles (Cognito groups) from the ID token", async () => {
+    expect(userGroups()).toEqual([]);
+    vi.stubGlobal("fetch", vi.fn(async () => authResult({ IdToken: jwt({ "cognito:groups": ["familie"] }) })));
+    await login(config, "judith", "geheim");
+    expect(userGroups()).toEqual(["familie"]);
+    vi.stubGlobal("fetch", vi.fn(async () => authResult({ IdToken: jwt({ sub: "x" }) })));
+    await login(config, "david", "geheim");
+    expect(userGroups()).toEqual([]);
+  });
+
   it("explains failed logins", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => failure(400, "NotAuthorizedException")));
     await expect(login(config, "x", "y")).rejects.toThrow("Name oder Passwort falsch");
@@ -86,7 +98,7 @@ describe("auth", () => {
     await expect(login(config, "x", "y")).rejects.toThrow("Anmeldung fehlgeschlagen (500)");
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ __type: "InvalidParameterException", message: "flow not enabled" }) })));
     await expect(login(config, "x", "y")).rejects.toThrow("Anmeldung fehlgeschlagen (400, InvalidParameterException: flow not enabled)");
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ChallengeName: "NEW_PASSWORD_REQUIRED" }) })));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ChallengeName: "SMS_MFA" }) })));
     await expect(login(config, "x", "y")).rejects.toBeInstanceOf(AuthError);
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));
     await expect(login(config, "x", "y")).rejects.toThrow("(unbekannt)");
@@ -261,8 +273,28 @@ describe("auth", () => {
       expect(await confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).toEqual({ kind: "code", username: "d", session: "s9" });
       vi.stubGlobal("fetch", vi.fn(async () => ok({ Status: "ERROR" })));
       await expect(confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).rejects.toThrow("Code stimmt nicht");
-      vi.stubGlobal("fetch", vi.fn(async () => ok({ ChallengeName: "NEW_PASSWORD_REQUIRED" })));
-      await expect(login(config, "d", "p")).rejects.toThrow("NEW_PASSWORD_REQUIRED");
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ ChallengeName: "SMS_MFA" })));
+      await expect(login(config, "d", "p")).rejects.toThrow("SMS_MFA");
+    });
+
+    it("asks for an own password on the first login with the invitation", async () => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(ok({ ChallengeName: "NEW_PASSWORD_REQUIRED", Session: "s1" }))
+        .mockResolvedValueOnce(ok({ ChallengeName: "MFA_SETUP", Session: "s2" }))
+        .mockResolvedValueOnce(ok({ SecretCode: "ABC", Session: "s3" }));
+      vi.stubGlobal("fetch", fetch);
+      const step = await login(config, "judith", "vorlaeufig");
+      expect(step).toEqual({ kind: "password", username: "judith", session: "s1" });
+      await expect(setNewPassword(config, { username: "judith", session: "s1" }, "kurz")).rejects.toThrow("mindestens 10 Zeichen");
+      const next = await setNewPassword(config, { username: "judith", session: "s1" }, "ein-langes-passwort");
+      expect(next).toEqual({ kind: "setup", username: "judith", session: "s3", secret: "ABC" });
+      expect(sent(fetch)[1].body).toEqual({
+        ChallengeName: "NEW_PASSWORD_REQUIRED",
+        ClientId: "client",
+        Session: "s1",
+        ChallengeResponses: { USERNAME: "judith", NEW_PASSWORD: "ein-langes-passwort" },
+      });
     });
 
     it("sets the authenticator up while signed in", async () => {

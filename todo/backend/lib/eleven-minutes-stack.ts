@@ -14,6 +14,32 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as scheduler from 'aws-cdk-lib/aws-scheduler';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { execSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+
+/** Bereiche je Rolle (Cognito-Gruppe), eine Datei im Repo-Root für alle Bereiche der App. */
+export type Rollen = { rollen: Record<string, { name: string; bereiche: string[] }> };
+export const ROLLEN: Rollen = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../rollen.json'), 'utf8'));
+
+export type Konto = { name: string; rolle: string; email: string };
+
+/**
+ * Zusätzliche Konten aus dem GitHub-Secret QUARTO_KONTEN, Format `name:rolle:mail`, mehrere mit Komma.
+ * Die Adresse steht so nicht im (öffentlichen) Repo. Fehler fallen beim Synth auf, nicht erst bei Cognito.
+ */
+export function parseKonten(raw: string | undefined, rollen: Rollen = ROLLEN): Konto[] {
+  return (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const [name, rolle, email] = entry.split(':').map((s) => s.trim());
+      if (!/^[a-z][a-z0-9._-]{1,31}$/.test(name ?? '')) throw new Error(`QUARTO_KONTEN: ungültiger Name in "${name}"`);
+      if (!rollen.rollen[rolle ?? '']) throw new Error(`QUARTO_KONTEN: unbekannte Rolle "${rolle}" für ${name}`);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email ?? '')) throw new Error(`QUARTO_KONTEN: ungültige Mail für ${name}`);
+      return { name, rolle, email } as Konto;
+    });
+}
 
 export class ElevenMinutesStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -81,6 +107,13 @@ export class ElevenMinutesStack extends cdk.Stack {
 
     const apiFn = new lambda.Function(this, 'ApiFn', {
       ...common,
+      environment: {
+        ...common.environment,
+        ROLLEN: JSON.stringify(ROLLEN),
+        // Hauptkonto des Haushalts: Bei ihm liegt Kino & TV, Konten mit Rolle arbeiten in dieser Liste.
+        // Standard ist der erste Nutzer mit Finanzzugang.
+        HAUSHALT_USER: process.env.HAUSHALT_USER || (process.env.ALERT_USERS ?? '').split(',')[0].trim(),
+      },
       handler: 'api.lambda_handler',
       memorySize: 512,
       // Vorschläge fragen TMDB mehrfach ab, das HTTP-API-Limit liegt bei 30 s
@@ -208,6 +241,17 @@ export class ElevenMinutesStack extends cdk.Stack {
       passkeyRelyingPartyId: 'quarto.daviddimitrov.de',
       passkeyUserVerification: cognito.PasskeyUserVerification.REQUIRED,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
+      // Einladung für neue Konten (QUARTO_KONTEN). Cognito setzt Name und vorläufiges Passwort ein.
+      userInvitation: {
+        emailSubject: 'Dein Zugang zu Quarto',
+        emailBody:
+          'Hallo,<br><br>für dich gibt es jetzt ein Konto in Quarto.<br><br>' +
+          'Name: <b>{username}</b><br>Vorläufiges Passwort: <b>{####}</b><br><br>' +
+          'Öffne <a href="https://quarto.daviddimitrov.de">quarto.daviddimitrov.de</a> (am iPhone in Safari, dann ' +
+          '„Zum Home-Bildschirm“), melde dich an und vergib ein eigenes Passwort. Danach richtest du einen ' +
+          'Bestätigungscode ein (Passwörter-App am iPhone oder eine Authenticator-App). Das vorläufige Passwort ' +
+          'gilt 7 Tage.',
+      },
     });
     // Ein Passkey mit Face ID zählt selbst als zwei Faktoren (Gerät + Gesicht), deshalb kein Code danach
     (userPool.node.defaultChild as cognito.CfnUserPool).webAuthnFactorConfiguration = 'MULTI_FACTOR_WITH_USER_VERIFICATION';
@@ -231,6 +275,42 @@ export class ElevenMinutesStack extends cdk.Stack {
       }),
     );
     userPool.addTrigger(cognito.UserPoolOperation.POST_AUTHENTICATION, loginNoticeFn);
+
+    // Rollen sind Cognito-Gruppen, ihre Bereiche stehen in rollen.json. Konten ohne Gruppe dürfen alles.
+    const groups = new Map<string, cognito.CfnUserPoolGroup>();
+    for (const [rolle, def] of Object.entries(ROLLEN.rollen)) {
+      groups.set(
+        rolle,
+        new cognito.CfnUserPoolGroup(this, `Rolle${rolle}`, {
+          userPoolId: userPool.userPoolId,
+          groupName: rolle,
+          description: `${def.name}: ${def.bereiche.join(', ')}`,
+        }),
+      );
+    }
+    // Konten mit Rolle. Cognito schickt beim Anlegen die Einladung per Mail. Beide bleiben erhalten, wenn ein
+    // Eintrag aus QUARTO_KONTEN verschwindet: Sonst würde ein Deploy ohne Secret Konten löschen oder, schlimmer,
+    // die Gruppe entfernen und damit alles freigeben.
+    for (const konto of parseKonten(process.env.QUARTO_KONTEN)) {
+      const user = new cognito.CfnUserPoolUser(this, `Konto${konto.name}`, {
+        userPoolId: userPool.userPoolId,
+        username: konto.name,
+        desiredDeliveryMediums: ['EMAIL'],
+        userAttributes: [
+          { name: 'email', value: konto.email },
+          { name: 'email_verified', value: 'true' },
+        ],
+      });
+      user.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
+      const member = new cognito.CfnUserPoolUserToGroupAttachment(this, `Konto${konto.name}Rolle`, {
+        userPoolId: userPool.userPoolId,
+        username: konto.name,
+        groupName: konto.rolle,
+      });
+      member.node.addDependency(user);
+      member.node.addDependency(groups.get(konto.rolle)!);
+      member.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
+    }
 
     const webClient = userPool.addClient('QuartoWeb', {
       // user: USER_AUTH für die Anmeldung mit Passkey

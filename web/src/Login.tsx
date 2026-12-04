@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { CodeInput, AuthenticatorSetup } from "./Authenticator";
-import { confirmLoginCode, confirmLoginSetup, lastUser, login, loginWithPasskey, type AppConfig, type LoginStep } from "./auth";
+import { confirmLoginCode, confirmLoginSetup, lastUser, login, loginWithPasskey, setNewPassword, type AppConfig, type LoginStep } from "./auth";
 import { platformAuthenticator } from "./webauthn";
 
 /**
@@ -16,6 +16,7 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
   }, []);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [newPassword, setNewPasswordValue] = useState("");
   const [step, setStep] = useState<LoginStep | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,11 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
   const submitCode = (e: FormEvent) => {
     e.preventDefault();
     if (step?.kind === "code") void run(() => confirmLoginCode(config, step, code));
+  };
+
+  const submitNewPassword = (e: FormEvent) => {
+    e.preventDefault();
+    if (step?.kind === "password") void run(() => setNewPassword(config, step, newPassword));
   };
 
   const restart = () => {
@@ -90,6 +96,27 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
             {error && <p className="error">{error}</p>}
             <button type="submit" className="btn primary" disabled={busy}>
               {busy ? "Prüfe …" : "Anmelden"}
+            </button>
+            <button type="button" className="link-btn small" onClick={restart}>
+              Zurück
+            </button>
+          </form>
+        )}
+
+        {step?.kind === "password" && (
+          <form onSubmit={submitNewPassword}>
+            <p className="small">
+              <b>Willkommen!</b> Vergib jetzt ein eigenes Passwort statt des vorläufigen aus der Mail. Mindestens 10 Zeichen.
+            </p>
+            {/* Name für den Passwort-Manager, damit er das neue Passwort dem richtigen Konto zuordnet */}
+            <input type="text" autoComplete="username" value={step.username} readOnly hidden />
+            <label className="field">
+              <span>Neues Passwort</span>
+              <input type="password" autoComplete="new-password" minLength={10} value={newPassword} onChange={(e) => setNewPasswordValue(e.target.value)} required />
+            </label>
+            {error && <p className="error">{error}</p>}
+            <button type="submit" className="btn primary" disabled={busy}>
+              {busy ? "Speichere …" : "Weiter"}
             </button>
             <button type="button" className="link-btn small" onClick={restart}>
               Zurück

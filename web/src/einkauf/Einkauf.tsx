@@ -7,6 +7,7 @@ import { EinkaufStore, newId } from "./offline";
 import { ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
 import { EmptyState, Skeleton } from "../ui";
+import { darf, type Bereich } from "../rechte";
 
 type MenuView = Exclude<EinkaufView, "kochen" | "rezept">;
 
@@ -17,10 +18,28 @@ const VIEWS: { view: MenuView; label: string; icon: string }[] = [
   { view: "lebensmittel", label: "Lebensmittel", icon: "bi-basket" },
 ];
 
+/** Bereich aus rollen.json je Ansicht. Kochansicht und Rezepte gehören zu Family Dinner. */
+const VIEW_RIGHTS: Record<EinkaufView, Bereich> = {
+  liste: "einkauf",
+  dinner: "dinner",
+  kochen: "dinner",
+  rezept: "dinner",
+  haushalt: "vorrat",
+  lebensmittel: "vorrat",
+};
+
+const menuViews = () => VIEWS.filter((v) => darf(VIEW_RIGHTS[v.view]));
+
+/** Ansicht aus dem Hash; eine gesperrte zeigt die erste erlaubte. */
+function allowedRoute(hash: string): Route {
+  const route = einkaufRoute(hash);
+  return darf(VIEW_RIGHTS[route.view]) ? route : { view: menuViews()[0]?.view ?? "liste" };
+}
+
 function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => einkaufRoute(window.location.hash));
+  const [route, setRoute] = useState<Route>(() => allowedRoute(window.location.hash));
   useEffect(() => {
-    const onHash = () => setRoute(einkaufRoute(window.location.hash));
+    const onHash = () => setRoute(allowedRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -89,12 +108,16 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
             <a href={routeHash({ view: "dinner" })}>
               <i className="bi bi-egg-fried" /> Essen planen
             </a>
-            <a href={routeHash({ view: "haushalt" })}>
-              <i className="bi bi-house" /> Haushalt
-            </a>
-            <a href={routeHash({ view: "lebensmittel" })}>
-              <i className="bi bi-basket" /> Lebensmittel
-            </a>
+            {darf("vorrat") && (
+              <>
+                <a href={routeHash({ view: "haushalt" })}>
+                  <i className="bi bi-house" /> Haushalt
+                </a>
+                <a href={routeHash({ view: "lebensmittel" })}>
+                  <i className="bi bi-basket" /> Lebensmittel
+                </a>
+              </>
+            )}
           </EmptyState>
         )}
       </div>
@@ -237,7 +260,7 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
   };
 
   const links = (onClick?: () => void) =>
-    VIEWS.map((v) => (
+    menuViews().map((v) => (
       <a key={v.view} className={`side-link${view.view === v.view ? " active" : ""}`} href={routeHash({ view: v.view })} onClick={onClick}>
         <i className={`bi ${v.icon}`} />
         <span>{v.label}</span>
