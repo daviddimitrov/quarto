@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 
 import { areaHash } from "../area";
 import type { EinkaufApi, State as EinkaufState } from "../einkauf/api";
@@ -58,7 +59,7 @@ function AssistentDialog({
   const [aus, setAus] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  const welle = useRef<HTMLDivElement>(null);
+  const welle = useRef<HTMLButtonElement>(null);
   // Beim Schließen das Mikrofon sofort freigeben
   const onClose = () => {
     aufnahme?.abbrechen();
@@ -103,6 +104,15 @@ function AssistentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aufnahme]);
 
+  // Escape schließt auch den Schleier (den Dialog schließt der Browser selbst)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && (phase.kind === "hoert" || phase.kind === "denkt")) onClose();
+    };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  });
+
   const sprechen = () => {
     const a = neueAufnahme();
     if (!a) return;
@@ -137,36 +147,40 @@ function AssistentDialog({
     }
   };
 
+  // Sprechen und Nachdenken: nur die Funken auf einem dunklen Schleier über allem, ohne Kasten
+  if (phase.kind === "hoert" || (phase.kind === "denkt" && phase.gesprochen)) {
+    const hoert = phase.kind === "hoert";
+    // Per Portal an <body>: Die Tab-Leiste hat backdrop-filter, darin wäre „fixed“ nur so groß wie die Leiste
+    return createPortal(
+      <div
+        className="assistent-layer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Assistent"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <button
+          type="button"
+          ref={welle}
+          className={`assistent-welle${hoert ? "" : " denkt"}`}
+          aria-label={hoert ? "Fertig gesprochen" : "Denkt nach"}
+          onClick={() => aufnahme?.stop()}
+          disabled={!hoert}
+        >
+          <Funken />
+        </button>
+        <p className="sr-only" role="status">
+          {hoert ? "Ich höre zu" : "Denkt nach"}
+        </p>
+      </div>,
+      document.body,
+    );
+  }
+
   return (
     <Dialog title="Assistent" onClose={onClose}>
-      {phase.kind === "hoert" && (
-        <div className="assistent-hoert">
-          <div className="assistent-welle" ref={welle} aria-hidden="true">
-            <i className="bi bi-stars" />
-          </div>
-          <p className="assistent-status" role="status">
-            Ich höre zu …
-          </p>
-          <div className="actions">
-            <button type="button" className="btn" onClick={() => { aufnahme?.abbrechen(); setPhase({ kind: "eingabe" }); }}>
-              Tippen
-            </button>
-            <button type="button" className="btn primary" onClick={() => aufnahme?.stop()}>
-              Fertig
-            </button>
-          </div>
-        </div>
-      )}
-      {phase.kind === "denkt" && phase.gesprochen && (
-        <div className="assistent-hoert">
-          <div className="assistent-welle denkt" aria-hidden="true">
-            <i className="bi bi-stars" />
-          </div>
-          <p className="assistent-status" role="status">
-            Denkt nach …
-          </p>
-        </div>
-      )}
       {(phase.kind === "eingabe" || phase.kind === "fehler" || (phase.kind === "denkt" && !phase.gesprochen)) && (
         <form onSubmit={tippen} className="assistent-form">
           {phase.kind === "eingabe" && phase.hinweis && <p className="assistent-hinweis">{phase.hinweis}</p>}
@@ -252,18 +266,49 @@ function AssistentDialog({
 }
 
 /** Knopf in Tab-Leiste und Seitenleiste, öffnet den Assistenten über jedem Bereich. */
-/** Schwebender Knopf mit Funken im Logo-Verlauf, unten rechts über allen Bereichen. Ein Tipp hört sofort zu. */
-export function AssistentFab({ api, todo, einkauf }: { api: AssistentApi; todo: TodoStore; einkauf: EinkaufApi }) {
+/** Funken, weiß gefüllt (im Kreis beim Zuhören). */
+function Funken() {
+  return (
+    <svg viewBox="0 0 32 32" className="funken" aria-hidden="true">
+      <path className="funke gross" d="M14 4c.9 5.6 3.4 8.1 9 9-5.6.9-8.1 3.4-9 9-.9-5.6-3.4-8.1-9-9 5.6-.9 8.1-3.4 9-9z" />
+      <path className="funke klein" d="M24.5 17.5c.45 2.6 1.4 3.55 4 4-2.6.45-3.55 1.4-4 4-.45-2.6-1.4-3.55-4-4 2.6-.45 3.55-1.4 4-4z" />
+      <circle className="funke punkt" cx="24" cy="7" r="1.6" />
+    </svg>
+  );
+}
+
+/** Funken als Linie im Verlauf des Logos (Lila, Pink, Orange), für Tab-Leiste und Seitenleiste. */
+function FunkenLinie() {
+  const id = `funken-${useId().replace(/:/g, "")}`;
+  return (
+    <svg viewBox="0 0 32 32" className="funken-linie" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7b6cf6" />
+          <stop offset=".55" stopColor="#ec4fa8" />
+          <stop offset="1" stopColor="#ffa84d" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke={`url(#${id})`} strokeWidth="2.2" strokeLinejoin="round">
+        <path d="M13 4.5c.9 5.4 3.2 7.7 8.6 8.6-5.4.9-7.7 3.2-8.6 8.6-.9-5.4-3.2-7.7-8.6-8.6 5.4-.9 7.7-3.2 8.6-8.6z" />
+        <path d="M24 19c.5 2.6 1.5 3.6 4.1 4.1-2.6.5-3.6 1.5-4.1 4.1-.5-2.6-1.5-3.6-4.1-4.1 2.6-.5 3.6-1.5 4.1-4.1z" />
+      </g>
+      <circle cx="24.5" cy="6.5" r="1.8" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/** Eintrag „Assistent“ in Tab-Leiste (iPhone) und Seitenleiste (Mac). Ein Tipp hört sofort zu. */
+export function AssistentButton({ className, api, todo, einkauf }: { className: string; api: AssistentApi; todo: TodoStore; einkauf: EinkaufApi }) {
   // null: zu. Sonst offen, mit der Aufnahme, die der Tipp gestartet hat (oder ohne, wenn es kein Mikrofon gibt)
   const [open, setOpen] = useState<{ aufnahme: Aufnahme | null } | null>(null);
   return (
     <>
-      <button type="button" className="assistent-fab" aria-label="Assistent" title="Assistent" onClick={() => setOpen({ aufnahme: neueAufnahme() })}>
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path className="funke gross" d="M14 4c.9 5.6 3.4 8.1 9 9-5.6.9-8.1 3.4-9 9-.9-5.6-3.4-8.1-9-9 5.6-.9 8.1-3.4 9-9z" />
-          <path className="funke klein" d="M24.5 17.5c.45 2.6 1.4 3.55 4 4-2.6.45-3.55 1.4-4 4-.45-2.6-1.4-3.55-4-4 2.6-.45 3.55-1.4 4-4z" />
-          <circle className="funke punkt" cx="24" cy="7" r="1.6" />
-        </svg>
+      <button type="button" className={`${className} assistent-eintrag`} onClick={() => setOpen({ aufnahme: neueAufnahme() })}>
+        <i className="funken-i">
+          <FunkenLinie />
+        </i>
+        <span>Assistent</span>
       </button>
       {open && <AssistentDialog api={api} todo={todo} einkauf={einkauf} aufnahme={open.aufnahme} onClose={() => setOpen(null)} />}
     </>

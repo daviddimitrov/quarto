@@ -9,84 +9,53 @@
 .assistent-budget { color: var(--faint); font-size: 12px; margin: 0 0 4px; }
 .assistent-form .actions, .assistent-plan .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-/* Schwebender Knopf: Funken im Verlauf des Logos (To-Do lila, Finanzen pink, Einkauf orange) */
-.assistent-fab {
+/* Eintrag in Tab-Leiste und Seitenleiste: Funken als Linie im Logo-Verlauf */
+button.side-link { width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; }
+button.tab { background: none; border: 0; cursor: pointer; font-family: inherit; }
+/* Im <i> wie die Bootstrap-Icons daneben, damit Größe und Grundlinie passen */
+.funken-linie { width: 1.15em; height: 1.15em; vertical-align: -0.2em; overflow: visible; }
+.assistent-eintrag .funken-linie { filter: drop-shadow(0 0 4px rgba(236, 79, 168, 0.35)); }
+
+/* Zuhören: nur die Funken auf einem halb durchsichtigen Anthrazit-Schleier über dem ganzen Bildschirm.
+   Die Ringe wachsen mit der Stimme (--level 0 bis 1, aus aufnahme.ts). Tipp auf die Funken: abschicken,
+   Tipp daneben: abbrechen. */
+.assistent-layer {
   position: fixed;
-  z-index: 35;
-  right: max(16px, env(safe-area-inset-right));
-  /* über der Tab-Leiste */
-  bottom: calc(env(safe-area-inset-bottom) + 78px);
-  width: 56px;
-  height: 56px;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(38, 40, 45, 0.72);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  animation: layer-ein .2s ease-out both;
+}
+@keyframes layer-ein { from { opacity: 0; } }
+.assistent-welle {
+  --level: 0;
+  position: relative;
+  width: 112px;
+  height: 112px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  color: #fff;
-  background: linear-gradient(135deg, #7b6cf6 0%, #ec4fa8 55%, #ffa84d 100%);
-  background-size: 160% 160%;
-  box-shadow: 0 8px 24px rgba(236, 79, 168, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  display: grid;
-  place-items: center;
-  -webkit-tap-highlight-color: transparent;
-  animation: fab-schweben 4s ease-in-out infinite, fab-schimmer 8s ease-in-out infinite;
-  transition: transform .15s ease, box-shadow .15s ease;
-}
-/* Weicher Schein im Verlauf hinter dem Knopf */
-.assistent-fab::before {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  z-index: -1;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #7b6cf6, #ec4fa8, #ffa84d);
-  filter: blur(14px);
-  opacity: .45;
-  animation: fab-glimmen 4s ease-in-out infinite;
-}
-.assistent-fab svg { width: 30px; height: 30px; overflow: visible; }
-.assistent-fab .funke { fill: #fff; transform-box: fill-box; transform-origin: center; }
-.assistent-fab .gross { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.6)); }
-.assistent-fab .klein { animation: funkeln 2.4s ease-in-out infinite; }
-.assistent-fab .punkt { animation: funkeln 2.4s ease-in-out 1.2s infinite; }
-.assistent-fab:hover { box-shadow: 0 10px 30px rgba(236, 79, 168, 0.5), 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
-.assistent-fab:active { transform: scale(.92); animation-play-state: paused; }
-.assistent-fab:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-/* Rückgängig-Leiste unten nicht verdecken */
-body:has(.toast) .assistent-fab { bottom: calc(env(safe-area-inset-bottom) + 136px); }
-@media (min-width: 900px) {
-  .assistent-fab { right: 28px; bottom: 28px; }
-  body:has(.toast) .assistent-fab { bottom: 88px; }
-}
-@keyframes fab-schweben { 50% { translate: 0 -4px; } }
-@keyframes fab-schimmer { 0%, 100% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } }
-@keyframes fab-glimmen { 50% { opacity: .7; scale: 1.08; } }
-@keyframes funkeln { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .35; scale: .6; } }
-@media (prefers-reduced-motion: reduce) {
-  .assistent-fab, .assistent-fab::before, .assistent-fab .funke { animation: none; }
-}
-
-/* Zuhören: Funken im Logo-Verlauf, Ringe wachsen mit der Stimme (--level 0 bis 1, aus aufnahme.ts) */
-.assistent-hoert { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 0 0; }
-.assistent-hoert .actions { align-self: stretch; }
-.assistent-welle {
-  --level: 0;
-  position: relative;
-  width: 96px;
-  height: 96px;
-  margin: 18px 0 6px;
-  border-radius: 50%;
   display: grid;
   place-items: center;
   color: #fff;
-  font-size: 38px;
   background: linear-gradient(135deg, #7b6cf6 0%, #ec4fa8 55%, #ffa84d 100%);
   background-size: 160% 160%;
-  box-shadow: 0 0 calc(18px + var(--level) * 40px) rgba(236, 79, 168, calc(0.35 + var(--level) * 0.4));
+  box-shadow: 0 0 calc(24px + var(--level) * 48px) rgba(236, 79, 168, calc(0.35 + var(--level) * 0.4));
   transform: scale(calc(1 + var(--level) * 0.12));
   transition: transform .08s linear, box-shadow .08s linear;
-  animation: fab-schimmer 4s ease-in-out infinite;
+  animation: welle-schimmer 4s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
 }
+.assistent-welle:disabled { cursor: default; }
+.assistent-welle .funken { width: 66px; height: 66px; overflow: visible; }
+.assistent-welle .funke { fill: #fff; transform-box: fill-box; transform-origin: center; }
+.assistent-welle .klein { animation: funkeln 2.4s ease-in-out infinite; }
+.assistent-welle .punkt { animation: funkeln 2.4s ease-in-out 1.2s infinite; }
 .assistent-welle::before, .assistent-welle::after {
   content: "";
   position: absolute;
@@ -94,16 +63,20 @@ body:has(.toast) .assistent-fab { bottom: calc(env(safe-area-inset-bottom) + 136
   border-radius: 50%;
   border: 2px solid rgba(236, 79, 168, 0.55);
   animation: welle 1.8s ease-out infinite;
+  pointer-events: none;
 }
 .assistent-welle::after { border-color: rgba(123, 108, 246, 0.55); animation-delay: .9s; }
-.assistent-welle.denkt { animation: fab-schimmer 1.6s ease-in-out infinite, denkt 1.2s ease-in-out infinite; }
+.assistent-welle.denkt { animation: welle-schimmer 1.6s ease-in-out infinite, denkt 1.2s ease-in-out infinite; }
 .assistent-welle.denkt::before, .assistent-welle.denkt::after { animation-duration: 1.2s; border-color: rgba(255, 168, 77, 0.5); }
-.assistent-status { margin: 0; color: var(--muted); font-size: 15px; }
+.assistent-welle:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .assistent-hinweis { margin: 0 0 10px; color: var(--muted); }
 .assistent-gehoert { margin: 0 0 8px; color: var(--muted); font-style: italic; line-height: 1.45; }
 .assistent-mikro { margin-right: auto; }
+@keyframes welle-schimmer { 0%, 100% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } }
+@keyframes funkeln { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .35; scale: .6; } }
 @keyframes welle { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes denkt { 50% { transform: scale(.94); } }
 @media (prefers-reduced-motion: reduce) {
-  .assistent-welle, .assistent-welle::before, .assistent-welle::after { animation: none; transition: none; }
+  .assistent-layer, .assistent-welle, .assistent-welle::before, .assistent-welle::after, .assistent-welle .funke { animation: none; transition: none; }
 }
