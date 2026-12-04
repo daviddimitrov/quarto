@@ -337,17 +337,27 @@ def import_payload(state: dict[str, Any]) -> dict[str, Any]:
 
 @route("POST", "/recipes/import")
 def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    """Rezept aus einem Link oder Fotos lesen, nur als Vorschau. Gespeichert wird erst mit POST /recipes."""
+    """Rezept aus Link, eingefügtem Text oder Fotos lesen, nur als Vorschau. Gespeichert wird mit POST /recipes.
+
+    Bei Text und Fotos darf `url` dabei sein (Seite, die keinen Abruf zulässt), sie kommt als Link ins Rezept.
+    """
     body = parse_body(event)
     state = repo.state()
     url = ""
     steps: list[Any] = []
     found: dict[str, Any] | None = None
     try:
+        if body.get("bilder") or body.get("text"):
+            url = rezept_import.normalize_url(body["url"]) if body.get("url") else ""
         if body.get("bilder"):
-            if not isinstance(body["bilder"], list) or len(body["bilder"]) > 3:
-                raise rezept_import.ImportFailed("Höchstens 3 Fotos")
+            if not isinstance(body["bilder"], list) or len(body["bilder"]) > rezept_import.MAX_IMAGES:
+                raise rezept_import.ImportFailed(f"Höchstens {rezept_import.MAX_IMAGES} Fotos oder Screenshots")
             name, answer = "", _importer.ask({**import_payload(state), "bilder": body["bilder"]})
+        elif body.get("text"):
+            text = body["text"] if isinstance(body["text"], str) else ""
+            if len(text.strip()) < 20:
+                raise rezept_import.ImportFailed("Bitte den ganzen Rezepttext einfügen")
+            name, answer = "", _importer.ask({**import_payload(state), "text": text.strip()[: rezept_import.MAX_TEXT]})
         else:
             url = rezept_import.normalize_url(body.get("url"))
             page = rezept_import.fetch(url)

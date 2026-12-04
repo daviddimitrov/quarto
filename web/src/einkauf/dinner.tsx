@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
-import { byName, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
+import { byName, cleanUrl, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -417,20 +417,27 @@ export function costLabel(usd: number | null): string | null {
   return `${cent.toLocaleString("de-DE", { maximumFractionDigits: cent < 0.1 ? 3 : 2 })} Cent`;
 }
 
-/** Rezept aus einem Link oder Fotos einer Kochbuchseite lesen, dann als Vorschau im Editor prüfen und speichern. */
+const MAX_PHOTOS = 5;
+
+/** Rezept aus einem Link, eingefügtem Text oder Fotos lesen, dann als Vorschau im Editor prüfen und speichern. */
 export function ImportView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
   const [link, setLink] = useState("");
-  const [busy, setBusy] = useState<"link" | "foto" | null>(null);
+  const [busy, setBusy] = useState<"link" | "foto" | "text" | null>(null);
+  const [text, setText] = useState("");
+  const [showText, setShowText] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
-  const start = async (load: () => Promise<ImportResult>, kind: "link" | "foto") => {
+  const start = async (load: () => Promise<ImportResult>, kind: "link" | "foto" | "text") => {
     setBusy(kind);
     setProblem(null);
     try {
       setResult(await load());
     } catch (err) {
-      setProblem(importProblem(err));
+      const message = importProblem(err);
+      setProblem(message);
+      // Seite blockt den Abruf: Text-Feld gleich aufmachen, der Link bleibt stehen und kommt ins Rezept
+      if (kind === "link" && message.includes("automatischen Abrufe")) setShowText(true);
     } finally {
       setBusy(null);
     }
@@ -441,10 +448,18 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
     void start(() => api.importRecipe({ url: link.trim() }), "link");
   };
 
+  // Bei Text und Fotos den Link mitschicken, wenn einer drinsteht (Seite, die den Abruf blockt)
+  const withLink = () => (cleanUrl(link) ? { url: cleanUrl(link) as string } : {});
+
   const fromPhotos = (files: FileList | null) => {
-    const list = Array.from(files ?? []).slice(0, 3);
+    const list = Array.from(files ?? []).slice(0, MAX_PHOTOS);
     if (!list.length) return;
-    void start(async () => api.importRecipe({ bilder: await Promise.all(list.map(shrinkImage)) }), "foto");
+    void start(async () => api.importRecipe({ bilder: await Promise.all(list.map(shrinkImage)), ...withLink() }), "foto");
+  };
+
+  const fromText = () => {
+    if (text.trim().length < 20) return setProblem("Bitte den ganzen Rezepttext einfügen");
+    void start(() => api.importRecipe({ text: text.trim(), ...withLink() }), "text");
   };
 
   if (result) {
@@ -496,7 +511,7 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
       </div>
       <label className={`btn import-btn import-photo${busy !== null ? " disabled" : ""}`}>
         {busy === "foto" ? <span className="spinner" /> : <i className="bi bi-camera" />}
-        {busy === "foto" ? "Lese Foto …" : "Kochbuchseite fotografieren"}
+        {busy === "foto" ? "Lese Fotos …" : "Foto oder Screenshots"}
         <input
           type="file"
           accept="image/*"
@@ -508,7 +523,30 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
           }}
         />
       </label>
-      <p className="hint">Bis zu 3 Fotos, wenn das Rezept über mehrere Seiten geht. Das Lesen dauert ein paar Sekunden.</p>
+      <p className="hint">Kochbuchseite fotografieren oder bis zu {MAX_PHOTOS} Screenshots einer Rezeptseite auswählen. Das Lesen dauert ein paar Sekunden.</p>
+      {showText ? (
+        <div className="import-text">
+          <label className="field">
+            <span>Rezepttext</span>
+            <textarea
+              value={text}
+              rows={8}
+              placeholder="Auf der Rezeptseite Zutaten und Zubereitung markieren, kopieren und hier einfügen"
+              disabled={busy !== null}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          <button type="button" className="btn primary import-btn" disabled={busy !== null} onClick={fromText}>
+            {busy === "text" ? <span className="spinner" /> : <i className="bi bi-text-paragraph" />}
+            {busy === "text" ? "Lese Text …" : "Text lesen"}
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn import-btn import-text-open" disabled={busy !== null} onClick={() => setShowText(true)}>
+          <i className="bi bi-clipboard" />
+          Rezepttext einfügen
+        </button>
+      )}
       {problem && <p className="error">{problem}</p>}
       <p className="hint import-info">
         Bei einem Link nimmt Quarto die Rezeptdaten der Seite, die KI rechnet nur die Zutaten in deine Einheiten um und ordnet sie deinen Artikeln zu. Gespeichert wird erst, wenn du in der Vorschau auf Speichern tippst.
