@@ -197,9 +197,24 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 - `api.py` liest `cognito:username` aus den Claims und sucht das Profil mit diesem Namen (Groß- und Kleinschreibung egal). Die Zuordnung wird pro Lambda-Instanz gecacht.
 - Steht in der URL eine andere `userId` als die des Tokens, gibt es 403. Im Body wird `user_id` immer mit der ID aus dem Token überschrieben. So kann niemand fremde Daten lesen oder schreiben, selbst mit gültigem Token.
 
-### Neuen Nutzer anlegen
+### Konten und Rollen
 
-Selbstregistrierung ist aus. Ein Nutzer braucht zwei Dinge: einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen. Die Authenticator-App richtet der neue Nutzer beim ersten Login selbst ein.
+Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
+
+- **Hauptkonto ohne Rolle** (David): darf alles, Finanzen zusätzlich nur mit Eintrag in `FINANZEN_USERS`. Braucht einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen.
+- **Konto mit Rolle**: Die Rolle ist eine Cognito-Gruppe, ihre Bereiche stehen in [`rollen.json`](rollen.json) im Repo-Root. Bereiche sind `todo` (Heute, Alle, Benachrichtigungen, Siri, Planta), `aufbruch`, `kino`, `geschenke`, `einkauf` (Einkaufsliste), `dinner` (Family Dinner, Rezepte, Kochansicht), `vorrat` (Haushalt, Lebensmittel) und `finanzen`. Bisher gibt es die Rolle `familie` mit Kino & TV, Geschenke, Einkaufsliste und Family Dinner.
+
+**Konto mit Rolle anlegen:** Im Repo unter Settings → Secrets and variables → Actions das Secret `QUARTO_KONTEN` anlegen bzw. ergänzen, Format `name:rolle:mail`, mehrere mit Komma (etwa `judith:familie:judith@example.org`). Dann die Pipeline von Hand starten (Actions → Pipeline → Run workflow). Der To-Do-Stack legt den Cognito-User mit Gruppe an, Cognito schickt die Einladung mit vorläufigem Passwort an die Mail (7 Tage gültig). Beim ersten Login vergibt die Person ein eigenes Passwort (`NEW_PASSWORD_REQUIRED`), danach richtet sie die Authenticator-App ein. Das Profil in DynamoDB legt die To-Do-API beim ersten Aufruf selbst an (`name` mit großem Anfangsbuchstaben, `rolle`). Die Mail steht nur im Secret, nicht im öffentlichen Repo.
+
+- User und Gruppenzuordnung haben `DeletionPolicy: Retain`. Fehlt das Secret bei einem Deploy, bleibt alles, wie es ist. Ein Konto löschen oder die Mail ändern geht nur in der Cognito-Konsole; einen geänderten Eintrag würde CloudFormation sonst neu anlegen wollen, was am vorhandenen Namen scheitert.
+- Ändert sich `rollen.json`, deployen To-Do, Einkauf und Web neu. Neue Gruppen legt der Stack automatisch an.
+
+**Wie gesperrt wird:** Die Gruppen stehen im Token (`cognito:groups`, im HTTP-API als Text `[familie]`). Beide APIs lesen `rollen.json` beim Deploy als Umgebungsvariable `ROLLEN` (`rechte.py` in To-Do und Einkauf). Ein Konto ohne Gruppe darf alles, eine Gruppe, die es in `rollen.json` nicht gibt, darf nichts.
+
+- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch` oder (mit Geschenkideen) `geschenke` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Kino & TV ist eine Liste für den ganzen Haushalt: Sie liegt beim Hauptkonto `HAUSHALT_USER` (GitHub-Variable, Standard ist der erste Eintrag aus `FINANZEN_USERS`), Konten mit Rolle lesen und ändern dort.
+- Einkauf-API: Jede Route nennt ihren Bereich in `@route`. `GET /state` und alle Antworten mit dem Stand leeren Felder ohne Recht (`staples` ohne `vorrat`, `recipes` und `meals` ohne `dinner`, `list` ohne `einkauf`).
+- Finanzen: wie bisher nur `FINANZEN_USERS`.
+- App (`web/src/rechte.ts`): Navigation nach denselben Regeln. Ohne `todo` heißt der To-Do-Bereich „Freizeit“, rückt hinter den Einkauf, und die App startet in der Einkaufsliste. Einstellungen zeigen dann nur Sicherheit und Abmelden. Gesperrt wird trotzdem auf dem Server.
 
 ### Zwei-Faktor
 

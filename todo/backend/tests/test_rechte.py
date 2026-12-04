@@ -1,0 +1,148 @@
+"""Rollen: Konten mit Cognito-Gruppe sehen nur ihre Bereiche, serverseitig geprüft."""
+
+import json
+import pathlib
+
+import pytest
+
+import api
+import media
+import rechte
+from conftest import USER, call
+
+ROLLEN = (pathlib.Path(__file__).parents[3] / "rollen.json").read_text()
+
+
+@pytest.fixture(autouse=True)
+def rollen(monkeypatch):
+    monkeypatch.setenv("ROLLEN", ROLLEN)
+    monkeypatch.setenv("HAUSHALT_USER", "david")
+
+
+def as_judith(route, body=None, path=None, groups="[familie]", user_id=None):
+    """Wie conftest.call, aber mit Gruppen-Claim so, wie das HTTP-API ihn weiterreicht (Text)."""
+    params = dict(path or {})
+    if user_id:
+        params["userId"] = user_id
+    event = {
+        "routeKey": route,
+        "body": json.dumps(body) if body is not None else None,
+        "pathParameters": params,
+        "queryStringParameters": None,
+        "headers": {},
+        "requestContext": {"authorizer": {"jwt": {"claims": {"cognito:username": "judith", "cognito:groups": groups}}}},
+    }
+    resp = api.lambda_handler(event, None)
+    return resp["statusCode"], json.loads(resp["body"])
+
+
+def judith_id():
+    status, me = as_judith("GET /user")
+    assert status == 200
+    return me["id"]
+
+
+def test_gruppen_aus_text_und_liste():
+    assert rechte.gruppen({"cognito:groups": "[familie andere]"}) == ["familie", "andere"]
+    assert rechte.gruppen({"cognito:groups": ["familie"]}) == ["familie"]
+    assert rechte.gruppen({}) == []
+
+
+def test_bereiche(monkeypatch):
+    monkeypatch.setenv("ROLLEN", ROLLEN)
+    assert rechte.bereiche({}) == rechte.ALLE
+    assert rechte.bereiche({"cognito:groups": "[familie]"}) == {"kino", "geschenke", "einkauf", "dinner"}
+    # Unbekannte Gruppe: nichts erlaubt
+    assert rechte.bereiche({"cognito:groups": "[gast]"}) == frozenset()
+    # Ohne Konfiguration bleibt eine Rolle gesperrt
+    monkeypatch.delenv("ROLLEN")
+    assert rechte.bereiche({"cognito:groups": "[familie]"}) == frozenset()
+
+
+def test_route_area():
+    assert api.route_area("GET /user") is None
+    assert api.route_area("GET /media/search") == "kino"
+    assert api.route_area("DELETE /user/{userId}/media/{mediaId}") == "kino"
+    assert api.route_area("PUT /user/{userId}/aufbruch") == "aufbruch"
+    assert api.route_area("GET /user/{userId}/tasks/today") == "todo"
+    assert api.route_area("POST /task") == "todo"
+    assert api.route_area("POST /user/{userId}/push") == "todo"
+
+
+def test_profil_wird_beim_ersten_aufruf_angelegt(profile, db):
+    uid = judith_id()
+    assert uid != USER
+    item = db.get_item(Key={"PK": f"USER#{uid}", "SK": "PROFILE"})["Item"]
+    assert item["name"] == "Judith"
+    assert item["rolle"] == "familie"
+    # Zweiter Aufruf legt nichts doppelt an
+    api._LOGIN_CACHE.clear()
+    assert judith_id() == uid
+
+
+def test_ohne_gruppe_kein_profil_und_kein_zugriff(db):
+    status, _ = call("GET /user", login="fremd")
+    assert status == 403
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "GET /user/{userId}/tasks",
+        "GET /user/{userId}/tasks/today",
+        "GET /user/{userId}/profile",
+        "PUT /user/{userId}/profile",
+        "POST /user/{userId}/quick-key",
+        "GET /user/{userId}/aufbruch",
+        "PUT /user/{userId}/aufbruch",
+        "POST /user/{userId}/push",
+        "PUT /user/{userId}/notifications",
+        "POST /user/{userId}/planta",
+    ],
+)
+def test_todo_und_aufbruch_gesperrt(profile, route):
+    uid = judith_id()
+    assert as_judith(route, {}, user_id=uid)[0] == 403
+
+
+def test_aufgabe_anlegen_gesperrt(profile):
+    uid = judith_id()
+    status, _ = as_judith("POST /task", {"name": "Geheim", "user_id": uid})
+    assert status == 403
+
+
+def test_kino_ist_die_liste_des_haushalts(profile, monkeypatch):
+    monkeypatch.setattr(media, "tmdb", lambda path, **params: {"title": "Film", "release_dates": {"results": []}})
+    media.store(USER, "movie", 7, {"title": "Davids Film"})
+    uid = judith_id()
+    status, items = as_judith("GET /user/{userId}/media", user_id=uid)
+    assert status == 200
+    assert [i["title"] for i in items] == ["Davids Film"]
+    status, item = as_judith("POST /user/{userId}/media", {"type": "movie", "tmdbId": 8}, user_id=uid)
+    assert status == 201
+    # Landet bei David, nicht in einem eigenen Profil
+    assert len(call("GET /user/{userId}/media")[1]) == 2
+    route = "PATCH /user/{userId}/media/{mediaId}/watched"
+    assert as_judith(route, path={"mediaId": item["id"]}, user_id=uid)[0] == 200
+
+
+def test_fremde_nutzer_id_bleibt_gesperrt(profile):
+    judith_id()
+    assert as_judith("GET /user/{userId}/media", user_id=USER)[0] == 403
+
+
+def test_kino_ohne_haushalt_gesperrt(profile, monkeypatch):
+    monkeypatch.setenv("HAUSHALT_USER", "")
+    uid = judith_id()
+    assert as_judith("GET /user/{userId}/media", user_id=uid)[0] == 403
+
+
+def test_unbekannte_gruppe_darf_nichts(profile):
+    status, _ = as_judith("GET /user/{userId}/media", groups="[gast]", user_id="x")
+    assert status == 403
+
+
+def test_hauptkonto_unveraendert(profile):
+    assert call("GET /user/{userId}/tasks")[0] == 200
+    assert call("GET /user/{userId}/aufbruch")[0] == 200
+    assert call("GET /user/{userId}/media")[0] == 200

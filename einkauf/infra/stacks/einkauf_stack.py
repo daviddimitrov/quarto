@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
@@ -61,6 +62,8 @@ class EinkaufStack(Stack):
                 "TABLE_NAME": table.table_name,
                 "QUICK_KEY_TABLE": QUICK_KEY_TABLE,
                 "ASSISTENT_FUNCTION": ASSISTENT_FUNCTION,
+                # Bereiche je Rolle (Cognito-Gruppe), eine Datei für alle Bereiche der App
+                "ROLLEN": json.dumps(json.loads((ROOT.parent / "rollen.json").read_text()), separators=(",", ":")),
             },
             log_group=logs.LogGroup(
                 self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY

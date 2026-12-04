@@ -1,0 +1,19 @@
+{
+  "_hinweis": "Rollen = Cognito-Gruppen. Konten ohne Gruppe dürfen alles. Siehe README, Abschnitt Konten und Rollen.",
+  "bereiche": {
+    "todo": "To-Do: Heute, Alle, Benachrichtigungen, Siri, Planta",
+    "aufbruch": "Aufbruch",
+    "kino": "Kino & TV",
+    "geschenke": "Geschenkideen",
+    "einkauf": "Einkaufsliste",
+    "dinner": "Family Dinner, Rezepte, Kochansicht",
+    "vorrat": "Haushalt und Lebensmittel",
+    "finanzen": "Finanzen (zusätzlich nur für FINANZEN_USERS)"
+  },
+  "rollen": {
+    "familie": {
+      "name": "Familie",
+      "bereiche": ["kino", "geschenke", "einkauf", "dinner"]
+    }
+  }
+}

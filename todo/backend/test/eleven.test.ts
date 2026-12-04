@@ -1,6 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { ElevenMinutesStack } from '../lib/eleven-minutes-stack';
+import { ElevenMinutesStack, parseKonten } from '../lib/eleven-minutes-stack';
 
 // Ohne Bundling, sonst baut jeder Testlauf den Crypto-Layer per pip
 const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
@@ -118,4 +118,42 @@ test('Budget von 2 $ im Monat meldet per SNS an die Push-Lambda', () => {
       ]),
     }),
   });
+});
+
+test('Rollen aus rollen.json werden Cognito-Gruppen, die API kennt ihre Bereiche', () => {
+  template.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'familie' });
+  const fns = template.findResources('AWS::Lambda::Function', { Properties: { Handler: 'api.lambda_handler' } });
+  const env = (Object.values(fns)[0] as { Properties: { Environment: { Variables: Record<string, string> } } }).Properties
+    .Environment.Variables;
+  expect(JSON.parse(env.ROLLEN).rollen.familie.bereiche).toContain('kino');
+  expect(env).toHaveProperty('HAUSHALT_USER');
+});
+
+test('Ohne QUARTO_KONTEN legt der Stack keine Konten an', () => {
+  template.resourceCountIs('AWS::Cognito::UserPoolUser', 0);
+});
+
+test('Konten aus QUARTO_KONTEN: Einladung per Mail, Gruppe, beides bleibt beim Entfernen erhalten', () => {
+  process.env.QUARTO_KONTEN = 'judith:familie:judith@example.org';
+  try {
+    const t = Template.fromStack(new ElevenMinutesStack(new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } }), 'KontoStack'));
+    t.hasResource('AWS::Cognito::UserPoolUser', {
+      DeletionPolicy: 'Retain',
+      Properties: Match.objectLike({ Username: 'judith', DesiredDeliveryMediums: ['EMAIL'] }),
+    });
+    t.hasResource('AWS::Cognito::UserPoolUserToGroupAttachment', {
+      DeletionPolicy: 'Retain',
+      Properties: Match.objectLike({ Username: 'judith', GroupName: 'familie' }),
+    });
+  } finally {
+    delete process.env.QUARTO_KONTEN;
+  }
+});
+
+test('QUARTO_KONTEN wird beim Synth geprüft', () => {
+  expect(parseKonten('')).toEqual([]);
+  expect(parseKonten(' judith : familie : j@example.org ,')).toEqual([{ name: 'judith', rolle: 'familie', email: 'j@example.org' }]);
+  expect(() => parseKonten('judith:chef:j@example.org')).toThrow('unbekannte Rolle');
+  expect(() => parseKonten('judith:familie:keine-mail')).toThrow('ungültige Mail');
+  expect(() => parseKonten('Ju Dith:familie:j@example.org')).toThrow('ungültiger Name');
 });

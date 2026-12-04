@@ -68,6 +68,7 @@ const MESSAGES: Record<string, string> = {
   UserNotFoundException: "Name oder Passwort falsch",
   PasswordResetRequiredException: "Passwort muss zurückgesetzt werden",
   TooManyRequestsException: "Zu viele Versuche, bitte kurz warten",
+  InvalidPasswordException: "Das Passwort braucht mindestens 10 Zeichen, darunter Kleinbuchstaben und Ziffern",
 };
 
 interface AuthResult {
@@ -142,9 +143,11 @@ function toTokens(result: AuthResult, refresh?: string): Tokens {
  * Zweiter Schritt beim Login. Der Pool verlangt einen Code aus einer Authenticator-App (TOTP):
  * - `code`: App ist eingerichtet, 6-stelligen Code eingeben
  * - `setup`: noch keine App eingerichtet, erst `secret` in die App übernehmen, dann den ersten Code bestätigen
+ * - `password`: erstes Anmelden mit dem vorläufigen Passwort aus der Einladung, eigenes Passwort vergeben
  */
 export type LoginStep =
   | { kind: "done" }
+  | { kind: "password"; username: string; session: string }
   | { kind: "code"; username: string; session: string }
   | { kind: "setup"; username: string; session: string; secret: string };
 
@@ -205,6 +208,7 @@ async function nextStep(config: AppConfig, username: string, data: AuthResponse)
   }
   const session = data.Session ?? "";
   if (data.ChallengeName === "SOFTWARE_TOKEN_MFA") return { kind: "code", username, session };
+  if (data.ChallengeName === "NEW_PASSWORD_REQUIRED") return { kind: "password", username, session };
   if (data.ChallengeName === "MFA_SETUP") {
     const assoc = await cognito<{ SecretCode: string; Session?: string }>(config, "AssociateSoftwareToken", { Session: session });
     return { kind: "setup", username, session: assoc.Session ?? session, secret: assoc.SecretCode };
@@ -262,6 +266,20 @@ export async function confirmLoginSetup(config: AppConfig, step: { username: str
       ClientId: config.userPoolClientId,
       Session: verified.Session ?? step.session,
       ChallengeResponses: { USERNAME: step.username },
+    }),
+  );
+  return nextStep(config, step.username, data);
+}
+
+/** Erstes Anmelden: eigenes Passwort statt des vorläufigen aus der Einladung. Danach folgt die Zwei-Faktor-Einrichtung. */
+export async function setNewPassword(config: AppConfig, step: { username: string; session: string }, password: string): Promise<LoginStep> {
+  if (password.length < 10) throw new AuthError(MESSAGES.InvalidPasswordException);
+  const data = await inSession(() =>
+    cognito<AuthResponse>(config, "RespondToAuthChallenge", {
+      ChallengeName: "NEW_PASSWORD_REQUIRED",
+      ClientId: config.userPoolClientId,
+      Session: step.session,
+      ChallengeResponses: { USERNAME: step.username, NEW_PASSWORD: password },
     }),
   );
   return nextStep(config, step.username, data);
@@ -488,6 +506,22 @@ export async function idToken(config: AppConfig, { force = false } = {}): Promis
 /** ID-Token ohne Erneuerung, für Anfragen beim Schließen der App (keepalive), die nicht warten können. */
 export function storedIdToken(): string | null {
   return readTokens()?.id_token ?? null;
+}
+
+function idClaims(): Record<string, unknown> | null {
+  const token = readTokens()?.id_token;
+  if (!token) return null;
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
+}
+
+/** Cognito-Gruppen des angemeldeten Kontos (= Rollen, siehe rollen.json). Leer heißt: darf alles. */
+export function userGroups(): string[] {
+  const groups = idClaims()?.["cognito:groups"];
+  return Array.isArray(groups) ? groups.map(String) : [];
 }
 
 export function userName(): string | null {

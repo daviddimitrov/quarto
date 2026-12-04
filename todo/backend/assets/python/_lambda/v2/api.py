@@ -1,6 +1,7 @@
 import difflib
 import hashlib
 import json
+import os
 import re
 import secrets
 import uuid
@@ -14,6 +15,7 @@ import aufbruch
 import media
 import planta
 import push
+import rechte
 from collect_today import NO_VALUE, collect_for_user, interval_days, query_all, table
 from ordering import group, slot
 
@@ -776,16 +778,70 @@ def put_profile_route(p, body):
 _LOGIN_CACHE = {}
 
 
-def user_from_token(event):
-    claims = ((((event.get("requestContext") or {}).get("authorizer") or {}).get("jwt") or {}).get("claims")) or {}
-    login = (claims.get("cognito:username") or "").lower()
+def claims_of(event):
+    return ((((event.get("requestContext") or {}).get("authorizer") or {}).get("jwt") or {}).get("claims")) or {}
+
+
+def user_id_for(login):
+    """Profil zum Login-Namen, Groß- und Kleinschreibung egal. Pro Lambda-Instanz gecacht."""
+    login = (login or "").lower()
     if not login:
-        return None, None
-    if login not in _LOGIN_CACHE:
+        return None
+    if _LOGIN_CACHE.get(login) is None:
         profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
         match = next((i for i in profiles if i["name"].lower() == login), None)
         _LOGIN_CACHE[login] = match["PK"].removeprefix("USER#") if match else None
-    return login, _LOGIN_CACHE[login]
+    return _LOGIN_CACHE[login]
+
+
+def create_profile(login, gruppen):
+    """Eigenes Profil für ein Konto mit Rolle, beim ersten Aufruf. Braucht es etwa für die Geschenk-Sichtbarkeit."""
+    uid = uuid.uuid4().hex
+    table.put_item(
+        Item={"PK": f"USER#{uid}", "SK": "PROFILE", "name": login.capitalize(), "rolle": " ".join(gruppen)},
+        ConditionExpression="attribute_not_exists(PK)",
+    )
+    _LOGIN_CACHE[login] = uid
+    return uid
+
+
+def user_from_token(event):
+    claims = claims_of(event)
+    login = (claims.get("cognito:username") or "").lower()
+    if not login:
+        return None, None
+    uid = user_id_for(login)
+    gruppen = rechte.gruppen(claims)
+    if uid is None and gruppen:
+        uid = create_profile(login, gruppen)
+    return login, uid
+
+
+# Bereich je Route (rollen.json). Was hier fehlt, zählt als To-Do: Neue Routen sind für Rollen erst einmal gesperrt.
+# None heißt: jedes angemeldete Konto.
+ROUTE_AREAS = {"GET /user": None}
+
+
+def route_area(route_key):
+    if route_key in ROUTE_AREAS:
+        return ROUTE_AREAS[route_key]
+    path = route_key.split(" ", 1)[-1]
+    if path.startswith("/media") or "/media" in path:
+        return "kino"
+    if "/aufbruch" in path:
+        return "aufbruch"
+    return "todo"
+
+
+def data_owner(uid, erlaubt, area):
+    """Wessen Daten eine Anfrage liest und ändert.
+
+    Kino & TV ist eine Liste für den ganzen Haushalt. Sie liegt beim Hauptkonto (HAUSHALT_USER), Konten mit Rolle
+    arbeiten deshalb dort. Alles andere bleibt beim eigenen Profil.
+    """
+    if uid is None or area != "kino" or erlaubt == rechte.ALLE:
+        return uid
+    return user_id_for(os.environ.get("HAUSHALT_USER", ""))
 
 
 # ---------- Push ----------
@@ -1041,11 +1097,14 @@ def lambda_handler(event, context):
         try:
             body = json.loads(event.get("body") or "{}")
             params = {**(event.get("queryStringParameters") or {}), **(event.get("pathParameters") or {})}
+            erlaubt = rechte.bereiche(claims_of(event))
+            area = route_area(event["routeKey"])
             login, uid = user_from_token(event)
-            if uid is None or params.get("userId", uid) != uid:
+            owner = data_owner(uid, erlaubt, area)
+            if owner is None or params.get("userId", uid) != uid or (area and not rechte.darf(erlaubt, area)):
                 status, payload = 403, {"message": "Forbidden"}
             else:
-                params["userId"] = uid
+                params["userId"] = owner
                 params["user_name"] = login
                 if isinstance(body, dict):
                     body["user_id"] = uid

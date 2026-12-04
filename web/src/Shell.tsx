@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { AREAS, areaHash, parseArea, type Area } from "./area";
+import { areaHash, availableAreas, parseArea, type Area } from "./area";
 import type { EinkaufApi } from "./einkauf/api";
 import { Einkauf } from "./einkauf/Einkauf";
 import type { Api } from "./finanzen/api";
@@ -20,7 +20,7 @@ export function AreaNav({ area }: { area: Area }) {
         Quarto
       </div>
       <nav className="area-nav">
-        {AREAS.map((a) => (
+        {availableAreas().map((a) => (
           <a key={a.key} href={areaHash(a.key)} className={`side-link ${area === a.key ? "active" : ""}`}>
             <i className={`bi ${a.icon}`} />
             <span>{a.label}</span>
@@ -35,7 +35,7 @@ export function AreaNav({ area }: { area: Area }) {
 function TabBar({ area }: { area: Area }) {
   return (
     <nav className="tabbar">
-      {AREAS.map((a) => (
+      {availableAreas().map((a) => (
         <a key={a.key} href={areaHash(a.key)} className={`tab ${area === a.key ? "active" : ""}`}>
           <i className={`bi ${a.icon}`} />
           <span>{a.label}</span>
