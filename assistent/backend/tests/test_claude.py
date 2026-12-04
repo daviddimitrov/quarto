@@ -75,7 +75,7 @@ def test_bedrock_client_in_frankfurt(monkeypatch):
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     client = Claude().client()
     assert isinstance(client, anthropic.AnthropicBedrock)
-    assert str(client.base_url).startswith("https://bedrock-runtime.eu-central-1.amazonaws.com")
+    assert client.base_url.host == "bedrock-runtime.eu-central-1.amazonaws.com"
     assert Claude(client=client).client() is client
 
 
