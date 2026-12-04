@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { accountLabel, type Api, type CloseView, type State } from "../api";
 import { eur, monthLabel, shiftMonth, signed } from "../format";
-import { AmountInput, Banner, Bar, ShareImageButton, Money, PageHead, SectionHead, useAsync } from "../ui";
+import { AmountInput, Banner, Bar, InlineIcon, ShareImageButton, Money, PageHead, SectionHead, useAsync } from "../ui";
 import { AboBanners, Bullets, DeltaList, GoalBars, RestTiles } from "./Parts";
 import { ContractsEditor } from "./ContractsEditor";
 import { Documents } from "./Documents";
@@ -504,14 +504,55 @@ export function spendingVerdict(bilanz: number, budget: number): { text: string;
   return { text: "Achtung, wir leben weit über Budget.", warn: true };
 }
 
-function MonthCheckUp({ view, done }: StepProps) {
+/** Knopf für den KI-Rückblick. Claude wird nur hier gefragt, nie im Hintergrund. */
+function ReviewButton({ api, month, reload, again }: { api: Api; month: string; reload: () => Promise<void>; again?: boolean }) {
+  const { busy, error, run } = useAsync();
+  const write = () =>
+    run(async () => {
+      await api.rueckblick(month);
+      await reload();
+    });
+  if (again)
+    return (
+      <>
+        {error && <span className="error small">{error}</span>}
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={busy}
+          onClick={() => void write()}
+          aria-label="Rückblick neu schreiben"
+          title="Rückblick neu schreiben"
+        >
+          {busy ? <span className="spinner" aria-hidden="true" /> : <i className="bi bi-arrow-repeat" />}
+        </button>
+      </>
+    );
+  return (
+    <>
+      <button type="button" className="action-card" disabled={busy} onClick={() => void write()}>
+        <i className="bi bi-stars" />
+        <span>
+          {busy ? "Claude schreibt den Rückblick …" : "Rückblick schreiben lassen"}
+          <small className="action-sub">Vergleich mit dem Vormonat: Ausgaben, Verträge, Fixkosten, Vermögen</small>
+        </span>
+        {busy ? <span className="spinner" aria-hidden="true" /> : <i className="bi bi-chevron-right" />}
+      </button>
+      {error && <p className="error small">{error.replace(/ \(\d+ bei .*\)$/, "")}</p>}
+    </>
+  );
+}
+
+function MonthCheckUp({ api, month, view, reload, done }: StepProps) {
   const captureRef = useRef<HTMLDivElement>(null);
   const r = view.result;
   if (!r || !view.budget) return <p>Erst die Ausgaben eintragen.</p>;
   const b = view.budget;
   const transfers = Object.entries(r.transfers);
+  const review = view.rueckblick;
   return (
     <>
+      {!review && <ReviewButton api={api} month={month} reload={reload} />}
       <div ref={captureRef} className="capture">
       <div className="checkup-title">Abschluss {monthLabel(view.month)}</div>
       {(() => {
@@ -522,6 +563,16 @@ function MonthCheckUp({ view, done }: StepProps) {
           </Banner>
         );
       })()}
+      {review && (
+        <div className="review">
+          <div className="review-head">
+            <InlineIcon icon="bi-stars" className="banner-icon" /> Rückblick
+          </div>
+          {review.saetze.map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
+        </div>
+      )}
       <RestTiles
         lines={[
           { name: "LIFE", rest: r.life_rest, budget: b.life, ok: r.life_rest >= 0 },
@@ -547,11 +598,14 @@ function MonthCheckUp({ view, done }: StepProps) {
         onDone={done}
         label="Abschluss fertig"
         extra={
-          <ShareImageButton
-            target={captureRef}
-            filename={`abschluss-${view.month}.png`}
-            version={JSON.stringify([view.result, view.delta, view.goals, view.abos, view.planned_budget])}
-          />
+          <>
+            {review && <ReviewButton api={api} month={month} reload={reload} again />}
+            <ShareImageButton
+              target={captureRef}
+              filename={`abschluss-${view.month}.png`}
+              version={JSON.stringify([view.result, view.delta, view.goals, view.abos, view.planned_budget, review])}
+            />
+          </>
         }
       />
     </>

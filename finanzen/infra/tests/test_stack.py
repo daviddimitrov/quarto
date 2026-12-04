@@ -1,3 +1,5 @@
+import json
+
 import aws_cdk as cdk
 from aws_cdk.assertions import Match, Template
 
@@ -87,3 +89,14 @@ def test_api_is_throttled():
         "AWS::ApiGatewayV2::Stage",
         {"DefaultRouteSettings": {"ThrottlingRateLimit": 20, "ThrottlingBurstLimit": 50}},
     )
+
+
+def test_lambda_may_ask_assistent_for_review():
+    t = template()
+    t.has_resource_properties(
+        "AWS::Lambda::Function",
+        {"Timeout": 28, "Environment": {"Variables": Match.object_like({"ASSISTENT_FUNCTION": "quarto-assistent"})}},
+    )
+    text = json.dumps(t.to_json())
+    assert "lambda:InvokeFunction" in text
+    assert "function:quarto-assistent" in text

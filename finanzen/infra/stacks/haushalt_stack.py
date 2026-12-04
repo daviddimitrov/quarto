@@ -11,6 +11,7 @@ from aws_cdk import aws_cloudfront as cf
 from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as ddb
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
@@ -27,6 +28,8 @@ API_HOST_PARAM = "/quarto/finanzen/api-host"
 # Login läuft über den User Pool von Quarto (Stack ElevenMinutesStack), der Pool-ID und Client-ID in SSM ablegt.
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
+# KI-Assistent (Stack QuartoAssistent) schreibt den Rückblick im Check Up des Abschlusses
+ASSISTENT_FUNCTION = "quarto-assistent"
 
 
 class HaushaltStack(Stack):
@@ -136,13 +139,15 @@ class HaushaltStack(Stack):
             handler="haushalt.api.handler",
             code=lambda_.Code.from_asset(str(ROOT / "backend" / "src"), exclude=["**/__pycache__", "*.egg-info"]),
             memory_size=256,
-            timeout=Duration.seconds(10),
+            # Der KI-Rückblick wartet auf Claude, alles andere ist schnell. Das HTTP API bricht nach 30 s ab.
+            timeout=Duration.seconds(28),
             environment={
                 "TABLE_NAME": table.table_name,
                 "DOCS_BUCKET": docs_bucket.bucket_name,
                 # Cognito-Benutzernamen mit Zugriff auf die Finanzen, beim Deploy aus der GitHub-Variable
                 # FINANZEN_USERS. Leer heißt: niemand kommt durch.
                 "ALLOWED_USERS": os.environ.get("FINANZEN_USERS", ""),
+                "ASSISTENT_FUNCTION": ASSISTENT_FUNCTION,
             },
             log_group=logs.LogGroup(
                 self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY
@@ -150,6 +155,12 @@ class HaushaltStack(Stack):
         )
         table.grant_read_write_data(fn)
         docs_bucket.grant_read_write(fn)
+        fn.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["lambda:InvokeFunction"],
+                resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{ASSISTENT_FUNCTION}"],
+            )
+        )
 
         http_api = apigw.HttpApi(self, "HttpApi", create_default_stage=True)
         http_api.add_routes(

@@ -14,7 +14,7 @@ from typing import Any
 import boto3
 from botocore.config import Config
 
-from haushalt import domain
+from haushalt import domain, rueckblick
 from haushalt.repo import Repo, balances_of, to_budget, to_contract, to_settings
 
 STEPS = [
@@ -164,6 +164,7 @@ def close_view(state: dict[str, Any], month: str, today: date) -> dict[str, Any]
         if delta is None
         else {"balances": delta.balances, "deltas": delta.deltas, "konten": delta.konten, "alles": delta.alles},
         "documents_hint": f"{month}/",
+        "rueckblick": record.get("rueckblick"),
     }
 
 
@@ -511,8 +512,43 @@ def put_month(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     unknown = set(body.get("steps") or {}) - {k for k, _ in STEPS}
     if unknown:
         raise HttpError(400, f"unknown steps: {sorted(unknown)}")
+    if (body.get("steps") or {}).get("vertraege"):
+        # Stand der Verträge merken, damit der Rückblick im Folgemonat Preisänderungen findet
+        current["vertraege"] = _contract_snapshot(repo.state(), month)
     repo.put(f"MONTH#{month}", current)
     return current
+
+
+def _contract_snapshot(state: dict[str, Any], month: str) -> dict[str, Any]:
+    income = to_settings(state["settings"]).for_month(next_month(month)).income_total
+    return rueckblick.snapshot(state["contracts"], income)
+
+
+_writer: rueckblick.Writer | None = None
+
+
+@route("POST", "/api/months/{month}/rueckblick")
+def post_rueckblick(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """KI-Rückblick für den Check Up im Abschluss, nur auf Knopfdruck. Wird am Monat gespeichert."""
+    global _writer
+    month = check_month(params["month"])
+    state = repo.state()
+    today = date.today()
+    view = close_view(state, month, today)
+    if view["result"] is None:
+        raise HttpError(409, "Erst die Ausgaben eintragen.")
+    contracts_now = _contract_snapshot(state, month)
+    data = rueckblick.facts(state, view, today=today, contracts_now=contracts_now)
+    _writer = _writer or rueckblick.Writer()
+    try:
+        sentences = _writer.write(data)
+    except rueckblick.Unavailable as err:
+        raise HttpError(503, str(err)) from err
+    current = repo.get(f"MONTH#{month}") or {"month": month}
+    current["vertraege"] = contracts_now
+    current["rueckblick"] = {"saetze": sentences, "erstellt": today.isoformat()}
+    repo.put(f"MONTH#{month}", current)
+    return current["rueckblick"]
 
 
 @route("GET", "/api/months/{month}/close")
