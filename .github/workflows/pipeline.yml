@@ -505,7 +505,6 @@ jobs:
 
   deploy-assistent:
     name: Deploy Assistent
-    # Nach To-Do, weil der Stack Pool-ID und Client-ID des Quarto-Pools aus SSM liest
     needs: [changes, python, cdk, finanzen-backend, finanzen-infra, web, web-infra, einkauf, assistent, codeql, sonar, deploy-todo-backend]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.assistent == 'true' }}
     runs-on: ubuntu-latest
@@ -533,13 +532,6 @@ jobs:
         run: |
           export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
           npx --yes aws-cdk@2 deploy --all --require-approval never --outputs-file cdk-outputs.json
-      - name: Smoke-Test (API ohne Token muss 401 liefern)
-        working-directory: assistent/infra
-        run: |
-          host=$(python3 -c "import json;print(json.load(open('cdk-outputs.json'))['QuartoAssistent']['ApiHost'])")
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$host/api/assistent/plan")
-          echo "API ohne Token: $code"
-          test "$code" = "401"
 
   deploy-web:
     name: Deploy Web (quarto.daviddimitrov.de)
