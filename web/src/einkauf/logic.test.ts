@@ -13,6 +13,8 @@ import {
   parseQuick,
   plannedCount,
   recipeFromForm,
+  stepsFromText,
+  stepsText,
   cleanUrl,
   urlHost,
   routeHash,
@@ -123,6 +125,7 @@ describe("recipe form", () => {
         { name: "Salz", qty: null, unit: "", pantry: true },
       ],
       url: "",
+      steps: [],
     });
   });
 
@@ -131,6 +134,7 @@ describe("recipe form", () => {
       name: "Rührei",
       ingredients: [{ name: "Eier", qty: 3, unit: "Stück", pantry: false }],
       url: "",
+      steps: [],
     });
     expect(recipeFromForm(" ", [])).toBe("Name fehlt");
     expect(recipeFromForm("X", [{ ...emptyIngredient(), name: "Eier", qty: "drei" }])).toBe("Menge bei Eier ungültig");
@@ -142,6 +146,7 @@ describe("recipe form", () => {
       name: "Lasagne",
       ingredients: [],
       url: "https://www.chefkoch.de/rezepte/1/lasagne.html",
+      steps: [],
     });
     expect(cleanUrl("chefkoch.de/rezepte/1")).toBe("https://chefkoch.de/rezepte/1");
     expect(cleanUrl("  ")).toBe("");
@@ -152,6 +157,15 @@ describe("recipe form", () => {
     expect(recipeFromForm("X", [], "ftp://a.de")).toBe("Link ungültig, bitte die ganze Adresse einfügen");
     expect(urlHost("https://www.chefkoch.de/rezepte/1")).toBe("chefkoch.de");
     expect(urlHost("kaputt")).toBe("");
+  });
+
+  it("reads steps one per line", () => {
+    expect(stepsText(["Anbraten", "Köcheln"])).toBe("Anbraten\nKöcheln");
+    expect(stepsText(undefined)).toBe("");
+    expect(stepsFromText(" Zwiebeln  anbraten \n\n Köcheln\n")).toEqual(["Zwiebeln anbraten", "Köcheln"]);
+    expect(recipeFromForm("Dal", [], "", "Waschen\nKochen")).toMatchObject({ steps: ["Waschen", "Kochen"] });
+    expect(recipeFromForm("Dal", [], "", Array(41).fill("x").join("\n"))).toBe("Höchstens 40 Schritte");
+    expect(recipeFromForm("Dal", [], "", "x".repeat(1001))).toBe("Ein Schritt ist zu lang (höchstens 1000 Zeichen)");
   });
 
   it("counts planned meals", () => {

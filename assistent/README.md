@@ -1,7 +1,8 @@
-# Assistent (KI für Ladenkategorien)
+# Assistent (KI für Ladenkategorien und Rezept-Import)
 
-Ordnet neue Einkaufsartikel einer Ladenkategorie zu, damit die Einkaufsliste nach Supermarkt-Gängen gruppiert ist.
-Mehr macht die KI in Quarto nicht mehr: Der Assistent mit Tab, Spracheingabe (Amazon Transcribe) und Siri-Kurzbefehl
+Ordnet neue Einkaufsartikel einer Ladenkategorie zu, damit die Einkaufsliste nach Supermarkt-Gängen gruppiert ist, und
+liest importierte Rezepte (Zutaten einer Rezeptseite, Seitentext oder Foto einer Kochbuchseite, siehe `rezept.py` und
+einkauf/README.md). Mehr macht die KI in Quarto nicht mehr: Der Assistent mit Tab, Spracheingabe (Amazon Transcribe) und Siri-Kurzbefehl
 wurde am 04.12.2026 wieder entfernt, weil die Spracheingabe zu teuer war (mindestens 15 Sekunden Abrechnung pro Aufnahme).
 
 ```
@@ -9,6 +10,7 @@ assistent/
 ├── backend/src/assistent/
 │   ├── api.py        Lambda-Handler, nur direkter Aufruf {"aktion": "kategorie"}
 │   ├── kategorie.py  Prompt, Schema und Prüfung der Zuordnung
+│   ├── rezept.py     Prompt, Schema und Prüfung für den Rezept-Import
 │   ├── claude.py     Aufruf von Claude Haiku (5.5, sonst 4.5) über Amazon Bedrock, Kosten pro Anfrage
 │   └── budget.py     harte Monatsgrenze
 └── infra/            CDK (Python), Stack QuartoAssistent: Lambda „quarto-assistent“, Zählertabelle

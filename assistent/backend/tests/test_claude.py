@@ -134,3 +134,18 @@ def test_budget_aus_umgebung(monkeypatch, table):
     b = budget_mod.Budget()
     assert b.limit == Decimal("2.50")
     assert b.spent() == 0
+
+
+def test_ask_mit_timeout_und_bildern():
+    client = fake()
+    options = {}
+
+    def with_options(**kw):
+        options.update(kw)
+        return client
+
+    client.with_options = with_options
+    blocks = [{"type": "image", "source": {}}, {"type": "text", "text": "lies"}]
+    Claude(client=client).ask("sys", blocks, {"type": "object"}, timeout=24.0)
+    assert options == {"timeout": 24.0, "max_retries": 0}
+    assert client.messages.kwargs["messages"] == [{"role": "user", "content": blocks}]

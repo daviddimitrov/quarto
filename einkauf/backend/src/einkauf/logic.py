@@ -17,6 +17,8 @@ MAX_NAME = 80
 MAX_QTY = Decimal(100000)
 MAX_INGREDIENTS = 60
 MAX_URL = 2000
+MAX_STEPS = 40
+MAX_STEP = 1000
 
 
 class InvalidInput(ValueError):
@@ -101,7 +103,22 @@ def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
     url = clean_url(body.get("url"))
     if url:
         recipe["url"] = url
+    steps = clean_steps(body.get("steps"))
+    if steps:
+        recipe["steps"] = steps
     return recipe
+
+
+def clean_steps(value: Any) -> list[str]:
+    """Zubereitung ist optional: Liste von Schritten, leere fallen weg."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_STEPS or not all(isinstance(s, str) for s in value):
+        raise InvalidInput(f"steps muss eine Liste mit höchstens {MAX_STEPS} Schritten sein")
+    steps = [re.sub(r"\s+", " ", s).strip() for s in value]
+    if any(len(s) > MAX_STEP for s in steps):
+        raise InvalidInput(f"Ein Schritt darf höchstens {MAX_STEP} Zeichen haben")
+    return [s for s in steps if s]
 
 
 def clean_ids(value: Any) -> list[str]:

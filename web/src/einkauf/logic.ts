@@ -8,7 +8,7 @@ const VIEW_KEYS: EinkaufView[] = ["dinner", "haushalt", "lebensmittel", "kochen"
 
 export interface Route {
   view: EinkaufView;
-  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept. */
+  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept, „import“ für den Rezept-Import. */
   id?: string;
 }
 
@@ -182,6 +182,17 @@ export interface RecipeInput {
   name: string;
   ingredients: { name: string; qty: number | null; unit: string; pantry: boolean }[];
   url?: string;
+  steps?: string[];
+}
+
+/** Zubereitung im Formular: ein Schritt pro Zeile. */
+export const stepsText = (steps: string[] | undefined): string => (steps ?? []).join("\n");
+
+export function stepsFromText(text: string): string[] {
+  return text
+    .split("\n")
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
 }
 
 /** Link zum Originalrezept prüfen. Ohne http(s):// wird https:// ergänzt („chefkoch.de/…“). Leer ist erlaubt, ungültig gibt null. */
@@ -208,7 +219,7 @@ export function urlHost(url: string): string {
 }
 
 /** Formular in Rezept umwandeln. Leere Zeilen fallen weg, eine Menge ohne Einheit zählt als Stück. Fehler als Text. */
-export function recipeFromForm(name: string, rows: IngredientForm[], link = ""): RecipeInput | string {
+export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = ""): RecipeInput | string {
   if (!name.trim()) return "Name fehlt";
   const url = cleanUrl(link);
   if (url === null) return "Link ungültig, bitte die ganze Adresse einfügen";
@@ -220,7 +231,10 @@ export function recipeFromForm(name: string, rows: IngredientForm[], link = ""):
     const unit = row.unit || (qty === null ? "" : "Stück");
     ingredients.push({ name: row.name.trim(), qty, unit, pantry: row.pantry });
   }
-  return { name: name.trim(), ingredients, url };
+  const list = stepsFromText(steps);
+  if (list.length > 40) return "Höchstens 40 Schritte";
+  if (list.some((s) => s.length > 1000)) return "Ein Schritt ist zu lang (höchstens 1000 Zeichen)";
+  return { name: name.trim(), ingredients, url, steps: list };
 }
 
 /** Wie oft ein Rezept gerade eingeplant ist, je Rezept-ID. */
