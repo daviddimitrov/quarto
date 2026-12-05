@@ -283,3 +283,29 @@ export function sectionsByCategory<T extends { name: string; category?: string }
     }))
     .filter((c) => c.items.length > 0);
 }
+
+/** Schrittweite für Minus/Plus: 50 g bzw. 50 ml, 0,1 kg bzw. 0,1 l, sonst 1 (Stück, Packung, EL …). */
+export function qtyStep(unit: string): number {
+  if (unit === "g" || unit === "ml") return 50;
+  if (unit === "kg" || unit === "l") return 0.1;
+  return 1;
+}
+
+/**
+ * Eine Stufe weniger oder mehr. Krumme Mengen rasten erst auf die nächste Stufe ein (330 g → 300 g → 250 g).
+ * Unter der kleinsten Stufe wird es 0, das heißt entfernen. Ohne Menge startet Plus bei einer Stufe.
+ */
+export function stepQty(qty: number | null, unit: string, dir: 1 | -1): number {
+  const step = qtyStep(unit);
+  const current = qty ?? 0;
+  const units = current / step;
+  const snapped = dir > 0 ? Math.floor(units + 1e-9) + 1 : Math.ceil(units - 1e-9) - 1;
+  return Math.max(0, Math.round(snapped * step * 1000) / 1000);
+}
+
+/** Größere Einheit für den Gruppenschlüssel, wie auf dem Server (g und kg zusammen). */
+export function largeUnit(unit: string): string {
+  if (unit === "g") return "kg";
+  if (unit === "ml") return "l";
+  return unit;
+}

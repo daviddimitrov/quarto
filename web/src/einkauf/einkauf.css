@@ -131,3 +131,48 @@
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 .import-text, .import-text-open { margin-top: 14px; }
 .import-text .field { margin-bottom: 10px; }
+
+/* Menge anpassen (Einkaufsliste): großer Stepper, gut mit dem Daumen */
+.amount-from { display: flex; flex-direction: column; gap: 2px; margin: -4px 0 14px; color: var(--muted); font-size: 13px; }
+.amount-from span:last-child:not(.mono) { color: var(--faint); font-size: 12px; }
+.amount { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 10px; align-items: center; margin-bottom: 18px; }
+.amount-step {
+  height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--accent-dim);
+  color: var(--accent);
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.amount-step:active { background: var(--hover); }
+.amount-step:disabled { opacity: 0.35; }
+.amount-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 56px;
+  padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.amount-value:focus-within { border-color: #4A4D55; }
+.amount-value input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 24px;
+  color: var(--text);
+}
+.amount-value input[aria-invalid="true"] { color: var(--danger); }
+.amount-value select, .amount-unit { flex: none; width: auto; font-size: 16px; color: var(--muted); }
+.amount-value select { background: none; border: 0; padding: 0 2px; color-scheme: dark; outline: none; }
+.dialog .amount-value select { width: auto; }
+.amount-value:not(:has(select, .amount-unit)) input { text-align: center; }

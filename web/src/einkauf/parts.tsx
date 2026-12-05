@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { Dialog } from "../todo/dialogs";
 import type { ItemInput } from "./api";
-import { UNITS, matchSuggestions, parseQty, parseQuick, type Suggestion } from "./logic";
+import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, type Suggestion } from "./logic";
 
 /** Vorschläge unter einem Eingabefeld. onMouseDown statt onClick, damit das Feld den Fokus behält. */
 function SuggestionList({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
@@ -216,6 +216,95 @@ export function ItemDialog({
           </button>
           <button type="submit" className="btn primary" disabled={!valid}>
             Speichern
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Menge auf der Einkaufsliste anpassen, z. B. nach dem Blick in den Vorrat: Minus/Plus in sinnvollen Stufen
+ * (50 g, 0,1 kg, 1 Stück) oder die Zahl direkt eintippen. Bei 0 wird aus „Speichern“ „Entfernen“.
+ * Die Einheit lässt sich nur bei einer einzelnen Zeile ändern, eine Sammelzeile aus mehreren Rezepten behält ihre.
+ */
+export function AmountDialog({
+  item,
+  onSave,
+  onClose,
+}: {
+  item: { name: string; qty: number | null; unit: string; ids: string[]; origins: string[] };
+  /** `qty` null heißt entfernen. */
+  onSave: (qty: number | null, unit: string) => void;
+  onClose: () => void;
+}) {
+  const [qty, setQty] = useState(qtyText(item.qty));
+  const [unit, setUnit] = useState(item.unit);
+  const parsed = /^0+([.,]0*)?$/.test(qty.trim()) ? 0 : parseQty(qty);
+  // Leer geht nur bei Artikeln ohne Menge (z. B. „Brot“), sonst heißt weg „0“ bzw. „Entfernen“
+  const invalid = Number.isNaN(parsed) || (parsed === null && item.qty !== null);
+  const remove = parsed === 0;
+  const step = (dir: 1 | -1) => setQty(qtyText(stepQty(invalid ? item.qty : parsed, unit, dir)));
+  const before = formatQty(item.qty, item.unit);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (invalid) return;
+    if (parsed === null) return onClose();
+    onSave(remove ? null : parsed, unit);
+  };
+  const stepLabel = formatQty(qtyStep(unit), unit) || "1";
+  return (
+    <Dialog title={item.name} small onClose={onClose}>
+      <form onSubmit={submit}>
+        {(item.origins.length > 0 || before) && (
+          <p className="amount-from">
+            {before && <span className="mono">Auf der Liste: {before}</span>}
+            {item.origins.length > 0 && <span>{item.origins.join(", ")}</span>}
+          </p>
+        )}
+        <div className="amount">
+          <button type="button" className="amount-step" aria-label={`${stepLabel} weniger`} onClick={() => step(-1)} disabled={!invalid && !parsed}>
+            <i className="bi bi-dash-lg" />
+          </button>
+          <label className="amount-value">
+            <input
+              inputMode="decimal"
+              enterKeyHint="done"
+              aria-label="Menge"
+              aria-invalid={invalid}
+              placeholder="–"
+              value={qty}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setQty(e.target.value)}
+            />
+            {item.ids.length === 1 ? (
+              <select aria-label="Einheit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+                <option value="">–</option>
+                {UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              unit && <span className="amount-unit">{unit}</span>
+            )}
+          </label>
+          <button type="button" className="amount-step" aria-label={`${stepLabel} mehr`} onClick={() => step(1)}>
+            <i className="bi bi-plus-lg" />
+          </button>
+        </div>
+        <div className="actions">
+          {!remove && (
+            <button type="button" className="btn danger" onClick={() => onSave(null, unit)} style={{ marginRight: "auto" }}>
+              Entfernen
+            </button>
+          )}
+          <button type="button" className="btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button type="submit" className={`btn ${remove ? "danger" : "primary"}`} disabled={invalid}>
+            {remove ? "Entfernen" : "Speichern"}
           </button>
         </div>
       </form>

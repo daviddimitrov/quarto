@@ -13,7 +13,7 @@ export interface Group {
   ids: string[];
   /** Rezepte, „Haushalt“ oder „Lebensmittel“. Frei eingetragene Artikel haben keine Herkunft. */
   origins: string[];
-  /** Menge ändern und löschen geht nur bei einer einzelnen Zeile, die nicht aus einem Rezept kommt. */
+  /** Einzelne, frei eingetragene Zeile. Die Menge lässt sich bei jeder Gruppe ändern (adjustLines), siehe Einkauf.tsx. */
   editable: boolean;
   /** Ladenkategorie, z. B. „obst-gemuese“. Fehlt bei einem Stand aus der Zeit vor den Kategorien. */
   category?: string;
@@ -172,6 +172,11 @@ export class EinkaufApi {
   checkLines = (ids: string[], done: boolean) => this.request("PATCH", "/lines", { ids, done });
   editLine = (id: string, qty: number | null, unit: string) => this.request("PATCH", `/lines/${id}`, { qty, unit });
   deleteLine = (id: string) => this.request("DELETE", `/lines/${id}`);
+  /**
+   * Gesamtmenge einer (Sammel-)Zeile setzen, z. B. 450 g Quark aus zwei Rezepten auf 200 g. `qty` null entfernt alle Zeilen.
+   * Zielzustand statt Differenz, damit ein wiederholter Versuch nichts doppelt abzieht.
+   */
+  adjustLines = (ids: string[], qty: number | null, unit: string) => this.request("POST", "/lines/adjust", { ids, qty, unit });
   /** Ohne IDs alle abgehakten Zeilen, sonst nur diese. */
   finish = (ids?: string[]) => this.request("POST", "/finish", ids ? { ids } : undefined);
 
