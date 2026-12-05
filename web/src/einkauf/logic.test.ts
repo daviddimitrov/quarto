@@ -10,6 +10,9 @@ import {
   matchSuggestions,
   norm,
   parseQty,
+  qtyStep,
+  stepQty,
+  largeUnit,
   parseQuick,
   plannedCount,
   recipeFromForm,
@@ -210,5 +213,26 @@ describe("categories", () => {
     const suggestions = [{ name: "Äpfel", unit: "Stück", category: "obst-gemuese" }];
     expect(categoryFor("äpfel ", suggestions)).toBe("obst-gemuese");
     expect(categoryFor("Neu", suggestions)).toBe("sonstiges");
+  });
+});
+
+describe("stepQty", () => {
+  it("steps in sensible units and snaps odd amounts", () => {
+    expect(qtyStep("g")).toBe(50);
+    expect(qtyStep("l")).toBe(0.1);
+    expect(qtyStep("Stück")).toBe(1);
+    expect(stepQty(500, "g", -1)).toBe(450);
+    expect(stepQty(330, "g", -1)).toBe(300);
+    expect(stepQty(330, "g", 1)).toBe(350);
+    expect(stepQty(30, "g", -1)).toBe(0);
+    expect(stepQty(0.75, "kg", -1)).toBe(0.7);
+    expect(stepQty(0.3, "l", -1)).toBe(0.2);
+    expect(stepQty(3, "Stück", -1)).toBe(2);
+    expect(stepQty(1, "", -1)).toBe(0);
+    expect(stepQty(0, "Dose", -1)).toBe(0);
+    expect(stepQty(null, "Dose", 1)).toBe(1);
+    expect(largeUnit("g")).toBe("kg");
+    expect(largeUnit("ml")).toBe("l");
+    expect(largeUnit("EL")).toBe("EL");
   });
 });

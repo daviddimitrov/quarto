@@ -25,6 +25,19 @@ class Memory implements Storage {
 }
 
 describe("applyOp", () => {
+  it("adjusts a group from recipes or removes it", () => {
+    const quark = group("Quark", ["a", "b"], { key: "quark|kg|0", qty: 450, unit: "g", origins: ["Lasagne", "Pfannkuchen"], editable: false });
+    const s = state([quark, group("Brot", ["c"])]);
+    const less = applyOp(s, { type: "adjust", ids: ["a", "b"], qty: 200, unit: "g" });
+    expect(less.list[0]).toMatchObject({ name: "Quark", qty: 200, unit: "g", key: "quark|kg|0", ids: ["a", "b"] });
+    const gone = applyOp(s, { type: "adjust", ids: ["a", "b"], qty: null, unit: "g" });
+    expect(gone.list.map((g) => g.name)).toEqual(["Brot"]);
+    // Einheit wechseln: landet bei einer passenden Gruppe
+    const merged = applyOp(state([group("Brot", ["c"]), group("Brot", ["d"], { unit: "Stück", qty: 1 })]), { type: "adjust", ids: ["c"], qty: 2, unit: "Stück" });
+    expect(merged.list).toHaveLength(1);
+    expect(merged.list[0]).toMatchObject({ qty: 3, ids: ["c", "d"] });
+  });
+
   it("checks a group and merges it with the bought one", () => {
     const s = state([group("Brot", ["a"]), group("Brot", ["b"], { done: true })]);
     const next = applyOp(s, { type: "check", ids: ["a"], done: true });

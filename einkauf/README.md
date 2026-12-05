@@ -33,6 +33,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 - Essen aktivieren legt seine Zutaten außer Vorräten als Zeilen an. Deaktivieren oder „Gekocht“ entfernt nur die noch nicht gekauften.
 - Haushalt/Lebensmittel: abgehakt heißt „steht offen auf der Liste“. Nach dem Kauf ist das Häkchen wieder leer.
 - „Einkauf abschließen“ löscht alle abgehakten Zeilen.
+- Menge anpassen (z. B. nach dem Blick in den Vorrat): Tippen auf eine Zeile öffnet Minus/Plus (50 g, 0,1 kg/l, sonst 1) und das Zahlenfeld, bei 0 wird sie entfernt. Das geht auch bei Sammelzeilen aus Rezepten: die älteste Zeile behält ihre Menge, spätere werden kleiner oder fallen weg, mehr kommt auf die letzte. Die Einheit lässt sich nur bei einer einzelnen Zeile ändern.
 - Die Vorschläge beim Tippen kommen aus allen Namen in Rezepten, Listen und Einkaufsliste.
 - Die Einkaufsliste ist nach Ladenkategorie gruppiert, in der Reihenfolge eines typischen Supermarkts (Obst & Gemüse zuerst, Tiefkühl zuletzt), darin alphabetisch. Die Kategorien sind fest (`categories.py`). Jeden neuen Artikelnamen ordnet der KI-Assistent einmal zu (Lambda `quarto-assistent`, Claude Haiku über Bedrock, Monatsdeckel 1 $), bis zu 50 Namen pro Anfrage, das Ergebnis wird gemerkt. Antwortet er nicht (noch nicht deployt, Deckel erreicht, Fehler), gilt eine Stichwort-Schätzung und der Container fragt 10 Minuten nicht nach. Von Hand legt niemand Kategorien fest. Offline Hinzugefügtes bekommt die Kategorie aus dem Katalog, sonst bis zum nächsten Stand „Sonstiges“.
 
@@ -46,6 +47,7 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | POST | `/api/einkauf/lines` | freier Artikel `{id?, name, qty?, unit?}` |
 | PATCH | `/api/einkauf/lines` | abhaken `{ids, done}` |
 | PATCH/DELETE | `/api/einkauf/lines/{id}` | Menge ändern, löschen |
+| POST | `/api/einkauf/lines/adjust` | Gesamtmenge einer Sammelzeile setzen `{ids, qty, unit}`, `qty` null oder 0 entfernt sie |
 | POST | `/api/einkauf/finish` | Einkauf abschließen, mit `{ids}` nur diese Zeilen |
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |
@@ -94,10 +96,10 @@ Vorschau im Rezept-Editor, gespeichert wird erst mit „Speichern“.
 ## Offline
 
 Im Laden ist das Netz oft schlecht. Die App startet dann trotzdem (der Service Worker `web/public/sw.js` hält Seite und
-Bundles vor) und zeigt den letzten Stand, der auf dem Gerät liegt. Abhaken, Hinzufügen, Haushalt/Lebensmittel abhaken
-und „Einkauf abschließen“ merkt sie sich und schickt sie der Reihe nach, sobald wieder Netz da ist
+Bundles vor) und zeigt den letzten Stand, der auf dem Gerät liegt. Abhaken, Hinzufügen, Mengen anpassen, Haushalt/Lebensmittel
+abhaken und „Einkauf abschließen“ merkt sie sich und schickt sie der Reihe nach, sobald wieder Netz da ist
 (`web/src/einkauf/offline.ts`). Doppelt senden schadet nicht: neue Zeilen bringen ihre ID mit, Umschalten gibt das Ziel
-vor, Abschließen nennt die Zeilen. Rezepte und Artikel anlegen oder ändern geht nur mit Netz.
+vor, Mengen werden als Zielmenge gesendet, Abschließen nennt die Zeilen. Rezepte und Artikel anlegen oder ändern geht nur mit Netz.
 
 ## Lokal
 

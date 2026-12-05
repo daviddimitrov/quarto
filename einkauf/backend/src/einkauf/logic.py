@@ -277,3 +277,54 @@ def staple_open(staple_id: str, lines: list[dict[str, Any]]) -> bool:
         and not line.get("done")
         for line in lines
     )
+
+
+def from_large(qty: Decimal, unit: str) -> Decimal:
+    """Menge aus der größeren Einheit zurück in die Einheit der Zeile (0,2 kg -> 200 g)."""
+    if unit in CONVERT:
+        return qty * CONVERT[unit][1]
+    return qty
+
+
+def tidy_qty(qty: Decimal) -> Decimal:
+    qty = qty.quantize(Decimal("0.001"))
+    return qty.normalize() if qty % 1 else qty.quantize(Decimal(1))
+
+
+def adjust_lines(
+    lines: list[dict[str, Any]], target: Decimal | None, unit: str
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Gesamtmenge einer Sammelzeile auf `target` setzen. Liefert (geänderte Zeilen, zu löschende IDs).
+
+    Ohne Menge (oder 0) verschwinden alle Zeilen. Beim Reduzieren behalten die ältesten Zeilen ihre Menge,
+    spätere werden kleiner oder fallen weg, so bleibt die Herkunft (Rezept, Haushalt) stimmig.
+    Mehr als bisher kommt auf die letzte Zeile. Eine einzelne Zeile darf dabei auch die Einheit wechseln.
+    """
+    lines = sorted(lines, key=lambda x: x.get("created", ""))
+    if not lines or target is None:
+        return [], [x["id"] for x in lines]
+    large = to_large(Decimal(0), unit)[1]
+    if len(lines) == 1:
+        return [{**lines[0], "qty": target, "unit": unit}], []
+    if any(to_large(Decimal(0), x.get("unit", ""))[1] != large for x in lines):
+        raise InvalidInput("unit passt nicht zu den Zeilen")
+    with_qty = [x for x in lines if x.get("qty") is not None]
+    if not with_qty:
+        return [{**lines[0], "qty": target, "unit": unit}], []
+    remaining = to_large(target, unit)[0]
+    puts: list[dict[str, Any]] = []
+    deletes: list[str] = []
+    for x in with_qty:
+        have = to_large(Decimal(str(x["qty"])), x.get("unit", ""))[0]
+        take = min(have, remaining)
+        remaining -= take
+        if take <= 0:
+            deletes.append(x["id"])
+        elif take != have:
+            puts.append({**x, "qty": tidy_qty(from_large(take, x.get("unit", "")))})
+    if remaining > 0:
+        last = with_qty[-1]
+        have = to_large(Decimal(str(last["qty"])), last.get("unit", ""))[0]
+        puts = [p for p in puts if p["id"] != last["id"]]
+        puts.append({**last, "qty": tidy_qty(from_large(have + remaining, last.get("unit", "")))})
+    return puts, deletes

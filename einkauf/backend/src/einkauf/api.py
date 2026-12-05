@@ -227,6 +227,26 @@ def edit_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     return fresh(repo)
 
 
+@route("POST", "/lines/adjust", "einkauf")
+def adjust_lines(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Menge einer Sammelzeile setzen (z. B. 450 g Quark aus zwei Rezepten auf 200 g), ohne Menge: entfernen.
+
+    Zielzustand statt Differenz, damit ein offline wiederholter Versuch nichts doppelt abzieht.
+    Bereits gelöschte Zeilen werden übergangen.
+    """
+    body = parse_body(event)
+    ids = set(logic.clean_ids(body.get("ids")))
+    target = logic.clean_qty(body.get("qty")) if body.get("qty") not in (0, "0") else None
+    unit = logic.clean_unit(body.get("unit"))
+    lines = [x for x in repo.state()["lines"] if x["id"] in ids]
+    puts, deletes = logic.adjust_lines(lines, target, unit)
+    if deletes:
+        repo.delete_many([(LINE, i) for i in deletes])
+    if puts:
+        repo.put_many([(LINE, x) for x in puts])
+    return fresh(repo)
+
+
 @route("DELETE", "/lines/{id}", "einkauf")
 def delete_line(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     repo.delete_many([(LINE, check_id(params["id"]))])

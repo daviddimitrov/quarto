@@ -64,12 +64,17 @@ def test_familie_darf_liste_und_dinner(repo):
     assert [r["name"] for r in state["recipes"]] == ["Lasagne"]
     status, state = call(repo, "POST", "/meals", {"recipe": state["recipes"][0]["id"]})
     assert status == 200
+    quark = next(g for g in state["list"] if g["name"] == "Quark")
+    status, state = call(repo, "POST", "/lines/adjust", {"ids": quark["ids"], "qty": 100, "unit": "g"})
+    assert status == 200
+    assert next(g for g in state["list"] if g["name"] == "Quark")["qty"] == 100
     assert call(repo, "POST", "/finish")[0] == 200
 
 
 def test_unbekannte_rolle_gesperrt(repo):
     assert call(repo, "GET", "/state", groups="[gast]")[0] == 403
     assert call(repo, "POST", "/lines", {"name": "Brot"}, groups="[gast]")[0] == 403
+    assert call(repo, "POST", "/lines/adjust", {"ids": ["a" * 32], "qty": 1}, groups="[gast]")[0] == 403
 
 
 def test_nur_dinner_sieht_keine_liste(repo, monkeypatch):
