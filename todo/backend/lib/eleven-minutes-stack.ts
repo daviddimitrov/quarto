@@ -13,6 +13,7 @@ import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as scheduler from 'aws-cdk-lib/aws-scheduler';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
+import * as cr from 'aws-cdk-lib/custom-resources';
 import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -288,28 +289,47 @@ export class ElevenMinutesStack extends cdk.Stack {
         }),
       );
     }
-    // Konten mit Rolle. Cognito schickt beim Anlegen die Einladung per Mail. Beide bleiben erhalten, wenn ein
-    // Eintrag aus QUARTO_KONTEN verschwindet: Sonst würde ein Deploy ohne Secret Konten löschen oder, schlimmer,
-    // die Gruppe entfernen und damit alles freigeben.
+    // Konten mit Rolle. Cognito schickt beim Anlegen die Einladung per Mail. Verschwindet ein Eintrag aus
+    // QUARTO_KONTEN, bleiben Konto und Gruppe erhalten: Sonst würde ein Deploy ohne Secret Konten löschen oder,
+    // schlimmer, die Gruppe entfernen und damit alles freigeben.
     for (const konto of parseKonten(process.env.QUARTO_KONTEN)) {
-      const user = new cognito.CfnUserPoolUser(this, `Konto${konto.name}`, {
-        userPoolId: userPool.userPoolId,
-        username: konto.name,
-        desiredDeliveryMediums: ['EMAIL'],
-        userAttributes: [
-          { name: 'email', value: konto.email },
-          { name: 'email_verified', value: 'true' },
-        ],
+      // Über die Cognito-API statt CfnUserPoolUser: Ein Konto, das es schon gibt (etwa aus einem abgebrochenen
+      // Deploy übrig, oder von Hand angelegt), ist kein Fehler. Gelöscht wird nie etwas.
+      const pool = { UserPoolId: userPool.userPoolId, Username: konto.name };
+      const user = new cr.AwsCustomResource(this, `Konto${konto.name}`, {
+        onCreate: {
+          service: 'CognitoIdentityServiceProvider',
+          action: 'adminCreateUser',
+          parameters: {
+            ...pool,
+            DesiredDeliveryMediums: ['EMAIL'],
+            UserAttributes: [
+              { Name: 'email', Value: konto.email },
+              { Name: 'email_verified', Value: 'true' },
+            ],
+          },
+          physicalResourceId: cr.PhysicalResourceId.of(`konto-${konto.name}`),
+          ignoreErrorCodesMatching: 'UsernameExistsException',
+          outputPaths: ['User.Username'],
+        },
+        policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [userPool.userPoolArn] }),
+        installLatestAwsSdk: false,
       });
-      user.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
-      const member = new cognito.CfnUserPoolUserToGroupAttachment(this, `Konto${konto.name}Rolle`, {
-        userPoolId: userPool.userPoolId,
-        username: konto.name,
-        groupName: konto.rolle,
+      // Gruppe bei jedem Deploy setzen (idempotent). Ohne Gruppe dürfte das Konto alles.
+      const addToGroup = {
+        service: 'CognitoIdentityServiceProvider',
+        action: 'adminAddUserToGroup',
+        parameters: { ...pool, GroupName: konto.rolle },
+        physicalResourceId: cr.PhysicalResourceId.of(`konto-${konto.name}-${konto.rolle}`),
+      };
+      const member = new cr.AwsCustomResource(this, `Konto${konto.name}Rolle`, {
+        onCreate: addToGroup,
+        onUpdate: addToGroup,
+        policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [userPool.userPoolArn] }),
+        installLatestAwsSdk: false,
       });
       member.node.addDependency(user);
       member.node.addDependency(groups.get(konto.rolle)!);
-      member.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
     }
 
     const webClient = userPool.addClient('QuartoWeb', {

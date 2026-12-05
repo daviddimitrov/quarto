@@ -130,21 +130,22 @@ test('Rollen aus rollen.json werden Cognito-Gruppen, die API kennt ihre Bereiche
 });
 
 test('Ohne QUARTO_KONTEN legt der Stack keine Konten an', () => {
-  template.resourceCountIs('AWS::Cognito::UserPoolUser', 0);
+  template.resourceCountIs('Custom::AWS', 0);
 });
 
-test('Konten aus QUARTO_KONTEN: Einladung per Mail, Gruppe, beides bleibt beim Entfernen erhalten', () => {
+test('Konten aus QUARTO_KONTEN: Einladung per Mail, vorhandenes Konto ist kein Fehler, Gruppe bei jedem Deploy', () => {
   process.env.QUARTO_KONTEN = 'judith:familie:judith@example.org';
   try {
     const t = Template.fromStack(new ElevenMinutesStack(new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } }), 'KontoStack'));
-    t.hasResource('AWS::Cognito::UserPoolUser', {
-      DeletionPolicy: 'Retain',
-      Properties: Match.objectLike({ Username: 'judith', DesiredDeliveryMediums: ['EMAIL'] }),
-    });
-    t.hasResource('AWS::Cognito::UserPoolUserToGroupAttachment', {
-      DeletionPolicy: 'Retain',
-      Properties: Match.objectLike({ Username: 'judith', GroupName: 'familie' }),
-    });
+    t.resourceCountIs('AWS::Cognito::UserPoolUser', 0);
+    const calls = Object.values(t.findResources('Custom::AWS')).map((r) => JSON.stringify((r as { Properties: object }).Properties));
+    const create = calls.find((c) => c.includes('adminCreateUser'))!;
+    expect(create).toContain('UsernameExistsException');
+    expect(create).toContain('judith@example.org');
+    expect(create).toContain('EMAIL');
+    const group = calls.find((c) => c.includes('adminAddUserToGroup'))!;
+    expect(group).toContain('Update');
+    expect(group).toContain('familie');
   } finally {
     delete process.env.QUARTO_KONTEN;
   }
