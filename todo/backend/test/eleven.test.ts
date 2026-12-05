@@ -157,3 +157,9 @@ test('QUARTO_KONTEN wird beim Synth geprüft', () => {
   expect(() => parseKonten('judith:familie:keine-mail')).toThrow('ungültige Mail');
   expect(() => parseKonten('Ju Dith:familie:j@example.org')).toThrow('ungültiger Name');
 });
+
+test('Eine einzige Aufruf-Berechtigung für das API, am Alias statt an der Funktion (Policy-Limit 20 KB)', () => {
+  const perms = Object.values(template.findResources('AWS::Lambda::Permission', { Properties: { Principal: 'apigateway.amazonaws.com' } }));
+  expect(perms).toHaveLength(1);
+  template.hasResourceProperties('AWS::Lambda::Alias', { Name: 'api', FunctionVersion: '$LATEST' });
+});
