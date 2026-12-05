@@ -1,3 +1,6 @@
+from datetime import date
+
+import api
 import aufbruch
 from conftest import USER, call
 
@@ -22,7 +25,9 @@ def test_vorlage_ohne_verlauf(profile, db):
     assert body["before"] == {}
 
 
-def test_plan_speichern_und_vorschlaege(profile, db):
+def test_plan_speichern_und_vorschlaege(profile, db, monkeypatch):
+    # Fester Tag, sonst gilt der Plan vom 04.12. ab dem 05.12. als alt und verschwindet
+    monkeypatch.setattr(api, "today", lambda: date(2026, 12, 4))
     assert call("PUT /user/{userId}/aufbruch", PLAN)[0] == 200
     plan2 = {**PLAN, "date": "2026-12-04", "steps": [{**PLAN["steps"][1], "minutes": 15}, *PLAN["steps"][2:]]}
     call("PUT /user/{userId}/aufbruch", plan2)
