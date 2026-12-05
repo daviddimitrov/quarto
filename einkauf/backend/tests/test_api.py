@@ -260,3 +260,64 @@ def test_finish_only_given_lines(repo):
     # Offline nur Brot im Wagen gesehen, Milch hat jemand anderes inzwischen abgehakt
     state = call(repo, "POST", "/finish", {"ids": ["a" * 32]})
     assert [g["name"] for g in state["list"]] == ["Milch"]
+
+
+def test_adjust_group_from_recipes(repo):
+    lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    pfannkuchen = call(repo, "POST", "/recipes", PFANNKUCHEN)["created"]
+    call(repo, "POST", "/meals", {"recipe": lasagne})
+    state = call(repo, "POST", "/meals", {"recipe": pfannkuchen})
+    quark = group(state, "Quark")
+    assert quark["qty"] == 450
+
+    # 250 g sind noch da: 200 g kaufen. Lasagne (älter) behält ihre 200 g, Pfannkuchen fällt weg
+    state = call(repo, "POST", "/lines/adjust", {"ids": quark["ids"], "qty": 200, "unit": "g"})
+    quark = group(state, "Quark")
+    assert (quark["qty"], quark["unit"], quark["origins"]) == (200, "g", ["Lasagne"])
+    # Wiederholt (offline) ändert nichts
+    state = call(repo, "POST", "/lines/adjust", {"ids": [*quark["ids"], "f" * 32], "qty": 200, "unit": "g"})
+    assert group(state, "Quark")["qty"] == 200
+
+    eier = group(state, "Eier")
+    state = call(repo, "POST", "/lines/adjust", {"ids": eier["ids"], "qty": 1, "unit": "Stück"})
+    assert group(state, "Eier")["qty"] == 1
+
+    # Auf 0: weg, und Lasagne deaktivieren stört sich nicht daran
+    state = call(repo, "POST", "/lines/adjust", {"ids": group(state, "Eier")["ids"], "qty": 0, "unit": "Stück"})
+    assert all(g["name"] != "Eier" for g in state["list"])
+    meal = next(m for m in state["meals"] if m["recipe"] == lasagne)
+    state = call(repo, "DELETE", f"/meals/{meal['id']}")
+    assert all(g["name"] != "Quark" for g in state["list"])
+
+
+def test_adjust_mixed_units_and_more(repo):
+    call(repo, "POST", "/lines", {"name": "Mehl", "qty": 500, "unit": "g"})
+    state = call(repo, "POST", "/lines", {"name": "Mehl", "qty": 1, "unit": "kg"})
+    mehl = group(state, "Mehl")
+    assert (mehl["qty"], mehl["unit"]) == (1.5, "kg")
+    state = call(repo, "POST", "/lines/adjust", {"ids": mehl["ids"], "qty": 0.7, "unit": "kg"})
+    mehl = group(state, "Mehl")
+    assert (mehl["qty"], mehl["unit"]) == (0.7, "kg")
+    state = call(repo, "POST", "/lines/adjust", {"ids": mehl["ids"], "qty": 2, "unit": "kg"})
+    assert group(state, "Mehl")["qty"] == 2
+    call(repo, "POST", "/lines/adjust", {"ids": mehl["ids"], "qty": 2, "unit": "Stück"}, status=400)
+
+    # Einzelne Zeile darf die Einheit wechseln, ohne Menge ganz löschen
+    brot = group(call(repo, "POST", "/lines", {"name": "Brot"}), "Brot")
+    state = call(repo, "POST", "/lines/adjust", {"ids": brot["ids"], "qty": 2, "unit": "Stück"})
+    assert group(state, "Brot")["qty"] == 2
+    state = call(repo, "POST", "/lines/adjust", {"ids": brot["ids"], "qty": None, "unit": ""})
+    assert all(g["name"] != "Brot" for g in state["list"])
+    call(repo, "POST", "/lines/adjust", {"ids": [], "qty": 1}, status=400)
+
+
+def test_adjust_lines_without_qty(repo):
+    call(repo, "POST", "/lines", {"name": "Brot"})
+    state = call(repo, "POST", "/lines", {"name": "brot"})
+    brot = group(state, "Brot")
+    assert len(brot["ids"]) == 2
+    state = call(repo, "POST", "/lines/adjust", {"ids": brot["ids"], "qty": 2, "unit": ""})
+    assert group(state, "Brot")["qty"] == 2
+    # Alles schon weg (z. B. jemand anderes hat gelöscht): nichts passiert
+    state = call(repo, "POST", "/lines/adjust", {"ids": ["e" * 32], "qty": 1, "unit": ""})
+    assert len(state["list"]) == 1

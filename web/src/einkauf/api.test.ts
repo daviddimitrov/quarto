@@ -29,7 +29,7 @@ describe("EinkaufApi", () => {
   });
 
   it("calls every route with token and body", async () => {
-    const fetch = mockFetch(...Array.from({ length: 16 }, () => [200, { list: [] }] as [number, unknown]));
+    const fetch = mockFetch(...Array.from({ length: 17 }, () => [200, { list: [] }] as [number, unknown]));
     const api = new EinkaufApi(config);
     const item = { name: "Eier", qty: 3, unit: "Stück" };
     expect(await api.state()).toEqual({ list: [] });
@@ -37,6 +37,7 @@ describe("EinkaufApi", () => {
     await api.checkLines(["a"], true);
     await api.editLine("a", 2, "g");
     await api.deleteLine("a");
+    await api.adjustLines(["a", "b"], 200, "g");
     await api.finish();
     await api.addStaple("haushalt", item);
     await api.editStaple("s", "lebensmittel", item);
@@ -55,6 +56,7 @@ describe("EinkaufApi", () => {
       ["PATCH", "/api/einkauf/lines", { ids: ["a"], done: true }],
       ["PATCH", "/api/einkauf/lines/a", { qty: 2, unit: "g" }],
       ["DELETE", "/api/einkauf/lines/a", undefined],
+      ["POST", "/api/einkauf/lines/adjust", { ids: ["a", "b"], qty: 200, unit: "g" }],
       ["POST", "/api/einkauf/finish", undefined],
       ["POST", "/api/einkauf/staples", { list: "haushalt", ...item }],
       ["PUT", "/api/einkauf/staples/s", { list: "lebensmittel", ...item }],

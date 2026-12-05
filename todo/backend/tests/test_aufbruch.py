@@ -1,15 +1,11 @@
-from datetime import timedelta
+from datetime import date
 
 import api
 import aufbruch
 from conftest import USER, call
 
-# Relativ zu heute: Ein Plan von gestern gilt als vorbei, feste Daten veralten sonst
-GESTERN = (api.today() - timedelta(days=1)).isoformat()
-HEUTE = api.today().isoformat()
-
 PLAN = {
-    "date": GESTERN,
+    "date": "2026-12-03",
     "arrival": "08:30",
     "steps": [
         {"name": "Aufstehen", "start": "06:20", "minutes": 0},
@@ -29,13 +25,15 @@ def test_vorlage_ohne_verlauf(profile, db):
     assert body["before"] == {}
 
 
-def test_plan_speichern_und_vorschlaege(profile, db):
+def test_plan_speichern_und_vorschlaege(profile, db, monkeypatch):
+    # Fester Tag, sonst gilt der Plan vom 04.12. ab dem 05.12. als alt und verschwindet
+    monkeypatch.setattr(api, "today", lambda: date(2026, 12, 4))
     assert call("PUT /user/{userId}/aufbruch", PLAN)[0] == 200
-    plan2 = {**PLAN, "date": HEUTE, "steps": [{**PLAN["steps"][1], "minutes": 15}, *PLAN["steps"][2:]]}
+    plan2 = {**PLAN, "date": "2026-12-04", "steps": [{**PLAN["steps"][1], "minutes": 15}, *PLAN["steps"][2:]]}
     call("PUT /user/{userId}/aufbruch", plan2)
     call("PUT /user/{userId}/aufbruch", plan2)  # gleiches Datum zählt nur einmal
     body = call("GET /user/{userId}/aufbruch")[1]
-    assert body["plan"]["date"] == HEUTE
+    assert body["plan"]["date"] == "2026-12-04"
     waschen = next(s for s in body["steps"] if s["name"] == "Waschen")
     assert waschen["minutes"] == 15
     assert body["before"]["Ankunft"] == ["Bahn"]

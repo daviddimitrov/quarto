@@ -4,7 +4,7 @@ import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./ap
 import { byName, einkaufRoute, formatQty, routeHash, sectionsByCategory, type EinkaufView, type Route } from "./logic";
 import { CookView, DinnerView, ImportView, RecipeEditor } from "./dinner";
 import { EinkaufStore, newId } from "./offline";
-import { ItemDialog, QuickAdd } from "./parts";
+import { AmountDialog, ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
 import { EmptyState, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
@@ -78,7 +78,7 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
         <i className="bi bi-check" />
       </button>
       <div className="row-main">
-        <button type="button" className="row-line" onClick={onEdit} disabled={!group.editable}>
+        <button type="button" className="row-line" onClick={onEdit} aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Menge ändern`}>
           <span className="name">
             {group.name}
             {group.origins.length > 0 && <span className="origin">{group.origins.join(", ")}</span>}
@@ -90,9 +90,8 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
   );
 }
 
-function ListView({ state, store, api }: { state: State; store: EinkaufStore; api: EinkaufApi }) {
+function ListView({ state, store }: { state: State; store: EinkaufStore }) {
   const [editing, setEditing] = useState<Group | null>(null);
-  const run = store.run;
   const categories = state.categories ?? [];
   const sections = sectionsByCategory(state.list.filter((g) => !g.done), categories);
   const done = state.list.filter((g) => g.done).sort(byName);
@@ -154,19 +153,12 @@ function ListView({ state, store, api }: { state: State; store: EinkaufStore; ap
         </>
       )}
       {editing && (
-        <ItemDialog
-          title={editing.name}
+        <AmountDialog
           item={editing}
-          nameEditable={false}
-          suggestions={[]}
           onClose={() => setEditing(null)}
-          onSave={(item) => {
+          onSave={(qty, unit) => {
             setEditing(null);
-            void run(() => api.editLine(editing.ids[0], item.qty, item.unit));
-          }}
-          onDelete={() => {
-            setEditing(null);
-            void run(() => api.deleteLine(editing.ids[0]));
+            void store.push({ type: "adjust", ids: editing.ids, qty, unit });
           }}
         />
       )}
@@ -309,7 +301,7 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
             </button>
           )}
           {!state && !error && <Skeleton rows={6} />}
-          {state && route.view === "liste" && <ListView state={state} store={store} api={api} />}
+          {state && route.view === "liste" && <ListView state={state} store={store} />}
           {state && route.view === "dinner" && <DinnerView state={state} run={run} api={api} />}
           {state && route.view === "rezept" && route.id === "import" && <ImportView state={state} run={run} api={api} />}
           {state && route.view === "rezept" && route.id && route.id !== "import" && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}

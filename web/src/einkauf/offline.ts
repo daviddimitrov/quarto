@@ -6,14 +6,16 @@
  */
 
 import { ApiError, OfflineError, type EinkaufApi, type Group, type ItemInput, type ListKind, type State } from "./api";
-import { categoryFor, norm } from "./logic";
+import { categoryFor, largeUnit, norm } from "./logic";
 
 export type Op =
   | { type: "check"; ids: string[]; done: boolean }
   | { type: "add"; id: string; item: ItemInput }
   /** `line` ist die ID der neuen Zeile beim Draufsetzen, damit man sie auch offline gleich abhaken kann. */
   | { type: "staple"; id: string; open: boolean; line: string }
-  | { type: "finish"; ids: string[] };
+  | { type: "finish"; ids: string[] }
+  /** Menge einer Gruppe setzen, `qty` null entfernt sie. */
+  | { type: "adjust"; ids: string[]; qty: number | null; unit: string };
 
 const LABELS: Record<ListKind, string> = { haushalt: "Haushalt", lebensmittel: "Lebensmittel" };
 
@@ -22,7 +24,7 @@ export const QUEUE_KEY = "quarto.einkauf.queue";
 /** Ohne Netz alle 20 Sekunden einen neuen Versuch. */
 export const RETRY_MS = 20_000;
 
-export const OFFLINE_HINT = "Keine Verbindung. Das geht nur mit Netz, Abhaken und Hinzufügen klappen auch offline.";
+export const OFFLINE_HINT = "Keine Verbindung. Das geht nur mit Netz, Abhaken, Hinzufügen und Mengen ändern klappen auch offline.";
 
 export function newId(): string {
   return crypto.randomUUID().replace(/-/g, "");
@@ -73,6 +75,16 @@ export function applyOp(state: State, op: Op): State {
       const ids = new Set(op.ids);
       return { ...state, list: state.list.filter((g) => !(g.done && g.ids.every((i) => ids.has(i)))) };
     }
+    case "adjust": {
+      const ids = new Set(op.ids);
+      const hit = (g: Group) => g.ids.some((i) => ids.has(i));
+      if (op.qty === null) return { ...state, list: state.list.filter((g) => !hit(g)) };
+      const qty = op.qty;
+      const list = state.list.map((g) =>
+        hit(g) ? { ...g, qty, unit: op.unit, key: `${norm(g.name)}|${largeUnit(op.unit)}|${g.done ? 1 : 0}` } : g,
+      );
+      return { ...state, list: merge(list) };
+    }
     case "staple": {
       const staple = state.staples.find((s) => s.id === op.id);
       if (!staple || staple.open === op.open) return state;
@@ -99,6 +111,8 @@ function send(api: EinkaufApi, op: Op): Promise<State> {
       return api.addLine(op.item, op.id);
     case "finish":
       return api.finish(op.ids);
+    case "adjust":
+      return api.adjustLines(op.ids, op.qty, op.unit);
     case "staple":
       return api.toggleStaple(op.id, op.open, op.line);
   }
