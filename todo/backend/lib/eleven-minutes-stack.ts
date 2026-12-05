@@ -340,7 +340,12 @@ export class ElevenMinutesStack extends cdk.Stack {
     // Ohne CORS: Die App ruft die API über CloudFront unter derselben Adresse auf (/api/todo), Siri braucht keins
     const api = new apigw.HttpApi(this, 'QuartoApi');
 
-    const integration = new HttpLambdaIntegration('ApiIntegration', apiFn);
+    // Eine Berechtigung für das ganze API statt einer je Route: Die Ressourcen-Policy einer Lambda darf höchstens
+    // 20 KB groß sein, mit ~50 Routen war sie voll (Deploy der Geschenke scheiterte daran). Mit
+    // scopePermissionToRoute: false legt CDK eine Berechtigung für alle Routen an. Die Routen rufen den Alias „api“
+    // auf, damit sie in einer eigenen, leeren Policy landet; die alten Einträge an der Funktion löscht CloudFormation.
+    const apiAlias = new lambda.Alias(this, 'ApiAlias', { aliasName: 'api', version: apiFn.latestVersion });
+    const integration = new HttpLambdaIntegration('ApiIntegration', apiAlias, { scopePermissionToRoute: false });
     const M = apigw.HttpMethod;
     const routes: [string, apigw.HttpMethod[]][] = [
       ['/user', [M.GET]],
