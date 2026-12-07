@@ -275,3 +275,14 @@ def test_offline_doppelt_angelegt_gibt_es_einmal(profile, db):
     # Ungültige Kennungen werden ignoriert
     call("POST /task", {"name": "Brot", "op": "kaputt"})
     assert "op" not in api.get_item(USER, call("POST /task", {"name": "Eier"})[1]["task"]["id"])
+
+
+def test_am_vortag_erledigt(profile, db):
+    add_task(db, "zahnseide", today=1, duration=2, rhythm=1, due_date=iso(-1))
+    add_task(db, "woche", rhythm=2, due_date=iso(-1))
+    call("PATCH /user/{userId}/task/{taskId}/done", {"yesterday": True}, path={"taskId": "zahnseide"})
+    call("PATCH /user/{userId}/task/{taskId}/done", {"yesterday": True}, path={"taskId": "woche"})
+    assert api.get_item(USER, "zahnseide")["due_date"] == iso()
+    assert api.get_item(USER, "woche")["due_date"] == iso(1)
+    assert call("GET /user/{userId}/tasks/done")[1] == []
+    assert call("GET /user/{userId}/profile")[1]["doneToday"] == 0

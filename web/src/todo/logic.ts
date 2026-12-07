@@ -154,7 +154,7 @@ export function evergreenChips(evergreens: Task[], today: Task[]): { task: Task;
     .map((task) => ({ task, used: names.has(task.name.trim().toLowerCase()) }));
 }
 
-export type MenuAction = "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete" | "edit" | "ev-today";
+export type MenuAction = "yesterday" | "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete" | "edit" | "ev-today";
 
 /** Woher eine Zeile stammt: Heute, Einmalig, Alle oder die Evergreens in Alle. */
 export type MenuKind = "today" | "long" | "all" | "evergreen";
@@ -188,6 +188,7 @@ export function menuItems(kind: MenuKind, onToday = false): [MenuAction, string,
         ["not-today", "Nicht heute", "bi-x-lg"],
         ["tomorrow", "Morgen", "bi-arrow-right"],
         ["next-week", "Nächste Woche", "bi-calendar-week"],
+        ["yesterday", "Am Vortag erledigt", "bi-calendar-check"],
         ["details", "Details", "bi-journal-text"],
       ];
   }

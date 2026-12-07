@@ -58,7 +58,7 @@ describe("Hilfen", () => {
   });
 
   it("offers the menu of each list", () => {
-    expect(menuItems("today").map((m) => m[0])).toEqual(["not-today", "tomorrow", "next-week", "details"]);
+    expect(menuItems("today").map((m) => m[0])).toEqual(["not-today", "tomorrow", "next-week", "yesterday", "details"]);
     expect(menuItems("long").map((m) => m[0])).toEqual(["to-today", "deadline", "details", "delete"]);
     expect(menuItems("all").map((m) => m[0])).toEqual(["to-today", "edit", "tomorrow", "next-week", "delete"]);
     expect(menuItems("all", true)[0]).toEqual(["not-today", "Nicht heute", "bi-x-lg"]);

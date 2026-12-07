@@ -32,6 +32,7 @@ export const ALTS_MS = 20000;
 
 const UNDO_LABELS: Record<TaskAction, string> = {
   done: "Erledigt",
+  yesterday: "Am Vortag erledigt",
   "not-today": "Nicht heute",
   "to-today": "Auf heute",
   tomorrow: "Auf morgen",
@@ -280,8 +281,9 @@ export class TodoStore {
       long.filter(has).forEach((t) => moved.push({ ...t, today: 1, ordnung: slotOrdnung(moved, orderGroup(t)) }));
       today = moved;
       long = long.filter((t) => !has(t));
-    } else if (action === "done") {
-      const finished = [...today, ...long].filter(has).map(toDoneItem);
+    } else if (action === "done" || action === "yesterday") {
+      // Am Vortag Erledigtes zählt nicht in die Erledigt-Liste von heute
+      const finished = action === "done" ? [...today, ...long].filter(has).map(toDoneItem) : [];
       today = today.filter((t) => !has(t));
       long = long.filter((t) => !has(t));
       this.state = { ...this.state, done: [...this.state.done, ...finished] };

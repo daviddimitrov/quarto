@@ -659,8 +659,12 @@ def set_done(p, body):
     op = op_id(body)
     if op and item.get("last_op") == op:
         return 202, {"message": "Task set to done successfully"}
-    count_done(p["userId"], item)
-    record_done(p["userId"], item)
+    # „Am Vortag erledigt“: Serie rechnet ab gestern, Balken und Erledigt-Liste von heute bleiben unberührt
+    yesterday = isinstance(body, dict) and body.get("yesterday") is True
+    day = today() - timedelta(days=1) if yesterday else today()
+    if not yesterday:
+        count_done(p["userId"], item)
+        record_done(p["userId"], item)
     if item.get("planta_key"):
         try:
             planta.complete(p["userId"], item)
@@ -669,7 +673,7 @@ def set_done(p, body):
             print(f"Planta abhaken fehlgeschlagen: {e}")
         table.delete_item(Key=key(p["userId"], p["taskId"]))
         return 202, {"message": "Task set to done successfully"}
-    nxt = None if item.get("spontan") else next_due(item, today())
+    nxt = None if item.get("spontan") else next_due(item, day)
     if nxt is None:
         table.delete_item(Key=key(p["userId"], p["taskId"]))
     else:
