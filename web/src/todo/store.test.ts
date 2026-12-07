@@ -91,6 +91,18 @@ describe("TodoStore", () => {
     expect(store.getState().today).toEqual(TODAY);
   });
 
+  it("shows today before slower lists arrive and restarts a hanging load", async () => {
+    vi.useFakeTimers();
+    api.long.mockReturnValueOnce(new Promise(() => undefined));
+    void store.load();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().today).toEqual(TODAY);
+    expect(store.getState().long).toBeNull();
+    vi.advanceTimersByTime(6000);
+    await store.load();
+    expect(store.getState().long).toEqual(LONG);
+  });
+
   it("finishes a task now and sends it after five seconds", async () => {
     await store.load();
     store.run("done", ["a"]);
