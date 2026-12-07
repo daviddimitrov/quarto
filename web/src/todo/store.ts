@@ -14,6 +14,8 @@ import type { DoneItem, Kontext, Profile, Task } from "./types";
 import { darf } from "../rechte";
 
 export const UNDO_MS = 5000;
+/** Älter als das, gilt eine laufende Ladung als hängend (App war im Hintergrund) und es wird neu geladen. */
+const FRESH_LOAD_MS = 5000;
 /** Ohne Netz alle 20 Sekunden ein neuer Versuch. */
 export const RETRY_MS = 20_000;
 
@@ -112,6 +114,8 @@ export class TodoStore {
   private seq = 0;
   private tmp = 0;
   private loading: Promise<void> | null = null;
+  private loadStarted = 0;
+  private loadGen = 0;
   private queue: QueuedOp[];
   private sending: Promise<void> | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -198,28 +202,26 @@ export class TodoStore {
   }
 
   private loadMain(): Promise<void> {
-    this.loading ??= Promise.all([
-      settle(this.api.today()),
-      settle(this.api.long()),
-      settle(this.api.done()),
-      settle(this.api.profile()),
-      settle(this.api.evergreens()),
-      settle(this.api.aufbruch()),
+    // Eine laufende Ladung nur mitnehmen, wenn sie frisch ist: iOS friert Anfragen im Hintergrund ein, die hingen sonst bis zum Timeout
+    if (this.loading && Date.now() - this.loadStarted < FRESH_LOAD_MS) return this.loading;
+    const gen = ++this.loadGen;
+    this.loadStarted = Date.now();
+    // Jede Liste erscheint, sobald ihre Antwort da ist. Was nicht kam (Funkloch), bleibt aus dem Cache stehen.
+    const take = <T>(p: Promise<T>, patch: (v: T) => Partial<TodoState>) =>
+      settle(p).then((v) => {
+        if (v && gen === this.loadGen && !this.state.pending && !this.queue.length) this.set(patch(v));
+      });
+    this.loading = Promise.all([
+      take(this.api.today(), (today) => ({ today })),
+      take(this.api.long(), (long) => ({ long })),
+      take(this.api.done(), (done) => ({ done })),
+      take(this.api.profile(), (profile) => ({ profile })),
+      take(this.api.evergreens(), (evergreens) => ({ evergreens })),
+      take(this.api.aufbruch(), (aufbruch) => ({ aufbruch: aufbruch.plan })),
     ])
-      .then(([today, long, done, profile, evergreens, aufbruch]) => {
-        if (this.state.pending || this.queue.length) return;
-        // Was nicht kam (Funkloch), bleibt aus dem Cache stehen
-        const patch: Partial<TodoState> = {};
-        if (today) patch.today = today;
-        if (long) patch.long = long;
-        if (done) patch.done = done;
-        if (profile) patch.profile = profile;
-        if (evergreens) patch.evergreens = evergreens;
-        if (aufbruch) patch.aufbruch = aufbruch.plan;
-        if (Object.keys(patch).length) this.set(patch);
-      })
+      .then(() => undefined)
       .finally(() => {
-        this.loading = null;
+        if (gen === this.loadGen) this.loading = null;
       });
     return this.loading;
   }
