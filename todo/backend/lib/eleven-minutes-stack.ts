@@ -192,6 +192,7 @@ export class ElevenMinutesStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(30),
     });
     table.grantReadWriteData(deloitteFn);
+    vapid.grantRead(deloitteFn); // Push, wenn der Anstoß scheitert
     deloitteFn.grantInvoke(schedulerRole);
     new scheduler.CfnSchedule(this, 'DeloitteHourly', {
       scheduleExpression: 'cron(0 * * * ? *)',

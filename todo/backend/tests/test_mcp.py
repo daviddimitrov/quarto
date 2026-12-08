@@ -167,8 +167,11 @@ def test_deloitte_meldet_nur_neues_aus_quarto(profile, db, monkeypatch):
 
 
 def test_deloitte_ohne_zugang_tut_nichts(profile, monkeypatch):
+    monkeypatch.setenv("HAUSHALT_USER", "david")
     monkeypatch.delenv("DELOITTE_FIRE_URL", raising=False)
+    assert tool("deloitte_status")[1]["status"] == "noch kein Lauf mit Änderungen"
     assert deloitte.handler({}, None) is None
+    assert "aus: url=False" in tool("deloitte_status")[1]["status"]
 
 
 def test_fire_nur_anthropic():
@@ -256,3 +259,25 @@ def test_root_aus_ssm(monkeypatch):
         Name="/quarto/todo/api-host", Value=HOST, Type="String", Overwrite=True
     )
     assert mcp.root() == f"https://{HOST}"
+
+
+def test_deloitte_fehler_als_push(profile, db, monkeypatch):
+    monkeypatch.setenv("HAUSHALT_USER", "david")
+    monkeypatch.setenv("DELOITTE_FIRE_URL", " https://api.anthropic.com/v1/claude_code/routines/trig_1/fire\n")
+    monkeypatch.setenv("DELOITTE_FIRE_TOKEN", "Bearer t ")
+    seen, pushed = [], []
+
+    def fail(url, token, text):
+        seen.append((url, token))
+        raise deloitte.urllib.error.HTTPError(url, 401, "Unauthorized", {}, io.BytesIO(b"token invalid"))
+
+    monkeypatch.setattr(deloitte, "fire", fail)
+    monkeypatch.setattr(deloitte.push, "send_to_user", lambda uid, msg, urgency: pushed.append(msg))
+    add_task(db, "a", name="Staffit", kontext="arbeit")
+    api.set_done({"userId": USER, "taskId": "a"}, {})
+    with pytest.raises(deloitte.urllib.error.HTTPError):
+        deloitte.handler({}, None)
+    assert seen == [("https://api.anthropic.com/v1/claude_code/routines/trig_1/fire", "t")]
+    assert "token invalid" in pushed[0]["body"]
+    assert "deloitte_bis" not in api.get_profile(USER)
+    assert "fehler" in tool("deloitte_status")[1]["status"]
