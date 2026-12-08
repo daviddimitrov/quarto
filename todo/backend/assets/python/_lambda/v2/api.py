@@ -627,7 +627,7 @@ def count_done(user_id, item):
     )
 
 
-def record_done(user_id, item):
+def record_done(user_id, item, quelle=None):
     """Merkt sich, was heute erledigt wurde, für die durchgestrichenen Zeilen und den Balken in Heute.
     Der Collector räumt ältere Einträge nachts weg."""
     day = today().isoformat()
@@ -639,6 +639,8 @@ def record_done(user_id, item):
             "name": item.get("name", ""),
             "kontext": item.get("kontext", "privat"),
             "done_at": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(),
+            # "mcp": vom Deloitte-Projekt selbst abgehakt, das muss deloitte.py ihm nicht zurückmelden
+            **({"quelle": quelle} if quelle else {}),
         }
     )
 
@@ -664,7 +666,7 @@ def set_done(p, body):
     day = today() - timedelta(days=1) if yesterday else today()
     if not yesterday:
         count_done(p["userId"], item)
-        record_done(p["userId"], item)
+        record_done(p["userId"], item, p.get("quelle"))
     if item.get("planta_key"):
         try:
             planta.complete(p["userId"], item)
@@ -1139,6 +1141,17 @@ ROUTES = {
 }
 
 
+# Connector für claude.ai (mcp.py), ohne JWT-Authorizer: Der Server prüft das Token selbst und muss bei 401
+# auf die OAuth-Metadaten verweisen
+MCP_ROUTES = {
+    "POST /mcp",
+    "GET /.well-known/oauth-protected-resource",
+    "GET /.well-known/oauth-authorization-server",
+    "GET /oauth/authorize",
+    "POST /oauth/token",
+}
+
+
 def notify_others(user_id, event):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     try:
@@ -1149,6 +1162,10 @@ def notify_others(user_id, event):
 
 
 def lambda_handler(event, context):
+    if event.get("routeKey") in MCP_ROUTES:
+        import mcp  # noqa: PLC0415 - mcp importiert api, oben gäbe das einen Kreis
+
+        return mcp.handle(event)
     if event.get("routeKey") == "POST /quick":
         try:
             status, text = quick_add(event)

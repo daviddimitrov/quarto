@@ -40,7 +40,7 @@ test('Alle Lambdas laufen mit Python 3.13 auf ARM', () => {
 });
 
 test('Zeitpläne nach deutscher Zeit, auch der Nachtlauf', () => {
-  template.resourceCountIs('AWS::Scheduler::Schedule', 3);
+  template.resourceCountIs('AWS::Scheduler::Schedule', 4);
   template.resourceCountIs('AWS::Events::Rule', 0);
   template.hasResourceProperties('AWS::Scheduler::Schedule', { ScheduleExpression: 'cron(0 3 * * ? *)' });
   template.allResourcesProperties('AWS::Scheduler::Schedule', {
@@ -48,12 +48,28 @@ test('Zeitpläne nach deutscher Zeit, auch der Nachtlauf', () => {
   });
 });
 
-test('Nur /quick ist ohne Cognito erreichbar', () => {
+test('Ohne Cognito-Authorizer nur /quick und der Connector (prüft selbst)', () => {
   const routes = template.findResources('AWS::ApiGatewayV2::Route');
   const open = Object.values(routes).filter(
     (r) => (r as { Properties: { AuthorizationType?: string } }).Properties.AuthorizationType !== 'JWT',
   );
-  expect(open.map((r) => (r as { Properties: { RouteKey: string } }).Properties.RouteKey)).toEqual(['POST /quick']);
+  expect(open.map((r) => (r as { Properties: { RouteKey: string } }).Properties.RouteKey).sort()).toEqual([
+    'GET /.well-known/oauth-authorization-server',
+    'GET /.well-known/oauth-protected-resource',
+    'GET /oauth/authorize',
+    'POST /mcp',
+    'POST /oauth/token',
+    'POST /quick',
+  ]);
+});
+
+test('Claude-Client: nur Code-Flow, openid, Callback claude.ai', () => {
+  template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+    AllowedOAuthFlows: ['code'],
+    AllowedOAuthScopes: ['openid'],
+    CallbackURLs: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
+    GenerateSecret: false,
+  });
 });
 
 test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {

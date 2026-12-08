@@ -176,6 +176,29 @@ export class ElevenMinutesStack extends cdk.Stack {
       target: { arn: mediaFn.functionArn, roleArn: schedulerRole.roleArn },
     });
 
+    // Stündlich abgehakte Arbeits-To-dos an das Claude-Projekt „Deloitte“ melden (deloitte.py).
+    // Zugang aus den GitHub-Secrets DELOITTE_FIRE_URL/-TOKEN, ohne sie tut die Funktion nichts.
+    const deloitteFn = new lambda.Function(this, 'DeloitteFn', {
+      ...common,
+      environment: {
+        ...common.environment,
+        HAUSHALT_USER: process.env.HAUSHALT_USER || (process.env.ALERT_USERS ?? '').split(',')[0].trim(),
+        DELOITTE_FIRE_URL: process.env.DELOITTE_FIRE_URL ?? '',
+        DELOITTE_FIRE_TOKEN: process.env.DELOITTE_FIRE_TOKEN ?? '',
+      },
+      handler: 'deloitte.handler',
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(30),
+    });
+    table.grantReadWriteData(deloitteFn);
+    deloitteFn.grantInvoke(schedulerRole);
+    new scheduler.CfnSchedule(this, 'DeloitteHourly', {
+      scheduleExpression: 'cron(0 * * * ? *)',
+      scheduleExpressionTimezone: 'Europe/Berlin',
+      flexibleTimeWindow: { mode: 'OFF' },
+      target: { arn: deloitteFn.functionArn, roleArn: schedulerRole.roleArn },
+    });
+
     // Nachtlauf um 3 Uhr deutscher Zeit, nach der Tagesgrenze 2 Uhr, auch in der Sommerzeit
     collectFn.grantInvoke(schedulerRole);
     new scheduler.CfnSchedule(this, 'NightlyCollectSchedule', {
@@ -343,6 +366,30 @@ export class ElevenMinutesStack extends cdk.Stack {
       authSessionValidity: cdk.Duration.minutes(15),
     });
 
+    // Connector „Quarto Arbeit“ für claude.ai (mcp.py): OAuth-Code-Flow mit PKCE über die Cognito-Login-Seite,
+    // Passwort plus Code. Klassische Seite, weil die neue eine Branding-Ressource braucht. Der Client darf nur openid,
+    // der MCP-Server lässt nur Arbeits-To-dos durch.
+    const loginDomain = userPool.addDomain('Login', {
+      cognitoDomain: { domainPrefix: 'quarto-dimitrov' },
+      managedLoginVersion: cognito.ManagedLoginVersion.CLASSIC_HOSTED_UI,
+    });
+    const claudeClient = userPool.addClient('Claude', {
+      generateSecret: false,
+      oAuth: {
+        flows: { authorizationCodeGrant: true },
+        scopes: [cognito.OAuthScope.OPENID],
+        callbackUrls: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
+      },
+      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
+      accessTokenValidity: cdk.Duration.hours(1),
+      idTokenValidity: cdk.Duration.hours(1),
+      refreshTokenValidity: cdk.Duration.days(90),
+      preventUserExistenceErrors: true,
+    });
+    apiFn.addEnvironment('USER_POOL_ID', userPool.userPoolId);
+    apiFn.addEnvironment('CLAUDE_CLIENT_ID', claudeClient.userPoolClientId);
+    apiFn.addEnvironment('LOGIN_URL', loginDomain.baseUrl());
+
     // Für den Finanz-Stack: Er prüft Tokens aus diesem Pool und liest die Werte beim Deploy aus SSM
     new ssm.StringParameter(this, 'UserPoolIdParam', {
       parameterName: '/quarto/cognito/user-pool-id',
@@ -411,6 +458,17 @@ export class ElevenMinutesStack extends cdk.Stack {
 
     // Siri-Kurzbefehl: ohne Cognito, geprüft wird ein eigener Schlüssel in api.py
     const [quickRoute] = api.addRoutes({ path: '/quick', methods: [M.POST], integration });
+
+    // Connector für claude.ai: mcp.py prüft das Token selbst, weil ein 401 auf die OAuth-Metadaten zeigen muss
+    for (const [path, method] of [
+      ['/mcp', M.POST],
+      ['/.well-known/oauth-protected-resource', M.GET],
+      ['/.well-known/oauth-authorization-server', M.GET],
+      ['/oauth/authorize', M.GET],
+      ['/oauth/token', M.POST],
+    ] as const) {
+      api.addRoutes({ path, methods: [method], integration });
+    }
 
     // Drosselung: genug für Polling, mehrere Geräte und schnelles Abhaken, aber Missbrauch kostet kein Geld
     const stage = api.defaultStage!.node.defaultChild as apigw.CfnStage;
