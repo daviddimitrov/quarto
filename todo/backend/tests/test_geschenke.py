@@ -43,9 +43,10 @@ def test_verschenken_und_zuruecknehmen(profile):
     path = {"personId": mama["id"], "ideaId": idea["id"]}
     route = f"PUT {BASE}/personen/{{personId}}/ideen/{{ideaId}}"
     assert call(route, {"verschenkt": {"anlass": "Muttertag", "datum": "bad"}}, path=path)[0] == 400
-    status, saved = call(route, {"verschenkt": {"anlass": "Muttertag", "datum": "2026-05-10"}}, path=path)
+    assert call(route, {"verschenkt": {"anlass": "Muttertag", "datum": "2026-05-10"}}, path=path)[0] == 200
+    status, saved = call(route, {"verschenkt": {"anlass": "Muttertag", "datum": "2026"}}, path=path)
     assert status == 200
-    assert saved["verschenkt"] == {"anlass": "Muttertag", "datum": "2026-05-10"}
+    assert saved["verschenkt"] == {"anlass": "Muttertag", "datum": "2026"}
     assert saved["name"] == "Schal"
     body = call(f"GET {BASE}")[1]
     assert "Muttertag" in body["anlaesse"]

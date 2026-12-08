@@ -2,7 +2,7 @@
 
 Alles liegt unter einem gemeinsamen Schlüssel (GESCHENKE), damit alle Nutzer dieselbe Liste sehen:
 - PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin)
-- IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Datum) oder nichts
+- IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Jahr) oder nichts
 """
 
 import re
@@ -15,7 +15,7 @@ from boto3.dynamodb.conditions import Attr
 from collect_today import query_all, table
 
 PK = "GESCHENKE"
-DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE = re.compile(r"^\d{4}(-\d{2}-\d{2})?$")  # Jahr, alte Einträge mit Datum
 BAD_LINK = "Der Link sieht nicht wie eine Webadresse aus"
 LINK = re.compile(r"^https?://\S+$", re.IGNORECASE)
 DEFAULT_ANLAESSE = ["Geburtstag", "Weihnachten", "Jahrestag", "Hochzeit", "Mitbringsel"]
@@ -118,7 +118,7 @@ def clean_verschenkt(value):
     anlass = text(value.get("anlass"), 40)
     datum = str(value.get("datum") or "")
     if not anlass or not DATE.match(datum):
-        return None, "Anlass und Datum sind nötig"
+        return None, "Anlass und Jahr sind nötig"
     return {"anlass": anlass, "datum": datum}, None
 
 

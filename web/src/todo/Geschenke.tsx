@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { isoDate, startOfToday } from "./dates";
 import { Dialog } from "./dialogs";
 import {
   givenIdeas,
@@ -380,7 +379,7 @@ function IdeaDialog({
           <div className="gift-done">
             <i className="bi bi-gift" />
             <span>
-              Verschenkt: {verschenkt.anlass}, {new Date(`${verschenkt.datum}T12:00`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })}
+              Verschenkt: {verschenkt.anlass}, {verschenkt.datum.slice(0, 4)}
             </span>
             <button type="button" className="link-btn" onClick={() => setVerschenkt(null)}>
               Zurücknehmen
@@ -422,13 +421,14 @@ function GiveDialog({
   onClose: () => void;
 }) {
   const [anlass, setAnlass] = useState(() => suggestedAnlass(person));
-  const [datum, setDatum] = useState(() => isoDate(startOfToday()));
+  const thisYear = new Date().getFullYear();
+  const [jahr, setJahr] = useState(thisYear);
   return (
     <Dialog title={`${idea.name} verschenkt`} small onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (anlass.trim() && datum) onSave({ anlass: anlass.trim(), datum });
+          if (anlass.trim()) onSave({ anlass: anlass.trim(), datum: String(jahr) });
         }}
       >
         <div className="field">
@@ -442,10 +442,18 @@ function GiveDialog({
           </div>
           <input aria-label="Anlass" placeholder="Anderer Anlass" value={anlass} maxLength={40} required onChange={(e) => setAnlass(e.target.value)} />
         </div>
-        <label className="field">
-          <span>Wann</span>
-          <input type="date" value={datum} required onChange={(e) => setDatum(e.target.value)} />
-        </label>
+        <div className="field">
+          <span>Jahr</span>
+          <div className="gift-jahr">
+            <button type="button" className="btn" aria-label="Jahr früher" onClick={() => setJahr(jahr - 1)}>
+              <i className="bi bi-chevron-left" />
+            </button>
+            <strong className="mono">{jahr}</strong>
+            <button type="button" className="btn" aria-label="Jahr später" disabled={jahr >= thisYear} onClick={() => setJahr(jahr + 1)}>
+              <i className="bi bi-chevron-right" />
+            </button>
+          </div>
+        </div>
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
             Abbrechen
