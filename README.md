@@ -481,6 +481,15 @@ Fällige Pflanzenaufgaben aus der Planta-App (`planta.py`, öffentliche API `pub
 - **Aufgaben:** Eine pro Pflanze und Aktion, etwa „Monstera gießen · Wohnzimmer“, privat, ASAP, Dauer 0, immer auf heute. Erkannt über `planta_key = <pflanzen-id>:<aktion>`, dazu `planta_plant` und `planta_action`. Der Collector fasst sie nicht an. Verschobene stehen beim nächsten Abgleich wieder auf heute, was in Planta nicht mehr fällig ist (etwa direkt dort abgehakt), wird gelöscht.
 - **Abhaken** in Quarto oder per Siri ruft `actions/complete` in Planta auf und löscht die Aufgabe. Schlägt Planta fehl, kommt sie beim nächsten Abgleich wieder.
 
+### Connector für Claude (Arbeits-To-dos)
+
+`mcp.py` ist ein MCP-Server für claude.ai, gedacht für das Claude-Projekt „Deloitte“. Er sieht und ändert nur Aufgaben mit Kontext Arbeit. Werkzeuge: `arbeit_liste`, `arbeit_anlegen`, `arbeit_aendern`, `arbeit_erledigen`, `arbeit_loeschen`, `arbeit_aenderungen_seit`.
+
+- **Adresse:** `<ApiUrl>/mcp`, direkt am API Gateway (nicht über CloudFront, damit die OAuth-Metadaten ohne Pfad unter `/.well-known/` liegen).
+- **Anmeldung:** OAuth-Code-Flow mit PKCE über die Cognito-Login-Seite `quarto-dimitrov.auth.eu-central-1.amazoncognito.com` (Passwort plus Code) und den App-Client „Claude“ (Callback `https://claude.ai/api/mcp/auth_callback`, Scope nur `openid`). `/oauth/authorize` und `/oauth/token` reichen an Cognito weiter und lassen `resource` weg, die Metadaten nennen PKCE, was Cognito selbst nicht tut. `mcp.py` prüft das Access-Token selbst (Signatur, Aussteller, Client, Ablauf) und antwortet ohne gültiges Token mit 401 und Verweis auf `/.well-known/oauth-protected-resource`. Konten mit Rolle ohne To-Do bekommen 403.
+- **Einrichten in claude.ai:** Einstellungen → Connectors → Eigenen Connector hinzufügen, URL `<ApiUrl>/mcp`, unter Erweitert die Client-ID des Clients „Claude“ (Cognito-Konsole oder `aws cognito-idp list-user-pool-clients`).
+- **Rückmeldung an das Projekt:** `api.py` protokolliert neue, geänderte und gelöschte Arbeits-To-dos (`SK = ARBEIT#<zeit>#<task-id>`, Umsortieren, Heute und Verschieben zählen nicht), Abgehaktes steht in `DONE#`. `deloitte.py` läuft stündlich und stößt bei neuen Einträgen die geplante Aufgabe des Projekts über ihren API-Auslöser an (`text` = Liste der Änderungen, damit Claude sie dem passenden Thema zuordnet). Was der Connector selbst getan hat (`quelle = mcp`), zählt nicht. URL und Token kommen aus den GitHub-Secrets `DELOITTE_FIRE_URL` und `DELOITTE_FIRE_TOKEN` und stehen wie `TMDB_TOKEN` im Klartext in der Lambda-Konfiguration; ohne sie passiert nichts. `ARBEIT#`- und Erledigt-Einträge mit Kontext Arbeit hält der Collector 30 Tage.
+
 ## Fachlogik
 
 ### Vier Arten von Aufgaben
