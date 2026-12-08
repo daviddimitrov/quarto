@@ -280,5 +280,8 @@ def test_deloitte_fehler_als_push(profile, db, monkeypatch):
     assert seen == [("https://api.anthropic.com/v1/claude_code/routines/trig_1/fire", "t")]
     assert "token invalid" in pushed[0]["body"]
     assert "deloitte_bis" not in api.get_profile(USER)
+    with pytest.raises(deloitte.urllib.error.HTTPError):
+        deloitte.handler({}, None)
+    assert len(pushed) == 1  # derselbe Fehler meldet sich nicht jede Stunde neu
     assert "fehler" in tool("deloitte_status")[1]["status"]
     assert "token invalid" in tool("arbeit_aenderungen_seit", seit="2000-01-01")[1]["anstoss"]

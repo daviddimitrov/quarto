@@ -63,9 +63,12 @@ def handler(event, context):
     except Exception as e:
         # Ohne Log-Zugriff soll David sehen, was schiefging. Nächste Stunde kommt alles noch einmal.
         detail = e.read().decode(errors="replace") if isinstance(e, urllib.error.HTTPError) else ""
-        status(uid, f"fehler: {e} {detail}")
-        message = {"title": "Quarto → Deloitte fehlgeschlagen", "body": f"{e} {detail}"[:200], "tag": "quarto-deloitte"}
-        push.send_to_user(uid, {**message, "url": push.APP_URL}, urgency="normal")
+        fehler = f"fehler: {e} {detail}"
+        # Push nur bei neuem Fehler, sonst käme dieselbe Meldung jede Stunde
+        if fehler[:400] not in profile.get("deloitte_status", ""):
+            message = {"title": "Quarto → Deloitte fehlgeschlagen", "body": fehler[:200], "tag": "quarto-deloitte"}
+            push.send_to_user(uid, {**message, "url": push.APP_URL}, urgency="normal")
+        status(uid, fehler)
         raise
     status(uid, f"angestoßen: {len(neu)} Einträge")
     # Erst nach erfolgreichem Anstoß weiterrücken, sonst kommt alles in der nächsten Stunde noch einmal
