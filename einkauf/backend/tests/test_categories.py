@@ -20,6 +20,14 @@ from test_api import call, group
         ("Vollkornbrot", "brot"),
         ("Eier", "kuehlregal"),
         ("Quark", "kuehlregal"),
+        ("Kräuterquark", "kuehlregal"),
+        ("Kräuterbutter", "kuehlregal"),
+        ("Erdbeerjoghurt", "kuehlregal"),
+        ("Kartoffeln", "obst-gemuese"),
+        ("Gemüsebrühe", "vorrat"),
+        ("Tomatensauce", "vorrat"),
+        ("Paniermehl", "vorrat"),
+        ("Erdbeermarmelade", "fruehstueck-suesses"),
         ("Créme fraîche", "kuehlregal"),
         ("Hähnchenbrust", "fleisch-fisch"),
         ("Rumpsteak", "fleisch-fisch"),
@@ -145,3 +153,26 @@ def test_classifier_builds_a_lambda_client_with_short_timeouts(monkeypatch):
     assert ki.Classifier().client == "client"
     assert made["name"] == "lambda"
     assert made["config"].read_timeout == 5
+
+
+def test_old_entries_are_asked_again_once_and_guesses_stay_live(repo, assistant):
+    assistant.answer = {"Kräuterquark": "obst-gemuese", "Brot": "brot"}
+    call(repo, "POST", "/lines", {"name": "Kräuterquark"})
+    call(repo, "POST", "/lines", {"name": "Brot"})
+    # Wie vor KI_VERSION gespeichert: ohne v, Kräuterquark falsch geschätzt
+    old = [
+        {"id": categories.override_id(logic.norm("Kräuterquark")), "name": "Kräuterquark", "category": "obst-gemuese"},
+        {"id": categories.override_id(logic.norm("Brot")), "name": "Brot", "category": "brot", "source": "ki"},
+    ]
+    old[0]["source"] = "schaetzung"
+    repo.put_many([("CAT#", c) for c in old])
+    assert logic.category_map({"categories": old}) == {"brot": "brot"}
+    assistant.answer = {"Kräuterquark": "kuehlregal", "Brot": "brot"}
+    assistant.calls.clear()
+    state = call(repo, "GET", "/state")
+    call(repo, "GET", "/state")
+    assert len(assistant.calls) == 1
+    assert sorted(assistant.calls[0]) == ["Brot", "Kräuterquark"]
+    assert group(state, "Kräuterquark")["category"] == "kuehlregal"
+    stored = {c["name"]: (c["category"], c["source"], c.get("v")) for c in repo.state()["categories"]}
+    assert stored["Kräuterquark"] == ("kuehlregal", "ki", categories.KI_VERSION)

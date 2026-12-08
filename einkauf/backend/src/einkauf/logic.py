@@ -167,8 +167,12 @@ def finish_qty(group: dict[str, Any]) -> None:
 
 
 def category_map(state: dict[str, Any]) -> dict[str, str]:
-    """Gemerkte Kategorien (vom KI-Assistenten) je normalisiertem Namen. Was fehlt, wird aus dem Namen geraten."""
-    return {norm(c["name"]): c["category"] for c in state.get("categories", []) if c.get("category") in cat.ORDER}
+    """Gemerkte Kategorien vom KI-Assistenten je normalisiertem Namen. Was fehlt, wird live aus dem Namen geraten."""
+    return {
+        norm(c["name"]): c["category"]
+        for c in state.get("categories", [])
+        if c.get("category") in cat.ORDER and c.get("source") != "schaetzung"
+    }
 
 
 def category_of(name: str, overrides: dict[str, str]) -> str:
@@ -244,8 +248,8 @@ def catalog_names(state: dict[str, Any]) -> list[str]:
 
 
 def uncategorized(state: dict[str, Any]) -> list[str]:
-    """Namen, für die der KI-Assistent noch keine Kategorie geliefert hat. Neueste Zeilen zuerst."""
-    known = {norm(c["name"]) for c in state.get("categories", [])}
+    """Namen, die der KI-Assistent mit der aktuellen Anleitung noch nicht eingeordnet hat. Neueste Zeilen zuerst."""
+    known = {norm(c["name"]) for c in state.get("categories", []) if c.get("v") == cat.KI_VERSION}
     return [name for name in reversed(catalog_names(state)) if norm(name) not in known]
 
 

@@ -143,10 +143,18 @@ def categorize(repo: Repo, state: dict[str, Any]) -> None:
         category = found.get(name) or categories.guess(name)
         source = "ki" if name in found else "schaetzung"
         items.append(
-            {"id": categories.override_id(logic.norm(name)), "name": name, "category": category, "source": source}
+            {
+                "id": categories.override_id(logic.norm(name)),
+                "name": name,
+                "category": category,
+                "source": source,
+                "v": categories.KI_VERSION,
+            }
         )
     repo.put_many([(CATEGORY, item) for item in items])
-    state["categories"] = [*state.get("categories", []), *items]
+    # Gleiche id überschreibt in der Tabelle, also auch im Zustand den alten Eintrag ersetzen
+    new = {item["id"] for item in items}
+    state["categories"] = [*(c for c in state.get("categories", []) if c.get("id") not in new), *items]
 
 
 def fresh(repo: Repo) -> dict[str, Any]:
