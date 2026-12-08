@@ -1,7 +1,8 @@
 """Ladenkategorien für die Einkaufsliste: Reihenfolge wie im Supermarkt und eine Schätzung je Artikel.
 
-Die Schätzung sucht Stichwörter im Namen, das längste Stichwort gewinnt („Tomatenmark“ vor „Tomate“).
-Wer es anders haben will, ändert die Kategorie in der App. Das gilt dann für den Artikel überall.
+Die Schätzung sucht Stichwörter im Namen. Ein Stichwort am Wortende gewinnt, weil bei deutschen
+Zusammensetzungen das Grundwort hinten steht („Kräuterquark“ ist Quark, „Gemüsebrühe“ ist Brühe).
+Danach gewinnt das längste Stichwort („Tomatenmark“ vor „Tomate“). Sie gilt nur, wenn die KI nichts weiß.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ CATEGORIES: list[tuple[str, str]] = [
 KEYS = [key for key, _ in CATEGORIES]
 ORDER = {key: i for i, key in enumerate(KEYS)}
 FALLBACK = "sonstiges"
+# Höher setzen, wenn sich die KI-Anleitung bessert: Dann fragt Einkauf alle gemerkten Artikel einmal neu.
+KI_VERSION = 2
 
 # Stichwörter ohne Umlaute (ae, oe, ue, ss) und klein, „+“ steht für ein Leerzeichen.
 # Normal: irgendwo im Namen. „=wort“: nur als ganzes Wort.
@@ -126,10 +129,18 @@ def _matches(kind: str, keyword: str, text: str) -> bool:
     return keyword in text
 
 
+def _at_end(kind: str, keyword: str, text: str) -> bool:
+    """Steht das Stichwort am Wortende, auch mit Plural-Endung („Kartoffeln“, „Tomaten“)?"""
+    return kind != "part" or re.search(rf"{re.escape(keyword)}(n|en|e|s|er|ern)?( |$)", text) is not None
+
+
 def guess(name: str) -> str:
-    """Kategorie aus dem Namen raten: das längste passende Stichwort gewinnt. Unbekanntes kommt unter „Sonstiges“."""
+    """Kategorie aus dem Namen raten: Grundwort am Ende vor längstem Stichwort. Unbekanntes kommt unter „Sonstiges“."""
     text = _spelling(name)
-    return next((category for kind, keyword, category in RULES if _matches(kind, keyword, text)), FALLBACK)
+    hits = [(kind, keyword, category) for kind, keyword, category in RULES if _matches(kind, keyword, text)]
+    # max() nimmt bei Gleichstand den ersten Treffer, RULES ist schon nach Länge sortiert
+    best = max(hits, key=lambda h: (_at_end(*h[:2], text), len(h[1])), default=None)
+    return best[2] if best else FALLBACK
 
 
 def override_id(norm_name: str) -> str:

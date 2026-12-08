@@ -49,9 +49,11 @@ class Classifier:
             res = self.client.invoke(FunctionName=FUNCTION, Payload=json.dumps(payload, ensure_ascii=False).encode())
             answer = json.loads(res["Payload"].read() or b"{}")
             found = answer.get("kategorien") if not res.get("FunctionError") and isinstance(answer, dict) else None
-        except Exception:  # jeder Fehler heißt nur: Stichwort-Schätzung nehmen
+        except Exception as err:  # jeder Fehler heißt nur: Stichwort-Schätzung nehmen
+            print(f"Kategorien: Assistent nicht erreichbar: {type(err).__name__}: {err}")
             found = None
         if not isinstance(found, dict) or not found:
+            print("Kategorien: keine Antwort vom Assistenten, Stichwort-Schätzung für 10 Minuten")
             self._paused_until = self._clock() + PAUSE_SECONDS
             return None
         return {name: key for name, key in found.items() if isinstance(name, str) and key in categories.ORDER}
