@@ -496,5 +496,8 @@ export class ElevenMinutesStack extends cdk.Stack {
 
     new cdk.CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
     new cdk.CfnOutput(this, 'UserPoolClientId', { value: webClient.userPoolClientId });
+    // Für die Einrichtung des Connectors in claude.ai, steht im Deploy-Log
+    new cdk.CfnOutput(this, 'McpUrl', { value: `${api.apiEndpoint}/mcp` });
+    new cdk.CfnOutput(this, 'ClaudeClientId', { value: claudeClient.userPoolClientId });
   }
 }
