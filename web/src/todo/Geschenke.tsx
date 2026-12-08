@@ -10,14 +10,19 @@ import {
   openIdeas,
   personSummary,
   removeIdea,
+  regelText,
   removePerson,
+  removeTermin,
   suggestedAnlass,
+  terminText,
   upsertIdea,
   upsertPerson,
+  upsertTermin,
   verschenktText,
 } from "./geschenke";
+import { eingeschraenkt } from "../rechte";
 import type { TodoStore } from "./store";
-import type { GiftData, GiftIdea, GiftPerson } from "./types";
+import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
 
 const CACHE = "gifts";
 const OPEN = "giftsOpen";
@@ -27,6 +32,7 @@ type Edit =
   | { kind: "person"; person: GiftPerson }
   | { kind: "idea"; person: GiftPerson; idea: GiftIdea }
   | { kind: "give"; person: GiftPerson; idea: GiftIdea }
+  | { kind: "termin"; termin: GiftTermin | null }
   | null;
 
 /** Geschenke: pro Person Ideen sammeln und festhalten, was wann verschenkt wurde. */
@@ -94,6 +100,15 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
       </form>
       {message && <p className="small muted gift-msg">{message}</p>}
 
+      {data !== null && !eingeschraenkt() && (
+        <Termine
+          data={all}
+          open={open.includes("termine")}
+          onToggle={() => toggle("termine")}
+          onEdit={(termin) => setEdit({ kind: "termin", termin })}
+        />
+      )}
+
       {data === null && <div className="empty">Wird geladen …</div>}
       {data?.personen.length === 0 && <div className="empty">Noch niemand eingetragen. Oben eine Person anlegen, dann Ideen sammeln.</div>}
 
@@ -157,6 +172,28 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
             setEdit(null);
             keep(removeIdea(all, edit.person.id, edit.idea.id));
             api.deleteIdea(edit.person.id, edit.idea.id).catch(fail("Konnte nicht gelöscht werden."));
+          }}
+        />
+      )}
+      {edit?.kind === "termin" && (
+        <TerminDialog
+          termin={edit.termin}
+          personen={all.personen}
+          onClose={() => setEdit(null)}
+          onSave={(fields) => {
+            const id = edit.termin?.id ?? null;
+            setEdit(null);
+            setMessage("");
+            api
+              .saveTermin(id, fields)
+              .then((t) => keep(upsertTermin(store.cached<GiftData>(CACHE) ?? all, t)))
+              .catch(fail("Anlass konnte nicht gespeichert werden."));
+          }}
+          onDelete={(t) => {
+            if (!window.confirm(`${t.name} löschen?`)) return;
+            setEdit(null);
+            keep(removeTermin(all, t.id));
+            api.deleteTermin(t.id).catch(fail("Konnte nicht gelöscht werden."));
           }}
         />
       )}
@@ -455,6 +492,111 @@ function GiveDialog({
           </div>
         </div>
         <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button type="submit" className="btn primary">
+            Speichern
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Termine({ data, open, onToggle, onEdit }: { data: GiftData; open: boolean; onToggle: () => void; onEdit: (t: GiftTermin | null) => void }) {
+  const termine = data.termine ?? [];
+  return (
+    <section className={`gift-person${open ? " open" : ""}`}>
+      <div className="gift-head">
+        <button type="button" className="gift-toggle" aria-expanded={open} onClick={onToggle}>
+          <i className="bi bi-chevron-right chevron" />
+          <span className="gift-name">Anlässe</span>
+          <span className="mono muted gift-sum">{termine.length}</span>
+        </button>
+        <button type="button" className="more" aria-label="Anlass hinzufügen" onClick={() => onEdit(null)}>
+          <i className="bi bi-plus-lg" />
+        </button>
+      </div>
+      {open && (
+        <div className="gift-body">
+          <div className="small muted gift-note">2 Monate vorher kommt ein To-do unter Einmalig, fällig 1 Monat vorher.</div>
+          {termine.map((t) => (
+            <button key={t.id} type="button" className="gift-row" onClick={() => onEdit(t)}>
+              <i className="bi bi-calendar-event gift-hidden" />
+              <span className="gift-main">
+                <span className="gift-title">{t.name}</span>
+                <span className="gift-sub mono">{terminText(t, data)}</span>
+              </span>
+            </button>
+          ))}
+          {termine.length === 0 && <div className="small muted gift-note">Noch keine Anlässe. Mit + oben anlegen.</div>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TerminDialog({
+  termin,
+  personen,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  termin: GiftTermin | null;
+  personen: GiftPerson[];
+  onSave: (fields: Pick<GiftTermin, "name" | "regel" | "personen">) => void;
+  onDelete: (t: GiftTermin) => void;
+  onClose: () => void;
+}) {
+  const year = new Date().getFullYear();
+  const [name, setName] = useState(termin?.name ?? "");
+  const [ostern, setOstern] = useState(termin?.regel === "ostern");
+  const [datum, setDatum] = useState(termin && termin.regel !== "ostern" ? `${year}-${termin.regel}` : "");
+  const [picked, setPicked] = useState(termin?.personen ?? []);
+  return (
+    <Dialog title={termin?.name ?? "Neuer Anlass"} onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const regel = ostern ? "ostern" : datum.slice(5);
+          if (name.trim() && regel) onSave({ name: name.trim(), regel, personen: picked });
+        }}
+      >
+        <label className="field">
+          <span>Anlass</span>
+          <input value={name} required maxLength={40} placeholder="Weihnachten, Geburtstag Rosa …" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="field">
+          <span>Datum (jedes Jahr){termin && ` · ${regelText(termin.regel)}`}</span>
+          <label className="gift-check">
+            <input type="checkbox" checked={ostern} onChange={(e) => setOstern(e.target.checked)} />
+            Ostern (beweglich)
+          </label>
+          {!ostern && <input type="date" aria-label="Datum" required value={datum} onChange={(e) => setDatum(e.target.value)} />}
+        </div>
+        <div className="field">
+          <span>Wen beschenke ich?</span>
+          {personen.map((p) => (
+            <label key={p.id} className="gift-check">
+              <input
+                type="checkbox"
+                checked={picked.includes(p.id)}
+                onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))}
+              />
+              {p.name}
+            </label>
+          ))}
+          {personen.length === 0 && <span className="small muted">Erst unten Personen anlegen.</span>}
+        </div>
+        <div className="actions">
+          {termin && (
+            <button type="button" className="btn danger" onClick={() => onDelete(termin)}>
+              Löschen
+            </button>
+          )}
+          <span className="spacer" />
           <button type="button" className="btn" onClick={onClose}>
             Abbrechen
           </button>

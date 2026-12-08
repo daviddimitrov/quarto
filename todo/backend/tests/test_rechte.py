@@ -180,3 +180,11 @@ def test_geschenke_familie_kann_sichtbarkeit_nicht_aendern(profile):
     # Ideen eintragen darf sie
     idea = f"POST {base}/personen/{{personId}}/ideen"
     assert as_judith(idea, {"name": "Buch"}, path={"personId": mama["id"]}, user_id=uid)[0] == 201
+
+
+def test_geschenke_familie_sieht_keine_anlaesse(profile):
+    uid = judith_id()
+    base = "/user/{userId}/geschenke"
+    assert call(f"POST {base}/termine", {"name": "Jahrestag", "regel": "06-01"})[0] == 201
+    assert as_judith(f"GET {base}", user_id=uid)[1]["termine"] == []
+    assert as_judith(f"POST {base}/termine", {"name": "X", "regel": "01-01"}, user_id=uid)[0] == 403

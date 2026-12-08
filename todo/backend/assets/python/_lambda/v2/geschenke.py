@@ -3,11 +3,12 @@
 Alles liegt unter einem gemeinsamen Schlüssel (GESCHENKE), damit alle Nutzer dieselbe Liste sehen:
 - PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin)
 - IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Jahr) oder nichts
+- TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT" oder "ostern", personen), owner bekommt die To-dos
 """
 
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from urllib.parse import urlparse
 
 from boto3.dynamodb.conditions import Attr
@@ -64,13 +65,18 @@ def load(user_id):
         anlass = (i.get("verschenkt") or {}).get("anlass")
         if anlass and anlass.lower() not in {a.lower() for a in anlaesse}:
             anlaesse.append(anlass)
+    for t in items:
+        if t["SK"].startswith("TERMIN#") and t["name"].lower() not in {a.lower() for a in anlaesse}:
+            anlaesse.append(t["name"])
     result = []
     for p in sorted(people.values(), key=lambda p: p["name"].lower()):
         if not visible(p, user_id):
             continue
         own = sorted(ideas.get(p["id"], []), key=lambda i: i["created"])
         result.append({"id": p["id"], "name": p["name"], "hiddenFrom": list(p.get("hidden_from") or []), "ideen": own})
-    return {"personen": result, "anlaesse": anlaesse, "mitglieder": members()}
+    termine = [termin_dto(t, people) for t in items if t["SK"].startswith("TERMIN#")]
+    termine.sort(key=lambda t: t["naechster"])
+    return {"personen": result, "anlaesse": anlaesse, "mitglieder": members(), "termine": termine}
 
 
 def get_person(user_id, person_id):
@@ -177,3 +183,129 @@ def delete_idea(user_id, person_id, idea_id):
         return False
     table.delete_item(Key={"PK": PK, "SK": f"IDEE#{person_id}#{idea_id}"})
     return True
+
+
+# ---------- Wiederkehrende Anlässe ----------
+
+REGEL = re.compile(r"^(ostern|(\d{2})-(\d{2}))$")
+
+
+def ostern(year):
+    """Ostersonntag (gregorianisch, Gauß/Anonymous-Algorithmus)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7  # noqa: E741
+    m = (a + 11 * h + 19 * l) // 433
+    month = (h + l - 7 * m + 90) // 25
+    return date(year, month, (h + l - 7 * m + 33 * month + 19) % 32)
+
+
+def on(regel, year):
+    if regel == "ostern":
+        return ostern(year)
+    month, day = int(regel[:2]), int(regel[3:])
+    try:
+        return date(year, month, day)
+    except ValueError:  # 29.02. außerhalb von Schaltjahren
+        return date(year, month, day - 1)
+
+
+def next_date(regel, today_date):
+    this = on(regel, today_date.year)
+    return this if this >= today_date else on(regel, today_date.year + 1)
+
+
+def months_before(d, n):
+    month = d.month - n
+    year = d.year + (month - 1) // 12
+    month = (month - 1) % 12 + 1
+    while True:
+        try:
+            return date(year, month, d.day)
+        except ValueError:
+            d = d.replace(day=d.day - 1)
+
+
+def termin_dto(t, people):
+    today_date = datetime.now(UTC).date()
+    return {
+        "id": t["id"],
+        "name": t["name"],
+        "regel": t["regel"],
+        "personen": [pid for pid in t.get("personen") or [] if pid in people],
+        "naechster": next_date(t["regel"], today_date).isoformat(),
+    }
+
+
+def save_termin(user_id, body, termin_id=None):
+    """Neu oder ändern. Rückgabe: (Termin, Fehlermeldung); (None, None) heißt nicht gefunden."""
+    key = {"PK": PK, "SK": f"TERMIN#{termin_id}"}
+    existing = table.get_item(Key=key).get("Item") if termin_id else None
+    if termin_id and not existing:
+        return None, None
+    name = text(body.get("name"), 40)
+    regel = str(body.get("regel") or "").strip().lower()
+    if not name:
+        return None, "Name fehlt"
+    if not REGEL.match(regel) or (regel != "ostern" and not _valid_day(regel)):
+        return None, "Datum fehlt"
+    item = existing or {"PK": PK, "id": uuid.uuid4().hex[:12], "created": now(), "owner": user_id}
+    item["SK"] = f"TERMIN#{item['id']}"
+    item.update(name=name, regel=regel, personen=[text(x, 20) for x in body.get("personen") or []][:50])
+    table.put_item(Item=item)
+    people = {i["id"] for i in query_all(PK) if i["SK"].startswith("PERSON#")}
+    return termin_dto(item, people), None
+
+
+def _valid_day(regel):
+    try:
+        date(2024, int(regel[:2]), int(regel[3:]))
+        return True
+    except ValueError:
+        return False
+
+
+def delete_termin(termin_id):
+    table.delete_item(Key={"PK": PK, "SK": f"TERMIN#{termin_id}"})
+
+
+def create_todos(today_date):
+    """Nachts: 2 Monate vor einem Anlass ein Einmalig-To-do, fällig 1 Monat vorher, je Person eine Unteraufgabe."""
+    items = query_all(PK)
+    names = {i["id"]: i["name"] for i in items if i["SK"].startswith("PERSON#")}
+    created = []
+    for t in (i for i in items if i["SK"].startswith("TERMIN#")):
+        when = next_date(t["regel"], today_date)
+        if today_date < months_before(when, 2) or t.get("erstellt") == when.isoformat():
+            continue
+        pk = f"USER#{t['owner']}"
+        tasks = [i for i in query_all(pk) if i["SK"].startswith("TASK#")]
+        task_id = uuid.uuid4().hex
+        people = [names[pid] for pid in t.get("personen") or [] if pid in names]
+        subtasks = [{"id": uuid.uuid4().hex[:8], "name": n, "done": False} for n in people]
+        item = {
+            "PK": pk,
+            "SK": f"TASK#{task_id}",
+            "id": task_id,
+            "name": f"Geschenke {t['name']}",
+            "kontext": "privat",
+            "long_term": True,
+            "spontan": False,
+            "today": 0,
+            "deadline": months_before(when, 1).isoformat(),
+            "notiz": f"{t['name']} am {when.day}.{when.month}.{when.year}",
+            "ordnung": max((i.get("ordnung", 0) for i in tasks), default=0) + 1000,
+        }
+        if subtasks:
+            item["subtasks"] = subtasks
+        table.put_item(Item=item)
+        table.update_item(
+            Key={"PK": PK, "SK": t["SK"]},
+            UpdateExpression="SET erstellt = :e",
+            ExpressionAttributeValues={":e": when.isoformat()},
+        )
+        created.append(item["name"])
+    return created

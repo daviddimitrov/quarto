@@ -98,3 +98,47 @@ def test_verborgen_vor_anderem_nutzer(profile, db):
     assert as_lena(f"DELETE {BASE}/personen/{{personId}}", path={"personId": lena["id"]})[0] == 404
     # David sieht beide
     assert [p["name"] for p in call(f"GET {BASE}")[1]["personen"]] == ["Lena", "Mama"]
+
+
+def test_ostern_und_monate():
+    from datetime import date
+
+    import geschenke
+
+    assert geschenke.ostern(2026) == date(2026, 4, 5)
+    assert geschenke.ostern(2027) == date(2027, 3, 28)
+    assert geschenke.months_before(date(2026, 12, 24), 2) == date(2026, 10, 24)
+    assert geschenke.months_before(date(2027, 1, 15), 2) == date(2026, 11, 15)
+    assert geschenke.months_before(date(2026, 5, 31), 1) == date(2026, 4, 30)
+    assert geschenke.next_date("12-24", date(2026, 12, 25)) == date(2027, 12, 24)
+
+
+def test_termin_legt_todo_mit_unteraufgaben_an(profile, db):
+    from datetime import date
+
+    import geschenke
+
+    judith = add_person("Judith")
+    rosa = add_person("Rosa")
+    route = f"POST {BASE}/termine"
+    assert call(route, {"name": "Weihnachten", "regel": "13-01"})[0] == 400
+    status, termin = call(route, {"name": "Weihnachten", "regel": "12-24", "personen": [judith["id"], rosa["id"]]})
+    assert status == 201, termin
+    body = call(f"GET {BASE}")[1]
+    assert body["termine"][0]["personen"] == [judith["id"], rosa["id"]]
+
+    assert geschenke.create_todos(date(2026, 10, 23)) == []
+    assert geschenke.create_todos(date(2026, 10, 24)) == ["Geschenke Weihnachten"]
+    assert geschenke.create_todos(date(2026, 10, 25)) == []  # nur einmal pro Jahr
+    tasks = [i for i in db.scan()["Items"] if i["SK"].startswith("TASK#")]
+    assert len(tasks) == 1
+    t = tasks[0]
+    assert t["PK"] == f"USER#{USER}"
+    assert t["long_term"]
+    assert t["deadline"] == "2026-11-24"
+    assert [s["name"] for s in t["subtasks"]] == ["Judith", "Rosa"]
+    assert geschenke.create_todos(date(2027, 10, 24)) == ["Geschenke Weihnachten"]
+
+    path = {"terminId": termin["id"]}
+    assert call(f"DELETE {BASE}/termine/{{terminId}}", path=path)[0] == 200
+    assert call(f"GET {BASE}")[1]["termine"] == []

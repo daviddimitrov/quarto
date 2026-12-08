@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
+import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -291,6 +291,15 @@ export class TodoApi {
 
   async saveIdea(personId: string, id: string, fields: Partial<Pick<GiftIdea, "name" | "link" | "notiz" | "verschenkt">>): Promise<GiftIdea> {
     return this.request<GiftIdea>("PUT", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen/${safeId(id)}`), fields);
+  }
+
+  async saveTermin(id: string | null, fields: Pick<GiftTermin, "name" | "regel" | "personen">): Promise<GiftTermin> {
+    if (!id) return this.request<GiftTermin>("POST", await this.userPath("/geschenke/termine"), fields);
+    return this.request<GiftTermin>("PUT", await this.userPath(`/geschenke/termine/${safeId(id)}`), fields);
+  }
+
+  async deleteTermin(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/geschenke/termine/${safeId(id)}`));
   }
 
   async deleteIdea(personId: string, id: string): Promise<void> {

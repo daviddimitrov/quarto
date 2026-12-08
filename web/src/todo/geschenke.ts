@@ -1,6 +1,6 @@
 /** Fachlogik für Geschenke ohne React: Sortierung, Texte, Änderungen an der Liste. */
 
-import type { GiftData, GiftIdea, GiftPerson } from "./types";
+import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
 
 /** Noch offene Ideen in der Reihenfolge, in der sie notiert wurden. */
 export function openIdeas(p: GiftPerson): GiftIdea[] {
@@ -78,4 +78,27 @@ export function removeIdea(data: GiftData, personId: string, id: string): GiftDa
 export function suggestedAnlass(p: GiftPerson, now: Date = new Date()): string {
   if (now.getMonth() === 11 && now.getDate() <= 26) return "Weihnachten";
   return givenIdeas(p)[0]?.verschenkt?.anlass ?? "Geburtstag";
+}
+
+/** „24.12.“ oder „Ostern“ */
+export function regelText(regel: string): string {
+  if (regel === "ostern") return "Ostern";
+  const [m, d] = regel.split("-");
+  return `${Number(d)}.${Number(m)}.`;
+}
+
+/** „24.12. · Judith, Rosa“ */
+export function terminText(t: GiftTermin, data: GiftData): string {
+  const names = data.personen.filter((p) => t.personen.includes(p.id)).map((p) => p.name);
+  const when = t.regel === "ostern" ? `Ostern, ${Number(t.naechster.slice(8))}.${Number(t.naechster.slice(5, 7))}.` : regelText(t.regel);
+  return [when, names.join(", ") || "noch niemand"].join(" · ");
+}
+
+export function upsertTermin(data: GiftData, t: GiftTermin): GiftData {
+  const termine = [...(data.termine ?? []).filter((x) => x.id !== t.id), t].sort((a, b) => a.naechster.localeCompare(b.naechster));
+  return { ...data, termine };
+}
+
+export function removeTermin(data: GiftData, id: string): GiftData {
+  return { ...data, termine: (data.termine ?? []).filter((x) => x.id !== id) };
 }

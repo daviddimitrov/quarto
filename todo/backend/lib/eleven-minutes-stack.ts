@@ -385,6 +385,8 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/geschenke/personen/{personId}', [M.PUT, M.DELETE]],
       ['/user/{userId}/geschenke/personen/{personId}/ideen', [M.POST]],
       ['/user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}', [M.PUT, M.DELETE]],
+      ['/user/{userId}/geschenke/termine', [M.POST]],
+      ['/user/{userId}/geschenke/termine/{terminId}', [M.PUT, M.DELETE]],
       ['/user/{userId}/planta', [M.POST, M.DELETE]],
       ['/user/{userId}/planta/sync', [M.POST]],
       ['/media/search', [M.GET]],
