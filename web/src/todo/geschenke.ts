@@ -1,6 +1,5 @@
 /** Fachlogik für Geschenke ohne React: Sortierung, Texte, Änderungen an der Liste. */
 
-import { fmtDate } from "./media";
 import type { GiftData, GiftIdea, GiftPerson } from "./types";
 
 /** Noch offene Ideen in der Reihenfolge, in der sie notiert wurden. */
@@ -15,7 +14,7 @@ export function givenIdeas(p: GiftPerson): GiftIdea[] {
 
 /** „Weihnachten · 24. Dez. 2026“ */
 export function verschenktText(i: GiftIdea): string {
-  return i.verschenkt ? `${i.verschenkt.anlass} · ${fmtDate(i.verschenkt.datum, true)}` : "";
+  return i.verschenkt ? `${i.verschenkt.anlass} · ${i.verschenkt.datum.slice(0, 4)}` : "";
 }
 
 /** „3 Ideen · 2 verschenkt“ */

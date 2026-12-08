@@ -30,7 +30,7 @@ describe("Geschenke", () => {
     expect(givenIdeas(mama).map((i) => i.id)).toEqual(["tee", "schal"]);
     expect(personSummary(mama)).toBe("2 Ideen · 2 verschenkt");
     expect(personSummary({ ...mama, ideen: [idea("x")] })).toBe("1 Idee");
-    expect(verschenktText(givenIdeas(mama)[1])).toBe("Weihnachten · 24. Dez. 2025");
+    expect(verschenktText(givenIdeas(mama)[1])).toBe("Weihnachten · 2025");
   });
 
   it("shows only the host of a link", () => {

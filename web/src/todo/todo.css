@@ -331,6 +331,8 @@ body.dragging .done-section { display: none; }
 .gift-check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--text); }
 .gift-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .gift-anlaesse { margin-bottom: 4px; }
+.gift-jahr { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gift-jahr strong { font-size: 20px; }
 .gift-done { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--accent-dim); border-radius: var(--radius); font-size: 13px; }
 .gift-done i { color: var(--accent); }
 .gift-done .link-btn { margin-left: auto; }
