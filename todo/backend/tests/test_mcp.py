@@ -43,6 +43,7 @@ def keys(monkeypatch):
     n = KEY.public_key().public_numbers()
     jwk = {"kid": "k1", "n": enc(n.n.to_bytes(256)), "e": enc(n.e.to_bytes(3))}
     monkeypatch.setattr(mcp, "jwks", lambda: {"k1": jwk})
+    monkeypatch.setattr(mcp, "root", lambda: f"https://{HOST}")
 
 
 def req(route, body=None, token=None, **extra):
@@ -234,3 +235,12 @@ def test_unbekannte_methode_und_kaputtes_json(profile):
     }
     assert mcp.lambda_handler(event, None)["statusCode"] == 400
     assert tool("gibtsnicht", id="x")[0] is True
+
+
+def test_root_aus_ssm(monkeypatch):
+    monkeypatch.undo()
+    mcp.root.cache_clear()
+    mcp.boto3.client("ssm", region_name="eu-central-1").put_parameter(
+        Name="/quarto/todo/api-host", Value=HOST, Type="String", Overwrite=True
+    )
+    assert mcp.root() == f"https://{HOST}"

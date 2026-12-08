@@ -390,6 +390,13 @@ export class ElevenMinutesStack extends cdk.Stack {
     apiFn.addEnvironment('USER_POOL_ID', userPool.userPoolId);
     apiFn.addEnvironment('CLAUDE_CLIENT_ID', claudeClient.userPoolClientId);
     apiFn.addEnvironment('LOGIN_URL', loginDomain.baseUrl());
+    // Eigene API-Adresse für mcp.py. ARN als Text: Eine Referenz auf den Parameter ergäbe einen Kreis über die API.
+    apiFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: 'quarto/todo/api-host' })],
+      }),
+    );
 
     // Für den Finanz-Stack: Er prüft Tokens aus diesem Pool und liest die Werte beim Deploy aus SSM
     new ssm.StringParameter(this, 'UserPoolIdParam', {

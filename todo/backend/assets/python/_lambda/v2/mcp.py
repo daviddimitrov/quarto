@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from functools import cache
 
+import boto3
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
@@ -30,6 +31,13 @@ VERSIONS = {"2025-03-26", "2025-06-18", "2025-11-25"}
 
 def issuer():
     return f"https://cognito-idp.{REGION}.amazonaws.com/{os.environ.get('USER_POOL_ID', '')}"
+
+
+@cache
+def root():
+    """Eigene Adresse aus SSM statt aus der Anfrage, sie landet in Headern und Metadaten. Schreibt der Stack selbst."""
+    host = boto3.client("ssm", region_name=REGION).get_parameter(Name="/quarto/todo/api-host")["Parameter"]["Value"]
+    return "https://" + host
 
 
 def b64(s):
@@ -239,16 +247,16 @@ def rpc(uid, msg):
 
 def handle(event):
     route = event["routeKey"]
-    root = "https://" + event["requestContext"]["domainName"]
+    root_url = root()
     if route == "GET /.well-known/oauth-protected-resource":
-        return reply(200, {"resource": root + "/mcp", "authorization_servers": [root]})
+        return reply(200, {"resource": root_url + "/mcp", "authorization_servers": [root_url]})
     if route == "GET /.well-known/oauth-authorization-server":
         return reply(
             200,
             {
-                "issuer": root,
-                "authorization_endpoint": root + "/oauth/authorize",
-                "token_endpoint": root + "/oauth/token",
+                "issuer": root_url,
+                "authorization_endpoint": root_url + "/oauth/authorize",
+                "token_endpoint": root_url + "/oauth/token",
                 "response_types_supported": ["code"],
                 "grant_types_supported": ["authorization_code", "refresh_token"],
                 "code_challenge_methods_supported": ["S256"],
@@ -267,7 +275,7 @@ def handle(event):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     c = claims(headers.get("authorization", "").removeprefix("Bearer ").strip())
     if c is None:
-        meta = f'Bearer resource_metadata="{root}/.well-known/oauth-protected-resource"'
+        meta = f'Bearer resource_metadata="{root_url}/.well-known/oauth-protected-resource"'
         return reply(401, {"message": "Unauthorized"}, {"WWW-Authenticate": meta})
     uid = api.user_id_for(c.get("username"))
     if uid is None or not rechte.darf(rechte.bereiche(c), "todo"):
