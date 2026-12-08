@@ -415,9 +415,6 @@ jobs:
           HAUSHALT_USER: ${{ vars.HAUSHALT_USER }}
           # Weitere Konten mit Rolle, "name:rolle:mail", mehrere mit Komma. Secret, damit die Mail nicht öffentlich ist
           QUARTO_KONTEN: ${{ secrets.QUARTO_KONTEN }}
-          # API-Auslöser der geplanten Aufgabe im Claude-Projekt „Deloitte“ (deloitte.py), leer = aus
-          DELOITTE_FIRE_URL: ${{ secrets.DELOITTE_FIRE_URL }}
-          DELOITTE_FIRE_TOKEN: ${{ secrets.DELOITTE_FIRE_TOKEN }}
 
   deploy-finanzen:
     name: Deploy Finanzen

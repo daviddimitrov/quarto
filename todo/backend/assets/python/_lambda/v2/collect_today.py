@@ -119,13 +119,10 @@ def collect_for_user(user_id, nightly):
     base = int(profile.get("default_duration", 15))
     maximum = int(profile.get("max_duration", 30))
     if nightly:
-        # Erledigt-Einträge von gestern und älter braucht niemand mehr. Arbeit bleibt 30 Tage (Connector, mcp.py).
-        month_ago = (now.date() - timedelta(days=30)).isoformat()
+        # Erledigt-Einträge von gestern und älter braucht niemand mehr.
+        # ARBEIT#: Reste des zurückgebauten Deloitte-Connectors (Dez. 2026), werden einmal mit aufgeräumt.
         for old in (
-            i
-            for i in items
-            if (i["SK"].startswith("DONE#") and i["SK"][5:15] < (month_ago if kontext(i) == "arbeit" else today))
-            or (i["SK"].startswith("ARBEIT#") and i["SK"][7:17] < month_ago)
+            i for i in items if (i["SK"].startswith("DONE#") and i["SK"][5:15] < today) or i["SK"].startswith("ARBEIT#")
         ):
             table.delete_item(Key={"PK": pk, "SK": old["SK"]})
         # Offen gebliebene private Minuten von gestern wandern auf heute, gedeckelt

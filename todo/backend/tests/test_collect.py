@@ -122,3 +122,9 @@ def test_verschobene_arbeitskopie_wartet_aufs_wochenende_nicht(profile, db, monk
     collect_today.collect_for_user(USER, nightly=True)
     assert get(db, "onsite")["today"] == 0
     assert get(db, "privat")["today"] == 1
+
+
+def test_reste_des_connectors_werden_aufgeraeumt(profile, db):
+    db.put_item(Item={"PK": f"USER#{USER}", "SK": "ARBEIT#2026-12-08T20:00#x", "task_id": "x", "name": "alt"})
+    collect_today.collect_for_user(USER, nightly=True)
+    assert not [i for i in collect_today.query_all(f"USER#{USER}") if i["SK"].startswith("ARBEIT#")]

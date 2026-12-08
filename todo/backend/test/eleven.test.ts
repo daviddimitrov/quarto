@@ -40,7 +40,7 @@ test('Alle Lambdas laufen mit Python 3.13 auf ARM', () => {
 });
 
 test('Zeitpläne nach deutscher Zeit, auch der Nachtlauf', () => {
-  template.resourceCountIs('AWS::Scheduler::Schedule', 4);
+  template.resourceCountIs('AWS::Scheduler::Schedule', 3);
   template.resourceCountIs('AWS::Events::Rule', 0);
   template.hasResourceProperties('AWS::Scheduler::Schedule', { ScheduleExpression: 'cron(0 3 * * ? *)' });
   template.allResourcesProperties('AWS::Scheduler::Schedule', {
@@ -48,28 +48,12 @@ test('Zeitpläne nach deutscher Zeit, auch der Nachtlauf', () => {
   });
 });
 
-test('Ohne Cognito-Authorizer nur /quick und der Connector (prüft selbst)', () => {
+test('Nur /quick ist ohne Cognito erreichbar', () => {
   const routes = template.findResources('AWS::ApiGatewayV2::Route');
   const open = Object.values(routes).filter(
     (r) => (r as { Properties: { AuthorizationType?: string } }).Properties.AuthorizationType !== 'JWT',
   );
-  expect(open.map((r) => (r as { Properties: { RouteKey: string } }).Properties.RouteKey).sort()).toEqual([
-    'GET /.well-known/oauth-authorization-server',
-    'GET /.well-known/oauth-protected-resource',
-    'GET /oauth/authorize',
-    'POST /mcp',
-    'POST /oauth/token',
-    'POST /quick',
-  ]);
-});
-
-test('Claude-Client: nur Code-Flow, openid, Callback claude.ai', () => {
-  template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
-    AllowedOAuthFlows: ['code'],
-    AllowedOAuthScopes: ['openid'],
-    CallbackURLs: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
-    GenerateSecret: false,
-  });
+  expect(open.map((r) => (r as { Properties: { RouteKey: string } }).Properties.RouteKey)).toEqual(['POST /quick']);
 });
 
 test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {
@@ -138,7 +122,7 @@ test('Budget von 2 $ im Monat meldet per SNS an die Push-Lambda', () => {
 
 test('Rollen aus rollen.json werden Cognito-Gruppen, die API kennt ihre Bereiche', () => {
   template.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'familie' });
-  const fns = template.findResources('AWS::Lambda::Function', { Properties: { Handler: 'mcp.lambda_handler' } });
+  const fns = template.findResources('AWS::Lambda::Function', { Properties: { Handler: 'api.lambda_handler' } });
   const env = (Object.values(fns)[0] as { Properties: { Environment: { Variables: Record<string, string> } } }).Properties
     .Environment.Variables;
   expect(JSON.parse(env.ROLLEN).rollen.familie.bereiche).toContain('kino');
