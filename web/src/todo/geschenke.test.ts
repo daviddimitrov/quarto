@@ -67,5 +67,6 @@ describe("Anlässe", () => {
     const data = { personen: [{ id: "p1", name: "Judith", hiddenFrom: [], ideen: [] }], anlaesse: [], mitglieder: [] };
     expect(terminText({ id: "t", name: "Weihnachten", regel: "12-24", personen: ["p1"], naechster: "2026-12-24" }, data)).toBe("24.12. · Judith");
     expect(terminText({ id: "t", name: "Ostern", regel: "ostern", personen: [], naechster: "2027-03-28" }, data)).toBe("Ostern, 28.3. · noch niemand");
+    expect(terminText({ id: "t", name: "Muttertag", regel: "muttertag", personen: [], naechster: "2027-05-09" }, data)).toBe("Muttertag, 9.5. · noch niemand");
   });
 });

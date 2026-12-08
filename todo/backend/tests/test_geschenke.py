@@ -107,6 +107,8 @@ def test_ostern_und_monate():
 
     assert geschenke.ostern(2026) == date(2026, 4, 5)
     assert geschenke.ostern(2027) == date(2027, 3, 28)
+    assert geschenke.on("muttertag", 2026) == date(2026, 5, 10)
+    assert geschenke.on("muttertag", 2027) == date(2027, 5, 9)
     assert geschenke.months_before(date(2026, 12, 24), 2) == date(2026, 10, 24)
     assert geschenke.months_before(date(2027, 1, 15), 2) == date(2026, 11, 15)
     assert geschenke.months_before(date(2026, 5, 31), 1) == date(2026, 4, 30)
