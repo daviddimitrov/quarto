@@ -564,6 +564,29 @@ def op_id(body):
     return op if isinstance(op, str) and re.fullmatch(r"[a-f0-9]{32}", op) else None
 
 
+# Was an einem Arbeits-To-do zählt: Umsortieren, Heute und Verschieben melden wir dem Deloitte-Projekt nicht
+LOG_FIELDS = ("name", "notiz", "deadline", "rhythm", "regel", "due_date", "long_term", "subtasks", "kontext")
+
+
+def log_arbeit(user_id, item, art, quelle=None):
+    """Neue, geänderte und gelöschte Arbeits-To-dos für den Connector (mcp.py, deloitte.py), 30 Tage lang.
+    Abgehakte stehen schon in DONE#."""
+    if item.get("kontext") != "arbeit":
+        return
+    now = datetime.now(ZoneInfo("Europe/Berlin")).isoformat()
+    table.put_item(
+        Item={
+            "PK": f"USER#{user_id}",
+            "SK": f"ARBEIT#{now}#{item['id']}",
+            "task_id": str(item["id"]),
+            "name": item.get("name", ""),
+            "art": art,
+            "zeit": now,
+            **({"quelle": quelle} if quelle else {}),
+        }
+    )
+
+
 def create_task(p, body):
     user_id = str(body.get("user_id") or body.get("userId") or "")
     profile = get_profile(user_id)
@@ -587,6 +610,7 @@ def create_task(p, body):
         item["ordnung"] = Decimal(str(slot(on_today, group(item)) if item["today"] == 1 else max_order + 1000))
     item = {k: v for k, v in item.items() if v is not None}
     table.put_item(Item=item)
+    log_arbeit(user_id, item, "neu", p.get("quelle"))
     return 201, {"message": "Task created successfully", "task": to_dto(item, user_id, profile)}
 
 
@@ -601,14 +625,19 @@ def update_task(p, body):
     item = get_item(p["userId"], p["taskId"])
     if item is None:
         return 404, {"message": "Task not found"}
+    before = {k: item.get(k) for k in LOG_FIELDS}
     item.update(parse(body))
     item = {k: v for k, v in item.items() if v is not None}
     table.put_item(Item=item)
+    if before != {k: item.get(k) for k in LOG_FIELDS}:
+        log_arbeit(p["userId"], item, "neu" if before["kontext"] != "arbeit" else "geändert", p.get("quelle"))
     return 200, to_dto(item, p["userId"], get_profile(p["userId"]))
 
 
 def delete_task(p, body):
-    table.delete_item(Key=key(p["userId"], p["taskId"]))
+    item = table.delete_item(Key=key(p["userId"], p["taskId"]), ReturnValues="ALL_OLD").get("Attributes")
+    if item:
+        log_arbeit(p["userId"], item, "gelöscht", p.get("quelle"))
     return 200, {"message": "Task deleted successfully"}
 
 

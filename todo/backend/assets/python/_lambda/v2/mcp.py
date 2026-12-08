@@ -171,13 +171,29 @@ TOOLS = [
     ),
     tool("arbeit_loeschen", "Arbeits-To-do löschen (nicht erledigt, nur weg).", ID, ["id"]),
     tool(
-        "arbeit_erledigt_seit",
-        "In Quarto abgehakte Arbeits-To-dos seit einem Zeitpunkt (höchstens 30 Tage zurück). "
-        "quelle 'mcp' heißt: über diesen Connector abgehakt.",
+        "arbeit_aenderungen_seit",
+        "Was sich an Arbeits-To-dos seit einem Zeitpunkt getan hat (höchstens 30 Tage zurück): art neu, geändert, "
+        "erledigt oder gelöscht. quelle 'mcp' heißt: über diesen Connector, sonst direkt in Quarto.",
         {"seit": {"type": "string", "description": "ISO-Zeitpunkt, z. B. 2026-12-08T09:00"}},
         ["seit"],
     ),
 ]
+
+
+def aenderungen(uid, seit, ohne_quelle=None):
+    """Neu, geändert, gelöscht (ARBEIT#) und erledigt (DONE#) seit `seit`, älteste zuerst."""
+    out = []
+    for i in query_all(f"USER#{uid}"):
+        if i["SK"].startswith("ARBEIT#"):
+            art, zeit = i["art"], i["zeit"]
+        elif i["SK"].startswith("DONE#") and i.get("kontext") == "arbeit":
+            art, zeit = "erledigt", i.get("done_at", "")
+        else:
+            continue
+        quelle = i.get("quelle", "quarto")
+        if zeit > seit and quelle != ohne_quelle:
+            out.append({"art": art, "id": i["task_id"], "name": i["name"], "zeit": zeit, "quelle": quelle})
+    return sorted(out, key=lambda a: a["zeit"])
 
 
 def fields(args):
@@ -196,26 +212,20 @@ def run(uid, name, args):
         return False, [view(t) for t in arbeit(uid)]
     if name == "arbeit_anlegen":
         body = {"longTerm": True, **fields(args), "user_id": uid, "kontext": "arbeit"}
-        status, data = api.create_task({}, body)
+        status, data = api.create_task({"quelle": "mcp"}, body)
         return status >= 300, view(api.get_item(uid, data["task"]["id"])) if status < 300 else data
-    if name == "arbeit_erledigt_seit":
-        seit = str(args.get("seit", ""))
-        done = [
-            {"id": i["task_id"], "name": i["name"], "erledigt": i["done_at"], "quelle": i.get("quelle", "quarto")}
-            for i in query_all(f"USER#{uid}")
-            if i["SK"].startswith("DONE#") and i.get("kontext") == "arbeit" and i.get("done_at", "") > seit
-        ]
-        return False, sorted(done, key=lambda d: d["erledigt"])
+    if name == "arbeit_aenderungen_seit":
+        return False, aenderungen(uid, str(args.get("seit", "")))
     task_id = str(args.get("id", ""))
     item = api.get_item(uid, task_id)
     if item is None or item.get("kontext") != "arbeit":
         return True, {"message": "Kein Arbeits-To-do mit dieser id"}
-    p = {"userId": uid, "taskId": task_id}
+    p = {"userId": uid, "taskId": task_id, "quelle": "mcp"}
     if name == "arbeit_aendern":
         status, data = api.update_task(p, fields(args))
         return status >= 300, view(api.get_item(uid, task_id))
     if name == "arbeit_erledigen":
-        status, data = api.set_done({**p, "quelle": "mcp"}, {})
+        status, data = api.set_done(p, {})
     elif name == "arbeit_loeschen":
         status, data = api.delete_task(p, {})
     else:

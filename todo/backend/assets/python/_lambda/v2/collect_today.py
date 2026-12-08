@@ -124,7 +124,8 @@ def collect_for_user(user_id, nightly):
         for old in (
             i
             for i in items
-            if i["SK"].startswith("DONE#") and i["SK"][5:15] < (month_ago if kontext(i) == "arbeit" else today)
+            if (i["SK"].startswith("DONE#") and i["SK"][5:15] < (month_ago if kontext(i) == "arbeit" else today))
+            or (i["SK"].startswith("ARBEIT#") and i["SK"][7:17] < month_ago)
         ):
             table.delete_item(Key={"PK": pk, "SK": old["SK"]})
         # Offen gebliebene private Minuten von gestern wandern auf heute, gedeckelt

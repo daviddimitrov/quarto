@@ -134,9 +134,9 @@ def test_anlegen_aendern_erledigen(profile):
     assert (err, t["einmalig"], t["rhythmus"], t["notiz"]) == (False, False, "mo", "jede Woche")
     assert tool("arbeit_aendern", id=t["id"], rhythmus="quatsch")[0] is True
     assert tool("arbeit_erledigen", id=t["id"])[0] is False
-    done = tool("arbeit_erledigt_seit", seit="2000-01-01")[1]
-    assert done[0]["name"] == "Deck bauen"
-    assert done[0]["quelle"] == "mcp"
+    log = tool("arbeit_aenderungen_seit", seit="2000-01-01")[1]
+    assert [a["art"] for a in log] == ["neu", "geändert", "erledigt"]
+    assert {a["quelle"] for a in log} == {"mcp"}
 
 
 def test_deloitte_meldet_nur_neues_aus_quarto(profile, db, monkeypatch):
@@ -147,12 +147,23 @@ def test_deloitte_meldet_nur_neues_aus_quarto(profile, db, monkeypatch):
     monkeypatch.setattr(deloitte, "fire", lambda url, token, text: sent.append(text))
     add_task(db, "a", name="Staffit", kontext="arbeit")
     add_task(db, "b", name="Über Connector", kontext="arbeit")
+    add_task(db, "p", name="Privat", kontext="privat")
     api.set_done({"userId": USER, "taskId": "a"}, {})
     api.set_done({"userId": USER, "taskId": "b", "quelle": "mcp"}, {})
-    assert deloitte.handler({}, None) == 1
-    assert "Staffit" in sent[0]
+    api.create_task({}, {"user_id": USER, "name": "Neu in Quarto", "kontext": "arbeit", "longTerm": True})
+    api.update_task({"userId": USER, "taskId": "p"}, {"name": "Privat 2"})
+    api.update_task({"userId": USER, "taskId": "b"}, {"ordnung": 5})  # Umsortieren zählt nicht
+    assert deloitte.handler({}, None) == 2
+    assert "erledigt: Staffit" in sent[0]
+    assert "neu: Neu in Quarto" in sent[0]
     assert "Über Connector" not in sent[0]
+    assert "Privat" not in sent[0]
     assert deloitte.handler({}, None) is None
+    api.update_task({"userId": USER, "taskId": "p"}, {"kontext": "arbeit"})
+    api.delete_task({"userId": USER, "taskId": "p"}, {})
+    assert deloitte.handler({}, None) == 2
+    assert "neu: Privat 2" in sent[1]
+    assert "gelöscht: Privat 2" in sent[1]
 
 
 def test_deloitte_ohne_zugang_tut_nichts(profile, monkeypatch):
@@ -172,6 +183,7 @@ def test_arbeit_erledigt_bleibt_30_tage(profile, db):
     recent = (collect_today.datetime.now() - collect_today.timedelta(days=3)).date().isoformat()
     db.put_item(Item={"PK": f"USER#{USER}", "SK": f"DONE#{recent}#a", "kontext": "arbeit", "task_id": "a", "name": "a"})
     db.put_item(Item={"PK": f"USER#{USER}", "SK": f"DONE#{recent}#p", "kontext": "privat", "task_id": "p", "name": "p"})
+    db.put_item(Item={"PK": f"USER#{USER}", "SK": "ARBEIT#2000-01-01T00:00#x", "task_id": "x", "name": "alt"})
     collect_today.collect_for_user(USER, nightly=True)
     left = {i["SK"] for i in collect_today.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")}
     assert left == {f"DONE#{recent}#a"}
