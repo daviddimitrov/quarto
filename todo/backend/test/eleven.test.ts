@@ -138,7 +138,7 @@ test('Budget von 2 $ im Monat meldet per SNS an die Push-Lambda', () => {
 
 test('Rollen aus rollen.json werden Cognito-Gruppen, die API kennt ihre Bereiche', () => {
   template.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'familie' });
-  const fns = template.findResources('AWS::Lambda::Function', { Properties: { Handler: 'api.lambda_handler' } });
+  const fns = template.findResources('AWS::Lambda::Function', { Properties: { Handler: 'mcp.lambda_handler' } });
   const env = (Object.values(fns)[0] as { Properties: { Environment: { Variables: Record<string, string> } } }).Properties
     .Environment.Variables;
   expect(JSON.parse(env.ROLLEN).rollen.familie.bereiche).toContain('kino');

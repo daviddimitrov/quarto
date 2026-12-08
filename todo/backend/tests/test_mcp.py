@@ -53,7 +53,7 @@ def req(route, body=None, token=None, **extra):
         "body": json.dumps(body) if body is not None else None,
         **extra,
     }
-    return api.lambda_handler(event, None)
+    return mcp.lambda_handler(event, None)
 
 
 def tool(werkzeug, token=None, **args):
@@ -232,5 +232,5 @@ def test_unbekannte_methode_und_kaputtes_json(profile):
         "headers": {"authorization": f"Bearer {jwt()}"},
         "body": "{",
     }
-    assert api.lambda_handler(event, None)["statusCode"] == 400
+    assert mcp.lambda_handler(event, None)["statusCode"] == 400
     assert tool("gibtsnicht", id="x")[0] is True

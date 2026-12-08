@@ -5,6 +5,7 @@ claude.ai kennt den App-Client „Claude“ (Client-ID im Connector-Dialog) und 
 an, mit Passwort und Code. Die OAuth-Endpunkte hier reichen nur an Cognito weiter: Cognito selbst veröffentlicht
 keine RFC-8414-Metadaten mit PKCE-Angabe und kennt den Parameter `resource` nicht.
 Zustandslos (Streamable HTTP ohne SSE): Jede Anfrage bekommt genau eine JSON-Antwort.
+Einstieg der ApiFn ist `lambda_handler` hier: Connector-Routen bleiben hier, alles andere geht an api.py.
 """
 
 import base64
@@ -281,3 +282,19 @@ def handle(event):
     if result is None:
         return reply(200, {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": "Method not found"}})
     return reply(200, {"jsonrpc": "2.0", "id": msg["id"], "result": result})
+
+
+# Ohne JWT-Authorizer: Der Server prüft das Token selbst und muss bei 401 auf die OAuth-Metadaten verweisen
+ROUTES = {
+    "POST /mcp",
+    "GET /.well-known/oauth-protected-resource",
+    "GET /.well-known/oauth-authorization-server",
+    "GET /oauth/authorize",
+    "POST /oauth/token",
+}
+
+
+def lambda_handler(event, context):
+    if event.get("routeKey") in ROUTES:
+        return handle(event)
+    return api.lambda_handler(event, context)

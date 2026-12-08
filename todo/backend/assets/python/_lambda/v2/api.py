@@ -1141,17 +1141,6 @@ ROUTES = {
 }
 
 
-# Connector für claude.ai (mcp.py), ohne JWT-Authorizer: Der Server prüft das Token selbst und muss bei 401
-# auf die OAuth-Metadaten verweisen
-MCP_ROUTES = {
-    "POST /mcp",
-    "GET /.well-known/oauth-protected-resource",
-    "GET /.well-known/oauth-authorization-server",
-    "GET /oauth/authorize",
-    "POST /oauth/token",
-}
-
-
 def notify_others(user_id, event):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     try:
@@ -1162,10 +1151,6 @@ def notify_others(user_id, event):
 
 
 def lambda_handler(event, context):
-    if event.get("routeKey") in MCP_ROUTES:
-        import mcp  # noqa: PLC0415 - mcp importiert api, oben gäbe das einen Kreis
-
-        return mcp.handle(event)
     if event.get("routeKey") == "POST /quick":
         try:
             status, text = quick_add(event)

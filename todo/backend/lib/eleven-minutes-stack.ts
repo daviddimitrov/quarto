@@ -115,7 +115,8 @@ export class ElevenMinutesStack extends cdk.Stack {
         // Standard ist der erste Nutzer mit Finanzzugang.
         HAUSHALT_USER: process.env.HAUSHALT_USER || (process.env.ALERT_USERS ?? '').split(',')[0].trim(),
       },
-      handler: 'api.lambda_handler',
+      // mcp.py nimmt die Connector-Routen selbst und gibt alles andere an api.lambda_handler
+      handler: 'mcp.lambda_handler',
       memorySize: 512,
       // Vorschläge fragen TMDB mehrfach ab, das HTTP-API-Limit liegt bei 30 s
       timeout: cdk.Duration.seconds(25),
