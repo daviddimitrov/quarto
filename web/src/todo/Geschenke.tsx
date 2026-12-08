@@ -552,15 +552,16 @@ function TerminDialog({
 }) {
   const year = new Date().getFullYear();
   const [name, setName] = useState(termin?.name ?? "");
-  const [ostern, setOstern] = useState(termin?.regel === "ostern");
-  const [datum, setDatum] = useState(termin && termin.regel !== "ostern" ? `${year}-${termin.regel}` : "");
+  const fest = !termin || termin.regel.includes("-");
+  const [art, setArt] = useState(fest ? "datum" : termin.regel);
+  const [datum, setDatum] = useState(termin && fest ? `${year}-${termin.regel}` : "");
   const [picked, setPicked] = useState(termin?.personen ?? []);
   return (
     <Dialog title={termin?.name ?? "Neuer Anlass"} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const regel = ostern ? "ostern" : datum.slice(5);
+          const regel = art === "datum" ? datum.slice(5) : art;
           if (name.trim() && regel) onSave({ name: name.trim(), regel, personen: picked });
         }}
       >
@@ -570,11 +571,18 @@ function TerminDialog({
         </label>
         <div className="field">
           <span>Datum (jedes Jahr){termin && ` · ${regelText(termin.regel)}`}</span>
-          <label className="gift-check">
-            <input type="checkbox" checked={ostern} onChange={(e) => setOstern(e.target.checked)} />
-            Ostern (beweglich)
-          </label>
-          {!ostern && <input type="date" aria-label="Datum" required value={datum} onChange={(e) => setDatum(e.target.value)} />}
+          <div className="chips gift-anlaesse">
+            {[
+              ["datum", "Festes Datum"],
+              ["ostern", "Ostern"],
+              ["muttertag", "Muttertag"],
+            ].map(([k, label]) => (
+              <button key={k} type="button" className={`chip-btn${art === k ? " picked" : ""}`} onClick={() => setArt(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {art === "datum" && <input type="date" aria-label="Datum" required value={datum} onChange={(e) => setDatum(e.target.value)} />}
         </div>
         <div className="field">
           <span>Wen beschenke ich?</span>

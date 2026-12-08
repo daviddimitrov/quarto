@@ -81,8 +81,10 @@ export function suggestedAnlass(p: GiftPerson, now: Date = new Date()): string {
 }
 
 /** „24.12.“ oder „Ostern“ */
+const BEWEGLICH: Record<string, string> = { ostern: "Ostern", muttertag: "Muttertag" };
+
 export function regelText(regel: string): string {
-  if (regel === "ostern") return "Ostern";
+  if (BEWEGLICH[regel]) return BEWEGLICH[regel];
   const [m, d] = regel.split("-");
   return `${Number(d)}.${Number(m)}.`;
 }
@@ -90,7 +92,7 @@ export function regelText(regel: string): string {
 /** „24.12. · Judith, Rosa“ */
 export function terminText(t: GiftTermin, data: GiftData): string {
   const names = data.personen.filter((p) => t.personen.includes(p.id)).map((p) => p.name);
-  const when = t.regel === "ostern" ? `Ostern, ${Number(t.naechster.slice(8))}.${Number(t.naechster.slice(5, 7))}.` : regelText(t.regel);
+  const when = BEWEGLICH[t.regel] ? `${BEWEGLICH[t.regel]}, ${Number(t.naechster.slice(8))}.${Number(t.naechster.slice(5, 7))}.` : regelText(t.regel);
   return [when, names.join(", ") || "noch niemand"].join(" · ");
 }
 

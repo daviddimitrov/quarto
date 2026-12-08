@@ -3,7 +3,7 @@
 Alles liegt unter einem gemeinsamen Schlüssel (GESCHENKE), damit alle Nutzer dieselbe Liste sehen:
 - PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin)
 - IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Jahr) oder nichts
-- TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT" oder "ostern", personen), owner bekommt die To-dos
+- TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT", "ostern" oder "muttertag", personen, owner)
 """
 
 import re
@@ -187,7 +187,8 @@ def delete_idea(user_id, person_id, idea_id):
 
 # ---------- Wiederkehrende Anlässe ----------
 
-REGEL = re.compile(r"^(ostern|(\d{2})-(\d{2}))$")
+BEWEGLICH = {"ostern", "muttertag"}
+REGEL = re.compile(r"^(ostern|muttertag|(\d{2})-(\d{2}))$")
 
 
 def ostern(year):
@@ -206,6 +207,9 @@ def ostern(year):
 def on(regel, year):
     if regel == "ostern":
         return ostern(year)
+    if regel == "muttertag":  # 2. Sonntag im Mai
+        first = date(year, 5, 1)
+        return date(year, 5, 8 + (6 - first.weekday()) % 7)
     month, day = int(regel[:2]), int(regel[3:])
     try:
         return date(year, month, day)
@@ -250,7 +254,7 @@ def save_termin(user_id, body, termin_id=None):
     regel = str(body.get("regel") or "").strip().lower()
     if not name:
         return None, "Name fehlt"
-    if not REGEL.match(regel) or (regel != "ostern" and not _valid_day(regel)):
+    if not REGEL.match(regel) or (regel not in BEWEGLICH and not _valid_day(regel)):
         return None, "Datum fehlt"
     item = existing or {"PK": PK, "id": uuid.uuid4().hex[:12], "created": now(), "owner": user_id}
     item["SK"] = f"TERMIN#{item['id']}"
