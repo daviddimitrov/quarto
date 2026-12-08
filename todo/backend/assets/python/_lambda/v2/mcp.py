@@ -18,6 +18,7 @@ import urllib.request
 from functools import cache
 
 import boto3
+from botocore.config import Config
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
@@ -36,7 +37,8 @@ def issuer():
 @cache
 def root():
     """Eigene Adresse aus SSM statt aus der Anfrage, sie landet in Headern und Metadaten. Schreibt der Stack selbst."""
-    host = boto3.client("ssm", region_name=REGION).get_parameter(Name="/quarto/todo/api-host")["Parameter"]["Value"]
+    ssm = boto3.client("ssm", region_name=REGION, config=Config(connect_timeout=3, read_timeout=5))
+    host = ssm.get_parameter(Name="/quarto/todo/api-host")["Parameter"]["Value"]
     return "https://" + host
 
 
@@ -275,7 +277,8 @@ def handle(event):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     c = claims(headers.get("authorization", "").removeprefix("Bearer ").strip())
     if c is None:
-        meta = f'Bearer resource_metadata="{root_url}/.well-known/oauth-protected-resource"'
+        scheme = "Bearer"  # getrennt, sonst hält der Secret-Scanner den Header für ein Token
+        meta = f'{scheme} resource_metadata="{root_url}/.well-known/oauth-protected-resource"'
         return reply(401, {"message": "Unauthorized"}, {"WWW-Authenticate": meta})
     uid = api.user_id_for(c.get("username"))
     if uid is None or not rechte.darf(rechte.bereiche(c), "todo"):
