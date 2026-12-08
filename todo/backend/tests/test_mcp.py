@@ -134,7 +134,7 @@ def test_anlegen_aendern_erledigen(profile):
     assert (err, t["einmalig"], t["rhythmus"], t["notiz"]) == (False, False, "mo", "jede Woche")
     assert tool("arbeit_aendern", id=t["id"], rhythmus="quatsch")[0] is True
     assert tool("arbeit_erledigen", id=t["id"])[0] is False
-    log = tool("arbeit_aenderungen_seit", seit="2000-01-01")[1]
+    log = tool("arbeit_aenderungen_seit", seit="2000-01-01")[1]["aenderungen"]
     assert [a["art"] for a in log] == ["neu", "geändert", "erledigt"]
     assert {a["quelle"] for a in log} == {"mcp"}
 
@@ -281,3 +281,4 @@ def test_deloitte_fehler_als_push(profile, db, monkeypatch):
     assert "token invalid" in pushed[0]["body"]
     assert "deloitte_bis" not in api.get_profile(USER)
     assert "fehler" in tool("deloitte_status")[1]["status"]
+    assert "token invalid" in tool("arbeit_aenderungen_seit", seit="2000-01-01")[1]["anstoss"]
