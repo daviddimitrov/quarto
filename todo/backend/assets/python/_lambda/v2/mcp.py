@@ -218,7 +218,9 @@ def run(uid, name, args):
     if name == "deloitte_status":
         return False, {"status": (api.get_profile(uid) or {}).get("deloitte_status", "noch kein Lauf mit Änderungen")}
     if name == "arbeit_aenderungen_seit":
-        return False, aenderungen(uid, str(args.get("seit", "")))
+        # Mit Status des stündlichen Anstoßes: Clients mit älterer Werkzeugliste kennen deloitte_status nicht
+        anstoss = (api.get_profile(uid) or {}).get("deloitte_status")
+        return False, {"aenderungen": aenderungen(uid, str(args.get("seit", ""))), "anstoss": anstoss}
     task_id = str(args.get("id", ""))
     item = api.get_item(uid, task_id)
     if item is None or item.get("kontext") != "arbeit":
