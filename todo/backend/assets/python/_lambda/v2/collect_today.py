@@ -269,5 +269,9 @@ def lambda_handler(event, context):
     import planta  # noqa: PLC0415
 
     results["planta"] = planta.sync_all()
+    import geschenke  # noqa: PLC0415
+
+    day = (datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=2)).date()
+    results["geschenke"] = geschenke.create_todos(day)
     print(json.dumps(results, default=str))
     return results

@@ -835,6 +835,9 @@ def route_area(route_key):
         return "kino"
     if "/aufbruch" in path:
         return "aufbruch"
+    # Anlässe legen To-dos an, deshalb nur mit To-Do-Recht
+    if "/geschenke/termine" in path:
+        return "todo"
     if "/geschenke" in path:
         return "geschenke"
     return "todo"
@@ -1040,7 +1043,13 @@ def geschenke_get(p, body):
     result = geschenke.load(p["userId"])
     if p.get("eingeschraenkt"):
         # Wer vor wem verborgen ist, geht Konten mit Rolle nichts an
-        result = {**result, "mitglieder": [], "personen": [{**x, "hiddenFrom": []} for x in result["personen"]]}
+        # Anlässe mit Erinnerungs-To-dos sind Sache des Hauptkontos
+        result = {
+            **result,
+            "mitglieder": [],
+            "termine": [],
+            "personen": [{**x, "hiddenFrom": []} for x in result["personen"]],
+        }
     return 200, result
 
 
@@ -1088,6 +1097,19 @@ def idee_delete(p, body):
     return 200, {"message": "Gelöscht"}
 
 
+def termin_add(p, body):
+    return geschenke_saved(geschenke.save_termin(p["userId"], body), 201)
+
+
+def termin_put(p, body):
+    return geschenke_saved(geschenke.save_termin(p["userId"], body, p["terminId"]))
+
+
+def termin_delete(p, body):
+    geschenke.delete_termin(p["terminId"])
+    return 200, {"message": "Gelöscht"}
+
+
 ROUTES = {
     "GET /user/{userId}/aufbruch": aufbruch_get,
     "PUT /user/{userId}/aufbruch": aufbruch_put,
@@ -1100,6 +1122,9 @@ ROUTES = {
     "POST /user/{userId}/geschenke/personen/{personId}/ideen": idee_add,
     "PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}": idee_put,
     "DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}": idee_delete,
+    "POST /user/{userId}/geschenke/termine": termin_add,
+    "PUT /user/{userId}/geschenke/termine/{terminId}": termin_put,
+    "DELETE /user/{userId}/geschenke/termine/{terminId}": termin_delete,
     "GET /user": list_users,
     "GET /user/{userId}/profile": get_profile_route,
     "PUT /user/{userId}/profile": put_profile_route,

@@ -139,8 +139,21 @@ export interface GiftPerson {
   ideen: GiftIdea[];
 }
 
+/** Wiederkehrender Anlass: 2 Monate vorher entsteht ein To-do, fällig 1 Monat vorher. */
+export interface GiftTermin {
+  id: string;
+  name: string;
+  /** "MM-TT" oder "ostern" */
+  regel: string;
+  /** Personen-IDs */
+  personen: string[];
+  /** Nächstes Datum, YYYY-MM-DD */
+  naechster: string;
+}
+
 export interface GiftData {
   personen: GiftPerson[];
   anlaesse: string[];
   mitglieder: { id: string; name: string }[];
+  termine?: GiftTermin[];
 }

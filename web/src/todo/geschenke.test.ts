@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
+import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, terminText, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
 import type { GiftData, GiftIdea, GiftPerson } from "./types";
 
 const idea = (id: string, extra: Partial<GiftIdea> = {}): GiftIdea => ({ id, name: id, link: "", notiz: "", created: `2026-01-0${id.length}`, verschenkt: null, ...extra });
@@ -59,5 +59,13 @@ describe("Geschenke", () => {
     expect(suggestedAnlass(mama, new Date(2026, 11, 4))).toBe("Weihnachten");
     expect(suggestedAnlass(mama, new Date(2026, 5, 4))).toBe("Geburtstag");
     expect(suggestedAnlass({ ...mama, ideen: [] }, new Date(2026, 5, 4))).toBe("Geburtstag");
+  });
+});
+
+describe("Anlässe", () => {
+  it("zeigt Datum und Personen", () => {
+    const data = { personen: [{ id: "p1", name: "Judith", hiddenFrom: [], ideen: [] }], anlaesse: [], mitglieder: [] };
+    expect(terminText({ id: "t", name: "Weihnachten", regel: "12-24", personen: ["p1"], naechster: "2026-12-24" }, data)).toBe("24.12. · Judith");
+    expect(terminText({ id: "t", name: "Ostern", regel: "ostern", personen: [], naechster: "2027-03-28" }, data)).toBe("Ostern, 28.3. · noch niemand");
   });
 });
