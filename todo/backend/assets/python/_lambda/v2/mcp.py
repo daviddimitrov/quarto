@@ -170,6 +170,7 @@ TOOLS = [
         ["id"],
     ),
     tool("arbeit_loeschen", "Arbeits-To-do löschen (nicht erledigt, nur weg).", ID, ["id"]),
+    tool("deloitte_status", "Letztes Ergebnis des stündlichen Anstoßes aus Quarto (Zeit und Erfolg oder Fehler)."),
     tool(
         "arbeit_aenderungen_seit",
         "Was sich an Arbeits-To-dos seit einem Zeitpunkt getan hat (höchstens 30 Tage zurück): art neu, geändert, "
@@ -214,6 +215,8 @@ def run(uid, name, args):
         body = {"longTerm": True, **fields(args), "user_id": uid, "kontext": "arbeit"}
         status, data = api.create_task({"quelle": "mcp"}, body)
         return status >= 300, view(api.get_item(uid, data["task"]["id"])) if status < 300 else data
+    if name == "deloitte_status":
+        return False, {"status": (api.get_profile(uid) or {}).get("deloitte_status", "noch kein Lauf mit Änderungen")}
     if name == "arbeit_aenderungen_seit":
         return False, aenderungen(uid, str(args.get("seit", "")))
     task_id = str(args.get("id", ""))

@@ -8,9 +8,11 @@ Ohne DELOITTE_FIRE_URL und DELOITTE_FIRE_TOKEN (GitHub-Secrets) passiert nichts.
 
 import json
 import os
+import urllib.error
 import urllib.request
 
 import api
+import push
 from collect_today import table
 from mcp import aenderungen
 
@@ -31,17 +33,41 @@ def fire(url, token, text):
         return r.status
 
 
+def status(uid, text):
+    """Letztes Ergebnis am Profil, lesbar über das Connector-Werkzeug deloitte_status (keine Log-Einsicht nötig)."""
+    print(json.dumps({"deloitte": text}, ensure_ascii=False))
+    if uid:
+        stamp = api.datetime.now(api.ZoneInfo("Europe/Berlin")).isoformat(timespec="seconds")
+        table.update_item(
+            Key={"PK": f"USER#{uid}", "SK": "PROFILE"},
+            UpdateExpression="SET deloitte_status = :s",
+            ExpressionAttributeValues={":s": f"{stamp} {text}"[:500]},
+        )
+
+
 def handler(event, context):
-    url, token = os.environ.get("DELOITTE_FIRE_URL", ""), os.environ.get("DELOITTE_FIRE_TOKEN", "")
+    # Secrets per Hand kopiert: Leerzeichen, Zeilenumbruch oder ein mitkopiertes „Bearer“ abfangen
+    url = os.environ.get("DELOITTE_FIRE_URL", "").strip()
+    token = os.environ.get("DELOITTE_FIRE_TOKEN", "").strip().removeprefix("Bearer ").strip()
     uid = api.user_id_for(os.environ.get("HAUSHALT_USER", ""))
     if not (url and token and uid):
+        status(uid, f"aus: url={bool(url)} token={bool(token)} nutzer={bool(uid)}")
         return None
     profile = api.get_profile(uid) or {}
     neu = aenderungen(uid, profile.get("deloitte_bis", ""), ohne_quelle="mcp")
     if not neu:
         return None
     zeilen = [f"- {a['art']}: {a['name']} (id {a['id']}, {a['zeit'][:16]})" for a in neu]
-    fire(url, token, "Änderungen an Arbeits-To-dos in Quarto:\n" + "\n".join(zeilen))
+    try:
+        fire(url, token, "Änderungen an Arbeits-To-dos in Quarto:\n" + "\n".join(zeilen))
+    except Exception as e:
+        # Ohne Log-Zugriff soll David sehen, was schiefging. Nächste Stunde kommt alles noch einmal.
+        detail = e.read().decode(errors="replace") if isinstance(e, urllib.error.HTTPError) else ""
+        status(uid, f"fehler: {e} {detail}")
+        message = {"title": "Quarto → Deloitte fehlgeschlagen", "body": f"{e} {detail}"[:200], "tag": "quarto-deloitte"}
+        push.send_to_user(uid, {**message, "url": push.APP_URL}, urgency="normal")
+        raise
+    status(uid, f"angestoßen: {len(neu)} Einträge")
     # Erst nach erfolgreichem Anstoß weiterrücken, sonst kommt alles in der nächsten Stunde noch einmal
     table.update_item(
         Key={"PK": f"USER#{uid}", "SK": "PROFILE"},
