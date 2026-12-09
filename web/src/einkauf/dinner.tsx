@@ -172,6 +172,9 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const [link, setLink] = useState(start?.url ?? "");
   const [steps, setSteps] = useState(stepsText(start?.steps));
   const [group, setGroup] = useState(existing?.group ?? "");
+  // Name einer im Select neu angelegten Kategorie, null = keine neue
+  const [newGroup, setNewGroup] = useState<string | null>(null);
+  const [newGroupId] = useState(newId);
   const [rows, setRows] = useState<IngredientForm[]>(() => (start?.ingredients.length ? ingredientForms(start.ingredients) : [emptyIngredient()]));
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -183,14 +186,25 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
   const save = () => {
-    const recipe = recipeFromForm(name, rows, link, steps, group);
+    const groups = state.dinnerGroups ?? [];
+    const typed = newGroup?.trim() ?? "";
+    if (newGroup !== null && !typed) return setProblem("Name der neuen Kategorie fehlt");
+    const same = groups.find((g) => g.name.toLowerCase() === typed.toLowerCase());
+    const recipe = recipeFromForm(name, rows, link, steps, newGroup === null ? group : (same?.id ?? newGroupId));
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
     }
     if (saving) return;
     setSaving(true);
-    void run(() => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe, newRecipeId)))
+    // Neue Kategorie zuerst anlegen, vor „Sonstiges“
+    const other = groups.filter((g) => g.id === "sonstiges");
+    const addGroup = newGroup !== null && !same ? () => api.saveDinnerGroups([...groups.filter((g) => g.id !== "sonstiges"), { id: newGroupId, name: typed }, ...other]) : null;
+    const saveRecipe = () => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe, newRecipeId));
+    void run(async () => {
+      if (addGroup) await addGroup();
+      return saveRecipe();
+    })
       .then(() => go(routeHash({ view: "dinner" })))
       .finally(() => setSaving(false));
   };
@@ -215,7 +229,15 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       </label>
       <label className="field">
         <span>Kategorie</span>
-        <select value={group} onChange={(e) => setGroup(e.target.value)}>
+        {newGroup !== null ? (
+          <span className="new-group">
+            <input value={newGroup} placeholder="z. B. Beikost" autoFocus autoCapitalize="sentences" onChange={(e) => setNewGroup(e.target.value)} />
+            <button type="button" className="icon-btn small" aria-label="Doch keine neue Kategorie" onClick={() => setNewGroup(null)}>
+              <i className="bi bi-x-lg" />
+            </button>
+          </span>
+        ) : (
+        <select value={group} onChange={(e) => (e.target.value === "+neu" ? setNewGroup("") : setGroup(e.target.value))}>
           <option value="">Sonstiges</option>
           {(state.dinnerGroups ?? [])
             .filter((g) => g.id !== "sonstiges")
@@ -224,7 +246,9 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
                 {g.name}
               </option>
             ))}
+          <option value="+neu">+ Neue Kategorie …</option>
         </select>
+        )}
       </label>
       <label className="field">
         <span>Link zum Originalrezept</span>

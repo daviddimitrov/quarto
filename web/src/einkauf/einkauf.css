@@ -176,3 +176,5 @@
 .amount-value select { background: none; border: 0; padding: 0 2px; color-scheme: dark; outline: none; }
 .dialog .amount-value select { width: auto; }
 .amount-value:not(:has(select, .amount-unit)) input { text-align: center; }
+.new-group { display: flex; gap: 6px; align-items: center; }
+.new-group input { flex: 1; min-width: 0; }
