@@ -145,7 +145,7 @@ export function TaskDialog({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
   });
-  const submit = (e: FormEvent) => {
+  const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
     const p = formProblem(form, fields);
     setProblem(p);
@@ -223,7 +223,8 @@ export function TaskDialog({
           <button type="button" className="btn" onClick={onClose}>
             Abbrechen
           </button>
-          <button type="submit" className="btn primary" disabled={saving}>
+          {/* Klick direkt behandeln: iOS-Safari schickt das Formular im Dialog teils gar nicht ab */}
+          <button type="submit" className="btn primary" disabled={saving} onClick={submit}>
             Speichern
           </button>
         </div>
