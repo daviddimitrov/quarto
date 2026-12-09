@@ -129,7 +129,7 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
   for (const id of liked) planned[id] ??= 1; // eingeplant, Server hat noch nicht geantwortet
   const card = state.recipes.find((r) => r.id === current && !planned[r.id] && !skipped.includes(r.id)) ?? null;
   const next = card ?? nextSwipe(state.recipes, planned, skipped);
-  if (next?.id !== current) setCurrent(next?.id ?? null);
+  if ((next?.id ?? null) !== current) setCurrent(next?.id ?? null);
   const week = state.meals.length + liked.filter((id) => !state.meals.some((m) => m.recipe === id)).length;
   const group = state.dinnerGroups?.find((g) => g.id === next?.group)?.name;
 
@@ -185,7 +185,7 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
         </>
       ) : (
         <div className="empty">
-          {state.recipes.length ? "Alle Essen durch." : "Noch keine Essen"}
+          {state.recipes.length ? `Alle Essen durch. ${week} diese Woche eingeplant.` : "Noch keine Essen"}
           {skipped.length > 0 && (
             <button type="button" className="ghost-btn" onClick={() => setSkipped([])}>
               <i className="bi bi-arrow-counterclockwise" />
