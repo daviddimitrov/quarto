@@ -103,6 +103,15 @@ export function formTitle(task: Task | null, kontext: Kontext): string {
   return kontext === "arbeit" ? "Neue Arbeitsaufgabe" : "Neue Aufgabe";
 }
 
+/** Eigene Prüfung statt der des Browsers: Safari zeigt im Dialog keinen Hinweis und speichert dann einfach nicht. */
+export function formProblem(form: TaskForm, { privateOnly, schedule }: { privateOnly: boolean; schedule: boolean }): string | null {
+  if (!form.name.trim()) return "Bitte einen Namen eingeben.";
+  if (schedule && !form.dueDate) return "Bitte ein Fälligkeitsdatum wählen.";
+  if (schedule && !form.rhythm.trim()) return "Bitte einen Rhythmus angeben, 0 heißt einmalig.";
+  if (privateOnly && !/^\d+([.,]\d*)?$/.test(form.duration.trim())) return "Bitte die Dauer in Minuten angeben.";
+  return null;
+}
+
 const toInt = (v: string) => (v.trim() === "" ? null : Number.parseInt(v, 10));
 
 /** Body für PUT /task/{id}, genau wie die bisherige App ihn schickt (Speichern nimmt die Aufgabe von heute). */

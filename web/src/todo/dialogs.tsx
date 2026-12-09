@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { PRIORITIES, formFields, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
+import { PRIORITIES, formFields, formProblem, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
 import type { Kontext, Task } from "./types";
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
@@ -124,24 +124,32 @@ const RHYTHM_INFO = (
 export function TaskDialog({
   task,
   kontext,
+  error,
   onSave,
   onClose,
 }: {
   task: Task | null;
   kontext: Kontext;
+  /** Fehler vom Speichern. Das Banner der Seite liegt hinter dem Dialog. */
+  error?: string | null;
   onSave: (form: TaskForm) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [form, setForm] = useState<TaskForm>(() => (task ? formOf(task) : emptyForm()));
   const [info, setInfo] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { privateOnly, schedule } = formFields(!!task?.evergreen, kontext);
+  const [problem, setProblem] = useState<string | null>(null);
+  const fields = formFields(!!task?.evergreen, kontext);
+  const { privateOnly, schedule } = fields;
   const field = (key: keyof TaskForm) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    const p = formProblem(form, fields);
+    setProblem(p);
+    if (p) return;
     setSaving(true);
     void onSave(form).then((ok) => {
       if (!ok) setSaving(false);
@@ -149,7 +157,7 @@ export function TaskDialog({
   };
   return (
     <Dialog title={formTitle(task, kontext)} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <label className="field">
           <span>Aufgabe</span>
           <input required type="text" placeholder="Hamster waschen" {...field("name")} />
@@ -205,6 +213,12 @@ export function TaskDialog({
           <span>Notiz</span>
           <textarea rows={2} placeholder="Infos, Links" {...field("notiz")} />
         </label>
+        {(problem ?? (saving ? null : error)) && (
+          <p className="banner warn" role="alert">
+            <i className="bi bi-exclamation-triangle" />
+            <span>{problem ?? error}</span>
+          </p>
+        )}
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
             Abbrechen
