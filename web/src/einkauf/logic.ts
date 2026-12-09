@@ -2,9 +2,9 @@
 
 export const UNITS = ["Stück", "g", "kg", "ml", "l", "EL", "TL", "Packung", "Dose", "Bund", "Prise"] as const;
 
-export type EinkaufView = "liste" | "dinner" | "haushalt" | "lebensmittel" | "kochen" | "rezept";
+export type EinkaufView = "liste" | "dinner" | "swipe" | "haushalt" | "lebensmittel" | "kochen" | "rezept";
 
-const VIEW_KEYS: EinkaufView[] = ["dinner", "haushalt", "lebensmittel", "kochen", "rezept"];
+const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel", "kochen", "rezept"];
 
 export interface Route {
   view: EinkaufView;
@@ -251,6 +251,12 @@ export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Re
     week: recipes.filter((r) => (planned[r.id] ?? 0) > 0),
     rest: recipes.filter((r) => !((planned[r.id] ?? 0) > 0)),
   };
+}
+
+/** Essen-Swipe: zufälliges Rezept, das weder eingeplant noch in dieser Runde übersprungen ist. Keins mehr übrig heißt null. */
+export function nextSwipe<T extends { id: string }>(recipes: T[], planned: Record<string, number>, skipped: string[], rand = Math.random): T | null {
+  const left = recipes.filter((r) => !planned[r.id] && !skipped.includes(r.id));
+  return left.length ? left[Math.floor(rand() * left.length)] : null;
 }
 
 /** Rezepte nach Kategorie in deren Reihenfolge, leere fallen weg. Ohne oder mit gelöschter Kategorie unter „Sonstiges“ (zuletzt). */

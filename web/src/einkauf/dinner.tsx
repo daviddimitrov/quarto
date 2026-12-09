@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
 import { newId } from "./offline";
-import { byName, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
+import { byName, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -97,6 +97,10 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
         </div>
       ))}
       <div className="dinner-add">
+        <a className="ghost-btn" href={routeHash({ view: "swipe" })}>
+          <i className="bi bi-shuffle" />
+          Was essen wir?
+        </a>
         <a className="ghost-btn" href={routeHash({ view: "rezept", id: "neu" })}>
           <i className="bi bi-plus-lg" />
           Neues Essen
@@ -111,6 +115,90 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
         </a>
       </div>
     </>
+  );
+}
+
+/** Essen-Swipe: zufälliges Essen, rechts plant es ein (wie Abhaken in Family Dinner), links überspringt es für diese Runde. */
+export function SwipeView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [liked, setLiked] = useState<string[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [dx, setDx] = useState(0);
+  const start = useRef<number | null>(null);
+  const planned = plannedCount(state.meals);
+  for (const id of liked) planned[id] ??= 1; // eingeplant, Server hat noch nicht geantwortet
+  const card = state.recipes.find((r) => r.id === current && !planned[r.id] && !skipped.includes(r.id)) ?? null;
+  const next = card ?? nextSwipe(state.recipes, planned, skipped);
+  if (next?.id !== current) setCurrent(next?.id ?? null);
+  const week = state.meals.length + liked.filter((id) => !state.meals.some((m) => m.recipe === id)).length;
+  const group = state.dinnerGroups?.find((g) => g.id === next?.group)?.name;
+
+  const decide = (yes: boolean) => {
+    if (!next) return;
+    setDx(0);
+    start.current = null;
+    if (yes) {
+      setLiked((l) => [...l, next.id]);
+      void run(() => api.activateMeal(next.id)).finally(() => setLiked((l) => l.filter((id) => id !== next.id)));
+    } else setSkipped((s) => [...s, next.id]);
+  };
+  const release = () => {
+    if (Math.abs(dx) > 90) decide(dx > 0);
+    else setDx(0);
+    start.current = null;
+  };
+
+  return (
+    <div className="swipe">
+      <div className="swipe-count" aria-label={`${week} Essen diese Woche`}>
+        <i className="bi bi-egg-fried" /> {week} diese Woche
+      </div>
+      {next ? (
+        <>
+          <div
+            className={`swipe-card${dx > 40 ? " yes" : dx < -40 ? " no" : ""}`}
+            style={{ transform: `translateX(${dx}px) rotate(${dx / 20}deg)`, transition: start.current === null ? "transform .2s" : "none" }}
+            onPointerDown={(e) => {
+              start.current = e.clientX;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => start.current !== null && setDx(e.clientX - start.current)}
+            onPointerUp={release}
+            onPointerCancel={() => {
+              start.current = null;
+              setDx(0);
+            }}
+          >
+            {group && <span className="swipe-group">{group}</span>}
+            <h2>{next.name}</h2>
+            <p className="muted">{next.ingredients.map((i) => i.name).join(", ") || "Keine Zutaten"}</p>
+          </div>
+          <div className="swipe-buttons">
+            <button type="button" className="swipe-btn no" aria-label="Überspringen" onClick={() => decide(false)}>
+              <i className="bi bi-x-lg" />
+            </button>
+            <button type="button" className="swipe-btn yes" aria-label="Diese Woche essen" onClick={() => decide(true)}>
+              <i className="bi bi-heart-fill" />
+            </button>
+          </div>
+          <p className="hint">Rechts: diese Woche essen, Zutaten kommen auf die Einkaufsliste. Links: überspringen.</p>
+        </>
+      ) : (
+        <div className="empty">
+          {state.recipes.length ? "Alle Essen durch." : "Noch keine Essen"}
+          {skipped.length > 0 && (
+            <button type="button" className="ghost-btn" onClick={() => setSkipped([])}>
+              <i className="bi bi-arrow-counterclockwise" />
+              Übersprungene nochmal zeigen
+            </button>
+          )}
+        </div>
+      )}
+      <a className="ghost-btn" href={routeHash({ view: "dinner" })}>
+        <i className="bi bi-egg-fried" />
+        Zu Family Dinner
+      </a>
+    </div>
   );
 }
 
