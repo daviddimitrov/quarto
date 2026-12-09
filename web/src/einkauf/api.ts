@@ -50,6 +50,14 @@ export interface Recipe {
   url?: string;
   /** Zubereitung, optional (vor allem bei Rezepten vom Foto) */
   steps?: string[];
+  /** ID der Rezept-Kategorie, fehlt oder gelöscht heißt „Sonstiges“ */
+  group?: string;
+}
+
+/** Rezept-Kategorie in Family Dinner, vom Haushalt selbst angelegt. */
+export interface DinnerGroup {
+  id: string;
+  name: string;
 }
 
 /** Vom Import gelesenes Rezept, noch nicht gespeichert. Die App zeigt es als Vorschau im Rezept-Editor. */
@@ -89,6 +97,7 @@ export interface State {
   staples: Staple[];
   recipes: Recipe[];
   meals: Meal[];
+  dinnerGroups?: DinnerGroup[];
   suggestions: { name: string; unit: string; category?: string }[];
 }
 
@@ -194,6 +203,8 @@ export class EinkaufApi {
   /** Rezept aus Link, eingefügtem Text oder Fotos lesen. Bei Text und Fotos kommt ein mitgeschickter Link ins Rezept. Speichert nichts, das Ergebnis ist eine Vorschau. */
   importRecipe = (source: { url: string } | { bilder: ImportImage[]; url?: string } | { text: string; url?: string }) =>
     this.request<ImportResult>("POST", "/recipes/import", source, IMPORT_TIMEOUT_MS);
+  /** Immer die ganze Liste in der gewünschten Reihenfolge, neue Kategorien ohne `id`. */
+  saveDinnerGroups = (groups: { id?: string; name: string }[]) => this.request("PUT", "/dinner-groups", { groups });
   activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
   deactivateMeal = (id: string) => this.request("DELETE", `/meals/${id}`);
 }

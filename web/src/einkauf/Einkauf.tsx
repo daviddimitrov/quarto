@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 
 import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
 import { byName, einkaufRoute, formatQty, routeHash, sectionsByCategory, type EinkaufView, type Route } from "./logic";
-import { CookView, DinnerView, ImportView, RecipeEditor } from "./dinner";
+import { CookView, DinnerView, GroupsView, ImportView, RecipeEditor } from "./dinner";
 import { EinkaufStore, newId } from "./offline";
 import { AmountDialog, ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
@@ -241,7 +241,7 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
   const sub = route.view === "kochen" || route.view === "rezept";
   const view = VIEWS.find((v) => v.view === (sub ? "dinner" : route.view)) ?? VIEWS[0];
   const count = counts(state);
-  const recipeTitle = route.id === "neu" ? "Neues Essen" : route.id === "import" ? "Rezept importieren" : "Essen bearbeiten";
+  const recipeTitle = route.id === "neu" ? "Neues Essen" : route.id === "import" ? "Rezept importieren" : route.id === "kategorien" ? "Kategorien" : "Essen bearbeiten";
   const title = route.view === "rezept" ? recipeTitle : view.label;
   const headMeta = (): string | null => {
     const n = count[view.view];
@@ -304,7 +304,8 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
           {state && route.view === "liste" && <ListView state={state} store={store} />}
           {state && route.view === "dinner" && <DinnerView state={state} run={run} api={api} />}
           {state && route.view === "rezept" && route.id === "import" && <ImportView state={state} run={run} api={api} />}
-          {state && route.view === "rezept" && route.id && route.id !== "import" && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}
+          {state && route.view === "rezept" && route.id === "kategorien" && <GroupsView state={state} run={run} api={api} />}
+          {state && route.view === "rezept" && route.id && route.id !== "import" && route.id !== "kategorien" && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}
           {state && route.view === "kochen" && route.id && <CookView key={route.id} id={route.id} state={state} run={run} api={api} />}
           {state && (route.view === "haushalt" || route.view === "lebensmittel") && <StapleView key={route.view} kind={route.view} state={state} store={store} api={api} />}
         </div>

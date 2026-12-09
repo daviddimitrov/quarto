@@ -23,6 +23,7 @@ import {
   routeHash,
   sectionsByCategory,
   splitPlanned,
+  groupRecipes,
 } from "./logic";
 
 describe("route", () => {
@@ -180,6 +181,22 @@ describe("family dinner", () => {
   it("puts planned meals first", () => {
     const recipes = [{ id: "a" }, { id: "b" }, { id: "c" }];
     expect(splitPlanned(recipes, { b: 2, c: 0 })).toEqual({ week: [{ id: "b" }], rest: [{ id: "a" }, { id: "c" }] });
+  });
+});
+
+describe("groupRecipes", () => {
+  it("groups by category order, unknown and missing under Sonstiges last", () => {
+    const groups = [
+      { id: "sonstiges", name: "Sonstiges" },
+      { id: "suppe", name: "Suppen" },
+      { id: "salat", name: "Salate" },
+    ];
+    const recipes: { id: string; group?: string }[] = [{ id: "a", group: "suppe" }, { id: "b" }, { id: "c", group: "weg" }];
+    expect(groupRecipes(recipes, groups)).toEqual([
+      { id: "suppe", name: "Suppen", recipes: [recipes[0]] },
+      { id: "sonstiges", name: "Sonstiges", recipes: [recipes[1], recipes[2]] },
+    ]);
+    expect(groupRecipes(recipes.slice(1, 2), [])).toEqual([{ id: "sonstiges", name: "Sonstiges", recipes: [{ id: "b" }] }]);
   });
 });
 
