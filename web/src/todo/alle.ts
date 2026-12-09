@@ -54,7 +54,7 @@ export function allMeta(t: Task, now: number = Date.now()): AllMeta {
   const work = isWork(t);
   return {
     date,
-    rhythm: t.rhythm || null,
+    rhythm: t.rhythm ? String(t.rhythm) : null,
     duration: !work && t.duration ? `${t.duration}m` : null,
     prio: !work && t.priorityLevel?.name ? t.priorityLevel.name.toLowerCase() : null,
   };
@@ -84,7 +84,8 @@ export function formOf(t: Task): TaskForm {
   return {
     name: t.name,
     dueDate: t.dueDate ?? "",
-    rhythm: t.rhythm ?? "",
+    // Die API schickt Zahl-Rhythmen als Zahl (7), das Feld braucht Text
+    rhythm: t.rhythm == null ? "" : String(t.rhythm),
     priority: t.priorityLevel?.id ? String(t.priorityLevel.id) : "4",
     duration: t.duration == null ? "" : String(t.duration),
     subtasks: (t.subtasks ?? []).map((s) => s.name).join("\n"),

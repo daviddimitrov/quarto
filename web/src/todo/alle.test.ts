@@ -82,6 +82,14 @@ describe("Alle", () => {
 });
 
 describe("formProblem", () => {
+  it("nimmt Zahl-Rhythmen der API als Text, sonst wirft Speichern", () => {
+    const t = { id: "a", name: "Aufräumen", dueDate: "2026-12-10", rhythm: 1, duration: 6, priorityLevel: { id: 1 } } as Task;
+    const f = formOf(t);
+    expect(f.rhythm).toBe("1");
+    expect(formProblem(f, { privateOnly: true, schedule: true })).toBeNull();
+    expect(editBody(f, t, "privat", [])).toMatchObject({ rhythm: "1", duration: 6 });
+  });
+
   const form = { ...emptyForm(), name: "Aufräumen", dueDate: "2026-12-10", rhythm: "1", priority: "1", duration: "6" };
   const all = { privateOnly: true, schedule: true };
   it("lässt eine vollständige Aufgabe durch, auch mit Kommadauer", () => {
