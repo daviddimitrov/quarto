@@ -183,6 +183,7 @@ export interface RecipeInput {
   ingredients: { name: string; qty: number | null; unit: string; pantry: boolean }[];
   url?: string;
   steps?: string[];
+  group?: string;
 }
 
 /** Zubereitung im Formular: ein Schritt pro Zeile. */
@@ -219,7 +220,7 @@ export function urlHost(url: string): string {
 }
 
 /** Formular in Rezept umwandeln. Leere Zeilen fallen weg, eine Menge ohne Einheit zählt als Stück. Fehler als Text. */
-export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = ""): RecipeInput | string {
+export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = "", group = ""): RecipeInput | string {
   if (!name.trim()) return "Name fehlt";
   const url = cleanUrl(link);
   if (url === null) return "Link ungültig, bitte die ganze Adresse einfügen";
@@ -234,7 +235,7 @@ export function recipeFromForm(name: string, rows: IngredientForm[], link = "", 
   const list = stepsFromText(steps);
   if (list.length > 40) return "Höchstens 40 Schritte";
   if (list.some((s) => s.length > 1000)) return "Ein Schritt ist zu lang (höchstens 1000 Zeichen)";
-  return { name: name.trim(), ingredients, url, steps: list };
+  return { name: name.trim(), ingredients, url, steps: list, ...(group ? { group } : {}) };
 }
 
 /** Wie oft ein Rezept gerade eingeplant ist, je Rezept-ID. */
@@ -250,6 +251,16 @@ export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Re
     week: recipes.filter((r) => (planned[r.id] ?? 0) > 0),
     rest: recipes.filter((r) => !((planned[r.id] ?? 0) > 0)),
   };
+}
+
+/** Rezepte nach Kategorie in deren Reihenfolge, leere fallen weg. Ohne oder mit gelöschter Kategorie unter „Sonstiges“ (zuletzt). */
+export function groupRecipes<T extends { group?: string }>(recipes: T[], groups: { id: string; name: string }[]): { id: string; name: string; recipes: T[] }[] {
+  const known = new Set(groups.map((g) => g.id));
+  const other = groups.find((g) => g.id === "sonstiges") ?? { id: "sonstiges", name: "Sonstiges" };
+  const list = [...groups.filter((g) => g.id !== other.id), other];
+  return list
+    .map((g) => ({ ...g, recipes: recipes.filter((r) => (r.group && known.has(r.group) ? r.group : other.id) === g.id) }))
+    .filter((g) => g.recipes.length > 0);
 }
 
 export const OTHER_CATEGORY = "sonstiges";

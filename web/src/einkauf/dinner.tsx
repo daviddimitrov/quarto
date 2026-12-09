@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
 import { newId } from "./offline";
-import { byName, cleanUrl, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
+import { byName, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -86,18 +86,16 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
           <div className="list">{week.map(row)}</div>
         </>
       )}
-      {rest.length > 0 && (
-        <>
-          {week.length > 0 && (
-            <div className="section-head">
-              <span>Alle Essen</span>
-              <span className="mono muted">{rest.length}</span>
-              <span className="rule" />
-            </div>
-          )}
-          <div className="list">{rest.map(row)}</div>
-        </>
-      )}
+      {groupRecipes(rest, state.dinnerGroups ?? []).map((g) => (
+        <div key={g.id}>
+          <div className="section-head">
+            <span>{g.name}</span>
+            <span className="mono muted">{g.recipes.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">{g.recipes.map(row)}</div>
+        </div>
+      ))}
       <div className="dinner-add">
         <a className="ghost-btn" href={routeHash({ view: "rezept", id: "neu" })}>
           <i className="bi bi-plus-lg" />
@@ -106,6 +104,10 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
         <a className="ghost-btn" href={routeHash({ view: "rezept", id: "import" })}>
           <i className="bi bi-magic" />
           Rezept importieren
+        </a>
+        <a className="ghost-btn" href={routeHash({ view: "rezept", id: "kategorien" })}>
+          <i className="bi bi-tags" />
+          Kategorien
         </a>
       </div>
     </>
@@ -169,6 +171,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const [name, setName] = useState(start?.name ?? "");
   const [link, setLink] = useState(start?.url ?? "");
   const [steps, setSteps] = useState(stepsText(start?.steps));
+  const [group, setGroup] = useState(existing?.group ?? "");
   const [rows, setRows] = useState<IngredientForm[]>(() => (start?.ingredients.length ? ingredientForms(start.ingredients) : [emptyIngredient()]));
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -180,7 +183,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
   const save = () => {
-    const recipe = recipeFromForm(name, rows, link, steps);
+    const recipe = recipeFromForm(name, rows, link, steps, group);
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
@@ -209,6 +212,19 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       <label className="field">
         <span>Name</span>
         <input value={name} placeholder="Lasagne" autoCapitalize="sentences" onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Kategorie</span>
+        <select value={group} onChange={(e) => setGroup(e.target.value)}>
+          <option value="">Sonstiges</option>
+          {(state.dinnerGroups ?? [])
+            .filter((g) => g.id !== "sonstiges")
+            .map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+        </select>
       </label>
       <label className="field">
         <span>Link zum Originalrezept</span>
@@ -271,6 +287,70 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
             Abbrechen
           </a>
         )}
+        <button type="submit" className="btn primary" disabled={saving}>
+          {saving && <span className="spinner" />}
+          {saving ? "Speichert …" : "Speichern"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Rezept-Kategorien anlegen, umbenennen, sortieren und löschen. Rezepte gelöschter Kategorien landen unter „Sonstiges“. */
+export function GroupsView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
+  const [rows, setRows] = useState(() => (state.dinnerGroups ?? []).map((g) => ({ ...g, key: g.id })));
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const set = (key: string, name: string) => setRows(rows.map((r) => (r.key === key ? { ...r, name } : r)));
+  const move = (i: number, by: number) => {
+    const next = [...rows];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setRows(next);
+  };
+  const save = () => {
+    const list = rows.filter((r) => r.name.trim()).map((r) => ({ ...(r.id ? { id: r.id } : {}), name: r.name.trim() }));
+    if (new Set(list.map((r) => r.name.toLowerCase())).size !== list.length) return setProblem("Jeder Name nur einmal");
+    setSaving(true);
+    void run(() => api.saveDinnerGroups(list))
+      .then(() => go(routeHash({ view: "dinner" })))
+      .finally(() => setSaving(false));
+  };
+
+  return (
+    <form
+      className="recipe-form"
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <div className="ing-list">
+        {rows.map((r, i) => (
+          <div key={r.key} className="ing-row">
+            <input className="inline-input" aria-label="Name der Kategorie" value={r.name} placeholder="Kategorie" autoCapitalize="sentences" onChange={(e) => set(r.key, e.target.value)} />
+            <button type="button" className="icon-btn small" aria-label="Nach oben" disabled={i === 0} onClick={() => move(i, -1)}>
+              <i className="bi bi-arrow-up" />
+            </button>
+            <button type="button" className="icon-btn small" aria-label="Nach unten" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+              <i className="bi bi-arrow-down" />
+            </button>
+            <button type="button" className="icon-btn small" aria-label="Kategorie löschen" onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>
+              <i className="bi bi-x-lg" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="ghost-btn" onClick={() => setRows([...rows, { id: "", name: "", key: newId() }])}>
+        <i className="bi bi-plus-lg" />
+        Kategorie
+      </button>
+      <p className="hint">Die Reihenfolge hier gilt auch in Family Dinner. Essen ohne Kategorie oder aus gelöschten Kategorien stehen unter „Sonstiges“.</p>
+      {problem && <p className="error">{problem}</p>}
+      <div className="actions recipe-actions">
+        <a className="btn" href={routeHash({ view: "dinner" })}>
+          Abbrechen
+        </a>
         <button type="submit" className="btn primary" disabled={saving}>
           {saving && <span className="spinner" />}
           {saving ? "Speichert …" : "Speichern"}

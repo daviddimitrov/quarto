@@ -18,6 +18,8 @@ LINE = "LINE#"
 MEAL = "MEAL#"
 # Eigene Ladenkategorie eines Artikels, ID aus dem normalisierten Namen
 CATEGORY = "CAT#"
+# Rezept-Kategorien für Family Dinner, ein Eintrag mit der ganzen Liste
+DINNER_GROUPS = "DGROUPS#"
 
 
 class Repo:
@@ -53,8 +55,15 @@ class Repo:
                 batch.delete_item(Key={"pk": HOUSEHOLD, "sk": prefix + item_id})
 
     def state(self) -> dict[str, Any]:
-        state: dict[str, Any] = {"recipes": [], "staples": [], "lines": [], "meals": [], "categories": []}
-        buckets = {RECIPE: "recipes", STAPLE: "staples", LINE: "lines", MEAL: "meals", CATEGORY: "categories"}
+        buckets = {
+            RECIPE: "recipes",
+            STAPLE: "staples",
+            LINE: "lines",
+            MEAL: "meals",
+            CATEGORY: "categories",
+            DINNER_GROUPS: "dinner_groups",
+        }
+        state: dict[str, Any] = {name: [] for name in buckets.values()}
         for item in self.all_items():
             for prefix, name in buckets.items():
                 if item["sk"].startswith(prefix):

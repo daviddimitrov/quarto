@@ -106,7 +106,47 @@ def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
     steps = clean_steps(body.get("steps"))
     if steps:
         recipe["steps"] = steps
+    group = body.get("group")
+    if group:
+        if not isinstance(group, str) or not GROUP_ID.match(group):
+            raise InvalidInput("group ist keine gültige Kategorie")
+        recipe["group"] = group
     return recipe
+
+
+# Rezept-Kategorien (Family Dinner). Rezepte ohne oder mit gelöschter Kategorie zeigt die App unter „Sonstiges“.
+GROUP_ID = re.compile(r"^[a-z0-9-]{1,40}$")
+MAX_GROUPS = 50
+DEFAULT_GROUPS = [
+    {"id": i, "name": n}
+    for i, n in [
+        ("auflauf", "Aufläufe"),
+        ("salat", "Salate"),
+        ("suppe", "Suppen"),
+        ("pasta", "Pasta"),
+        ("curry", "Curry & Eintopf"),
+        ("pfanne", "Pfanne & Wok"),
+        ("sonstiges", "Sonstiges"),
+    ]
+]
+
+
+def dinner_groups(state: dict[str, Any]) -> list[dict[str, str]]:
+    saved = state.get("dinner_groups") or []
+    return [dict(g) for g in saved[0]["groups"]] if saved else [dict(g) for g in DEFAULT_GROUPS]
+
+
+def clean_groups(value: Any, new_id: Any) -> list[dict[str, str]]:
+    """Ganze Liste in der gewünschten Reihenfolge. Neue Einträge ohne `id` bekommen eine."""
+    if not isinstance(value, list) or len(value) > MAX_GROUPS or not all(isinstance(g, dict) for g in value):
+        raise InvalidInput(f"groups muss eine Liste mit höchstens {MAX_GROUPS} Kategorien sein")
+    result: list[dict[str, str]] = []
+    for g in value:
+        group_id = g.get("id") or new_id()
+        if not isinstance(group_id, str) or not GROUP_ID.match(group_id) or group_id in {x["id"] for x in result}:
+            raise InvalidInput("Kategorie-ID ungültig")
+        result.append({"id": group_id, "name": clean_name(g.get("name"))})
+    return result
 
 
 def clean_steps(value: Any) -> list[str]:

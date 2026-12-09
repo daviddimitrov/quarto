@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from einkauf import categories, ki, logic, quick, rechte, rezept_import
-from einkauf.repo import CATEGORY, LINE, MEAL, RECIPE, STAPLE, Repo
+from einkauf.repo import CATEGORY, DINNER_GROUPS, LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
 PREFIX = "/api/einkauf"
@@ -91,7 +91,7 @@ def match(method: str, path: str) -> tuple[Handler, dict[str, str], str | None] 
 
 
 # Was ein Bereich in der Sicht für die App ausmacht. Ohne den Bereich bleibt das Feld leer.
-VIEW_AREAS = {"list": "einkauf", "staples": "vorrat", "recipes": "dinner", "meals": "dinner"}
+VIEW_AREAS = {"list": "einkauf", "staples": "vorrat", "recipes": "dinner", "meals": "dinner", "dinnerGroups": "dinner"}
 
 
 def restrict(body: Any, erlaubt: rechte.Erlaubt) -> Any:
@@ -123,6 +123,7 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
         "staples": staples,
         "recipes": recipes,
         "meals": meals,
+        "dinnerGroups": logic.dinner_groups(state),
         "suggestions": logic.suggestions(state),
     }
 
@@ -359,6 +360,14 @@ def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> An
     if repo.get(RECIPE, recipe_id) is None:
         raise HttpError(404, "not found")
     repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event))})
+    return quick_view(repo)
+
+
+@route("PUT", "/dinner-groups", "dinner")
+def save_dinner_groups(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Rezept-Kategorien anlegen, umbenennen, sortieren, löschen: die App schickt immer die ganze Liste."""
+    groups = logic.clean_groups(parse_body(event).get("groups"), new_id)
+    repo.put(DINNER_GROUPS, {"id": "all", "groups": groups})
     return quick_view(repo)
 
 

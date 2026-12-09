@@ -321,3 +321,23 @@ def test_adjust_lines_without_qty(repo):
     # Alles schon weg (z. B. jemand anderes hat gelöscht): nichts passiert
     state = call(repo, "POST", "/lines/adjust", {"ids": ["e" * 32], "qty": 1, "unit": ""})
     assert len(state["list"]) == 1
+
+
+def test_dinner_groups(repo):
+    state = call(repo, "GET", "/state")
+    assert [g["id"] for g in state["dinnerGroups"]][:2] == ["auflauf", "salat"]
+    assert state["dinnerGroups"][-1] == {"id": "sonstiges", "name": "Sonstiges"}
+
+    groups = [{"id": "suppe", "name": "Eintöpfe"}, {"name": " Frühstück "}]
+    state = call(repo, "PUT", "/dinner-groups", {"groups": groups})
+    assert state["dinnerGroups"][0] == {"id": "suppe", "name": "Eintöpfe"}
+    assert state["dinnerGroups"][1]["name"] == "Frühstück" and len(state["dinnerGroups"][1]["id"]) == 32
+    call(repo, "PUT", "/dinner-groups", {"groups": [{"id": "x", "name": "A"}, {"id": "x", "name": "B"}]}, status=400)
+    call(repo, "PUT", "/dinner-groups", {"groups": [{"id": "Böse/ID", "name": "A"}]}, status=400)
+    call(repo, "PUT", "/dinner-groups", {"groups": "nein"}, status=400)
+
+    lasagne = call(repo, "POST", "/recipes", {**LASAGNE, "group": "suppe"})["created"]
+    assert call(repo, "GET", "/state")["recipes"][0]["group"] == "suppe"
+    call(repo, "PUT", f"/recipes/{lasagne}", {**LASAGNE, "group": "../x"}, status=400)
+    state = call(repo, "PUT", f"/recipes/{lasagne}", LASAGNE)
+    assert "group" not in state["recipes"][0]
