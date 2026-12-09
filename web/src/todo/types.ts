@@ -17,7 +17,8 @@ export interface Task {
   dueDate?: string | null;
   deadline?: string | null;
   duration?: number | null;
-  rhythm?: string | null;
+  /** Zahl-Rhythmen kommen von der API als Zahl (7), sonst Text („do“, „15.“, „eom“). */
+  rhythm?: string | number | null;
   longTerm?: boolean;
   spontan?: boolean;
   evergreen?: boolean;

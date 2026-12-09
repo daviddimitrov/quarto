@@ -6,7 +6,7 @@ import type { Notification, Task } from "./types";
 const WEEKDAYS = ["so", "mo", "di", "mi", "do", "fr", "sa"];
 
 /** Rhythmus in Tagen: 7 → 7, do → 7, 15. und eom → ein Monat, 0 oder leer → einmalig (null). */
-export function intervalDays(rhythm: string | null | undefined): number | null {
+export function intervalDays(rhythm: string | number | null | undefined): number | null {
   const r = String(rhythm ?? "")
     .trim()
     .toLowerCase();
