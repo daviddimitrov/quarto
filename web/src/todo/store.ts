@@ -8,7 +8,7 @@
  */
 
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
-import { ApiError, OfflineError, type TaskAction, type TodoApi } from "./api";
+import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortByOrdnung, toDoneItem, type AufbruchPlan } from "./logic";
 import type { DoneItem, Kontext, Profile, Task } from "./types";
 import { darf } from "../rechte";
@@ -588,11 +588,13 @@ export class TodoStore {
   async saveTask(id: string | null, form: TaskForm): Promise<boolean> {
     const kontext = this.state.allKontext;
     const task = id ? this.find(id) : undefined;
+    this.set({ error: null });
     try {
       if (id && task) await this.api.putTask(id, editBody(form, task, kontext, linesToSubtasks(form.subtasks, task.subtasks)));
       else await this.api.createTask(createBody(form, kontext, linesToSubtasks(form.subtasks)));
-    } catch {
-      this.set({ error: id ? "Speichern fehlgeschlagen." : "Anlegen fehlgeschlagen." });
+    } catch (e) {
+      const fallback = e instanceof OfflineError ? "Keine Verbindung, nichts gespeichert." : id ? "Speichern fehlgeschlagen." : "Anlegen fehlgeschlagen.";
+      this.set({ error: e instanceof ApiError && e.status >= 500 ? `${fallback} (Server ${e.status})` : errorText(e, fallback) });
       return false;
     }
     void this.load();

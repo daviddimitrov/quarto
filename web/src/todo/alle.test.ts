@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allMeta, createBody, editBody, emptyForm, formFields, formOf, formTitle, parseEvergreens, shiftedDue, todoView, viewHash } from "./alle";
+import { allMeta, createBody, editBody, emptyForm, formFields, formOf, formProblem, formTitle, parseEvergreens, shiftedDue, todoView, viewHash } from "./alle";
 import type { Task } from "./types";
 
 // Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
@@ -78,5 +78,24 @@ describe("Alle", () => {
       { name: "Onsite", kontext: "arbeit" },
     ]);
     expect(parseEvergreens("Mails", "arbeit")).toEqual([{ name: "Mails", kontext: "arbeit" }]);
+  });
+});
+
+describe("formProblem", () => {
+  const form = { ...emptyForm(), name: "Aufräumen", dueDate: "2026-12-10", rhythm: "1", priority: "1", duration: "6" };
+  const all = { privateOnly: true, schedule: true };
+  it("lässt eine vollständige Aufgabe durch, auch mit Kommadauer", () => {
+    expect(formProblem(form, all)).toBeNull();
+    expect(formProblem({ ...form, duration: "6.5" }, all)).toBeNull();
+  });
+  it("meldet, was fehlt", () => {
+    expect(formProblem({ ...form, name: " " }, all)).toMatch(/Namen/);
+    expect(formProblem({ ...form, dueDate: "" }, all)).toMatch(/Fälligkeit/);
+    expect(formProblem({ ...form, rhythm: "" }, all)).toMatch(/Rhythmus/);
+    expect(formProblem({ ...form, duration: "" }, all)).toMatch(/Dauer/);
+  });
+  it("prüft bei Arbeit und Evergreens nur, was der Dialog zeigt", () => {
+    expect(formProblem({ ...form, duration: "" }, { privateOnly: false, schedule: true })).toBeNull();
+    expect(formProblem({ ...form, dueDate: "", rhythm: "" }, { privateOnly: false, schedule: false })).toBeNull();
   });
 });

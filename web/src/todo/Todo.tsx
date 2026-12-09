@@ -501,6 +501,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
         <TaskDialog
           task={dialogTask ?? null}
           kontext={state.allKontext}
+          error={state.error}
           onClose={() => setDialog(null)}
           onSave={async (form) => {
             const ok = await store.saveTask(dialog.kind === "edit" ? dialog.id : null, form);

@@ -488,6 +488,14 @@ describe("TodoStore", () => {
       api.createTask.mockRejectedValueOnce(new Error("500"));
       expect(await store.saveTask(null, form)).toBe(false);
       expect(store.getState().error).toBe("Anlegen fehlgeschlagen.");
+      api.putTask.mockRejectedValueOnce(new ApiError(500, "PUT", "An error occurred"));
+      expect(await store.saveTask("r1", form)).toBe(false);
+      expect(store.getState().error).toBe("Speichern fehlgeschlagen. (Server 500)");
+      api.putTask.mockRejectedValueOnce(new OfflineError());
+      expect(await store.saveTask("r1", form)).toBe(false);
+      expect(store.getState().error).toBe("Keine Verbindung, nichts gespeichert.");
+      expect(await store.saveTask("r1", form)).toBe(true);
+      expect(store.getState().error).toBeNull();
     });
 
     it("adds evergreens, copies them to today and deletes", async () => {
