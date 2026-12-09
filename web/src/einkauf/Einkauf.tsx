@@ -109,6 +109,9 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
             <a href={routeHash({ view: "dinner" })}>
               <i className="bi bi-egg-fried" /> Essen planen
             </a>
+            <a href={routeHash({ view: "swipe" })}>
+              <i className="bi bi-shuffle" /> Was essen wir?
+            </a>
             {darf("vorrat") && (
               <>
                 <a href={routeHash({ view: "haushalt" })}>
