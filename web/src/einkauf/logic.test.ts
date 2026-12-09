@@ -14,6 +14,7 @@ import {
   stepQty,
   largeUnit,
   parseQuick,
+  nextSwipe,
   plannedCount,
   recipeFromForm,
   stepsFromText,
@@ -174,6 +175,15 @@ describe("recipe form", () => {
 
   it("counts planned meals", () => {
     expect(plannedCount([{ recipe: "a" }, { recipe: "b" }, { recipe: "a" }])).toEqual({ a: 2, b: 1 });
+  });
+});
+
+describe("essen-swipe", () => {
+  const rs = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("zeigt weder eingeplante noch übersprungene", () => {
+    expect(nextSwipe(rs, { a: 1 }, ["b"])).toEqual({ id: "c" });
+    expect(nextSwipe(rs, { a: 1 }, ["b", "c"])).toBeNull();
+    expect(nextSwipe(rs, {}, [], () => 0.99)).toEqual({ id: "c" });
   });
 });
 

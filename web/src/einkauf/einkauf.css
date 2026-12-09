@@ -178,3 +178,18 @@
 .amount-value:not(:has(select, .amount-unit)) input { text-align: center; }
 .new-group { display: flex; gap: 6px; align-items: center; }
 .new-group input { flex: 1; min-width: 0; }
+
+/* Essen-Swipe */
+.swipe { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 420px; margin: 0 auto; position: relative; }
+.swipe-count { align-self: flex-end; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; }
+.swipe-card { width: 100%; min-height: 300px; padding: 24px; border-radius: 18px; background: var(--surface); border: 2px solid var(--border); display: flex; flex-direction: column; justify-content: center; gap: 10px; touch-action: none; user-select: none; cursor: grab; }
+.swipe-card h2 { margin: 0; font-size: 26px; }
+.swipe-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+.swipe-card.yes { border-color: #3ecf8e; }
+.swipe-card.no { border-color: #ff5a6e; }
+.swipe-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.swipe-buttons { display: flex; gap: 32px; }
+.swipe-btn { width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); font-size: 24px; }
+.swipe-btn.yes { color: #3ecf8e; }
+.swipe-btn.no { color: #ff5a6e; }
+.swipe .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; }
