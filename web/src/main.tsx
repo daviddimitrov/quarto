@@ -24,8 +24,25 @@ async function signedIn(config: AppConfig): Promise<boolean> {
   }
 }
 
+/**
+ * iOS 26 (WebKit-Bug 297779): nach dem Schließen der Tastatur bleibt die feste Tab-Leiste mitten im Bild hängen.
+ * Ein Mini-Scroll (1 px hin und zurück) lässt Safari die Ansicht neu ausrichten.
+ * shortcut: Umgehung für einen Apple-Fehler, entfernen sobald iOS ihn behebt.
+ */
+function fixViewportAfterKeyboard() {
+  const realign = () =>
+    setTimeout(() => {
+      const y = window.scrollY;
+      window.scrollTo(0, y + 1);
+      window.scrollTo(0, y);
+    }, 100);
+  document.addEventListener("focusout", realign);
+  window.visualViewport?.addEventListener("resize", realign);
+}
+
 async function start() {
   registerServiceWorker();
+  fixViewportAfterKeyboard();
   const root = createRoot(document.getElementById("root") as HTMLElement);
   try {
     // Ohne Cache: nach einem Deploy kann sich die Client-ID ändern
