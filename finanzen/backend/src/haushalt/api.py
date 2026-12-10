@@ -223,6 +223,8 @@ def overview_view(state: dict[str, Any], today: date) -> dict[str, Any]:
     rows = domain.delta_log(history)
     latest = rows[-1] if rows else None
     balances = latest.balances if latest else {}
+    # Sparkonten = Konten der aktuellen Sparaufteilung.
+    split = domain.valid_for(list(all_settings.split_rules), current)
 
     debts = domain.debt_summary(
         [(x["direction"], domain.d(x["amount"]), bool(x.get("settled"))) for x in state.get("debts", [])]
@@ -249,6 +251,7 @@ def overview_view(state: dict[str, Any], today: date) -> dict[str, Any]:
         "wealth": None
         if latest is None
         else {"period": latest.period, "alles": latest.alles, "delta": latest.deltas.get("alles")},
+        "savings": {a: balances[a] for a in (split.shares if split else {}) if a in balances},
         "goals": [
             goal_json(g, history, latest.period if latest else current) for g in domain.goals(settings, balances)
         ],

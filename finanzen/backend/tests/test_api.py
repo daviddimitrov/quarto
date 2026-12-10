@@ -188,12 +188,13 @@ def test_overview_and_saved_check_up(repo, monkeypatch):
             return cls(2026, 12, 15)
 
     monkeypatch.setattr(api, "date", FixedDate)
-    call(repo, "PUT", "/api/months/2026-11", {"balances": {"hohe_kante": 14000, "etf": 1000}})
+    call(repo, "PUT", "/api/months/2026-11", {"balances": {"hohe_kante": 14000, "etf": 1000, "urlaub": 500}})
     call(repo, "PUT", "/api/debts/a", {"person": "X", "amount": 200, "direction": "owed_to_us"})
     _, ov = call(repo, "GET", "/api/overview")
     assert ov["action"] == {"kind": "close", "month": "2026-11", "done": 0, "total": 9}
     assert ov["plus_per_month"] == 300  # 5000 - 2000 - 2700
-    assert ov["wealth"]["alles"] == 15000
+    assert ov["wealth"]["alles"] == 15500
+    assert ov["savings"] == {"urlaub": 500}  # nur Konten der Sparaufteilung mit Stand
     assert ov["debts"]["owed_to_us"] == 200
     assert ov["check_up"] is None
 
