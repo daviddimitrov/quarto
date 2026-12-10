@@ -17,7 +17,6 @@ import type { TodoStore } from "./store";
 import type { Media, Task } from "./types";
 import "./todo.css";
 import { EmptyState, Skeleton } from "../ui";
-import { reducedMotion } from "../motion";
 import { darf } from "../rechte";
 
 const QUICK_INFO = (
@@ -26,7 +25,7 @@ const QUICK_INFO = (
     <br />
     Deadline mit <b>bis</b>: bis morgen, bis fr, bis 3.12., bis 3.12.2027
     <br />
-    Ab zwei Tagen vorher wird sie orange, am Tag selbst kommt sie auf Heute.
+    Ab zwei Tagen vorher wird sie farbig, am Tag selbst kommt sie auf Heute.
     <br />
     Mit <b>a:</b> oder <b>Arbeit:</b> vorn wird es Arbeit, etwa <b>a: Folien bis fr</b>. Arbeit ist nur Mo–Fr zu sehen.
   </>
@@ -211,18 +210,19 @@ const CONFETTI_COLORS = ["#7B6CF6", "#EC4FA8", "#FFA84D"];
 /** Kurzer Konfetti-Regen in den Logo-Farben, wenn die letzte Aufgabe des Tages abgehakt ist. */
 function Confetti({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    const timer = setTimeout(onDone, 2200);
+    const timer = setTimeout(onDone, 2800);
     return () => clearTimeout(timer);
   }, [onDone]);
   return (
     <div className="confetti" aria-hidden="true">
-      {Array.from({ length: 48 }, (_, i) => (
+      {Array.from({ length: 90 }, (_, i) => (
         <span
           key={i}
           style={{
             left: `${(i * 37) % 100}%`,
+            top: `${-10 - ((i * 17) % 30)}%`,
             background: CONFETTI_COLORS[i % 3],
-            animationDelay: `${(i % 12) * 40}ms`,
+            animationDelay: `${(i % 15) * 30}ms`,
             ["--drift" as string]: `${((i * 53) % 120) - 60}px`,
             ["--spin" as string]: `${(i % 2 ? 1 : -1) * (360 + ((i * 29) % 360))}deg`,
           }}
@@ -342,11 +342,12 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
       setChecking(String(task.id));
       // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
       const rest = store.openToday();
-      if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id) && !reducedMotion()) setConfetti(true);
+      if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
+      // Kurz warten, damit man das Aufspringen des Häkchens sieht
       setTimeout(() => {
         setChecking(null);
         store.run("done", [String(task.id)]);
-      }, 220);
+      }, 360);
     },
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
     onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),

@@ -719,7 +719,7 @@ Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächs
 
 ### Morgen-Vorschau und Belohnung
 
-Ab 20 Uhr (bis zur Tagesgrenze um 2 Uhr) steht unter Heute ein eingeklappter Block „Morgen“ mit Anzahl und Minuten. Er zeigt, was morgen fällig wird: wiederkehrende Aufgaben mit Fälligkeit morgen und Einmaliges mit Termin morgen, Arbeit nur vor einem Werktag. Was wirklich kommt, entscheidet erst der Nachtlauf nach Budget. Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben (nicht bei „Bewegung reduzieren“). Ton und Vibration gibt es bewusst nicht.
+Ab 20 Uhr (bis zur Tagesgrenze um 2 Uhr) steht unter Heute ein eingeklappter Block „Morgen“ mit Anzahl und Minuten. Er zeigt, was morgen fällig wird: wiederkehrende Aufgaben mit Fälligkeit morgen und Einmaliges mit Termin morgen, Arbeit nur vor einem Werktag. Was wirklich kommt, entscheidet erst der Nachtlauf nach Budget. Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben. Ton und Vibration gibt es bewusst nicht.
 
 ### Ersatz statt verschobener Aufgabe
 

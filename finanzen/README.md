@@ -14,8 +14,8 @@ Schritt für Schritt durch den Abschluss:
 6. Hohe Kante / ETF tauschen – nur wenn das Soll erreicht ist
 7. Entgeltbescheinigung speichern – PDF-Upload nach S3
 8. Delta Log – Kontostände, Deltas pro Monat, Quartal, Jahr
-9. Check Up – Monatsrückblick, auf Knopfdruck mit KI-Rückblick in drei bis fünf Sätzen (Claude Haiku über den
-   Assistenten, siehe `assistent/README.md`); zusätzlich Zwischenstand im laufenden Monat
+9. Check Up – Monatsrückblick; zusätzlich Zwischenstand im laufenden Monat. Den KI-Rückblick zeigt die App nicht mehr
+   (David nutzt ihn nicht); die Route `POST /api/months/{month}/rueckblick` ist noch da, wird aber nicht aufgerufen.
 
 ## Aufbau
 
@@ -38,7 +38,8 @@ noch im Stack, wird aber nicht mehr benutzt.
 
 ## Anzeige
 
-- Sparziele erscheinen als Ringe (Prozent, Restbetrag, voraussichtlicher Monat) auf der Übersicht und im Check Up.
+- Sparziele erscheinen als Ringe (Prozent und Restbetrag, mittig) auf der Übersicht und im Check Up des Abschlusses.
+- Signalfarbe (über Budget, Hinweise, Abos) ist wie überall in Quarto die Farbe des Bereichs, hier pink.
 - Beträge ab 1.000 € stehen standardmäßig kurz da („68,5 k €“). Ein Tipp auf einen Betrag schaltet für alle um, gemerkt pro Gerät
   (`quarto.finanzen.kurz`). Im Abschluss und in den Einstellungen sind Beträge immer genau.
 
