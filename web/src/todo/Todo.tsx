@@ -7,16 +7,17 @@ import { Aufbruch } from "./Aufbruch";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, evergreenChips, openStepsQuestion, progressText, sortLong, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningPreview, evergreenChips, isThisWeek, isWork, openStepsQuestion, progressText, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Kino } from "./Kino";
 import { Konto, KontoEinfach } from "./Konto";
 import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
 import type { TodoStore } from "./store";
-import type { Media } from "./types";
+import type { Media, Task } from "./types";
 import "./todo.css";
 import { EmptyState, Skeleton } from "../ui";
+import { reducedMotion } from "../motion";
 import { darf } from "../rechte";
 
 const QUICK_INFO = (
@@ -130,12 +131,13 @@ function useSync(store: TodoStore, busy: () => boolean) {
  * Ziehen innerhalb von Heute und zwischen Heute und Einmalig. Einmalig sortiert sich selbst nach Fälligkeit,
  * dort gibt es kein Umordnen per Hand. Sortable verschiebt nur zur Anzeige, die Reihenfolge kommt aus dem Store.
  */
-function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement | null>, longRef: React.RefObject<HTMLDivElement | null>, view: TodoView) {
+function useSortable(store: TodoStore, todayRef: Ref, weekRef: Ref, laterRef: Ref, view: TodoView) {
   useEffect(() => {
     if (view !== "heute") return;
     const today = todayRef.current;
-    const long = longRef.current;
-    if (!today || !long) return;
+    const week = weekRef.current;
+    const later = laterRef.current;
+    if (!today || !week || !later) return;
     const common: Sortable.Options = {
       draggable: ".row[data-id]",
       animation: 150,
@@ -153,16 +155,81 @@ function useSortable(store: TodoStore, todayRef: React.RefObject<HTMLDivElement 
         // DOM zurücksetzen, React zeichnet die neue Reihenfolge selbst
         item.remove();
         from.insertBefore(item, from.children[oldIndex ?? 0] ?? null);
-        store.move(item.dataset.id ?? "", to === long ? "long" : "today", evt.newDraggableIndex ?? 0);
+        // Einmalig hat zwei Listen: „Diese Woche“ merkt sich das Ziehen (woche), „Irgendwann“ nimmt es zurück
+        store.move(item.dataset.id ?? "", to === today ? "today" : "long", evt.newDraggableIndex ?? 0, to === today ? undefined : to === week);
       },
     };
     const sortables = [
       Sortable.create(today, { ...common, group: { name: "tasks", pull: true, put: true } }),
       // In Einmalig dürfen nur einmalige Aufgaben zurück, umsortieren per Hand geht dort nicht
-      Sortable.create(long, { ...common, sort: false, group: { name: "tasks", pull: true, put: (_to, _from, el) => el.dataset.long === "true" } }),
+      ...[week, later].map((list) => Sortable.create(list, { ...common, sort: false, group: { name: "tasks", pull: true, put: (_to, _from, el) => el.dataset.long === "true" } })),
     ];
     return () => sortables.forEach((s) => s.destroy());
-  }, [store, todayRef, longRef, view]);
+  }, [store, todayRef, weekRef, laterRef, view]);
+}
+
+type Ref = React.RefObject<HTMLDivElement | null>;
+
+/** Ab 20 Uhr unter Heute: was morgen fällig wird, eingeklappt. Lädt die Aufgaben dafür einmal selbst. */
+function Tomorrow({ api, long }: { api: TodoApi; long: Task[] }) {
+  const [all, setAll] = useState<Task[]>([]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    // Ohne Netz bleibt es bei Einmaligem mit Termin morgen
+    void Promise.all([api.all("privat"), api.all("arbeit")]).then((lists) => setAll(lists.flat()), () => undefined);
+  }, [api]);
+  const tasks = tomorrowTasks(all, long);
+  if (tasks.length === 0) return null;
+  const minutes = tasks.reduce((sum, t) => sum + (isWork(t) ? 0 : (t.duration ?? 0)), 0);
+  return (
+    <div className={`tomorrow${open ? "" : " collapsed"}`}>
+      <button type="button" className="section-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>Morgen</span>
+        <span className="mono muted">
+          {tasks.length}
+          {minutes > 0 && ` · ${minutes} min`}
+        </span>
+        <span className="rule" />
+        <i className="bi bi-chevron-down chevron" />
+      </button>
+      {open && (
+        <ul className="tomorrow-list">
+          {tasks.map((t) => (
+            <li key={t.id} className={isWork(t) ? "work" : ""}>
+              <span>{t.name}</span>
+              {t.duration ? <span className="mono muted">{t.duration}m</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const CONFETTI_COLORS = ["#7B6CF6", "#EC4FA8", "#FFA84D"];
+
+/** Kurzer Konfetti-Regen in den Logo-Farben, wenn die letzte Aufgabe des Tages abgehakt ist. */
+function Confetti({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onDone, 2200);
+    return () => clearTimeout(timer);
+  }, [onDone]);
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 48 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: CONFETTI_COLORS[i % 3],
+            animationDelay: `${(i % 12) * 40}ms`,
+            ["--drift" as string]: `${((i * 53) % 120) - 60}px`,
+            ["--spin" as string]: `${(i % 2 ? 1 : -1) * (360 + ((i * 29) % 360))}deg`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 function AufbruchStrip({ store }: { store: TodoStore }) {
@@ -195,13 +262,17 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   const [dialog, setDialog] = useState<Dialog>(null);
   const [longCollapsed, setLongCollapsed] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(false);
+  const [confetti, setConfetti] = useState(false);
+  const endConfetti = useCallback(() => setConfetti(false), []);
   const [quick, setQuick] = useState("");
   const [info, setInfo] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   // Menü zu, sobald eine Ansicht gewählt ist
   useEffect(() => setNavOpen(false), [view]);
   const todayRef = useRef<HTMLDivElement>(null);
-  const longRef = useRef<HTMLDivElement>(null);
+  const weekRef = useRef<HTMLDivElement>(null);
+  const laterRef = useRef<HTMLDivElement>(null);
   const quickRef = useRef<HTMLInputElement>(null);
 
   // Für den Sync: nicht neu laden, solange Menü oder Dialog offen sind, gezogen oder getippt wird
@@ -209,7 +280,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   busyRef.current = !!menu || !!dialog || !!quick;
   const busy = useCallback(() => busyRef.current || document.body.classList.contains("dragging"), []);
   useSync(store, busy);
-  useSortable(store, todayRef, longRef, view);
+  useSortable(store, todayRef, weekRef, laterRef, view);
 
   const tasks = store.openToday();
   // Zahl am App-Icon: offene Aufgaben von heute, erst wenn Heute geladen ist
@@ -220,6 +291,8 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
     if (pushSupported()) void currentSubscription().then((sub) => rememberDevice(sub?.endpoint ?? null), () => undefined);
   }, []);
   const long = sortLong(state.long ?? []);
+  const week = long.filter((t) => isThisWeek(t));
+  const later = long.filter((t) => !isThisWeek(t));
 
   // Tastenkürzel am Mac: N oder L ins Einmalig-Feld (in Alle: N neue Aufgabe), ⌘Z rückgängig, Esc raus
   useEffect(() => {
@@ -267,6 +340,9 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
       // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
       if (question && !window.confirm(question)) return;
       setChecking(String(task.id));
+      // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
+      const rest = store.openToday();
+      if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id) && !reducedMotion()) setConfetti(true);
       setTimeout(() => {
         setChecking(null);
         store.run("done", [String(task.id)]);
@@ -410,18 +486,32 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
                   )}
                 </div>
               )}
+              {eveningPreview() && <Tomorrow api={api} long={state.long ?? []} />}
             </section>
 
             <section className={`col-long${longCollapsed ? " collapsed" : ""}`}>
               <button type="button" className="section-head" onClick={() => setLongCollapsed(!longCollapsed)}>
-                <span>Einmalig</span>
-                <span className="mono muted">{long.length || ""}</span>
+                <span>Diese Woche</span>
+                <span className="mono muted">{week.length || ""}</span>
                 <span className="rule" />
                 <i className="bi bi-chevron-down chevron" />
               </button>
-              <div className="list long" ref={longRef}>
-                {state.long !== null && long.length === 0 && <div className="empty">Nichts geplant</div>}
-                {long.map((t) => (
+              <div className="list long" ref={weekRef}>
+                {state.long !== null && week.length === 0 && <div className="empty">Nichts diese Woche</div>}
+                {week.map((t) => (
+                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                ))}
+              </div>
+              <button type="button" className={`section-head later-head${laterOpen ? "" : " folded"}`} aria-expanded={laterOpen} onClick={() => setLaterOpen(!laterOpen)}>
+                <span>Irgendwann</span>
+                <span className="mono muted">{later.length || ""}</span>
+                <span className="rule" />
+                <i className="bi bi-chevron-down chevron" />
+              </button>
+              {/* Eingeklappt bleibt die Liste im DOM, damit man beim Ziehen hineinlegen kann */}
+              <div className={`list long later${laterOpen ? "" : " folded"}`} ref={laterRef}>
+                {laterOpen && state.long !== null && later.length === 0 && <div className="empty">Nichts</div>}
+                {later.map((t) => (
                   <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
@@ -432,6 +522,8 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
                   e.preventDefault();
                   store.quickAdd(quick);
                   setQuick("");
+                  // Ohne Termin landet es in Irgendwann, also aufklappen, damit man es sieht
+                  setLaterOpen(true);
                 }}
               >
                 <i className="bi bi-plus-lg" />
@@ -531,6 +623,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
         />
       )}
       <UndoToast store={store} />
+      {confetti && <Confetti onDone={endConfetti} />}
     </div>
   );
 }

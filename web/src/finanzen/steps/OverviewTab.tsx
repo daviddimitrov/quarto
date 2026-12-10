@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { accountLabel, type Api, type Overview } from "../api";
 import { eur, monthLabel, signed } from "../format";
 import { Banner, PageHead, SectionHead, useAsync } from "../ui";
-import { AboBanners, Tile } from "./Parts";
+import { AboBanners, GoalRings, Tile } from "./Parts";
 
 export type Target = "abschluss" | "checkup" | "aussenstaende" | "jahr";
 
@@ -95,6 +95,8 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
           ))}
         </div>
       )}
+
+      {view.goals.length > 0 && <GoalRings goals={view.goals} />}
 
       {(view.ending_soon.length > 0 || view.abos.length > 0) && (
         <>

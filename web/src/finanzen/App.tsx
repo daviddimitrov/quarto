@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { Api } from "./api";
-import { monthToClose } from "./format";
+import { monthToClose, setShortAmounts } from "./format";
 import { isLocked, markSeen, unlock } from "./lock";
 import { Abschluss } from "./steps/Abschluss";
 import { CheckUpTab } from "./steps/CheckUpTab";
@@ -27,6 +27,23 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number]["key"] | "einstellungen";
 
+const SHORT_KEY = "quarto.finanzen.kurz";
+
+/** Kurze Beträge sind Standard, ein Tipp auf einen Betrag schaltet um. Gilt pro Gerät. */
+function useShortAmounts(): [boolean, (e: MouseEvent) => void] {
+  const [on, setOn] = useState(() => localStorage.getItem(SHORT_KEY) !== "0");
+  const toggle = (e: MouseEvent) => {
+    const el = e.target as HTMLElement;
+    // Nur reiner Betragstext, keine Knöpfe, Links oder Eingaben
+    if (el.closest("button, a, input, select, textarea, label") || el.children.length > 0) return;
+    const text = el.textContent ?? "";
+    if (!text.includes("€") || text.length > 24) return;
+    localStorage.setItem(SHORT_KEY, on ? "0" : "1");
+    setOn(!on);
+  };
+  return [on, toggle];
+}
+
 export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
   const [view, setView] = useState<View>("start");
   const [month, setMonth] = useState(() => monthToClose(new Date()));
@@ -39,6 +56,9 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
     setMenuOpen(false);
   };
   const locked = useLock();
+  const [short, toggleShort] = useShortAmounts();
+  // Im Abschluss und in den Einstellungen wird mit genauen Beträgen gearbeitet (Überweisungen, Eingaben)
+  setShortAmounts(short && view !== "abschluss" && view !== "einstellungen");
   const current = view === "einstellungen" ? { label: "Einstellungen", icon: "bi-gear" } : VIEWS.find((v) => v.key === view);
 
   return (
@@ -108,7 +128,7 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
           </>
         )}
 
-        <div className="content">
+        <div className="content" onClick={toggleShort}>
           {locked.on && <LockScreen onUnlock={locked.release} />}
           {!locked.on && view === "start" && <OverviewTab api={api} onGo={go} />}
           {!locked.on && view === "abschluss" && <Abschluss key={month} api={api} month={month} onMonth={setMonth} onProgress={setProgress} />}

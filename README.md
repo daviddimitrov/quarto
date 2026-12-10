@@ -713,6 +713,14 @@ Erledigt, Nicht heute, Morgen, Nächste Woche und Auf heute wirken sofort in der
 - Löschen hat schon eine Rückfrage und geht sofort raus.
 - Während der 5 Sekunden zeigt die Oberfläche schon das Ergebnis: Auf heute gesetzte einmalige Aufgaben stehen unten in Heute, mit „Nicht heute“ gehen einmalige zurück nach Einmalig, alles andere verschwindet aus Heute. In Alle bleibt die Zeile stehen: erledigt erscheint durchgestrichen, Morgen und Nächste Woche zeigen sofort die neue Fälligkeit.
 
+### Einmalig: Diese Woche und Irgendwann
+
+Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächsten 7 Tagen (auch Überfälliges) und alles, was man von Hand dorthin zieht (Feld `woche` an der Aufgabe). „Irgendwann“ hat den Rest und ist eingeklappt; beim Ziehen klappt es als Ablage auf, nach der Schnelleingabe ebenfalls. Zurück nach Irgendwann ziehen setzt `woche` wieder auf false, eine Aufgabe mit nahem Termin bleibt aber in Diese Woche. Auf dem Mac sind beide Blöcke immer offen.
+
+### Morgen-Vorschau und Belohnung
+
+Ab 20 Uhr (bis zur Tagesgrenze um 2 Uhr) steht unter Heute ein eingeklappter Block „Morgen“ mit Anzahl und Minuten. Er zeigt, was morgen fällig wird: wiederkehrende Aufgaben mit Fälligkeit morgen und Einmaliges mit Termin morgen, Arbeit nur vor einem Werktag. Was wirklich kommt, entscheidet erst der Nachtlauf nach Budget. Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben (nicht bei „Bewegung reduzieren“). Ton und Vibration gibt es bewusst nicht.
+
 ### Ersatz statt verschobener Aufgabe
 
 Wird in Heute eine einzelne Aufgabe auf Nicht heute, Morgen oder Nächste Woche gesetzt, zeigt der Hinweis darunter bis zu zehn Aufgaben unter „Stattdessen:“, und der Balken läuft 20 statt 5 Sekunden. Vorgeschlagen wird nur, was heute oder früher fällig ist, nie etwas von morgen oder später, und ohne Zeitgrenze: Es lassen sich beliebig viele dazunehmen. Ein Tipp schickt die Verschiebung ab und holt die Aufgabe auf heute, ein zweiter nimmt sie wieder runter. Danach bleibt der Hinweis ohne Zeitlimit stehen, bis „Fertig“ kommt, und zählt mit, etwa „2 dazu · 25 min“.

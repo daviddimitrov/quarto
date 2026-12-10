@@ -1,6 +1,6 @@
 /** Reine Fachlogik der Heute-Ansicht, ohne React. Übernommen aus todo/frontend/js/main.js. */
 
-import { daysUntil, formatDay, parseDeadline, parseIso, shortDays } from "./dates";
+import { addDays, daysUntil, formatDay, isoDate, parseDeadline, parseIso, shortDays, startOfToday } from "./dates";
 import type { AufbruchPlan, AufbruchStep, DoneItem, Profile, Subtask, Task } from "./types";
 
 /** Standardreihenfolge wie im Backend (ordering.py): Spontanes oben, Serien in der Mitte, Einmaliges unten. */
@@ -40,6 +40,39 @@ export function sortLong(items: Task[]): Task[] {
       (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity) ||
       a.name.localeCompare(b.name, "de"),
   );
+}
+
+/** Termin einer Einmalig-Zeile wie in sortLong: Deadline, bei verschobenen Evergreen-Kopien der Zieltag. */
+const longDue = (t: Task) => t.deadline || (t.spontan && t.dueDate) || null;
+
+/** Einmalig „Diese Woche“: von Hand dorthin gezogen oder Termin in den nächsten 7 Tagen (auch überfällig). */
+export function isThisWeek(t: Task, now: number = Date.now()): boolean {
+  const due = longDue(t);
+  return !!t.woche || (!!due && daysUntil(due, now) <= 7);
+}
+
+/** Ab 20 Uhr (bis zur Tagesgrenze um 2 Uhr) zeigt Heute, was morgen fällig wird. */
+export function eveningPreview(now: Date = new Date()): boolean {
+  return now.getHours() >= 20 || now.getHours() < 2;
+}
+
+/**
+ * Was morgen fällig wird: Wiederkehrendes mit Fälligkeit morgen und Einmaliges mit Termin morgen.
+ * Ob es wirklich auf Heute kommt, entscheidet erst der Nachtlauf nach Budget. Arbeit nur, wenn morgen Mo–Fr ist.
+ */
+export function tomorrowTasks(all: Task[], long: Task[], now: number = Date.now()): Task[] {
+  const day = addDays(startOfToday(now), 1);
+  const iso = isoDate(day);
+  const workday = day.getDay() >= 1 && day.getDay() <= 5;
+  const recurring = all.filter((t) => !t.evergreen && !t.longTerm && t.today !== 1 && t.dueDate?.slice(0, 10) === iso);
+  const once = long.filter((t) => longDue(t)?.slice(0, 10) === iso);
+  const seen = new Set<string>();
+  return [...recurring, ...once].filter((t) => {
+    const id = String(t.id);
+    if (seen.has(id) || (isWork(t) && !workday)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 export const isWork = (t: { kontext?: string }) => (t.kontext ?? "privat") === "arbeit";

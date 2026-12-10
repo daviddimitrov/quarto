@@ -382,6 +382,10 @@ describe("TodoStore", () => {
     expect(store.find("c")).toMatchObject({ ordnung: 2000, today: 0 });
     expect(ids(store.getState().long)).toEqual(["l1", "c"]);
     expect(store.move("l1", "long", 1)).toBe(true);
+    expect(store.move("l1", "long", 0, true)).toBe(true);
+    expect(store.find("l1")?.woche).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.putTask).toHaveBeenLastCalledWith("l1", expect.objectContaining({ today: 0, woche: true }));
     expect(store.move("nope", "today", 0)).toBe(false);
     const empty = new TodoStore(api, "w", null);
     expect(empty.move("x", "today", 0)).toBe(false);

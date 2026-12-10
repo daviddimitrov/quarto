@@ -22,6 +22,8 @@ export interface Task {
   longTerm?: boolean;
   spontan?: boolean;
   evergreen?: boolean;
+  /** Einmalig: von Hand nach „Diese Woche“ gezogen. */
+  woche?: boolean;
   notiz?: string | null;
   subtasks?: Subtask[];
   priorityLevel?: { id?: number | null; name?: string | null } | null;

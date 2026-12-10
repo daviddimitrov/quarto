@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { eur, monthLabel, monthToClose, parseAmount, percent, shiftMonth, signed, slug } from "./format";
+import { eur, monthLabel, setShortAmounts, monthToClose, parseAmount, percent, shiftMonth, signed, slug } from "./format";
 
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -46,5 +46,22 @@ describe("format", () => {
   it("slugs names", () => {
     expect(slug("Berufsunfähigkeit")).toBe("berufsunfaehigkeit");
     expect(slug("  Deutschlandticket Person ")).toBe("deutschlandticket-person");
+  });
+});
+
+describe("kurze Beträge", () => {
+  it("kürzt ab 1.000 € auf Tausender mit einer Nachkommastelle, kleine bleiben genau", () => {
+    const plain = (s: string) => s.replace(/\s/g, " ");
+    setShortAmounts(true);
+    try {
+      expect(plain(eur(68450))).toBe("68,5 k €");
+      expect(plain(eur(-1240, true))).toBe("-1,2 k €");
+      expect(plain(signed(1000))).toBe("+1 k €");
+      expect(plain(eur(999.5))).toBe("999,50 €");
+      expect(eur(null)).toBe("–");
+    } finally {
+      setShortAmounts(false);
+    }
+    expect(plain(eur(68450, true))).toBe("68.450 €");
   });
 });
