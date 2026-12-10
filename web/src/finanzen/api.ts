@@ -168,13 +168,6 @@ export interface CloseView {
   ending_soon: string[];
   abos: AboItem[];
   delta: { balances: Record<string, number>; deltas: Record<string, number>; konten: number; alles: number } | null;
-  /** KI-Rückblick im Check Up, nur vorhanden, wenn er auf Knopfdruck geschrieben wurde. */
-  rueckblick?: Rueckblick | null;
-}
-
-export interface Rueckblick {
-  saetze: string[];
-  erstellt: string;
 }
 
 export interface CheckUpView {
@@ -247,7 +240,6 @@ export class Api {
   saveBudget = (month: string, life: number, fun: number) =>
     this.request<Budget>("PUT", `/budgets/${month}`, { life, fun });
   saveSettings = (s: Settings) => this.request<Settings>("PUT", "/settings", s);
-  rueckblick = (month: string) => this.request<Rueckblick>("POST", `/months/${month}/rueckblick`);
   checkUp = (life_rest: number, fun_rest: number) => this.request<CheckUpView>("POST", "/check-up", { life_rest, fun_rest });
   documents = () => this.request<DocumentItem[]>("GET", "/documents");
   stats = () => this.request<StatsView>("GET", "/stats");

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import { accountLabel, type Goal } from "../api";
-import { shortMonth } from "../charts";
 import { eur, percent, signed } from "../format";
 import { Banner, Bar, Dot } from "../ui";
 
@@ -78,7 +77,7 @@ export function DeltaList({ deltas, balances = {} }: { deltas: Record<string, nu
   );
 }
 
-/** Sparziele als Ringe: Prozent in der Mitte, darunter Name, Restbetrag und voraussichtlicher Monat. */
+/** Sparziele als Ringe, mittig: Prozent in der Mitte, darunter Name und Restbetrag. */
 export function GoalRings({ goals }: { goals: Goal[] }) {
   const R = 26;
   const C = 2 * Math.PI * R;
@@ -98,7 +97,6 @@ export function GoalRings({ goals }: { goals: Goal[] }) {
             <div className="goal-name">{g.name}</div>
             <div className="goal-sub mono">
               {g.missing > 0 ? `noch ${eur(g.missing, true)}` : "voll"}
-              {g.missing > 0 && g.eta && <span> · {shortMonth(g.eta)}</span>}
             </div>
           </div>
         );
@@ -118,7 +116,7 @@ export function Bullets({ items }: { items: (string | false | null | undefined)[
 }
 
 
-/** Ein orangener Hinweis je laufendem Abo, nur mit Namen. */
+/** Ein Hinweis in der Bereichsfarbe je laufendem Abo, nur mit Namen. */
 export function AboBanners({ abos }: { abos: { id: string; name: string }[] }) {
   if (abos.length === 0) return null;
   return (

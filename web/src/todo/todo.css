@@ -116,16 +116,15 @@ body.dragging .tomorrow { display: none; }
 .tomorrow-list li.work { color: #A3B8D6; }
 
 /* Belohnung beim Abhaken: Häkchen springt kurz auf, nach der letzten Aufgabe Konfetti */
-.todo .row.checked .check { animation: check-pop .32s cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes check-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.todo .row.checked .check { animation: check-pop .3s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes check-pop { 0% { transform: scale(.6); } 55% { transform: scale(1.45); } 100% { transform: scale(1); } }
 .confetti { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
-.confetti span { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: confetti-fall 1.8s cubic-bezier(.25, .6, .45, 1) forwards; }
+.confetti span { position: absolute; width: 10px; height: 16px; border-radius: 2px; opacity: 0; animation: confetti-fall 2.2s cubic-bezier(.25, .6, .45, 1) forwards; }
 @keyframes confetti-fall {
   0% { opacity: 1; transform: translate(0, 0) rotate(0); }
   85% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--drift), 100vh) rotate(var(--spin)); }
+  100% { opacity: 0; transform: translate(var(--drift), 130vh) rotate(var(--spin)); }
 }
-@media (prefers-reduced-motion: reduce) { .todo .row.checked .check { animation: none; } .confetti { display: none; } }
 
 .todo .quick { margin-top: 8px; }
 .todo .quick.dashed { background: transparent; border-style: dashed; }
