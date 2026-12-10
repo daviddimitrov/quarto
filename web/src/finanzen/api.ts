@@ -107,6 +107,7 @@ export interface Overview {
   budget: Budget | null;
   plus_per_month: number;
   wealth: { period: string; alles: number; delta?: number } | null;
+  savings: Record<string, number>;
   goals: Goal[];
   debts: { owed_to_us: number; we_owe: number; net: number };
   ending_soon: { id: string; name: string; ends: string }[];

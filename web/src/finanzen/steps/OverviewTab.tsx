@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { Api, Overview } from "../api";
+import { accountLabel, type Api, type Overview } from "../api";
 import { eur, monthLabel, signed } from "../format";
 import { Banner, PageHead, SectionHead, useAsync } from "../ui";
 import { AboBanners, Tile } from "./Parts";
@@ -86,6 +86,15 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
           sub={`+${eur(view.debts.owed_to_us, true)} / −${eur(view.debts.we_owe, true)}`}
         />
       </div>
+      {Object.keys(view.savings).length > 0 && (
+        <div className="savings-line">
+          {Object.entries(view.savings).map(([a, v]) => (
+            <span key={a}>
+              {accountLabel(a)} <b>{eur(v, true)}</b>
+            </span>
+          ))}
+        </div>
+      )}
 
       {(view.ending_soon.length > 0 || view.abos.length > 0) && (
         <>
