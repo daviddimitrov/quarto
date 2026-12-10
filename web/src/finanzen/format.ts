@@ -1,8 +1,17 @@
 const eurFormat = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 const eurRound = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
+const thousands = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+
+/** Kurze Beträge („68,5 k €“) für den schnellen Blick. Die App schaltet das pro Ansicht, im Abschluss nie. */
+let short = false;
+export function setShortAmounts(on: boolean): void {
+  short = on;
+}
+
 export function eur(value: number | null | undefined, round = false): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "–";
+  if (short && Math.abs(value) >= 1000) return `${thousands.format(value / 1000)}\u00a0k\u00a0€`;
   return (round ? eurRound : eurFormat).format(value);
 }
 

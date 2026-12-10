@@ -39,6 +39,8 @@ FIELDS = {
     "notiz": "notiz",
     "subtasks": "subtasks",
     "evergreen": "evergreen",
+    # Einmalig: von Hand nach „Diese Woche“ gezogen
+    "woche": "woche",
 }
 
 
@@ -197,6 +199,7 @@ def to_dto(t, user_id, profile):
         "notiz": t.get("notiz"),
         "subtasks": t.get("subtasks") or [],
         "evergreen": bool(t.get("evergreen", False)),
+        "woche": bool(t.get("woche", False)),
     }
 
 

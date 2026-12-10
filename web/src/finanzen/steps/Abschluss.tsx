@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { accountLabel, type Api, type CloseView, type State } from "../api";
 import { eur, monthLabel, shiftMonth, signed } from "../format";
 import { AmountInput, Banner, Bar, InlineIcon, ShareImageButton, Money, PageHead, SectionHead, useAsync } from "../ui";
-import { AboBanners, Bullets, DeltaList, GoalBars, RestTiles } from "./Parts";
+import { AboBanners, Bullets, DeltaList, GoalRings, RestTiles } from "./Parts";
 import { ContractsEditor } from "./ContractsEditor";
 import { Documents } from "./Documents";
 
@@ -581,7 +581,7 @@ function MonthCheckUp({ api, month, view, reload, done }: StepProps) {
         ]}
       />
       {view.delta && <DeltaList deltas={view.delta.deltas} balances={view.delta.balances} />}
-      <GoalBars goals={view.goals} />
+      <GoalRings goals={view.goals} />
       <AboBanners abos={view.abos} />
       <Bullets
         items={[

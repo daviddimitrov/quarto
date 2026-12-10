@@ -30,6 +30,8 @@ def test_anlegen_lesen_aendern_loeschen(profile, db):
     assert call("GET /user/{userId}/task/{taskId}", path={"taskId": tid})[1]["name"] == "Bad"
     status, body = call("PUT /user/{userId}/task/{taskId}", {"name": "Bad putzen"}, path={"taskId": tid})
     assert body["name"] == "Bad putzen"
+    assert body["woche"] is False
+    assert call("PUT /user/{userId}/task/{taskId}", {"woche": True}, path={"taskId": tid})[1]["woche"] is True
     assert call("DELETE /user/{userId}/task/{taskId}", path={"taskId": tid})[0] == 200
     assert call("GET /user/{userId}/task/{taskId}", path={"taskId": tid})[0] == 404
 

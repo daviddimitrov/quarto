@@ -568,7 +568,8 @@ export class TodoStore {
    * dort nach Fälligkeit). Von Einmalig nach Heute setzt today = 1,
    * zurück nach Einmalig dürfen nur einmalige Aufgaben. Gibt false zurück, wenn der Zug nicht erlaubt ist.
    */
-  move(id: string, to: ListKey, index: number): boolean {
+  /** `woche` gilt nur für Einmalig: true = „Diese Woche“, false = „Irgendwann“. */
+  move(id: string, to: ListKey, index: number, woche?: boolean): boolean {
     const from = this.listOf(id);
     const task = this.find(id);
     if (!from || !task || (to === "long" && !task.longTerm)) return false;
@@ -576,11 +577,12 @@ export class TodoStore {
     // Einmalig sortiert sich selbst, dort kommt die Aufgabe einfach hinten an
     const at = to === "long" ? target.length : Math.max(0, Math.min(index, target.length));
     const ordnung = neighborOrdnung(target[at - 1]?.ordnung, target[at]?.ordnung);
-    const moved: Task = { ...task, ordnung, today: to === "today" ? 1 : 0 };
+    const week = to === "long" && woche !== undefined ? { woche } : {};
+    const moved: Task = { ...task, ordnung, today: to === "today" ? 1 : 0, ...week };
     target.splice(at, 0, moved);
     const rest = (key: ListKey) => (this.state[key] ?? []).filter((t) => String(t.id) !== id);
     this.set(to === "today" ? { today: target, long: from === "long" ? rest("long") : this.state.long } : { long: target, today: from === "today" ? rest("today") : this.state.today });
-    this.save(id, { ordnung, today: moved.today }, "Verschieben konnte nicht gespeichert werden.");
+    this.save(id, { ordnung, today: moved.today, ...week }, "Verschieben konnte nicht gespeichert werden.");
     return true;
   }
 

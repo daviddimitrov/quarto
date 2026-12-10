@@ -431,9 +431,16 @@ a { color: var(--accent); text-decoration: none; }
 .delta-row span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .delta-row .dot { width: 7px; height: 7px; }
 
-.goals { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 12px; }
-.goal-line { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
-.goal .bar { margin: 0; }
+.goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.goal { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; text-align: center; min-width: 0; }
+.goal-ring { width: 64px; height: 64px; }
+.goal-ring circle { fill: none; stroke-width: 6; }
+.goal-ring .ring-track { stroke: var(--border); }
+.goal-ring .ring-fill { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 32px 32px; transition: stroke-dashoffset .7s cubic-bezier(.22, .61, .36, 1); }
+.goal.full .ring-fill { stroke: var(--good); }
+.goal-ring text { fill: var(--text); font-family: var(--mono); font-size: 13px; }
+.goal-name { font-size: 13px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goal-sub { font-size: 11px; color: var(--muted); }
 
 .bullets { margin: 4px 0 8px; padding-left: 18px; color: var(--muted); line-height: 1.55; font-size: 13px; }
 .bullets li::marker { color: var(--faint); }

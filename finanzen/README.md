@@ -36,6 +36,12 @@ Die API lässt nur Benutzernamen aus `ALLOWED_USERS` durch (beim Deploy aus der 
 `FINANZEN_USERS`, mehrere mit Komma), alle anderen bekommen 403. Der alte Haushaltsgeld-Pool steht
 noch im Stack, wird aber nicht mehr benutzt.
 
+## Anzeige
+
+- Sparziele erscheinen als Ringe (Prozent, Restbetrag, voraussichtlicher Monat) auf der Übersicht und im Check Up.
+- Beträge ab 1.000 € stehen standardmäßig kurz da („68,5 k €“). Ein Tipp auf einen Betrag schaltet für alle um, gemerkt pro Gerät
+  (`quarto.finanzen.kurz`). Im Abschluss und in den Einstellungen sind Beträge immer genau.
+
 ## Sperre mit Face ID
 
 In Finanzen → Einstellungen → Sperre lässt sich pro Gerät eine Face-ID-Sperre einschalten (`web/src/finanzen/lock.ts`). Dann fragt Finanzen beim Öffnen und nach jeder Pause über fünf Minuten nach Face ID bzw. Touch ID. Technisch ist das ein WebAuthn-Schlüssel auf dem Gerät, der nur im Browser geprüft wird: ein Schutz gegen jemanden mit dem entsperrten Handy in der Hand, kein zweiter Login. Wer die Sperre auf einem Gerät nicht mehr braucht, schaltet sie dort aus; Website-Daten löschen setzt sie ebenfalls zurück.

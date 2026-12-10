@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
 import { byName, einkaufRoute, formatQty, routeHash, sectionsByCategory, type EinkaufView, type Route } from "./logic";
@@ -92,13 +92,99 @@ function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolea
   );
 }
 
+const UNDO_MS = 5000;
+
+interface Undo {
+  seq: number;
+  label: string;
+  undo: () => void;
+}
+
+/**
+ * Rückgängig nach Abhaken und Abschließen, 5 Sekunden lang. Abhaken geht sofort raus und wird bei Bedarf
+ * zurückgedreht. „Einkauf abschließen“ löscht endgültig, darum wartet es die 5 Sekunden ab (beim Verlassen sofort).
+ */
+function useUndo(store: EinkaufStore) {
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const [finishing, setFinishing] = useState<string[]>([]);
+  const pending = useRef<{ ids: string[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const seq = useRef(0);
+
+  const commitFinish = () => {
+    const p = pending.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pending.current = null;
+    void store.push({ type: "finish", ids: p.ids });
+    setFinishing([]);
+  };
+  const commitRef = useRef(commitFinish);
+  commitRef.current = commitFinish;
+
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo((u) => (u?.seq === undo.seq ? null : u)), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  // Beim Verlassen der Liste oder Schließen der App nichts verlieren
+  useEffect(() => {
+    const flush = () => commitRef.current();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
+  const show = (label: string, revert: () => void) => setUndo({ seq: ++seq.current, label, undo: revert });
+
+  return {
+    undo,
+    finishing,
+    check(g: Group) {
+      commitFinish();
+      void store.push({ type: "check", ids: g.ids, done: !g.done });
+      show(g.done ? `${g.name} wieder offen` : `${g.name} im Wagen`, () => void store.push({ type: "check", ids: g.ids, done: g.done }));
+    },
+    finish(ids: string[]) {
+      commitFinish();
+      setFinishing(ids);
+      pending.current = { ids, timer: setTimeout(() => commitRef.current(), UNDO_MS) };
+      show("Einkauf abgeschlossen", () => {
+        if (pending.current) clearTimeout(pending.current.timer);
+        pending.current = null;
+        setFinishing([]);
+      });
+    },
+    run() {
+      undo?.undo();
+      setUndo(null);
+    },
+  };
+}
+
+function UndoBar({ undo, onUndo }: { undo: Undo | null; onUndo: () => void }) {
+  if (!undo) return null;
+  return (
+    <div className="toast run" key={undo.seq} role="status" style={{ ["--toast-ms" as string]: `${UNDO_MS}ms` }}>
+      <span className="undo-text">{undo.label}</span>
+      <button type="button" className="undo-btn" onClick={onUndo}>
+        Rückgängig
+      </button>
+      <span className="toast-bar" />
+    </div>
+  );
+}
+
 function ListView({ state, store }: { state: State; store: EinkaufStore }) {
   const [editing, setEditing] = useState<Group | null>(null);
+  const undo = useUndo(store);
   const categories = state.categories ?? [];
   const sections = sectionsByCategory(state.list.filter((g) => !g.done), categories);
-  const done = state.list.filter((g) => g.done).sort(byName);
+  // Während „Einkauf abschließen“ noch zurückgenommen werden kann, ist der Wagen schon leer
+  const done = state.list.filter((g) => g.done && !g.ids.every((id) => undo.finishing.includes(id))).sort(byName);
 
-  const check = (g: Group) => void store.push({ type: "check", ids: g.ids, done: !g.done });
+  const check = (g: Group) => undo.check(g);
 
   return (
     <>
@@ -151,12 +237,13 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
               <GroupRow key={g.key} group={g} done onCheck={() => check(g)} onEdit={() => setEditing(g)} />
             ))}
           </div>
-          <button type="button" className="btn primary finish" onClick={() => void store.push({ type: "finish", ids: done.flatMap((g) => g.ids) })}>
+          <button type="button" className="btn primary finish" onClick={() => undo.finish(done.flatMap((g) => g.ids))}>
             <i className="bi bi-bag-check" />
             Einkauf abschließen
           </button>
         </>
       )}
+      <UndoBar undo={undo.undo} onUndo={undo.run} />
       {editing && (
         <AmountDialog
           item={editing}
