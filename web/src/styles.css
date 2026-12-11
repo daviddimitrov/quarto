@@ -1,7 +1,6 @@
 /* Haushaltsgeld · Dicht & dunkel (Designsprache von Quarto) */
 
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/sora";
 @import "bootstrap-icons/font/bootstrap-icons.min.css";
 
 :root {

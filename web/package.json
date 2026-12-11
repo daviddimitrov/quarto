@@ -11,8 +11,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/sora": "^5.3.1",
     "bootstrap-icons": "^1.13.2",
     "modern-screenshot": "^4.7.0",
     "qrcode-generator": "2.0.4",
