@@ -128,3 +128,14 @@ def test_reste_des_connectors_werden_aufgeraeumt(profile, db):
     db.put_item(Item={"PK": f"USER#{USER}", "SK": "ARBEIT#2026-12-08T20:00#x", "task_id": "x", "name": "alt"})
     collect_today.collect_for_user(USER, nightly=True)
     assert not [i for i in collect_today.query_all(f"USER#{USER}") if i["SK"].startswith("ARBEIT#")]
+
+
+def test_asap_immer_auf_heute_auch_ueber_budget(profile, db):
+    # Budget 15: hungernde Aufgabe füllt es, ASAP muss trotzdem rein, Mittel nicht
+    add_task(db, "hunger", due_date=iso(-10), duration=15, rhythm=7, priority=3)
+    add_task(db, "asap", due_date=iso(), duration=10, rhythm=7, priority=1)
+    add_task(db, "mittel", due_date=iso(-2), duration=10, rhythm=30, priority=3)
+    collect_today.collect_for_user(USER, nightly=False)
+    assert get(db, "hunger")["today"] == 1
+    assert get(db, "asap")["today"] == 1
+    assert get(db, "mittel")["today"] == 0

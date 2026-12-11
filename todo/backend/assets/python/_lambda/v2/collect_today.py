@@ -173,8 +173,9 @@ def collect_for_user(user_id, nightly):
     # Dann der Rest nach Priorität, kleine Aufgaben füllen übrige Minuten auf
     for t in private:
         d = int(t.get("duration") or 0)
-        # Aufgaben mit Dauer 0 kommen immer mit, auch wenn das Budget schon voll ist
-        if t["SK"] not in chosen and (d == 0 or total + d <= budget):
+        # Dauer 0 und ASAP (Priorität 1) kommen immer mit, auch wenn das Budget schon voll ist
+        asap = int(t.get("priority") or 0) == 1
+        if t["SK"] not in chosen and (d == 0 or asap or total + d <= budget):
             total += d
             chosen.add(t["SK"])
 
