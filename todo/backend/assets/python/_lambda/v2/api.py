@@ -1084,7 +1084,10 @@ def person_add(p, body):
 
 
 def person_put(p, body):
-    return geschenke_saved(geschenke.save_person(p["userId"], person_body(p, body), p["personId"]))
+    status, item = geschenke_saved(geschenke.save_person(p["userId"], person_body(p, body), p["personId"]))
+    if status == 200 and item.get("post"):
+        geschenke.create_todos(today())  # Versand-To-do sofort, nicht erst nachts
+    return status, item
 
 
 def person_delete(p, body):

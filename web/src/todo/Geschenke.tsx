@@ -243,6 +243,7 @@ function PersonCard({
           <i className="bi bi-chevron-right chevron" />
           <span className="gift-name">{person.name}</span>
           {hidden && <i className="bi bi-eye-slash gift-hidden" title={hidden} aria-label={hidden} />}
+          {person.post && <i className="bi bi-envelope gift-hidden" title="Per Post" aria-label="Per Post" />}
           <span className="mono muted gift-sum">{personSummary(person)}</span>
         </button>
         <button type="button" className="more" aria-label={`${person.name} bearbeiten`} onClick={onEdit}>
@@ -325,24 +326,32 @@ function PersonDialog({
 }: {
   person: GiftPerson;
   options: { id: string; name: string }[];
-  onSave: (fields: { name: string; hiddenFrom: string[] }) => void;
+  onSave: (fields: { name: string; hiddenFrom: string[]; post: boolean }) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(person.name);
   const [hidden, setHidden] = useState(person.hiddenFrom);
+  const [post, setPost] = useState(!!person.post);
   return (
     <Dialog title={person.name} small onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) onSave({ name: name.trim(), hiddenFrom: hidden });
+          if (name.trim()) onSave({ name: name.trim(), hiddenFrom: hidden, post });
         }}
       >
         <label className="field">
           <span>Name</span>
           <input value={name} required maxLength={60} onChange={(e) => setName(e.target.value)} />
         </label>
+        <div className="field">
+          <span>Versand</span>
+          <label className="gift-check">
+            <input type="checkbox" checked={post} onChange={(e) => setPost(e.target.checked)} />
+            Per Post (To-do zum Verschicken 1 Woche vor jedem Anlass)
+          </label>
+        </div>
         {options.length > 0 && (
           <div className="field">
             <span>Sichtbarkeit</span>

@@ -142,6 +142,8 @@ export interface GiftPerson {
   name: string;
   /** Nutzer-IDs, die diese Person nicht sehen (etwa wenn es um Geschenke für sie selbst geht). */
   hiddenFrom: string[];
+  /** Wohnt weiter weg: je Anlass ein To-do „Geschenk an XY verschicken“, fällig 1 Woche vorher. */
+  post?: boolean;
   ideen: GiftIdea[];
 }
 
