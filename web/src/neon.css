@@ -196,3 +196,5 @@ input, select, textarea { border-radius: 12px !important; }
 @media (max-width: 899px) { .shell .main { padding-bottom: calc(env(safe-area-inset-bottom) + 130px); } }
 .ab-start .grid2 { grid-template-columns: 1fr; }
 .ab-start input { width: 100%; min-width: 0; min-height: 48px; box-sizing: border-box; text-align: left; -webkit-appearance: none; appearance: none; }
+/* Safari schneidet das Leuchten von background-clip:text am Kasten ab: Kasten größer, Layout gleich */
+.page-head h1, .cook-title, .ab-hero .mono, .wrapped-big { padding: 8px 16px 20px !important; margin: -8px -16px -20px !important; }
