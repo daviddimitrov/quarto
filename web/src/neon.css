@@ -8,7 +8,8 @@
 }
 :root[data-area="einkauf"] { --gr: linear-gradient(120deg,#FFD36B,#FFA84D,#FF7A45); --glow: #FFA84D; }
 :root[data-area="finanzen"] { --gr: linear-gradient(120deg,#FF8CCB,#EC4FA8,#B0308A); --glow: #FF6EC1; }
-html { background: linear-gradient(180deg,#140826 0%,#2A0B3A 70%,#4A1240 100%) fixed; min-height: 100%; }
+/* iOS liest die Farbe hinter der Statusleiste aus background-color: ohne sie wird der Schleier weiß */
+html { background: radial-gradient(420px circle at 100% 0%, rgba(157,140,255,.22), transparent 70%) fixed, radial-gradient(380px circle at 0% 100%, rgba(255,168,77,.14), transparent 70%) fixed, linear-gradient(180deg,#140826 0%,#2A0B3A 70%,#4A1240 100%) fixed; background-color: #140826; min-height: 100%; }
 body { background: transparent !important; min-height: 100%; }
 .mono, .chip, .amount, .money { font-variant-numeric: tabular-nums; }
 .page-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
@@ -29,9 +30,9 @@ body { background: transparent !important; min-height: 100%; }
 .contract-row { padding: 4px 12px; margin-bottom: 6px; }
 
 /* Runde, glühende Haken */
-.check { width: 20px; height: 20px; border-radius: 50%; margin-top: 14px; border: 1.5px solid var(--glow); box-shadow: 0 0 10px var(--glow); }
+.check { width: 26px; height: 26px; border-radius: 50%; margin-top: 11px; border: 2px solid var(--glow); box-shadow: 0 0 10px var(--glow); display: grid; place-items: center; padding: 0; }
 .row.checked .check { background: var(--gr); border-color: transparent; }
-.check i { color: #fff; }
+.check i { color: #fff; font-size: 16px; line-height: 1; display: block; }
 
 .chip { border-radius: 999px; border-color: color-mix(in srgb, var(--glow) 45%, transparent); color: var(--muted); padding: 2px 8px; }
 
@@ -58,7 +59,7 @@ input, select, textarea { border-radius: 12px !important; }
 .col-today .row { min-height: 66px; border-radius: 24px; padding: 4px 14px; margin-bottom: 10px; }
 .col-today .row .name { font-size: 16.5px; font-weight: 500; }
 .col-today .row-line { min-height: 58px; }
-.col-today .check { width: 24px; height: 24px; margin-top: 21px; }
+.col-today .check { width: 28px; height: 28px; margin-top: 19px; }
 .col-today .meta { align-self: center; }
 .col-today .meta .mono.muted:last-child { background: var(--gr); color: #fff !important; border-radius: 999px; padding: 4px 11px; font-weight: 600; box-shadow: 0 0 16px -3px var(--glow); }
 .col-today .more { align-self: center; }
@@ -128,7 +129,7 @@ input, select, textarea { border-radius: 12px !important; }
 .cook-title { font-size: 34px; font-weight: 800; line-height: 1.1; }
 .cook .list { display: flex !important; flex-flow: row wrap !important; gap: 10px; align-items: center; }
 .cook-row { width: auto !important; min-height: 0 !important; margin: 0 !important; border-radius: 999px !important; padding: 6px 16px 6px 8px !important; align-items: center !important; }
-.cook-row .check { margin-top: 0 !important; width: 22px; height: 22px; }
+.cook-row .check { margin-top: 0 !important; width: 24px; height: 24px; }
 .cook-row .row-line { min-height: 32px; gap: 10px; }
 .cook-row .name { flex: none; font-size: 15px; }
 
@@ -167,8 +168,6 @@ input, select, textarea { border-radius: 12px !important; }
 
 /* Anmeldung: Glaskarte mit Glühen */
 .login-card { backdrop-filter: blur(20px); box-shadow: 0 0 60px -10px #EC4FA8; padding: 28px !important; border-radius: 28px !important; }
-body::before { content: ""; position: fixed; inset: -20% -30% auto auto; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 45%, transparent), transparent 70%); pointer-events: none; z-index: -1; }
-body::after { content: ""; position: fixed; inset: auto auto -15% -30%; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(255,168,77,.22), transparent 70%); pointer-events: none; z-index: -1; }
 .page-head h1, .cook-title { background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px color-mix(in srgb, var(--glow) 60%, transparent)); }
 .row, .panel, .item-row, .media-row, .gift-person, .contract-row, .tile, .action-card, .goal, .suggest-card { box-shadow: 0 16px 34px -18px var(--glow), 0 2px 0 rgba(255,255,255,.04) inset; }
 
@@ -178,14 +177,20 @@ body::after { content: ""; position: fixed; inset: auto auto -15% -30%; width: 3
 .row:not(.open) > .meta, .row:not(.open) > .more { align-self: center; }
 
 /* Arbeit: Karte leicht bläulich statt anderer Schriftfarbe */
-.row:has(> .row-main .kx-arbeit) { --card: #161A3C; }
+.row:has(> .row-main .kx-arbeit) { --card: #0E2240; --gr: linear-gradient(120deg,#38BDF8,#5B8CFF); --glow: #4FC3F7; }
 
 /* Deadline: bald (bis 2 Tage) leuchtet, überfällig ist gefüllt */
-.chip.hot { color: #fff; border-color: var(--glow); box-shadow: 0 0 12px -1px var(--glow); }
-.chip.hot.late, .todo .mono.overdue { background: var(--gr); color: #fff !important; border-color: transparent; border-radius: 999px; padding: 2px 9px; font-weight: 700; box-shadow: 0 0 16px -2px var(--glow); }
+.chip.hot, .todo .mono.overdue { background: var(--gr); color: #fff !important; border-color: transparent; border-radius: 999px; padding: 2px 9px; font-weight: 700; box-shadow: 0 0 16px -2px var(--glow); }
 
 /* Einkauf: kompakte Karten statt halbleerer Kacheln */
 .item-row { min-height: 52px; }
 .einkauf-content > p.hint + .list:has(> .item-row:not(.dinner-row)) { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .einkauf-content > p.hint + .list > .item-row:not(.dinner-row) { min-height: 56px; align-items: center; }
 .einkauf-content > p.hint + .list > .item-row:not(.dinner-row) .row-line { flex-direction: row; align-items: center; }
+
+/* Überfällig: die ganze Karte in der Bereichsfarbe getönt */
+.row:has(> .meta .chip.late, > .meta .overdue, > .row-main .chip.late, > .row-main .overdue) {
+  --card: color-mix(in srgb, var(--glow) 26%, #1B0B30);
+  box-shadow: 0 0 26px -6px var(--glow);
+}
+.chip.late { background: #fff; color: #1B0B30 !important; }
