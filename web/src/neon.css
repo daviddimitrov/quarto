@@ -30,9 +30,9 @@ body { background: transparent !important; min-height: 100%; }
 .contract-row { padding: 4px 12px; margin-bottom: 6px; }
 
 /* Runde, glühende Haken */
-.check { width: 26px; height: 26px; border-radius: 50%; margin-top: 11px; border: 2px solid var(--glow); box-shadow: 0 0 10px var(--glow); display: grid; place-items: center; padding: 0; }
+.check { width: 32px; height: 32px; border-radius: 50%; margin-top: 11px; border: 2px solid var(--glow); box-shadow: 0 0 10px var(--glow); display: grid; place-items: center; padding: 0; }
 .row.checked .check { background: var(--gr); border-color: transparent; }
-.check i { color: #fff; font-size: 16px; line-height: 1; display: block; }
+.check i { color: #fff; font-size: 20px; line-height: 1; display: block; }
 
 .chip { border-radius: 999px; border-color: color-mix(in srgb, var(--glow) 45%, transparent); color: var(--muted); padding: 2px 8px; }
 
@@ -59,7 +59,7 @@ input, select, textarea { border-radius: 12px !important; }
 .col-today .row { min-height: 66px; border-radius: 24px; padding: 4px 14px; margin-bottom: 10px; }
 .col-today .row .name { font-size: 16.5px; font-weight: 500; }
 .col-today .row-line { min-height: 58px; }
-.col-today .check { width: 28px; height: 28px; margin-top: 19px; }
+.col-today .check { width: 34px; height: 34px; margin-top: 19px; }
 .col-today .meta { align-self: center; }
 .col-today .meta .mono.muted:last-child { background: var(--gr); color: #fff !important; border-radius: 999px; padding: 4px 11px; font-weight: 600; box-shadow: 0 0 16px -3px var(--glow); }
 .col-today .more { align-self: center; }
@@ -138,10 +138,6 @@ input, select, textarea { border-radius: 12px !important; }
 .recipe-form .field > span { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--glow); font-weight: 700; }
 .recipe-form input, .recipe-form select, .recipe-form textarea { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.12) !important; }
 
-/* Haushalt & Lebensmittel: Kacheln */
-.einkauf-content > p.hint + .list:has(> .item-row:not(.dinner-row)) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) { margin: 0 !important; min-height: 96px; align-items: flex-start; }
-.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) .row-line { flex-direction: column; align-items: flex-start; gap: 8px; }
 
 /* Finanzen Start: Heldenzahl + leuchtende Ringe */
 .tiles { grid-template-columns: 1fr 1fr; }
@@ -184,9 +180,6 @@ input, select, textarea { border-radius: 12px !important; }
 
 /* Einkauf: kompakte Karten statt halbleerer Kacheln */
 .item-row { min-height: 52px; }
-.einkauf-content > p.hint + .list:has(> .item-row:not(.dinner-row)) { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) { min-height: 56px; align-items: center; }
-.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) .row-line { flex-direction: row; align-items: center; }
 
 /* Überfällig: die ganze Karte in der Bereichsfarbe getönt */
 .row:has(> .meta .chip.late, > .meta .overdue, > .row-main .chip.late, > .row-main .overdue) {
@@ -194,3 +187,12 @@ input, select, textarea { border-radius: 12px !important; }
   box-shadow: 0 0 26px -6px var(--glow);
 }
 .chip.late { background: #fff; color: #1B0B30 !important; }
+
+/* Feinschliff 3 */
+.row .check { flex: none; align-self: center; }
+.row.done-row { align-items: center; }
+.row.done-row .tick { flex: none; width: 32px; height: 32px; margin: 0; border-radius: 50%; display: grid; place-items: center; background: var(--gr); box-shadow: 0 0 10px var(--glow); color: #fff; font-size: 20px; }
+.col-today .row.done-row .tick { width: 34px; height: 34px; }
+@media (max-width: 899px) { .shell .main { padding-bottom: calc(env(safe-area-inset-bottom) + 130px); } }
+.ab-start .grid2 { grid-template-columns: 1fr; }
+.ab-start input { width: 100%; min-width: 0; min-height: 48px; box-sizing: border-box; text-align: left; -webkit-appearance: none; appearance: none; }

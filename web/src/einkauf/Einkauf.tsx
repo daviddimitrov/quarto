@@ -1,8 +1,37 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
-import type { EinkaufApi, Group, ItemInput, ListKind, Staple, State } from "./api";
-import { byName, einkaufRoute, formatQty, routeHash, sectionsByCategory, type EinkaufView, type Route } from "./logic";
-import { CookView, DinnerView, GroupsView, ImportView, RecipeEditor, SwipeView } from "./dinner";
+import type {
+  EinkaufApi,
+  Group,
+  ItemInput,
+  ListKind,
+  Staple,
+  State,
+} from "./api";
+import {
+  byName,
+  categoryFor,
+  einkaufRoute,
+  formatQty,
+  routeHash,
+  sectionsByCategory,
+  type EinkaufView,
+  type Route,
+} from "./logic";
+import {
+  CookView,
+  DinnerView,
+  GroupsView,
+  ImportView,
+  RecipeEditor,
+  SwipeView,
+} from "./dinner";
 import { EinkaufStore, newId } from "./offline";
 import { AmountDialog, ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
@@ -35,11 +64,15 @@ const menuViews = () => VIEWS.filter((v) => darf(VIEW_RIGHTS[v.view]));
 /** Ansicht aus dem Hash; eine gesperrte zeigt die erste erlaubte. */
 function allowedRoute(hash: string): Route {
   const route = einkaufRoute(hash);
-  return darf(VIEW_RIGHTS[route.view]) ? route : { view: menuViews()[0]?.view ?? "liste" };
+  return darf(VIEW_RIGHTS[route.view])
+    ? route
+    : { view: menuViews()[0]?.view ?? "liste" };
 }
 
 function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => allowedRoute(window.location.hash));
+  const [route, setRoute] = useState<Route>(() =>
+    allowedRoute(window.location.hash),
+  );
   useEffect(() => {
     const onHash = () => setRoute(allowedRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
@@ -56,14 +89,28 @@ function useEinkauf(api: EinkaufApi) {
 }
 
 function time(iso: string): string {
-  return new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 /** Hinweis ohne Netz: welcher Stand zu sehen ist und was noch nachgeschickt wird. */
-function OfflineHint({ pending, savedAt }: { pending: number; savedAt: string | null }) {
+function OfflineHint({
+  pending,
+  savedAt,
+}: {
+  pending: number;
+  savedAt: string | null;
+}) {
   const parts = ["Offline"];
   if (savedAt) parts.push(`Stand ${time(savedAt)}`);
-  if (pending) parts.push(pending === 1 ? "1 Änderung wird nachgeschickt" : `${pending} Änderungen werden nachgeschickt`);
+  if (pending)
+    parts.push(
+      pending === 1
+        ? "1 Änderung wird nachgeschickt"
+        : `${pending} Änderungen werden nachgeschickt`,
+    );
   return (
     <div className="banner offline">
       <i className="bi bi-wifi-off" />
@@ -72,18 +119,40 @@ function OfflineHint({ pending, savedAt }: { pending: number; savedAt: string | 
   );
 }
 
-function GroupRow({ group, done, onCheck, onEdit }: { group: Group; done: boolean; onCheck: () => void; onEdit: () => void }) {
+function GroupRow({
+  group,
+  done,
+  onCheck,
+  onEdit,
+}: {
+  group: Group;
+  done: boolean;
+  onCheck: () => void;
+  onEdit: () => void;
+}) {
   const qty = formatQty(group.qty, group.unit);
   return (
     <div className={`row item-row${done ? " checked" : ""}`}>
-      <button type="button" className="check" aria-label={done ? "Nicht gekauft" : "Gekauft"} onClick={onCheck}>
+      <button
+        type="button"
+        className="check"
+        aria-label={done ? "Nicht gekauft" : "Gekauft"}
+        onClick={onCheck}
+      >
         <i className="bi bi-check" />
       </button>
       <div className="row-main">
-        <button type="button" className="row-line" onClick={onEdit} aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Menge ändern`}>
+        <button
+          type="button"
+          className="row-line"
+          onClick={onEdit}
+          aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Menge ändern`}
+        >
           <span className="name">
             {group.name}
-            {group.origins.length > 0 && <span className="origin">{group.origins.join(", ")}</span>}
+            {group.origins.length > 0 && (
+              <span className="origin">{group.origins.join(", ")}</span>
+            )}
           </span>
           {qty && <span className="mono qty">{qty}</span>}
         </button>
@@ -107,7 +176,10 @@ interface Undo {
 function useUndo(store: EinkaufStore) {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [finishing, setFinishing] = useState<string[]>([]);
-  const pending = useRef<{ ids: string[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pending = useRef<{
+    ids: string[];
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
   const seq = useRef(0);
 
   const commitFinish = () => {
@@ -123,7 +195,10 @@ function useUndo(store: EinkaufStore) {
 
   useEffect(() => {
     if (!undo) return;
-    const timer = setTimeout(() => setUndo((u) => (u?.seq === undo.seq ? null : u)), UNDO_MS);
+    const timer = setTimeout(
+      () => setUndo((u) => (u?.seq === undo.seq ? null : u)),
+      UNDO_MS,
+    );
     return () => clearTimeout(timer);
   }, [undo]);
   // Beim Verlassen der Liste oder Schließen der App nichts verlieren
@@ -136,7 +211,8 @@ function useUndo(store: EinkaufStore) {
     };
   }, []);
 
-  const show = (label: string, revert: () => void) => setUndo({ seq: ++seq.current, label, undo: revert });
+  const show = (label: string, revert: () => void) =>
+    setUndo({ seq: ++seq.current, label, undo: revert });
 
   return {
     undo,
@@ -144,12 +220,18 @@ function useUndo(store: EinkaufStore) {
     check(g: Group) {
       commitFinish();
       void store.push({ type: "check", ids: g.ids, done: !g.done });
-      show(g.done ? `${g.name} wieder offen` : `${g.name} im Wagen`, () => void store.push({ type: "check", ids: g.ids, done: g.done }));
+      show(
+        g.done ? `${g.name} wieder offen` : `${g.name} im Wagen`,
+        () => void store.push({ type: "check", ids: g.ids, done: g.done }),
+      );
     },
     finish(ids: string[]) {
       commitFinish();
       setFinishing(ids);
-      pending.current = { ids, timer: setTimeout(() => commitRef.current(), UNDO_MS) };
+      pending.current = {
+        ids,
+        timer: setTimeout(() => commitRef.current(), UNDO_MS),
+      };
       show("Einkauf abgeschlossen", () => {
         if (pending.current) clearTimeout(pending.current.timer);
         pending.current = null;
@@ -166,7 +248,12 @@ function useUndo(store: EinkaufStore) {
 function UndoBar({ undo, onUndo }: { undo: Undo | null; onUndo: () => void }) {
   if (!undo) return null;
   return (
-    <div className="toast run" key={undo.seq} role="status" style={{ ["--toast-ms" as string]: `${UNDO_MS}ms` }}>
+    <div
+      className="toast run"
+      key={undo.seq}
+      role="status"
+      style={{ ["--toast-ms" as string]: `${UNDO_MS}ms` }}
+    >
       <span className="undo-text">{undo.label}</span>
       <button type="button" className="undo-btn" onClick={onUndo}>
         Rückgängig
@@ -180,18 +267,35 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
   const [editing, setEditing] = useState<Group | null>(null);
   const undo = useUndo(store);
   const categories = state.categories ?? [];
-  const sections = sectionsByCategory(state.list.filter((g) => !g.done), categories);
+  const sections = sectionsByCategory(
+    state.list.filter((g) => !g.done),
+    categories,
+  );
   // Während „Einkauf abschließen“ noch zurückgenommen werden kann, ist der Wagen schon leer
-  const done = state.list.filter((g) => g.done && !g.ids.every((id) => undo.finishing.includes(id))).sort(byName);
+  const done = state.list
+    .filter((g) => g.done && !g.ids.every((id) => undo.finishing.includes(id)))
+    .sort(byName);
 
   const check = (g: Group) => undo.check(g);
 
   return (
     <>
-      <QuickAdd placeholder="Artikel: 3 Eier, Quark 200 g" suggestions={state.suggestions} onAdd={(item) => void store.push({ type: "add", id: newId(), item })} />
+      <QuickAdd
+        placeholder="Artikel: 3 Eier, Quark 200 g"
+        suggestions={state.suggestions}
+        onAdd={(item) => void store.push({ type: "add", id: newId(), item })}
+      />
       <div className="list">
         {state.list.length === 0 && (
-          <EmptyState icon="bi-cart-check" title="Die Liste ist leer" text={state.meals.length > 0 ? "Alles eingekauft. Fehlt noch etwas für die Woche?" : "Noch kein Essen für diese Woche geplant."}>
+          <EmptyState
+            icon="bi-cart-check"
+            title="Die Liste ist leer"
+            text={
+              state.meals.length > 0
+                ? "Alles eingekauft. Fehlt noch etwas für die Woche?"
+                : "Noch kein Essen für diese Woche geplant."
+            }
+          >
             <a href={routeHash({ view: "dinner" })}>
               <i className="bi bi-egg-fried" /> Essen planen
             </a>
@@ -212,7 +316,11 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
         )}
       </div>
       {sections.map((section) => (
-        <section key={section.key} className="category" aria-label={section.label}>
+        <section
+          key={section.key}
+          className="category"
+          aria-label={section.label}
+        >
           <div className="section-head category-head">
             <span>{section.label}</span>
             <span className="mono muted">{section.items.length}</span>
@@ -220,7 +328,13 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
           </div>
           <div className="list">
             {section.items.map((g) => (
-              <GroupRow key={g.key} group={g} done={false} onCheck={() => check(g)} onEdit={() => setEditing(g)} />
+              <GroupRow
+                key={g.key}
+                group={g}
+                done={false}
+                onCheck={() => check(g)}
+                onEdit={() => setEditing(g)}
+              />
             ))}
           </div>
         </section>
@@ -234,10 +348,20 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
           </div>
           <div className="list">
             {done.map((g) => (
-              <GroupRow key={g.key} group={g} done onCheck={() => check(g)} onEdit={() => setEditing(g)} />
+              <GroupRow
+                key={g.key}
+                group={g}
+                done
+                onCheck={() => check(g)}
+                onEdit={() => setEditing(g)}
+              />
             ))}
           </div>
-          <button type="button" className="btn primary finish" onClick={() => undo.finish(done.flatMap((g) => g.ids))}>
+          <button
+            type="button"
+            className="btn primary finish"
+            onClick={() => undo.finish(done.flatMap((g) => g.ids))}
+          >
             <i className="bi bi-bag-check" />
             Einkauf abschließen
           </button>
@@ -258,37 +382,91 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
   );
 }
 
-function StapleView({ kind, state, store, api }: { kind: ListKind; state: State; store: EinkaufStore; api: EinkaufApi }) {
+function StapleView({
+  kind,
+  state,
+  store,
+  api,
+}: {
+  kind: ListKind;
+  state: State;
+  store: EinkaufStore;
+  api: EinkaufApi;
+}) {
   const [editing, setEditing] = useState<Staple | null>(null);
   const run = store.run;
-  const staples = state.staples.filter((s) => s.list === kind).sort(byName);
+  const staples = state.staples.filter((s) => s.list === kind);
+  const sections = sectionsByCategory(
+    staples.map((s) => ({
+      ...s,
+      category: categoryFor(s.name, state.suggestions),
+    })),
+    state.categories ?? [],
+  );
 
-  const toggle = (s: Staple) => void store.push({ type: "staple", id: s.id, open: !s.open, line: newId() });
+  const toggle = (s: Staple) =>
+    void store.push({ type: "staple", id: s.id, open: !s.open, line: newId() });
 
   return (
     <>
-      <p className="hint">Abhaken setzt den Artikel auf die Einkaufsliste. Nach dem Einkauf ist das Häkchen wieder leer.</p>
-      <div className="list">
-        {staples.length === 0 && <div className="empty">Noch keine Artikel</div>}
-        {staples.map((s) => {
-          const qty = formatQty(s.qty, s.unit);
-          return (
-            <div key={s.id} className={`row item-row${s.open ? " checked staple-on" : ""}`}>
-              <button type="button" className="check" aria-label={s.open ? "Von der Liste nehmen" : "Auf die Liste"} onClick={() => toggle(s)}>
-                <i className="bi bi-check" />
-              </button>
-              <div className="row-main">
-                <button type="button" className="row-line" onClick={() => setEditing(s)}>
-                  <span className="name">{s.name}</span>
-                  {qty && <span className="mono qty">{qty}</span>}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <p className="hint">
+        Abhaken setzt den Artikel auf die Einkaufsliste. Nach dem Einkauf ist
+        das Häkchen wieder leer.
+      </p>
+      {staples.length === 0 && (
+        <div className="list">
+          <div className="empty">Noch keine Artikel</div>
+        </div>
+      )}
+      {sections.map((section) => (
+        <section
+          key={section.key}
+          className="category"
+          aria-label={section.label}
+        >
+          <div className="section-head category-head">
+            <span>{section.label}</span>
+            <span className="mono muted">{section.items.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">
+            {section.items.map((s) => {
+              const qty = formatQty(s.qty, s.unit);
+              return (
+                <div
+                  key={s.id}
+                  className={`row item-row${s.open ? " checked staple-on" : ""}`}
+                >
+                  <button
+                    type="button"
+                    className="check"
+                    aria-label={
+                      s.open ? "Von der Liste nehmen" : "Auf die Liste"
+                    }
+                    onClick={() => toggle(s)}
+                  >
+                    <i className="bi bi-check" />
+                  </button>
+                  <div className="row-main">
+                    <button
+                      type="button"
+                      className="row-line"
+                      onClick={() => setEditing(s)}
+                    >
+                      <span className="name">{s.name}</span>
+                      {qty && <span className="mono qty">{qty}</span>}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
       <QuickAdd
-        placeholder={kind === "haushalt" ? "Neu: Klopapier 1 Packung" : "Neu: Milch 2 l"}
+        placeholder={
+          kind === "haushalt" ? "Neu: Klopapier 1 Packung" : "Neu: Milch 2 l"
+        }
         suggestions={state.suggestions}
         onAdd={(item: ItemInput) => void run(() => api.addStaple(kind, item))}
       />
@@ -315,7 +493,8 @@ function StapleView({ kind, state, store, api }: { kind: ListKind; state: State;
 
 function counts(state: State | null): Partial<Record<MenuView, number>> {
   if (!state) return {};
-  const openStaples = (kind: ListKind) => state.staples.filter((s) => s.list === kind && s.open).length;
+  const openStaples = (kind: ListKind) =>
+    state.staples.filter((s) => s.list === kind && s.open).length;
   return {
     liste: state.list.filter((g) => !g.done).length,
     haushalt: openStaples("haushalt"),
@@ -331,9 +510,17 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   // Kochansicht und Rezept gehören im Menü zu Family Dinner
   const sub = route.view === "kochen" || route.view === "rezept";
-  const view = VIEWS.find((v) => v.view === (sub ? "dinner" : route.view)) ?? VIEWS[0];
+  const view =
+    VIEWS.find((v) => v.view === (sub ? "dinner" : route.view)) ?? VIEWS[0];
   const count = counts(state);
-  const recipeTitle = route.id === "neu" ? "Neues Essen" : route.id === "import" ? "Rezept importieren" : route.id === "kategorien" ? "Kategorien" : "Essen bearbeiten";
+  const recipeTitle =
+    route.id === "neu"
+      ? "Neues Essen"
+      : route.id === "import"
+        ? "Rezept importieren"
+        : route.id === "kategorien"
+          ? "Kategorien"
+          : "Essen bearbeiten";
   const title = route.view === "rezept" ? recipeTitle : view.label;
   const headMeta = (): string | null => {
     const n = count[view.view];
@@ -345,7 +532,12 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
 
   const links = (onClick?: () => void) =>
     menuViews().map((v) => (
-      <a key={v.view} className={`side-link${view.view === v.view ? " active" : ""}`} href={routeHash({ view: v.view })} onClick={onClick}>
+      <a
+        key={v.view}
+        className={`side-link${view.view === v.view ? " active" : ""}`}
+        href={routeHash({ view: v.view })}
+        onClick={onClick}
+      >
         <i className={`bi ${v.icon}`} />
         <span>{v.label}</span>
         <span className="count mono">{count[v.view] || ""}</span>
@@ -363,7 +555,13 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
       <main className="main">
         <div className="content einkauf-content">
           <header className="topbar">
-            <button type="button" className={`icon-btn${menuOpen ? " active" : ""}`} onClick={() => setMenuOpen(!menuOpen)} aria-label="Menü" aria-expanded={menuOpen}>
+            <button
+              type="button"
+              className={`icon-btn${menuOpen ? " active" : ""}`}
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label="Menü"
+              aria-expanded={menuOpen}
+            >
               <i className={`bi ${menuOpen ? "bi-x-lg" : "bi-list"}`} />
             </button>
             <div className="topbar-title">
@@ -373,7 +571,12 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
           </header>
           {menuOpen && (
             <>
-              <button type="button" className="menu-backdrop" aria-label="Menü schließen" onClick={() => setMenuOpen(false)} />
+              <button
+                type="button"
+                className="menu-backdrop"
+                aria-label="Menü schließen"
+                onClick={() => setMenuOpen(false)}
+              />
               <nav className="menu">{links(() => setMenuOpen(false))}</nav>
             </>
           )}
@@ -381,26 +584,71 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
           {route.view !== "kochen" && (
             <div className="page-head">
               <h1>{title}</h1>
-              {route.view !== "rezept" && headMeta() && <span className="mono muted">{headMeta()}</span>}
+              {route.view !== "rezept" && headMeta() && (
+                <span className="mono muted">{headMeta()}</span>
+              )}
             </div>
           )}
 
           {offline && <OfflineHint pending={pending} savedAt={savedAt} />}
           {error && (
-            <button type="button" className="banner warn" onClick={store.dismiss}>
+            <button
+              type="button"
+              className="banner warn"
+              onClick={store.dismiss}
+            >
               <i className="bi bi-exclamation-triangle" />
               <span>{error}</span>
             </button>
           )}
           {!state && !error && <Skeleton rows={6} />}
-          {state && route.view === "liste" && <ListView state={state} store={store} />}
-          {state && route.view === "dinner" && <DinnerView state={state} run={run} api={api} />}
-          {state && route.view === "swipe" && <SwipeView state={state} run={run} api={api} />}
-          {state && route.view === "rezept" && route.id === "import" && <ImportView state={state} run={run} api={api} />}
-          {state && route.view === "rezept" && route.id === "kategorien" && <GroupsView state={state} run={run} api={api} />}
-          {state && route.view === "rezept" && route.id && route.id !== "import" && route.id !== "kategorien" && <RecipeEditor key={route.id} id={route.id} state={state} run={run} api={api} />}
-          {state && route.view === "kochen" && route.id && <CookView key={route.id} id={route.id} state={state} run={run} api={api} />}
-          {state && (route.view === "haushalt" || route.view === "lebensmittel") && <StapleView key={route.view} kind={route.view} state={state} store={store} api={api} />}
+          {state && route.view === "liste" && (
+            <ListView state={state} store={store} />
+          )}
+          {state && route.view === "dinner" && (
+            <DinnerView state={state} run={run} api={api} />
+          )}
+          {state && route.view === "swipe" && (
+            <SwipeView state={state} run={run} api={api} />
+          )}
+          {state && route.view === "rezept" && route.id === "import" && (
+            <ImportView state={state} run={run} api={api} />
+          )}
+          {state && route.view === "rezept" && route.id === "kategorien" && (
+            <GroupsView state={state} run={run} api={api} />
+          )}
+          {state &&
+            route.view === "rezept" &&
+            route.id &&
+            route.id !== "import" &&
+            route.id !== "kategorien" && (
+              <RecipeEditor
+                key={route.id}
+                id={route.id}
+                state={state}
+                run={run}
+                api={api}
+              />
+            )}
+          {state && route.view === "kochen" && route.id && (
+            <CookView
+              key={route.id}
+              id={route.id}
+              state={state}
+              run={run}
+              api={api}
+            />
+          )}
+          {state &&
+            (route.view === "haushalt" || route.view === "lebensmittel") && (
+              <StapleView
+                key={route.view}
+                kind={route.view}
+                state={state}
+                store={store}
+                api={api}
+              />
+            )}
         </div>
       </main>
     </div>
