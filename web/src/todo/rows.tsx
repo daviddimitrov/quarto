@@ -38,7 +38,8 @@ interface Swipe {
 }
 
 function MetaSpan({ m }: { m: Meta }) {
-  const cls = m.kind === "chip" || m.kind === "chip-hot" ? `chip${m.kind === "chip-hot" ? " hot" : ""}` : `mono ${m.kind}`;
+  const chip = { chip: "chip", "chip-hot": "chip hot", "chip-late": "chip hot late" }[m.kind as string];
+  const cls = chip ?? `mono ${m.kind}`;
   return <span className={cls}>{m.text}</span>;
 }
 

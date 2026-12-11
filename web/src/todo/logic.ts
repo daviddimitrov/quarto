@@ -80,14 +80,17 @@ export const isWork = (t: { kontext?: string }) => (t.kontext ?? "privat") === "
 /** Rechte Spalte einer Zeile in Heute: Deadline, Überfälligkeit, Dauer. */
 export interface Meta {
   text: string;
-  kind: "chip" | "chip-hot" | "overdue" | "muted";
+  kind: "chip" | "chip-hot" | "chip-late" | "overdue" | "muted";
 }
+
+/** Deadline-Chip: überfällig, bald (bis 2 Tage) oder normal. */
+export const deadlineKind = (days: number): Meta["kind"] => (days < 0 ? "chip-late" : days <= 2 ? "chip-hot" : "chip");
 
 export function todayMeta(t: Task, now: number = Date.now(), long = false): Meta[] {
   const meta: Meta[] = [];
   if (t.deadline) {
     const days = daysUntil(t.deadline, now);
-    meta.push({ text: shortDays(days), kind: days <= 2 ? "chip-hot" : "chip" });
+    meta.push({ text: shortDays(days), kind: deadlineKind(days) });
   } else if (long && t.spontan && t.dueDate) {
     // Verschobene Evergreen-Kopie: wann sie wieder auf Heute kommt
     meta.push({ text: shortDays(daysUntil(t.dueDate, now)), kind: "chip" });
