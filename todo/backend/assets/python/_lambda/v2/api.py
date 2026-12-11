@@ -604,6 +604,13 @@ def update_task(p, body):
     item = get_item(p["userId"], p["taskId"])
     if item is None:
         return 404, {"message": "Task not found"}
+    sub = body.get("subtaskDone")
+    if isinstance(sub, dict):
+        # Nur diesen einen Haken setzen: ein veralteter Stand am Gerät würde sonst die ganze Liste überschreiben
+        item["subtasks"] = [
+            {**s, "done": bool(sub.get("done"))} if s.get("id") == str(sub.get("id")) else s
+            for s in item.get("subtasks") or []
+        ]
     item.update(parse(body))
     item = {k: v for k, v in item.items() if v is not None}
     table.put_item(Item=item)

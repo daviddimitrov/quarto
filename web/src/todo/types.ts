@@ -29,6 +29,9 @@ export interface Task {
   priorityLevel?: { id?: number | null; name?: string | null } | null;
 }
 
+/** PUT-Body: Felder der Aufgabe, dazu ein einzelner Unteraufgaben-Haken. */
+export type TaskPatch = Partial<Task> & { subtaskDone?: { id: string; done: boolean } };
+
 /** Heute Erledigtes (`GET /tasks/done`). */
 export interface DoneItem {
   id: string;

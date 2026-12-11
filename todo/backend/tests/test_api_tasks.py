@@ -288,3 +288,13 @@ def test_am_vortag_erledigt(profile, db):
     assert api.get_item(USER, "woche")["due_date"] == iso(1)
     assert call("GET /user/{userId}/tasks/done")[1] == []
     assert call("GET /user/{userId}/profile")[1]["doneToday"] == 0
+
+
+def test_einzelner_unteraufgaben_haken_laesst_andere_stehen(profile, db):
+    sub = [{"id": "m", "name": "Morgens", "done": False}, {"id": "r", "name": "Rosa", "done": True}]
+    add_task(db, "pillen", today=1, rhythm=1, due_date=iso(), subtasks=sub)
+    status, body = call(
+        "PUT /user/{userId}/task/{taskId}", {"subtaskDone": {"id": "m", "done": True}}, path={"taskId": "pillen"}
+    )
+    assert status == 200
+    assert [(s["name"], s["done"]) for s in body["subtasks"]] == [("Morgens", True), ("Rosa", True)]
