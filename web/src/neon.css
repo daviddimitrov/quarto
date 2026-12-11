@@ -1,0 +1,173 @@
+/* Design „Neon-Rand“ (Dez. 2026): nur Aussehen über styles.css, todo.css und einkauf.css. Keine Funktion hängt daran. */
+:root {
+  --bg: #140826; --side: #120622; --panel: #1B0B30; --surface: #1B0B30; --surface-2: #22103A; --hover: #2A1446;
+  --border: rgba(201,169,230,.22); --border-soft: rgba(201,169,230,.12);
+  --text: #FCEFFF; --muted: #C9A9E6; --faint: #A58BC4; --control: #9D8CFF;
+  --font: "Sora Variable", -apple-system, sans-serif; --mono: "Sora Variable", ui-monospace, monospace; --radius: 14px;
+  --gr: linear-gradient(120deg,#5B8CFF,#7B6CF6,#B37BFF); --glow: #9D8CFF; --card: #1B0B30;
+}
+:root[data-area="einkauf"] { --gr: linear-gradient(120deg,#FFD36B,#FFA84D,#FF7A45); --glow: #FFA84D; }
+:root[data-area="finanzen"] { --gr: linear-gradient(120deg,#FF8CCB,#EC4FA8,#B0308A); --glow: #FF6EC1; }
+html { background: linear-gradient(180deg,#140826 0%,#2A0B3A 70%,#4A1240 100%) fixed; min-height: 100%; }
+body { background: transparent !important; min-height: 100%; }
+.mono, .chip, .amount, .money { font-variant-numeric: tabular-nums; }
+.page-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.topbar-title { font-weight: 600; }
+.section-head { color: var(--muted); font-weight: 600; letter-spacing: .06em; }
+.section-head .rule { background: linear-gradient(90deg, var(--glow), transparent); opacity: .35; }
+
+/* Karten mit Verlaufsrand */
+.row, .panel, .item-row, .media-row, .gift-row, .gift-person, .dinner-row, .contract-row, .tile, .action-card, .option, .suggest-card, .swipe-card, .login-card, .dialog, .menu, .wstat, .goal {
+  background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box;
+  border: 1.5px solid transparent !important;
+  border-radius: 18px;
+}
+.row { margin: 0 0 8px; padding: 0 12px 0 12px; min-height: 52px; }
+.row:last-child { border-bottom-color: transparent; }
+.row.open { margin: 0 0 8px; padding: 0 14px; box-shadow: 0 0 22px -6px var(--glow); }
+.row.checked { opacity: .5; }
+.contract-row { padding: 4px 12px; margin-bottom: 6px; }
+
+/* Runde, glühende Haken */
+.check { width: 20px; height: 20px; border-radius: 50%; margin-top: 14px; border: 1.5px solid var(--glow); box-shadow: 0 0 10px var(--glow); }
+.row.checked .check { background: var(--gr); border-color: transparent; }
+.check i { color: #fff; }
+
+.chip { border-radius: 999px; border-color: color-mix(in srgb, var(--glow) 45%, transparent); color: var(--muted); padding: 2px 8px; }
+
+/* Knöpfe */
+.btn { border-radius: 999px; border-color: color-mix(in srgb, var(--glow) 40%, transparent); }
+.btn.primary { background: var(--gr); border: 0; color: #fff; box-shadow: 0 0 18px -4px var(--glow); }
+input, select, textarea { border-radius: 12px !important; }
+
+/* Tab-Leiste als Glas-Pille mit Verlaufsrand */
+.tabbar {
+  inset: auto 16px calc(env(safe-area-inset-bottom) + 12px) 16px; border-radius: 999px; padding: 4px 0;
+  background: linear-gradient(rgba(27,11,48,.72), rgba(27,11,48,.72)) padding-box, var(--gr) border-box;
+  border: 1.5px solid transparent; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,.6);
+}
+.tab.active { color: #fff; text-shadow: 0 0 12px var(--glow); }
+.tab.active i { color: var(--glow); filter: drop-shadow(0 0 6px var(--glow)); }
+.tile-label { font-size: 10px; letter-spacing: .02em; }
+.page-head h1 { font-size: 42px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+.page-head { flex-wrap: wrap; row-gap: 2px; margin-bottom: 18px; }
+.view-count { background: var(--gr); color: #fff !important; border-radius: 999px; padding: 2px 10px; font-weight: 600; box-shadow: 0 0 14px -2px var(--glow); }
+
+/* Heute: große runde Karten, Dauer als leuchtende Pille */
+.col-today .row { min-height: 66px; border-radius: 24px; padding: 4px 14px; margin-bottom: 10px; }
+.col-today .row .name { font-size: 16.5px; font-weight: 500; }
+.col-today .row-line { min-height: 58px; }
+.col-today .check { width: 24px; height: 24px; margin-top: 21px; }
+.col-today .meta { align-self: center; }
+.col-today .meta .mono.muted:last-child { background: var(--gr); color: #fff !important; border-radius: 999px; padding: 4px 11px; font-weight: 600; box-shadow: 0 0 16px -3px var(--glow); }
+.col-today .more { align-self: center; }
+
+/* Alle: Privat/Arbeit als große Neon-Reiter oben */
+.seg.seg-small { max-width: none; height: 48px; padding: 4px; border-radius: 999px; background: rgba(27,11,48,.7); border: 1.5px solid color-mix(in srgb, var(--glow) 40%, transparent); }
+.seg.seg-small button { border-radius: 999px; font-size: 15px; font-weight: 600; }
+.seg.seg-small button.active { background: var(--gr); color: #fff; box-shadow: 0 0 20px -4px var(--glow); }
+.col-all .meta .overdue { background: var(--glow); color: #1B0B30 !important; border-radius: 999px; padding: 2px 8px; font-weight: 700; }
+
+/* Kino: Poster-Raster */
+.media-list { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; }
+.media-row { flex-direction: column; align-items: stretch !important; padding: 0 !important; overflow: hidden; position: relative; gap: 0 !important; margin: 0 !important; border-radius: 20px !important; }
+.media-row .media-poster { width: 100% !important; height: auto !important; aspect-ratio: 2/3; border-radius: 0 !important; object-fit: cover; order: -1; }
+.media-row .media-main { padding: 10px 12px 2px; }
+.media-row .media-title { font-size: 15px; font-weight: 700; white-space: normal; }
+.media-row .chip { position: absolute; left: 10px; top: 10px; background: rgba(20,8,38,.75); backdrop-filter: blur(8px); }
+.media-row .check { position: absolute; right: 10px; top: 10px; margin: 0 !important; background: rgba(20,8,38,.6); z-index: 2; }
+.media-row .media-delete { align-self: flex-end; margin: 0 6px 6px; }
+.suggest-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; }
+.suggest-card { flex-direction: column !important; padding: 0 !important; overflow: hidden; }
+.suggest-card .media-poster { width: 100% !important; height: auto !important; aspect-ratio: 2/3; border-radius: 0 !important; }
+.suggest-card .suggest-body { padding: 10px 12px 12px; }
+
+/* Geschenke: Personen als große Karten */
+.gift-person { padding: 6px 14px !important; margin-bottom: 12px; border-radius: 22px !important; }
+.gift-name { font-size: 19px; font-weight: 700; }
+.gift-person { box-shadow: inset 5px 0 0 -1px var(--glow), 0 0 22px -10px var(--glow) !important; }
+.gift-sum { background: rgba(255,255,255,.08); border-radius: 999px; padding: 2px 10px; }
+
+/* Aufbruch: riesige Neon-Uhr, Plan als Zeitstrahl */
+.ab-hero { flex-direction: column; align-items: center; gap: 0; margin: 6px 0 26px; }
+.ab-hero .mono { font-size: 104px; font-weight: 800; letter-spacing: -.04em; line-height: 1; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent !important; filter: drop-shadow(0 0 22px var(--glow)); }
+.ab-hero .muted { text-transform: uppercase; letter-spacing: .2em; font-size: 12px; }
+.ab-timeline { position: relative; padding-left: 22px !important; }
+.ab-timeline::before { content: ""; position: absolute; left: 7px; top: 30px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--gr); box-shadow: 0 0 12px var(--glow); }
+.ab-row { position: relative; border-radius: 16px; }
+.ab-row::before { content: ""; position: absolute; left: -21px; top: 50%; width: 11px; height: 11px; margin-top: -6px; border-radius: 50%; background: #1B0B30; border: 2.5px solid var(--glow); box-shadow: 0 0 10px var(--glow); }
+.ab-time { font-size: 17px; font-weight: 700; }
+
+/* Einkaufsliste: Kategorie mit Zähler-Pille, Mengen-Pille */
+.category-head > span:first-child, .einkauf-content .section-head > span:first-child { font-size: 15px; letter-spacing: .02em; text-transform: none; color: #fff; font-weight: 700; }
+.einkauf-content .section-head .mono.muted { background: var(--gr); color: #1B0B30 !important; border-radius: 999px; padding: 1px 9px; font-weight: 700; }
+.item-row .qty { background: rgba(255,255,255,.08); border: 1px solid color-mix(in srgb, var(--glow) 50%, transparent); color: #fff !important; border-radius: 999px; padding: 3px 10px; font-weight: 600; }
+.item-row .name { font-size: 16px; font-weight: 500; }
+.item-row { min-height: 58px; }
+.finish { width: 100%; height: 54px; font-size: 16px; font-weight: 700; margin-top: 14px; }
+
+/* Family Dinner: Geplante leuchten, Rest dezent */
+.dinner-row { opacity: .62; }
+.dinner-row.checked { opacity: 1 !important; box-shadow: 0 0 26px -6px var(--glow); }
+.dinner-row.checked .name { color: #fff !important; text-decoration: none !important; font-size: 17px; font-weight: 700; }
+
+/* Was essen wir?: Kartenstapel mit Tiefe */
+.swipe { perspective: 900px; }
+.swipe-card { min-height: 380px !important; border-radius: 28px !important; justify-content: flex-end; padding: 28px !important; position: relative; z-index: 2;
+  background: radial-gradient(120% 70% at 80% 0%, color-mix(in srgb, var(--glow) 45%, transparent), transparent 60%), linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box !important;
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.8), 0 0 40px -10px var(--glow); }
+.swipe-card h2 { font-size: 38px !important; font-weight: 800; line-height: 1.05; }
+.swipe::before, .swipe::after { content: ""; position: absolute; left: 6%; right: 6%; top: 52px; height: 380px; border-radius: 28px; background: #22103A; border: 1.5px solid color-mix(in srgb, var(--glow) 40%, transparent); z-index: 1; }
+.swipe::before { transform: translateY(18px) scale(.94) rotate(-3deg); opacity: .7; }
+.swipe::after { transform: translateY(34px) scale(.88) rotate(4deg); opacity: .4; }
+.swipe-buttons { gap: 48px !important; margin-top: 30px; }
+.swipe-btn { width: 78px !important; height: 78px !important; font-size: 32px !important; background: #1B0B30 !important; border: 2px solid currentColor !important; box-shadow: 0 0 24px -4px currentColor; }
+
+/* Kochen: Zutaten als Chips */
+.cook-title { font-size: 34px; font-weight: 800; line-height: 1.1; }
+.cook .list { display: flex !important; flex-flow: row wrap !important; gap: 10px; align-items: center; }
+.cook-row { width: auto !important; min-height: 0 !important; margin: 0 !important; border-radius: 999px !important; padding: 6px 16px 6px 8px !important; align-items: center !important; }
+.cook-row .check { margin-top: 0 !important; width: 22px; height: 22px; }
+.cook-row .row-line { min-height: 32px; gap: 10px; }
+.cook-row .name { flex: none; font-size: 15px; }
+
+/* Rezept: Formular in Neon-Gruppen */
+.recipe-form .field, .recipe-form .ing-list { background: linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box; border: 1.5px solid transparent; border-radius: 20px; padding: 12px; margin-bottom: 12px; display: block; }
+.recipe-form .field > span { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--glow); font-weight: 700; }
+.recipe-form input, .recipe-form select, .recipe-form textarea { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.12) !important; }
+
+/* Haushalt & Lebensmittel: Kacheln */
+.einkauf-content > p.hint + .list:has(> .item-row:not(.dinner-row)) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) { margin: 0 !important; min-height: 96px; align-items: flex-start; }
+.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) .row-line { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+/* Finanzen Start: Heldenzahl + leuchtende Ringe */
+.tiles { grid-template-columns: 1fr 1fr; }
+.tiles > .tile:first-child { grid-column: 1 / -1; padding: 18px; }
+.tiles > .tile:first-child .tile-value { font-size: 46px; }
+.tile-value { font-size: 26px; font-weight: 800; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tile { padding: 14px !important; }
+.goal { width: 150px; padding: 14px 8px; }
+.goal-ring { width: 84px; height: 84px; filter: drop-shadow(0 0 8px var(--glow)); }
+.action-card { padding: 16px !important; box-shadow: 0 0 30px -8px var(--glow); }
+.action-card strong { font-size: 17px; }
+
+/* Abschluss: Schritte als leuchtender Zeitstrahl */
+.content > .bar { height: 10px; border-radius: 10px; background: rgba(255,255,255,.08); }
+.content > .bar .fill { background: var(--gr); box-shadow: 0 0 16px var(--glow); }
+.step-no { width: 26px !important; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; text-align: center !important; background: rgba(255,255,255,.06); border: 1.5px solid color-mix(in srgb, var(--glow) 60%, transparent); color: #fff !important; font-size: 12px; }
+
+/* Statistik & Co.: leuchtende Balken */
+.hbar-track { height: 10px; border-radius: 10px; background: rgba(255,255,255,.07); }
+.hbar-fill { background: var(--gr) !important; border-radius: 10px; box-shadow: 0 0 12px -2px var(--glow); height: 100%; }
+.chart-box { border-radius: 20px; overflow: hidden; }
+.wrapped-big { font-size: 64px !important; font-weight: 800; background: linear-gradient(120deg,#5B8CFF,#EC4FA8,#FFA84D); -webkit-background-clip: text; background-clip: text; color: transparent !important; filter: drop-shadow(0 0 18px rgba(236,79,168,.6)); }
+.wrapped-year { font-size: 72px !important; }
+
+/* Anmeldung: Glaskarte mit Glühen */
+.login-card { backdrop-filter: blur(20px); box-shadow: 0 0 60px -10px #EC4FA8; padding: 28px !important; border-radius: 28px !important; }
+body::before { content: ""; position: fixed; inset: -20% -30% auto auto; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 45%, transparent), transparent 70%); pointer-events: none; z-index: -1; }
+body::after { content: ""; position: fixed; inset: auto auto -15% -30%; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(255,168,77,.22), transparent 70%); pointer-events: none; z-index: -1; }
+.page-head h1, .cook-title { background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px color-mix(in srgb, var(--glow) 60%, transparent)); }
+.row, .panel, .item-row, .media-row, .gift-person, .contract-row, .tile, .action-card, .goal, .suggest-card { box-shadow: 0 16px 34px -18px var(--glow), 0 2px 0 rgba(255,255,255,.04) inset; }
