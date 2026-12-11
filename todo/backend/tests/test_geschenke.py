@@ -144,3 +144,43 @@ def test_termin_legt_todo_mit_unteraufgaben_an(profile, db):
     path = {"terminId": termin["id"]}
     assert call(f"DELETE {BASE}/termine/{{terminId}}", path=path)[0] == 200
     assert call(f"GET {BASE}")[1]["termine"] == []
+
+
+def test_post_versand_todo(profile, db, monkeypatch):
+    from datetime import date
+
+    import geschenke
+
+    monkeypatch.setattr(api, "today", lambda: date(2026, 12, 11))
+
+    oma = add_person("Oma")
+    rosa = add_person("Rosa")
+    assert oma["post"] is False
+    termin = call(
+        f"POST {BASE}/termine", {"name": "Weihnachten", "regel": "12-24", "personen": [oma["id"], rosa["id"]]}
+    )[1]
+    assert geschenke.create_todos(date(2026, 10, 24)) == ["Geschenke Weihnachten"]
+
+    # Schalter nachträglich: Versand-To-do kommt sofort, Haupt-To-do nicht doppelt
+    status, body = call(f"PUT {BASE}/personen/{{personId}}", {"post": True}, path={"personId": oma["id"]})
+    assert status == 400  # Name fehlt
+    status, body = call(
+        f"PUT {BASE}/personen/{{personId}}", {"name": "Oma", "post": True}, path={"personId": oma["id"]}
+    )
+    assert status == 200
+    assert body["post"] is True
+    assert call(f"GET {BASE}")[1]["personen"][0]["post"] is True
+    # Speichern hat das Versand-To-do schon angelegt, der nächste Lauf nicht noch einmal
+    assert geschenke.create_todos(date(2026, 12, 12)) == []
+    task = next(i for i in db.scan()["Items"] if i.get("name") == "Geschenk an Oma verschicken")
+    assert task["deadline"] == "2026-12-17"
+    assert task["PK"] == f"USER#{USER}"
+
+    # Nächstes Jahr beide zusammen, und weniger als eine Woche vorher keins mehr
+    assert geschenke.create_todos(date(2027, 10, 24)) == ["Geschenke Weihnachten", "Geschenk an Oma verschicken"]
+    call(
+        f"PUT {BASE}/termine/{{terminId}}",
+        {"name": "Geburtstag", "regel": "12-20", "personen": [oma["id"]]},
+        path={"terminId": termin["id"]},
+    )
+    assert geschenke.create_todos(date(2028, 12, 14)) == ["Geschenke Geburtstag"]

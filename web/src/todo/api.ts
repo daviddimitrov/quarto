@@ -277,7 +277,7 @@ export class TodoApi {
     return this.request<GiftPerson>("POST", await this.userPath("/geschenke/personen"), { name, hiddenFrom });
   }
 
-  async savePerson(id: string, fields: { name: string; hiddenFrom: string[] }): Promise<GiftPerson> {
+  async savePerson(id: string, fields: { name: string; hiddenFrom: string[]; post: boolean }): Promise<GiftPerson> {
     return this.request<GiftPerson>("PUT", await this.userPath(`/geschenke/personen/${safeId(id)}`), fields);
   }
 

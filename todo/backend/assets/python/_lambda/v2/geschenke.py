@@ -1,14 +1,16 @@
 """Geschenke: Ideen pro Person, für den ganzen Haushalt.
 
 Alles liegt unter einem gemeinsamen Schlüssel (GESCHENKE), damit alle Nutzer dieselbe Liste sehen:
-- PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin)
+- PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin),
+  post (wohnt weiter weg, Geschenk muss verschickt werden)
 - IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Jahr) oder nichts
-- TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT", "ostern" oder "muttertag", personen, owner)
+- TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT", "ostern" oder "muttertag", personen, owner,
+  erstellt, post_erstellt = {personId: Datum} für die Versand-To-dos)
 """
 
 import re
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlparse
 
 from boto3.dynamodb.conditions import Attr
@@ -73,7 +75,15 @@ def load(user_id):
         if not visible(p, user_id):
             continue
         own = sorted(ideas.get(p["id"], []), key=lambda i: i["created"])
-        result.append({"id": p["id"], "name": p["name"], "hiddenFrom": list(p.get("hidden_from") or []), "ideen": own})
+        result.append(
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "hiddenFrom": list(p.get("hidden_from") or []),
+                "post": bool(p.get("post")),
+                "ideen": own,
+            }
+        )
     termine = [termin_dto(t, people) for t in items if t["SK"].startswith("TERMIN#")]
     termine.sort(key=lambda t: t["naechster"])
     return {"personen": result, "anlaesse": anlaesse, "mitglieder": members(), "termine": termine}
@@ -104,8 +114,17 @@ def save_person(user_id, body, person_id=None):
     item["name"] = name
     if "hiddenFrom" in body or not existing:
         item["hidden_from"] = clean_hidden(body.get("hiddenFrom"), user_id)
+    if "post" in body or not existing:
+        item["post"] = bool(body.get("post"))
     table.put_item(Item=item)
-    return {"id": item["id"], "name": name, "hiddenFrom": item.get("hidden_from", []), "ideen": []}, None
+    dto = {
+        "id": item["id"],
+        "name": name,
+        "hiddenFrom": item.get("hidden_from", []),
+        "post": bool(item.get("post")),
+        "ideen": [],
+    }
+    return dto, None
 
 
 def delete_person(user_id, person_id):
@@ -277,39 +296,56 @@ def delete_termin(termin_id):
 
 
 def create_todos(today_date):
-    """Nachts: 2 Monate vor einem Anlass ein Einmalig-To-do, fällig 1 Monat vorher, je Person eine Unteraufgabe."""
+    """Nachts: 2 Monate vor einem Anlass ein Einmalig-To-do, fällig 1 Monat vorher, je Person eine Unteraufgabe.
+    Dazu je Person mit „per Post“ ein To-do „Geschenk an XY verschicken“, fällig 1 Woche vorher."""
     items = query_all(PK)
-    names = {i["id"]: i["name"] for i in items if i["SK"].startswith("PERSON#")}
+    people = {i["id"]: i for i in items if i["SK"].startswith("PERSON#")}
     created = []
     for t in (i for i in items if i["SK"].startswith("TERMIN#")):
         when = next_date(t["regel"], today_date)
-        if today_date < months_before(when, 2) or t.get("erstellt") == when.isoformat():
+        if today_date < months_before(when, 2):
             continue
         pk = f"USER#{t['owner']}"
-        tasks = [i for i in query_all(pk) if i["SK"].startswith("TASK#")]
-        task_id = uuid.uuid4().hex
-        people = [names[pid] for pid in t.get("personen") or [] if pid in names]
-        subtasks = [{"id": uuid.uuid4().hex[:8], "name": n, "done": False} for n in people]
-        item = {
-            "PK": pk,
-            "SK": f"TASK#{task_id}",
-            "id": task_id,
-            "name": f"Geschenke {t['name']}",
-            "kontext": "privat",
-            "long_term": True,
-            "spontan": False,
-            "today": 0,
-            "deadline": months_before(when, 1).isoformat(),
-            "notiz": f"{t['name']} am {when.day}.{when.month}.{when.year}",
-            "ordnung": max((i.get("ordnung", 0) for i in tasks), default=0) + 1000,
-        }
-        if subtasks:
-            item["subtasks"] = subtasks
-        table.put_item(Item=item)
-        table.update_item(
-            Key={"PK": PK, "SK": t["SK"]},
-            UpdateExpression="SET erstellt = :e",
-            ExpressionAttributeValues={":e": when.isoformat()},
-        )
-        created.append(item["name"])
+        ordnung = max((i.get("ordnung", 0) for i in query_all(pk) if i["SK"].startswith("TASK#")), default=0)
+        personen = [people[pid] for pid in t.get("personen") or [] if pid in people]
+        notiz = f"{t['name']} am {when.day}.{when.month}.{when.year}"
+        if t.get("erstellt") != when.isoformat():
+            ordnung += 1000
+            subtasks = [{"id": uuid.uuid4().hex[:8], "name": p["name"], "done": False} for p in personen]
+            created.append(_add_task(pk, f"Geschenke {t['name']}", months_before(when, 1), notiz, ordnung, subtasks))
+            _mark(t, "SET erstellt = :e", {":e": when.isoformat()})
+        post_due = when - timedelta(days=7)
+        done = t.get("post_erstellt") or {}
+        for p in personen:
+            if not p.get("post") or done.get(p["id"]) == when.isoformat() or today_date > post_due:
+                continue
+            ordnung += 1000
+            created.append(_add_task(pk, f"Geschenk an {p['name']} verschicken", post_due, notiz, ordnung))
+            done[p["id"]] = when.isoformat()
+            _mark(t, "SET post_erstellt = :p", {":p": done})
     return created
+
+
+def _add_task(pk, name, deadline, notiz, ordnung, subtasks=None):
+    task_id = uuid.uuid4().hex
+    item = {
+        "PK": pk,
+        "SK": f"TASK#{task_id}",
+        "id": task_id,
+        "name": name,
+        "kontext": "privat",
+        "long_term": True,
+        "spontan": False,
+        "today": 0,
+        "deadline": deadline.isoformat(),
+        "notiz": notiz,
+        "ordnung": ordnung,
+    }
+    if subtasks:
+        item["subtasks"] = subtasks
+    table.put_item(Item=item)
+    return name
+
+
+def _mark(t, expression, values):
+    table.update_item(Key={"PK": PK, "SK": t["SK"]}, UpdateExpression=expression, ExpressionAttributeValues=values)
