@@ -10,7 +10,7 @@
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
 import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortByOrdnung, toDoneItem, type AufbruchPlan } from "./logic";
-import type { DoneItem, Kontext, Profile, Task } from "./types";
+import type { DoneItem, Kontext, Profile, Task, TaskPatch } from "./types";
 import { darf } from "../rechte";
 
 export const UNDO_MS = 5000;
@@ -22,7 +22,7 @@ export const RETRY_MS = 20_000;
 /** Eine Änderung, die noch zum Server muss. */
 export type QueuedOp =
   | { op: string; kind: "action"; action: TaskAction; id: string }
-  | { op: string; kind: "put"; id: string; body: Partial<Task>; message: string }
+  | { op: string; kind: "put"; id: string; body: TaskPatch; message: string }
   | { op: string; kind: "create"; body: Record<string, unknown>; message: string }
   | { op: string; kind: "delete"; id: string };
 
@@ -485,7 +485,7 @@ export class TodoStore {
     return updated;
   }
 
-  private save(id: string, body: Partial<Task>, message = "Änderung konnte nicht gespeichert werden."): void {
+  private save(id: string, body: TaskPatch, message = "Änderung konnte nicht gespeichert werden."): void {
     void this.enqueue([{ op: newOp(), kind: "put", id, body, message }]);
   }
 
@@ -494,7 +494,8 @@ export class TodoStore {
       ...t,
       subtasks: (t.subtasks ?? []).map((s) => (String(s.id) === subId ? { ...s, done: !s.done } : s)),
     }));
-    if (task) this.save(taskId, { subtasks: (task as Task).subtasks });
+    const done = (task as Task | null)?.subtasks?.find((s) => String(s.id) === subId)?.done;
+    if (done !== undefined) this.save(taskId, { subtaskDone: { id: subId, done } });
   }
 
   /** Details-Dialog: Unteraufgaben (eine pro Zeile) und Notiz. */

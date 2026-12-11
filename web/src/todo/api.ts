@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task } from "./types";
+import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -211,7 +211,7 @@ export class TodoApi {
     await this.request("PATCH", await this.userPath(`/task/${safeId(id)}/${ACTION_PATH[action]}`), actionBody(action, op));
   }
 
-  async putTask(id: string, body: Partial<Task>): Promise<void> {
+  async putTask(id: string, body: TaskPatch): Promise<void> {
     await this.request("PUT", await this.userPath(`/task/${safeId(id)}`), body);
   }
 

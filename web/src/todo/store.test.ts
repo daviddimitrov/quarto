@@ -249,7 +249,7 @@ describe("TodoStore", () => {
     await store.load();
     store.toggleSubtask("b", "s1");
     expect(store.find("b")?.subtasks?.[0].done).toBe(true);
-    expect(api.putTask).toHaveBeenCalledWith("b", { subtasks: [{ id: "s1", name: "Spiegel", done: true }] });
+    expect(api.putTask).toHaveBeenCalledWith("b", { subtaskDone: { id: "s1", done: true } });
     store.toggleSubtask("nope", "s1");
 
     store.saveDetails("b", "Spiegel\nWanne", "  Glasreiniger  ");
@@ -517,7 +517,7 @@ describe("TodoStore", () => {
       store.remove("r2");
       expect(ids(store.getState().all)).not.toContain("r2");
       store.toggleSubtask("r1", "none");
-      await vi.waitFor(() => expect(api.putTask).toHaveBeenLastCalledWith("r1", { subtasks: [] }));
+      expect(api.putTask).not.toHaveBeenCalledWith("r1", expect.anything());
     });
   });
 });
