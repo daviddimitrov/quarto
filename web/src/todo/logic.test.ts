@@ -57,6 +57,7 @@ describe("logic", () => {
     ]);
     expect(todayMeta(task({ deadline: "2026-12-20" }), NOW)).toEqual([{ text: "in 17d", kind: "chip" }]);
     expect(todayMeta(task({ dueDate: "2026-11-29" }), NOW)).toEqual([{ text: "-4d", kind: "overdue" }]);
+    expect(todayMeta(task({ deadline: "2026-11-29" }), NOW)).toEqual([{ text: "-4d", kind: "chip-late" }]);
     expect(todayMeta(task({ dueDate: "2026-12-03", duration: 10, kontext: "arbeit" }), NOW)).toEqual([]);
   });
 

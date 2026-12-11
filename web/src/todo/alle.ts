@@ -1,7 +1,7 @@
 /** Fachlogik der Alle-Ansicht ohne React: Zeileninfos, Formular für Neu/Bearbeiten, Evergreens. */
 
 import { addDays, daysUntil, isoDate, shortDays, startOfToday } from "./dates";
-import { isWork, splitKontext, type Meta } from "./logic";
+import { deadlineKind, isWork, splitKontext, type Meta } from "./logic";
 import type { Kontext, Subtask, Task } from "./types";
 import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
@@ -46,7 +46,7 @@ export function allMeta(t: Task, now: number = Date.now()): AllMeta {
   let date: Meta | null = null;
   if (t.deadline) {
     const days = daysUntil(t.deadline, now);
-    date = { text: shortDays(days), kind: days <= 2 ? "chip-hot" : "chip" };
+    date = { text: shortDays(days), kind: deadlineKind(days) };
   } else if (t.dueDate) {
     const days = daysUntil(t.dueDate, now);
     date = { text: shortDays(days), kind: days < 0 ? "overdue" : "muted" };

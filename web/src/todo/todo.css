@@ -12,7 +12,6 @@
 .todo .overdue { color: var(--overdue); }
 .todo .check.spontan { border-style: dashed; }
 .todo .sub-count { flex: none; }
-.name.kx-arbeit { color: #A3B8D6; }
 
 .todo .detail { padding: 0 0 12px; cursor: default; }
 .sub-progress { height: 2px; background: var(--border); border-radius: 1px; margin-bottom: 8px; overflow: hidden; }
@@ -90,7 +89,6 @@
 .todo .more { height: 44px; }
 .todo .more:disabled, .todo .check:disabled { opacity: .35; }
 .long-row .name { color: var(--muted); }
-.long-row .name.kx-arbeit { color: #A3B8D6; }
 body.dragging .done-section { display: none; }
 .done-section { margin-top: 12px; }
 .done-section.collapsed .chevron { transform: rotate(-90deg); }

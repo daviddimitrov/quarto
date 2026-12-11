@@ -67,7 +67,7 @@ input, select, textarea { border-radius: 12px !important; }
 .seg.seg-small { max-width: none; height: 48px; padding: 4px; border-radius: 999px; background: rgba(27,11,48,.7); border: 1.5px solid color-mix(in srgb, var(--glow) 40%, transparent); }
 .seg.seg-small button { border-radius: 999px; font-size: 15px; font-weight: 600; }
 .seg.seg-small button.active { background: var(--gr); color: #fff; box-shadow: 0 0 20px -4px var(--glow); }
-.col-all .meta .overdue { background: var(--glow); color: #1B0B30 !important; border-radius: 999px; padding: 2px 8px; font-weight: 700; }
+
 
 /* Kino: Poster-Raster */
 .media-list { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -171,3 +171,21 @@ body::before { content: ""; position: fixed; inset: -20% -30% auto auto; width: 
 body::after { content: ""; position: fixed; inset: auto auto -15% -30%; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(255,168,77,.22), transparent 70%); pointer-events: none; z-index: -1; }
 .page-head h1, .cook-title { background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px color-mix(in srgb, var(--glow) 60%, transparent)); }
 .row, .panel, .item-row, .media-row, .gift-person, .contract-row, .tile, .action-card, .goal, .suggest-card { box-shadow: 0 16px 34px -18px var(--glow), 0 2px 0 rgba(255,255,255,.04) inset; }
+
+/* Texte in Karten senkrecht mittig; aufgeklappte Zeilen bleiben oben ausgerichtet */
+.row:not(.open) { align-items: center; }
+.row:not(.open) .check { margin-top: 0 !important; }
+.row:not(.open) > .meta, .row:not(.open) > .more { align-self: center; }
+
+/* Arbeit: Karte leicht bläulich statt anderer Schriftfarbe */
+.row:has(> .row-main .kx-arbeit) { --card: #161A3C; }
+
+/* Deadline: bald (bis 2 Tage) leuchtet, überfällig ist gefüllt */
+.chip.hot { color: #fff; border-color: var(--glow); box-shadow: 0 0 12px -1px var(--glow); }
+.chip.hot.late, .todo .mono.overdue { background: var(--gr); color: #fff !important; border-color: transparent; border-radius: 999px; padding: 2px 9px; font-weight: 700; box-shadow: 0 0 16px -2px var(--glow); }
+
+/* Einkauf: kompakte Karten statt halbleerer Kacheln */
+.item-row { min-height: 52px; }
+.einkauf-content > p.hint + .list:has(> .item-row:not(.dinner-row)) { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) { min-height: 56px; align-items: center; }
+.einkauf-content > p.hint + .list > .item-row:not(.dinner-row) .row-line { flex-direction: row; align-items: center; }
