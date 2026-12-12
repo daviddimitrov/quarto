@@ -28,9 +28,10 @@ export interface RestLine {
 }
 
 /** LIFE / FUN / Total als drei Kacheln nebeneinander. monthShare zeichnet den Monatsstrich in den Balken. */
-export function RestTiles({ lines, monthShare }: { lines: RestLine[]; monthShare?: number }) {
+/** bigLast: die letzte Kachel groß über die ganze Breite statt der ersten. */
+export function RestTiles({ lines, monthShare, bigLast }: { lines: RestLine[]; monthShare?: number; bigLast?: boolean }) {
   return (
-    <div className="tiles">
+    <div className={bigLast ? "tiles big-last" : "tiles"}>
       {lines.map((l) => {
         const share = l.budget ? l.rest / l.budget : 0;
         return (
@@ -67,7 +68,7 @@ export function DeltaList({ deltas, balances = {} }: { deltas: Record<string, nu
         const value = deltas[a] ?? balances[a];
         return (
           <div key={a} className="delta-row">
-            <span>Δ {accountLabel(a)}</span>
+            <span>{accountLabel(a)}</span>
             <span className={`mono ${value < 0 ? "neg" : ""}`}>{signed(value)}</span>
             <Dot ok={value >= 0} />
           </div>
