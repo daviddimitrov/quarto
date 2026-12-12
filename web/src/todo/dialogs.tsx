@@ -26,9 +26,8 @@ export function Dialog({ title, small, onClose, children }: { title: string; sma
 }
 
 const TAGESZEITEN: { value: Tageszeit | null; label: string; icon: string }[] = [
-  { value: null, label: "Irgendwann", icon: "bi-clock" },
   { value: "morgens", label: "Morgens", icon: "bi-sunrise" },
-  { value: "mittags", label: "Tagsüber", icon: "bi-sun" },
+  { value: null, label: "Irgendwann", icon: "bi-clock" },
   { value: "abends", label: "Abends", icon: "bi-moon-stars" },
 ];
 

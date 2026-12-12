@@ -25,11 +25,9 @@ export function sortByOrdnung(items: Task[]): Task[] {
   return [...items].sort((a, b) => (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity));
 }
 
-const SLOT = { morgens: 0, mittags: 1, abends: 3 } as const;
-
-/** Heute immer fest: morgens, tagsüber, ohne Tageszeit, abends. */
+/** Heute immer fest: morgens, ohne Tageszeit, abends. */
 export function sortToday(items: Task[]): Task[] {
-  const rank = (t: Task) => (t.tageszeit ? SLOT[t.tageszeit] : 2);
+  const rank = (t: Task) => (t.tageszeit === "morgens" ? 0 : t.tageszeit === "abends" ? 2 : 1);
   return sortByOrdnung(items).sort((a, b) => rank(a) - rank(b));
 }
 
