@@ -69,15 +69,15 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
 
       <div className="tiles">
         <Tile
+          label="Vermögen"
+          value={eur(view.wealth?.alles, true)}
+          sub={view.wealth ? `${signed(view.wealth.delta)} · ${monthLabel(view.wealth.period).split(" ")[0]}` : undefined}
+        />
+        <Tile
           label="Plus / Monat"
           value={eur(view.plus_per_month, true)}
           tone={view.plus_per_month < 0 ? "neg" : undefined}
           sub="nach Fixkosten & Budgets"
-        />
-        <Tile
-          label="Vermögen"
-          value={eur(view.wealth?.alles, true)}
-          sub={view.wealth ? `${signed(view.wealth.delta)} · ${monthLabel(view.wealth.period).split(" ")[0]}` : undefined}
         />
         <Tile
           label="Außenstände"
