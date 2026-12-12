@@ -523,6 +523,7 @@ function MonthCheckUp({ view, done }: StepProps) {
         );
       })()}
       <RestTiles
+        bigLast
         lines={[
           { name: "LIFE", rest: r.life_rest, budget: b.life, ok: r.life_rest >= 0 },
           { name: "FUN", rest: r.fun_rest, budget: b.fun, ok: r.fun_rest >= 0 },

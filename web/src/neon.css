@@ -308,3 +308,10 @@ input, select, textarea { border-radius: 12px !important; }
 :root[data-area="einkauf"] .toast .undo-text, :root[data-area="einkauf"] .toast .undo-btn, :root[data-area="einkauf"] .toast .undo-alts button { color: #1B0B30 !important; border-color: #1B0B30 !important; }
 :root[data-area="einkauf"] .toast::before { background: #1B0B30; color: #FFD36B; }
 :root[data-area="einkauf"] .toast-bar { background: rgba(27,11,48,.7) !important; }
+
+/* Abschluss: LIFE und FUN nebeneinander, TOTAL groß darunter */
+.tiles.big-last > .tile:first-child { grid-column: auto; padding: 14px !important; }
+.tiles.big-last > .tile:first-child .tile-value { font-size: 26px; }
+.tiles.big-last > .tile:last-child { grid-column: 1 / -1; padding: 18px !important; }
+.tiles.big-last > .tile:last-child .tile-value { font-size: 46px; }
+.delta-row span:first-child { white-space: nowrap; }
