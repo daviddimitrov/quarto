@@ -265,3 +265,16 @@ input, select, textarea { border-radius: 12px !important; }
 
 /* Geschenk-Ideen: Karten nicht aneinander kleben */
 .gift-row + .gift-row { margin-top: 8px; }
+
+/* Geschenke: Text und Knöpfe nicht am Kartenrand */
+.gift-row { padding: 4px 10px 4px 16px; gap: 12px; }
+/* Was essen wir?: langer Titel bricht um, Seite ohne Scrollen */
+.swipe-card h2 { font-size: 32px !important; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+.swipe { --swipe-h: min(520px, calc(100dvh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); }
+.swipe-card { min-height: var(--swipe-h) !important; }
+.swipe::before, .swipe::after { height: var(--swipe-h); }
+/* Sparziel-Ringe passen zu zweit nebeneinander, Konto-Namen ganz */
+.goal { width: min(150px, calc(50% - 5px)); }
+.deltas { gap: 0 12px; }
+.delta-row { font-size: 12px; }
+.delta-row span:first-child { white-space: normal; overflow: visible; }

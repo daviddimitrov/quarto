@@ -173,15 +173,6 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
             <h2>{next.name}</h2>
             <p className="muted">{next.ingredients.map((i) => i.name).join(", ") || "Keine Zutaten"}</p>
           </div>
-          <div className="swipe-buttons">
-            <button type="button" className="swipe-btn no" aria-label="Überspringen" onClick={() => decide(false)}>
-              <i className="bi bi-x-lg" />
-            </button>
-            <button type="button" className="swipe-btn yes" aria-label="Diese Woche essen" onClick={() => decide(true)}>
-              <i className="bi bi-heart-fill" />
-            </button>
-          </div>
-          <p className="hint">Rechts: diese Woche essen, Zutaten kommen auf die Einkaufsliste. Links: überspringen.</p>
         </>
       ) : (
         <div className="empty">
@@ -194,10 +185,6 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
           )}
         </div>
       )}
-      <a className="ghost-btn" href={routeHash({ view: "dinner" })}>
-        <i className="bi bi-egg-fried" />
-        Zu Family Dinner
-      </a>
     </div>
   );
 }
