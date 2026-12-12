@@ -4,7 +4,15 @@ export type ShareResult = "shared" | "cancelled" | "copied" | "downloaded";
 
 /** Bereich als PNG-Datei rendern. Vorab aufrufen: Safari erlaubt Teilen nur direkt im Klick. */
 export async function renderImage(node: HTMLElement, filename: string): Promise<File> {
-  const blob = await domToBlob(node, { scale: 3, backgroundColor: "#140826", type: "image/png" });
+  const blob = await domToBlob(node, {
+    scale: 3,
+    backgroundColor: "#140826",
+    type: "image/png",
+    // Glow-Schatten rendert die Bibliothek als versetzte pinke Streifen
+    onCloneEachNode: (n) => {
+      if ("style" in n) (n as HTMLElement).style.boxShadow = "none";
+    },
+  });
   return new File([blob], filename, { type: "image/png" });
 }
 
