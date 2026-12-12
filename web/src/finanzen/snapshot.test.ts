@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("modern-screenshot", () => ({ domToBlob: vi.fn(async () => new Blob(["png"], { type: "image/png" })) }));
 
+import { domToBlob } from "modern-screenshot";
 import { renderImage, shareImage } from "./snapshot";
 
 describe("snapshot", () => {
@@ -19,6 +20,15 @@ describe("snapshot", () => {
     const rendered = await renderImage({} as HTMLElement, "x.png");
     expect(rendered.name).toBe("x.png");
     expect(rendered.type).toBe("image/png");
+  });
+
+  it("drops glow shadows from the image", async () => {
+    await renderImage({} as HTMLElement, "x.png");
+    const clone = ((vi.mocked(domToBlob).mock.calls.at(-1) as unknown[])[1] as { onCloneEachNode: (n: Node) => void }).onCloneEachNode;
+    const el = { style: { boxShadow: "0 0 8px pink" } } as unknown as Node;
+    clone(el);
+    clone({} as Node);
+    expect((el as HTMLElement).style.boxShadow).toBe("none");
   });
 
   it("opens the share sheet", async () => {

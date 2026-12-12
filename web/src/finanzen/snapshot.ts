@@ -10,7 +10,7 @@ export async function renderImage(node: HTMLElement, filename: string): Promise<
     type: "image/png",
     // Glow-Schatten rendert die Bibliothek als versetzte pinke Streifen
     onCloneEachNode: (n) => {
-      if (n instanceof HTMLElement) n.style.boxShadow = "none";
+      if ("style" in n) (n as HTMLElement).style.boxShadow = "none";
     },
   });
   return new File([blob], filename, { type: "image/png" });
