@@ -278,3 +278,33 @@ input, select, textarea { border-radius: 12px !important; }
 .deltas { gap: 0 12px; }
 .delta-row { font-size: 12px; }
 .delta-row span:first-child { white-space: normal; overflow: visible; }
+
+/* Unten hinter der Tab-Leiste: Inhalt verschwimmt, nach unten stärker */
+@media (max-width: 899px) {
+  .shell::before, .shell::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 29; pointer-events: none;
+    height: calc(env(safe-area-inset-bottom) + 130px);
+  }
+  .shell::before {
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%);
+  }
+  .shell::after {
+    height: calc(env(safe-area-inset-bottom) + 95px);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    -webkit-mask-image: linear-gradient(transparent, #000 60%); mask-image: linear-gradient(transparent, #000 60%);
+    background: linear-gradient(transparent, rgba(20,8,38,.55));
+  }
+}
+
+/* Rückgängig: gefüllt im Bereichsverlauf wie der Morgen-Chip, hebt sich von den Karten ab */
+.toast { background: var(--gr) !important; border-color: rgba(255,255,255,.35) !important; box-shadow: 0 0 34px -4px var(--glow), 0 16px 40px rgba(0,0,0,.55) !important; }
+.toast::before { background: #fff; color: var(--glow); box-shadow: none; }
+.toast .undo-btn { border-color: #fff !important; background: rgba(255,255,255,.18); box-shadow: none; }
+.toast-bar { background: rgba(255,255,255,.85) !important; box-shadow: none; }
+.toast .undo-alts button { border-color: rgba(255,255,255,.6) !important; color: #fff !important; }
+.toast .undo-alts button.taken { background: #fff; color: #1B0B30 !important; }
+/* Gold ist zu hell für weiße Schrift */
+:root[data-area="einkauf"] .toast .undo-text, :root[data-area="einkauf"] .toast .undo-btn, :root[data-area="einkauf"] .toast .undo-alts button { color: #1B0B30 !important; border-color: #1B0B30 !important; }
+:root[data-area="einkauf"] .toast::before { background: #1B0B30; color: #FFD36B; }
+:root[data-area="einkauf"] .toast-bar { background: rgba(27,11,48,.7) !important; }
