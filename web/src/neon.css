@@ -248,3 +248,17 @@ input, select, textarea { border-radius: 12px !important; }
 .tz-seg .tz-morgens { --gr: linear-gradient(120deg,#8FE3FF,#5B8CFF); --glow: #6FB8FF; }
 .tz-seg .tz-abends { --gr: linear-gradient(120deg,#EC4FA8,#7B6CF6); --glow: #C45BDB; }
 .tz-seg button.on { background: var(--gr); border-color: transparent; color: #fff; box-shadow: 0 0 16px -4px var(--glow); }
+
+/* Finanzen-Sperre: Neon-Karte mit Face-ID-Symbol im leuchtenden Ring */
+.lock-screen {
+  margin: 40px 16px; padding: 40px 20px; border-radius: 24px; border: 1.5px solid transparent;
+  background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; box-shadow: 0 0 40px -6px color-mix(in srgb, var(--glow) 35%, transparent);
+}
+.lock-ring {
+  width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
+  background: radial-gradient(color-mix(in srgb, var(--glow) 14%, transparent), transparent 70%);
+  box-shadow: 0 0 0 1.5px var(--glow), 0 0 24px -2px var(--glow), inset 0 0 18px -4px var(--glow);
+}
+.lock-ring .faceid { width: 60px; height: 60px; }
+.lock-screen .lock-title { font-size: 21px; font-weight: 700; }
+.lock-screen .btn { width: 100%; justify-content: center; min-height: 52px; font-size: 17px; }

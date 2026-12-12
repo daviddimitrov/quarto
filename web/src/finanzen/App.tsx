@@ -1,8 +1,9 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
+import { userName } from "../auth";
 import type { Api } from "./api";
 import { monthToClose, setShortAmounts } from "./format";
-import { isLocked, markSeen, unlock } from "./lock";
+import { isLocked, lockSupported, markSeen, unlock } from "./lock";
 import { Abschluss } from "./steps/Abschluss";
 import { CheckUpTab } from "./steps/CheckUpTab";
 import { ContractsTab } from "./steps/ContractsTab";
@@ -150,6 +151,8 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
 function useLock() {
   const [on, setOn] = useState(() => isLocked());
   useEffect(() => {
+    // Gerät ohne Face ID/Touch ID: keine Sperre
+    void lockSupported().then((ok) => !ok && setOn(false));
     const tick = () => {
       if (document.visibilityState !== "visible") return;
       if (isLocked()) setOn(true);
@@ -173,7 +176,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await unlock();
+      await unlock(userName() ?? "Quarto");
       onUnlock();
     } catch {
       setError("Nicht entsperrt. Noch einmal versuchen?");
@@ -183,7 +186,21 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   };
   return (
     <div className="lock-screen">
-      <i className="bi bi-lock" />
+      <div className="lock-ring">
+        <svg className="faceid" viewBox="0 0 64 64" fill="none" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <defs>
+            <linearGradient id="faceid-gr" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#FF8CCB" />
+              <stop offset=".5" stopColor="#EC4FA8" />
+              <stop offset="1" stopColor="#B37BFF" />
+            </linearGradient>
+          </defs>
+          <g stroke="url(#faceid-gr)">
+            <path d="M4 18V10a6 6 0 0 1 6-6h8M46 4h8a6 6 0 0 1 6 6v8M60 46v8a6 6 0 0 1-6 6h-8M18 60h-8a6 6 0 0 1-6-6v-8" />
+            <path d="M22 24v5M42 24v5M32 24v12h-3M23 43c5 5 13 5 18 0" />
+          </g>
+        </svg>
+      </div>
       <div className="lock-title">Finanzen gesperrt</div>
       <div className="muted">Zum Ansehen mit Face ID bestätigen.</div>
       <button type="button" className="btn primary" disabled={busy} onClick={() => void go()}>
