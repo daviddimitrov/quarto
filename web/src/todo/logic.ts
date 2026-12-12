@@ -25,13 +25,11 @@ export function sortByOrdnung(items: Task[]): Task[] {
   return [...items].sort((a, b) => (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity));
 }
 
-const SLOT = { morgens: 0, mittags: 1, abends: 2 } as const;
+const SLOT = { morgens: 0, mittags: 1, abends: 3 } as const;
 
-/** Heute: morgens, mittags, abends; Aufgaben ohne Tageszeit direkt nach der aktuellen. Der Tag endet um 2 Uhr. */
-export function sortToday(items: Task[], now = new Date()): Task[] {
-  const h = now.getHours();
-  const current = h < 2 || h >= 17 ? 2 : h < 11 ? 0 : 1;
-  const rank = (t: Task) => (t.tageszeit ? SLOT[t.tageszeit] : current + 0.5);
+/** Heute immer fest: morgens, tagsüber, ohne Tageszeit, abends. */
+export function sortToday(items: Task[]): Task[] {
+  const rank = (t: Task) => (t.tageszeit ? SLOT[t.tageszeit] : 2);
   return sortByOrdnung(items).sort((a, b) => rank(a) - rank(b));
 }
 

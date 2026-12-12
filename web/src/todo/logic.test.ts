@@ -114,11 +114,7 @@ describe("sortToday", () => {
     task({ id: "m2", ordnung: 5, tageszeit: "morgens" }),
     task({ id: "m1", ordnung: 4, tageszeit: "morgens" }),
   ];
-  const ids = (h: number) => sortToday(items, new Date(2026, 11, 12, h)).map((t) => t.id);
-  it("ordnet nach Tageszeit, Jederzeit nach der aktuellen", () => {
-    expect(ids(8)).toEqual(["m1", "m2", "j", "t", "a"]);
-    expect(ids(13)).toEqual(["m1", "m2", "t", "j", "a"]);
-    expect(ids(20)).toEqual(["m1", "m2", "t", "a", "j"]);
-    expect(ids(1)).toEqual(["m1", "m2", "t", "a", "j"]);
+  it("ordnet immer morgens, tagsüber, Jederzeit, abends", () => {
+    expect(sortToday(items).map((t) => t.id)).toEqual(["m1", "m2", "t", "j", "a"]);
   });
 });
