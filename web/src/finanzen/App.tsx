@@ -1,8 +1,9 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
+import { userName } from "../auth";
 import type { Api } from "./api";
 import { monthToClose, setShortAmounts } from "./format";
-import { isLocked, markSeen, unlock } from "./lock";
+import { isLocked, lockSupported, markSeen, unlock } from "./lock";
 import { Abschluss } from "./steps/Abschluss";
 import { CheckUpTab } from "./steps/CheckUpTab";
 import { ContractsTab } from "./steps/ContractsTab";
@@ -150,6 +151,8 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
 function useLock() {
   const [on, setOn] = useState(() => isLocked());
   useEffect(() => {
+    // Gerät ohne Face ID/Touch ID: keine Sperre
+    void lockSupported().then((ok) => !ok && setOn(false));
     const tick = () => {
       if (document.visibilityState !== "visible") return;
       if (isLocked()) setOn(true);
@@ -173,7 +176,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await unlock();
+      await unlock(userName() ?? "Quarto");
       onUnlock();
     } catch {
       setError("Nicht entsperrt. Noch einmal versuchen?");

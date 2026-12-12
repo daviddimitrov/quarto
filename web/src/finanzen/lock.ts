@@ -5,12 +5,17 @@
  * Der Schlüssel wird nur im Browser geprüft, der Server sieht davon nichts. Ist die Sperre an, fragt
  * Finanzen nach Face ID, wenn man länger als LOCK_AFTER_MS nicht mehr in Finanzen war.
  * Pro Gerät: Die Kennung des Schlüssels liegt im localStorage dieses Geräts.
+ * Standard ist an, sobald das Gerät Face ID/Touch ID kann: Geht der localStorage verloren (z. B. App neu
+ * zum Home-Bildschirm hinzugefügt), bleibt Finanzen trotzdem gesperrt und das Entsperren legt einen neuen
+ * Schlüssel an. Aus ist sie nur, wenn man sie in den Einstellungen ausschaltet.
  */
 
 const KEY = "quarto.finanzen.lock";
+const OFF_KEY = "quarto.finanzen.lock.off";
 export const LOCK_AFTER_MS = 5 * 60 * 1000;
 
 let lastSeen = 0;
+let supported: boolean | null = null; // null: noch nicht geprüft
 
 function store(): Storage | null {
   try {
@@ -40,15 +45,16 @@ export function credentialId(): string | null {
   return store()?.getItem(KEY) ?? null;
 }
 
-export const lockEnabled = () => credentialId() !== null;
+export const lockEnabled = () => supported !== false && store()?.getItem(OFF_KEY) !== "1";
 
 /** Gibt es Face ID / Touch ID für Web-Apps auf diesem Gerät? */
 export async function lockSupported(): Promise<boolean> {
   try {
-    return typeof PublicKeyCredential !== "undefined" && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+    supported = typeof PublicKeyCredential !== "undefined" && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
   } catch {
-    return false;
+    supported = false;
   }
+  return supported;
 }
 
 /** Finanzen ist gerade zu sehen: Zeit merken. */
@@ -78,17 +84,20 @@ export async function enableLock(user: string): Promise<void> {
   })) as PublicKeyCredential | null;
   if (!credential) throw new Error("Face ID abgebrochen");
   store()?.setItem(KEY, b64u(credential.rawId));
+  store()?.removeItem(OFF_KEY);
   markSeen();
 }
 
 export function disableLock(): void {
   store()?.removeItem(KEY);
+  store()?.setItem(OFF_KEY, "1");
 }
 
-/** Fragt Face ID ab. Muss aus einem Tipp heraus kommen, sonst lässt Safari es nicht zu. */
-export async function unlock(): Promise<void> {
+/** Fragt Face ID ab. Muss aus einem Tipp heraus kommen, sonst lässt Safari es nicht zu.
+ *  Ohne Schlüssel auf dem Gerät wird einer angelegt, das fragt ebenfalls Face ID ab. */
+export async function unlock(user: string): Promise<void> {
   const id = credentialId();
-  if (!id) return;
+  if (!id) return enableLock(user);
   const result = await navigator.credentials.get({
     publicKey: {
       challenge: randomBytes(32),

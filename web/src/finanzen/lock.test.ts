@@ -53,7 +53,7 @@ describe("Finanzen-Sperre: Face ID", () => {
 
     markSeen(0);
     get.mockResolvedValue({});
-    await unlock();
+    await unlock("david");
     const allowed = get.mock.calls[0][0].publicKey.allowCredentials[0].id as Uint8Array;
     expect([...allowed]).toEqual([251, 255, 1]);
     expect(isLocked()).toBe(false);
@@ -62,7 +62,17 @@ describe("Finanzen-Sperre: Face ID", () => {
     expect(lockEnabled()).toBe(false);
   });
 
-  it("bleibt aus, wenn Face ID abgebrochen wird", async () => {
+  it("ist ohne Schlüssel standardmäßig an, Ausschalten bleibt gemerkt", async () => {
+    expect(lockEnabled()).toBe(true);
+    disableLock();
+    expect(lockEnabled()).toBe(false);
+    create.mockResolvedValue({ rawId: new Uint8Array([1]).buffer });
+    await enableLock("david");
+    expect(lockEnabled()).toBe(true);
+  });
+
+  it("schaltet nicht ein, wenn Face ID beim Einrichten abgebrochen wird", async () => {
+    disableLock();
     create.mockResolvedValue(null);
     await expect(enableLock("david")).rejects.toThrow("abgebrochen");
     expect(lockEnabled()).toBe(false);
@@ -73,22 +83,27 @@ describe("Finanzen-Sperre: Face ID", () => {
     await enableLock("david");
     markSeen(0);
     get.mockResolvedValue(null);
-    await expect(unlock()).rejects.toThrow("abgebrochen");
+    await expect(unlock("david")).rejects.toThrow("abgebrochen");
     expect(isLocked()).toBe(true);
   });
 
-  it("entsperren ohne Schlüssel fragt nichts ab", async () => {
-    await unlock();
+  it("entsperren ohne Schlüssel (z. B. App neu installiert) legt per Face ID einen neuen an", async () => {
+    markSeen(0);
+    create.mockResolvedValue({ rawId: new Uint8Array([7]).buffer });
+    await unlock("david");
     expect(get).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledOnce();
+    expect(credentialId()).toBe("Bw");
+    expect(isLocked()).toBe(false);
   });
 
-  it("ohne Speicher ist die Sperre aus", () => {
+  it("ohne Speicher bleibt die Sperre an", () => {
     vi.stubGlobal("window", {
       get localStorage() {
         throw new Error("blockiert");
       },
     });
-    expect(lockEnabled()).toBe(false);
+    expect(lockEnabled()).toBe(true);
   });
 
   it("erkennt, ob es Face ID für Web-Apps gibt", async () => {
@@ -97,5 +112,6 @@ describe("Finanzen-Sperre: Face ID", () => {
     expect(await lockSupported()).toBe(true);
     vi.stubGlobal("PublicKeyCredential", { isUserVerifyingPlatformAuthenticatorAvailable: () => Promise.reject(new Error("x")) });
     expect(await lockSupported()).toBe(false);
+    expect(lockEnabled()).toBe(false); // Gerät ohne Face ID: keine Sperre
   });
 });
