@@ -583,8 +583,8 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
         <DetailsDialog
           task={dialogTask}
           onClose={() => setDialog(null)}
-          onSave={(subs, notiz) => {
-            store.saveDetails(dialog.id, subs, notiz);
+          onSave={(subs, notiz, tageszeit) => {
+            store.saveDetails(dialog.id, subs, notiz, tageszeit);
             if (subs.trim() || notiz.trim()) setOpen((prev) => new Set(prev).add(dialog.id));
             setDialog(null);
           }}

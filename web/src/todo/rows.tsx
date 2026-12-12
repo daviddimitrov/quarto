@@ -105,6 +105,7 @@ export function TaskRow({
     checking ? "checked" : "",
     pendingDone ? "pending-done" : "",
     dx > 50 ? "swipe-today" : "",
+    kind === "today" && task.tageszeit ? `tz-${task.tageszeit}` : "",
   ];
   const menu = (anchor: DOMRect): MenuState => ({ id, kind, onToday: task.today === 1, anchor });
 

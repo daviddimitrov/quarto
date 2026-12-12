@@ -252,11 +252,11 @@ describe("TodoStore", () => {
     expect(api.putTask).toHaveBeenCalledWith("b", { subtaskDone: { id: "s1", done: true } });
     store.toggleSubtask("nope", "s1");
 
-    store.saveDetails("b", "Spiegel\nWanne", "  Glasreiniger  ");
-    expect(store.find("b")).toMatchObject({ notiz: "Glasreiniger", subtasks: [{ id: "s1", done: true }, { name: "Wanne", done: false }] });
-    store.saveDetails("l1", "", "");
+    store.saveDetails("b", "Spiegel\nWanne", "  Glasreiniger  ", "morgens");
+    expect(store.find("b")).toMatchObject({ notiz: "Glasreiniger", tageszeit: "morgens", subtasks: [{ id: "s1", done: true }, { name: "Wanne", done: false }] });
+    store.saveDetails("l1", "", "", null);
     expect(store.find("l1")?.notiz).toBeNull();
-    store.saveDetails("nope", "x", "y");
+    store.saveDetails("nope", "x", "y", null);
 
     store.setDeadline("l1", "2026-12-24");
     await vi.advanceTimersByTimeAsync(0);
@@ -474,7 +474,7 @@ describe("TodoStore", () => {
     });
 
     it("saves the task dialog and keeps it open on errors", async () => {
-      const form = { name: " Fenster ", dueDate: "2026-12-10", rhythm: "30", priority: "3", duration: "45", subtasks: "Innen\nAußen", notiz: "" };
+      const form = { name: " Fenster ", dueDate: "2026-12-10", rhythm: "30", priority: "3", duration: "45", subtasks: "Innen\nAußen", notiz: "", tageszeit: null };
       expect(await store.saveTask(null, form)).toBe(true);
       expect(api.createTask).toHaveBeenLastCalledWith(
         expect.objectContaining({ name: "Fenster", priority_level_id: 3, duration: 45, kontext: "privat", today: 0, dueDate: "2026-12-10", rhythm: "30" }),
@@ -484,7 +484,7 @@ describe("TodoStore", () => {
       expect(body.subtasks?.[0]).toEqual({ id: "p", name: "Balkon", done: true });
       expect(body).toMatchObject({ priorityLevel: { id: 3 }, duration: 45, today: 0 });
       expect(await store.saveTask("e2", form)).toBe(true);
-      expect(api.putTask).toHaveBeenLastCalledWith("e2", { name: "Fenster", notiz: "", subtasks: expect.any(Array) });
+      expect(api.putTask).toHaveBeenLastCalledWith("e2", { name: "Fenster", notiz: "", subtasks: expect.any(Array), tageszeit: null });
 
       api.putTask.mockRejectedValueOnce(new Error("500"));
       expect(await store.saveTask("r1", form)).toBe(false);

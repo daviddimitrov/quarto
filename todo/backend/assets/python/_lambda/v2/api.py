@@ -41,7 +41,11 @@ FIELDS = {
     "evergreen": "evergreen",
     # Einmalig: von Hand nach „Diese Woche“ gezogen
     "woche": "woche",
+    # Tageszeit für die Reihenfolge und Farbe in Heute; fehlt = jederzeit
+    "tageszeit": "tageszeit",
 }
+
+TAGESZEITEN = ("morgens", "mittags", "abends")
 
 
 # Wer nach Mitternacht noch abhakt, meint meist den Vortag: der Tag endet erst um 2 Uhr
@@ -168,6 +172,9 @@ def parse(body):
         if field == "rhythm":
             data["rhythm"], data["regel"] = parse_rhythm(raw)
             continue
+        if field == "tageszeit":
+            data["tageszeit"] = raw if raw in TAGESZEITEN else None
+            continue
         if raw == "":
             v = None
         elif field in NUMERIC and isinstance(raw, str):
@@ -200,6 +207,7 @@ def to_dto(t, user_id, profile):
         "subtasks": t.get("subtasks") or [],
         "evergreen": bool(t.get("evergreen", False)),
         "woche": bool(t.get("woche", False)),
+        "tageszeit": t.get("tageszeit"),
     }
 
 
@@ -558,6 +566,7 @@ def evergreen_copy(user_id, ev):
         "spontan": True,
         "kontext": ev.get("kontext", "privat"),
         "subtasks": [{**s, "done": False} for s in ev.get("subtasks") or []],
+        **({"tageszeit": ev["tageszeit"]} if ev.get("tageszeit") else {}),
     }
 
 
