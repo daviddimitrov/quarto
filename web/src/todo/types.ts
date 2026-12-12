@@ -2,7 +2,7 @@
 
 export type Kontext = "privat" | "arbeit";
 
-export type Tageszeit = "morgens" | "mittags" | "abends";
+export type Tageszeit = "morgens" | "abends";
 
 export interface Subtask {
   id: string;

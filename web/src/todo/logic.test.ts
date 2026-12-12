@@ -110,11 +110,11 @@ describe("sortToday", () => {
   const items = [
     task({ id: "a", ordnung: 1, tageszeit: "abends" }),
     task({ id: "j", ordnung: 2 }),
-    task({ id: "t", ordnung: 3, tageszeit: "mittags" }),
+    task({ id: "t", ordnung: 3 }),
     task({ id: "m2", ordnung: 5, tageszeit: "morgens" }),
     task({ id: "m1", ordnung: 4, tageszeit: "morgens" }),
   ];
-  it("ordnet immer morgens, tagsüber, Jederzeit, abends", () => {
-    expect(sortToday(items).map((t) => t.id)).toEqual(["m1", "m2", "t", "j", "a"]);
+  it("ordnet immer morgens, irgendwann, abends", () => {
+    expect(sortToday(items).map((t) => t.id)).toEqual(["m1", "m2", "j", "t", "a"]);
   });
 });

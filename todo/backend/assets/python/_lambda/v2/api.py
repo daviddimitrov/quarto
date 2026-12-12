@@ -45,7 +45,8 @@ FIELDS = {
     "tageszeit": "tageszeit",
 }
 
-TAGESZEITEN = ("morgens", "mittags", "abends")
+# „mittags“ gibt es nicht mehr, alte Werte zählen als jederzeit
+TAGESZEITEN = ("morgens", "abends")
 
 
 # Wer nach Mitternacht noch abhakt, meint meist den Vortag: der Tag endet erst um 2 Uhr
@@ -207,7 +208,7 @@ def to_dto(t, user_id, profile):
         "subtasks": t.get("subtasks") or [],
         "evergreen": bool(t.get("evergreen", False)),
         "woche": bool(t.get("woche", False)),
-        "tageszeit": t.get("tageszeit"),
+        "tageszeit": t.get("tageszeit") if t.get("tageszeit") in TAGESZEITEN else None,
     }
 
 
@@ -566,7 +567,7 @@ def evergreen_copy(user_id, ev):
         "spontan": True,
         "kontext": ev.get("kontext", "privat"),
         "subtasks": [{**s, "done": False} for s in ev.get("subtasks") or []],
-        **({"tageszeit": ev["tageszeit"]} if ev.get("tageszeit") else {}),
+        **({"tageszeit": ev["tageszeit"]} if ev.get("tageszeit") in TAGESZEITEN else {}),
     }
 
 

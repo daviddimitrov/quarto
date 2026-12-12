@@ -45,6 +45,7 @@ def test_tageszeit_setzen_pruefen_loeschen(profile, db):
     assert put({"name": "Pillen"}) == "morgens"
     assert put({"tageszeit": "abends"}) == "abends"
     assert put({"tageszeit": "nachts"}) is None
+    assert put({"tageszeit": "mittags"}) is None
     assert put({"tageszeit": None}) is None
 
 
