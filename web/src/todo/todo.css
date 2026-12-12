@@ -4,7 +4,6 @@
 .todo .side-link { text-decoration: none; }
 .todo .side-link .later { font-size: 11px; color: var(--faint); opacity: .7; }
 
-.todo .page-head .view-count { margin-left: -4px; }
 
 .todo .row-line { color: inherit; }
 .todo .row-line:disabled { opacity: 1; }

@@ -53,7 +53,6 @@ input, select, textarea { border-radius: 12px !important; }
 .tile-label { font-size: 10px; letter-spacing: .02em; }
 .page-head h1 { font-size: 42px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
 .page-head { flex-wrap: wrap; row-gap: 2px; margin-bottom: 18px; }
-.view-count { background: var(--gr); color: #fff !important; border-radius: 999px; padding: 2px 10px; font-weight: 600; box-shadow: 0 0 14px -2px var(--glow); }
 
 /* Heute: große runde Karten, Dauer als leuchtende Pille */
 .col-today .row { min-height: 66px; border-radius: 24px; padding: 4px 14px; margin-bottom: 10px; }
@@ -320,3 +319,6 @@ input, select, textarea { border-radius: 12px !important; }
 .savings-line { grid-auto-flow: row !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px !important; padding: 0 !important; background: none !important; border: 0 !important; }
 .savings-line span { overflow: visible; text-overflow: clip; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; border-radius: 16px; padding: 10px 12px; font-size: 12px; color: var(--muted); }
 .savings-line b { font-size: 17px; font-weight: 700; margin-top: 2px; }
+
+/* Leere Zustände: Symbol immer in der Bereichsfarbe */
+.empty-state.quiet > i { color: var(--accent); }
