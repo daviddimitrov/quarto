@@ -29,6 +29,7 @@ ACCOUNTS = {
     "hohe_kante": "Hohe Kante",
     "quatschgeld": "Quatschgeld",
     "elternzeit": "Elternzeit",
+    "rosa": "Rosa",
 }
 # Wie weit voraus ein Vertragsende erwähnt wird
 ENDING_WEEKS = 12

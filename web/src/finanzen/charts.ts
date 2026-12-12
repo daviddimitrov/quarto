@@ -7,6 +7,7 @@ export const SERIES = [
   { id: "urlaub", color: "#00a888" },
   { id: "quatschgeld", color: "#d28e05" },
   { id: "elternzeit", color: "#e24d8b" },
+  { id: "rosa", color: "#9b6cf6" },
   { id: "giro", color: "#0aac23" },
 ] as const;
 

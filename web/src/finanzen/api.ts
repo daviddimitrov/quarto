@@ -265,6 +265,7 @@ export const ACCOUNT_LABELS: Record<string, string> = {
   urlaub: "Urlaub",
   quatschgeld: "Quatschgeld",
   elternzeit: "Elternzeit",
+  rosa: "Rosa",
   giro: "Giro",
 };
 
