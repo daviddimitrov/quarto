@@ -25,7 +25,6 @@ import type { TodoStore } from "./store";
 import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
 
 const CACHE = "gifts";
-const OPEN = "giftsOpen";
 const EMPTY: GiftData = { personen: [], anlaesse: [], mitglieder: [] };
 
 type Edit =
@@ -38,7 +37,7 @@ type Edit =
 /** Geschenke: pro Person Ideen sammeln und festhalten, was wann verschenkt wurde. */
 export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [data, setData] = useState<GiftData | null>(() => store.cached<GiftData>(CACHE));
-  const [open, setOpen] = useState<string[]>(() => store.cached<string[]>(OPEN) ?? []);
+  const [open, setOpen] = useState<string[]>([]); // beim Laden immer alles eingeklappt
   const [me, setMe] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [edit, setEdit] = useState<Edit>(null);
@@ -67,7 +66,6 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
   const toggle = (id: string) => {
     const next = open.includes(id) ? open.filter((x) => x !== id) : [...open, id];
     setOpen(next);
-    store.remember(OPEN, next);
   };
 
   const fail = (fallback: string) => (e: unknown) => {

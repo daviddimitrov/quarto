@@ -262,7 +262,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
   const [dialog, setDialog] = useState<Dialog>(null);
   const [longCollapsed, setLongCollapsed] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
-  const [laterOpen, setLaterOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(true);
   const [confetti, setConfetti] = useState(false);
   const endConfetti = useCallback(() => setConfetti(false), []);
   const [quick, setQuick] = useState("");
