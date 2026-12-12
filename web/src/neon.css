@@ -229,3 +229,12 @@ input, select, textarea { border-radius: 12px !important; }
   filter: drop-shadow(0 0 5px var(--glow)); }
 .row.open > .meta:empty { display: none; }
 .todo .detail { padding-top: 8px; }
+/* Rückgängig-Leiste (To-Do + Einkauf): Neon-Karte mit Verlaufsrand, Haken links, leuchtender Umriss-Knopf */
+@media (max-width: 899px) { .toast { bottom: calc(env(safe-area-inset-bottom) + 96px) !important; } }
+.toast { background: linear-gradient(#1B0B30, #1B0B30) padding-box, var(--gr) border-box !important; border: 1.5px solid transparent !important; border-radius: 20px !important; padding: 0 8px 0 16px !important; min-height: 60px !important; box-shadow: 0 0 30px -6px var(--glow), 0 16px 40px rgba(0,0,0,.55) !important; }
+.toast::before { content: "✓"; flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--gr); color: #fff; font-weight: 700; box-shadow: 0 0 10px var(--glow); }
+.undo-text { color: #fff !important; font-size: 15px !important; }
+.undo-btn { height: 40px !important; padding: 0 16px !important; border-radius: 999px !important; border: 1.5px solid var(--glow) !important; color: #fff !important; font-weight: 600 !important; font-size: 15px !important; box-shadow: 0 0 12px -2px var(--glow), inset 0 0 10px -4px var(--glow); }
+.toast-bar { height: 3px !important; background: var(--gr) !important; opacity: 1 !important; box-shadow: 0 0 10px var(--glow); }
+.undo-alts button { border-radius: 999px !important; border-color: color-mix(in srgb, var(--glow) 45%, transparent) !important; }
+.undo-alts button.taken { color: #fff !important; background: var(--gr); border-color: transparent !important; }
