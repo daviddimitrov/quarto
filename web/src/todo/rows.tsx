@@ -284,7 +284,7 @@ export interface MenuState {
   anchor: DOMRect;
 }
 
-/** „⋯“-Menü einer Zeile, schließt bei Klick daneben, Scrollen und Esc. */
+/** „⋯“-Menü einer Zeile, schließt bei Klick daneben, Scrollen (Rad, Finger) und Esc. */
 export function RowMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (action: MenuAction, id: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -303,22 +303,25 @@ export function RowMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (a
   useEffect(() => {
     const close = (e: Event) => {
       if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
-      if (e.type === "pointerdown" && ref.current?.contains(e.target as Node)) return;
+      if (ref.current?.contains(e.target as Node)) return;
       onClose();
     };
-    // Erst nach dem öffnenden Klick lauschen
+    // Erst nach dem öffnenden Klick lauschen. Nur echtes Scrollen (Rad, Finger) schließt: WebKit meldet auch
+    // „scroll“ ohne Bewegung (Neu-Layout), in der Mac-App ging das Menü so vor dem Klick auf „Auf heute“ zu.
     const t = setTimeout(() => {
       document.addEventListener("pointerdown", close);
       document.addEventListener("keydown", close);
       window.addEventListener("resize", close);
-      window.addEventListener("scroll", close, true);
+      window.addEventListener("wheel", close, { capture: true, passive: true });
+      window.addEventListener("touchmove", close, { capture: true, passive: true });
     }, 0);
     return () => {
       clearTimeout(t);
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", close);
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("wheel", close, true);
+      window.removeEventListener("touchmove", close, true);
     };
   }, [onClose]);
 
