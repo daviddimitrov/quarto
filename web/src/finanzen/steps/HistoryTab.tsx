@@ -4,7 +4,7 @@ import { accountLabel, type Api, type HistoryView } from "../api";
 import { eur, signed } from "../format";
 import { PageHead, SectionHead, useAsync } from "../ui";
 
-const ACCOUNTS = ["etf", "hohe_kante", "urlaub", "quatschgeld", "elternzeit", "giro"];
+const ACCOUNTS = ["etf", "hohe_kante", "urlaub", "quatschgeld", "elternzeit", "rosa", "giro"];
 const GRANULARITY = { month: "Monat", quarter: "Quartal", year: "Jahr" } as const;
 type Granularity = keyof typeof GRANULARITY;
 

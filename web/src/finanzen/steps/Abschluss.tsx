@@ -255,7 +255,7 @@ function Ueberweisen({ view, done }: StepProps) {
 }
 
 // 3 ------------------------------------------------------------------------- //
-const SAVINGS = ["hohe_kante", "quatschgeld", "elternzeit", "urlaub"];
+const SAVINGS = ["hohe_kante", "quatschgeld", "elternzeit", "rosa", "urlaub"];
 
 function BalanceInputs({ api, month, view, reload, accounts }: StepProps & { accounts: string[] }) {
   const [values, setValues] = useState<Record<string, number | null>>(() =>
@@ -462,7 +462,7 @@ function Entgelt({ api, month, done }: StepProps) {
 }
 
 // 8 ------------------------------------------------------------------------- //
-const ALL_ACCOUNTS = ["etf", "giro", "urlaub", "hohe_kante", "quatschgeld", "elternzeit"];
+const ALL_ACCOUNTS = ["etf", "giro", "urlaub", "hohe_kante", "quatschgeld", "elternzeit", "rosa"];
 
 function DeltaLog(props: StepProps) {
   const { view, done } = props;

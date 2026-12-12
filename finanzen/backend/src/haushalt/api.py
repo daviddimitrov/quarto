@@ -202,6 +202,10 @@ def check_up_view(state: dict[str, Any], checkup: dict[str, Any]) -> dict[str, A
     }
 
 
+# Tagesgeldkonten ohne Sparrate, trotzdem in der Sparkonten-Leiste.
+TAGESGELD = ("elternzeit", "rosa")
+
+
 def overview_view(state: dict[str, Any], today: date) -> dict[str, Any]:
     all_settings = to_settings(state["settings"])
     contracts = [to_contract(c) for c in state["contracts"]]
@@ -251,7 +255,7 @@ def overview_view(state: dict[str, Any], today: date) -> dict[str, Any]:
         "wealth": None
         if latest is None
         else {"period": latest.period, "alles": latest.alles, "delta": latest.deltas.get("alles")},
-        "savings": {a: balances[a] for a in (split.shares if split else {}) if a in balances},
+        "savings": {a: balances[a] for a in [*(split.shares if split else {}), *TAGESGELD] if a in balances},
         "goals": [
             goal_json(g, history, latest.period if latest else current) for g in domain.goals(settings, balances)
         ],
