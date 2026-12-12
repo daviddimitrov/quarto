@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 
 import { allMeta } from "./alle";
 import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction, type MenuKind, type Meta } from "./logic";
@@ -160,19 +160,17 @@ export function TaskRow({
           {/* In Alle zeigt der Umschalter den Kontext, dort keine Farbe */}
           <span className={`name ${kind !== "all" && isWork(task) ? "kx-arbeit" : ""}`}>{task.name}</span>
           {subs.length > 0 && (
-            <span className="mono muted sub-count">
-              {progress.done}/{progress.total}
-            </span>
+            <span
+              className="sub-ring"
+              role="img"
+              aria-label={`${progress.done} von ${progress.total} Unterschritten erledigt`}
+              style={{ "--p": progress.pct } as CSSProperties}
+            />
           )}
           {task.notiz && <i className="bi bi-journal-text muted" />}
         </button>
         {open && detail && (
           <div className="detail">
-            {subs.length > 0 && (
-              <div className="sub-progress">
-                <span style={{ width: `${progress.pct}%` }} />
-              </div>
-            )}
             {subs.map((s) => (
               <button key={s.id} type="button" className={`subtask${s.done ? " done" : ""}`} onClick={() => h.onSubtask(id, String(s.id))}>
                 <span className="box">{s.done && <i className="bi bi-check" />}</span>

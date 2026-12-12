@@ -210,8 +210,6 @@ input, select, textarea { border-radius: 12px !important; }
     var(--gr) border-box; box-shadow: 0 0 30px -10px var(--glow); }
 /* Unterschritte: wie kleine Haupt-To-dos (runder leuchtender Haken, größere Schrift, eigene Karte) */
 .row.open > .check { align-self: flex-start; margin-top: 16px !important; }
-.sub-progress { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); margin: 4px 0 10px; }
-.sub-progress span { background: var(--gr); box-shadow: 0 0 8px var(--glow); }
 .subtask { gap: 12px; min-height: 48px; padding: 6px 12px; margin-bottom: 8px; font-size: 16px; border-radius: 16px;
   background: linear-gradient(#241040, #241040) padding-box, linear-gradient(120deg, color-mix(in srgb, var(--glow) 55%, transparent), transparent) border-box;
   border: 1px solid transparent; }
@@ -224,3 +222,10 @@ input, select, textarea { border-radius: 12px !important; }
 .row.open > .row-main { flex: 1 1 calc(100% - 110px); }
 .row.open > .more { order: 2; align-self: flex-start; margin-top: 12px; }
 .row.open > .meta { order: 3; flex-basis: 100%; justify-content: flex-start; padding: 0 0 12px 44px; }
+/* Fortschritt der Unterschritte als Ring, füllt sich im Uhrzeigersinn; leere Meta-Zeile in offener Karte weg */
+.sub-ring { flex: none; align-self: center; width: 26px; height: 26px; border-radius: 50%; margin-left: 8px;
+  background: conic-gradient(var(--glow) calc(var(--p) * 1%), rgba(255,255,255,.12) 0);
+  -webkit-mask: radial-gradient(circle, transparent 8px, #000 9px); mask: radial-gradient(circle, transparent 8px, #000 9px);
+  filter: drop-shadow(0 0 5px var(--glow)); }
+.row.open > .meta:empty { display: none; }
+.todo .detail { padding-top: 8px; }
