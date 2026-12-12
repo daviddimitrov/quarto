@@ -9,8 +9,8 @@
 
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
 import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
-import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortByOrdnung, toDoneItem, type AufbruchPlan } from "./logic";
-import type { DoneItem, Kontext, Profile, Task, TaskPatch } from "./types";
+import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortToday, toDoneItem, type AufbruchPlan } from "./logic";
+import type { DoneItem, Kontext, Profile, Tageszeit, Task, TaskPatch } from "./types";
 import { darf } from "../rechte";
 
 export const UNDO_MS = 5000;
@@ -248,9 +248,9 @@ export class TodoStore {
     void this.loadAll();
   }
 
-  /** Offene Aufgaben von Heute, in der Reihenfolge der Ordnung. */
+  /** Offene Aufgaben von Heute, nach Tageszeit, darin nach Ordnung. */
   openToday(): Task[] {
-    return sortByOrdnung(this.state.today ?? []);
+    return sortToday(this.state.today ?? []);
   }
 
   find(id: string): Task | undefined {
@@ -498,13 +498,13 @@ export class TodoStore {
     if (done !== undefined) this.save(taskId, { subtaskDone: { id: subId, done } });
   }
 
-  /** Details-Dialog: Unteraufgaben (eine pro Zeile) und Notiz. */
-  saveDetails(id: string, subtasksText: string, notiz: string): void {
+  /** Details-Dialog: Unteraufgaben (eine pro Zeile), Notiz und Tageszeit. */
+  saveDetails(id: string, subtasksText: string, notiz: string, tageszeit: Tageszeit | null): void {
     const old = this.find(id)?.subtasks;
     const subtasks = linesToSubtasks(subtasksText, old);
     const note = notiz.trim();
-    if (!this.update(id, (t) => ({ ...t, notiz: note || null, subtasks }))) return;
-    this.save(id, { notiz: note, subtasks });
+    if (!this.update(id, (t) => ({ ...t, notiz: note || null, subtasks, tageszeit }))) return;
+    this.save(id, { notiz: note, subtasks, tageszeit });
   }
 
   setDeadline(id: string, value: string): void {

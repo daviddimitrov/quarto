@@ -2,7 +2,7 @@
 
 import { addDays, daysUntil, isoDate, shortDays, startOfToday } from "./dates";
 import { deadlineKind, isWork, splitKontext, type Meta } from "./logic";
-import type { Kontext, Subtask, Task } from "./types";
+import type { Kontext, Subtask, Tageszeit, Task } from "./types";
 import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
 
@@ -74,10 +74,11 @@ export interface TaskForm {
   duration: string;
   subtasks: string;
   notiz: string;
+  tageszeit: Tageszeit | null;
 }
 
 export function emptyForm(): TaskForm {
-  return { name: "", dueDate: "", rhythm: "", priority: "4", duration: "", subtasks: "", notiz: "" };
+  return { name: "", dueDate: "", rhythm: "", priority: "4", duration: "", subtasks: "", notiz: "", tageszeit: null };
 }
 
 export function formOf(t: Task): TaskForm {
@@ -90,6 +91,7 @@ export function formOf(t: Task): TaskForm {
     duration: t.duration == null ? "" : String(t.duration),
     subtasks: (t.subtasks ?? []).map((s) => s.name).join("\n"),
     notiz: t.notiz ?? "",
+    tageszeit: t.tageszeit ?? null,
   };
 }
 
@@ -117,7 +119,7 @@ const toInt = (v: string) => (v.trim() === "" ? null : Number.parseInt(v, 10));
 
 /** Body für PUT /task/{id}, genau wie die bisherige App ihn schickt (Speichern nimmt die Aufgabe von heute). */
 export function editBody(form: TaskForm, task: Task, kontext: Kontext, subtasks: Subtask[]): Partial<Task> {
-  const base = { name: form.name.trim(), notiz: form.notiz.trim(), subtasks };
+  const base = { name: form.name.trim(), notiz: form.notiz.trim(), subtasks, tageszeit: form.tageszeit };
   if (task.evergreen) return base;
   const work = kontext === "arbeit";
   return {
@@ -138,6 +140,7 @@ export function createBody(form: TaskForm, kontext: Kontext, subtasks: Subtask[]
     name: form.name.trim(),
     notiz: form.notiz.trim(),
     subtasks,
+    tageszeit: form.tageszeit,
     duration: work ? null : toInt(form.duration),
     dueDate: form.dueDate,
     rhythm: form.rhythm.trim(),

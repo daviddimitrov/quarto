@@ -2,6 +2,8 @@
 
 export type Kontext = "privat" | "arbeit";
 
+export type Tageszeit = "morgens" | "mittags" | "abends";
+
 export interface Subtask {
   id: string;
   name: string;
@@ -24,6 +26,8 @@ export interface Task {
   evergreen?: boolean;
   /** Einmalig: von Hand nach „Diese Woche“ gezogen. */
   woche?: boolean;
+  /** Farbe und Reihenfolge in Heute; fehlt = jederzeit. */
+  tageszeit?: Tageszeit | null;
   notiz?: string | null;
   subtasks?: Subtask[];
   priorityLevel?: { id?: number | null; name?: string | null } | null;

@@ -10,6 +10,7 @@ import {
   progressText,
   slotOrdnung,
   sortByOrdnung,
+  sortToday,
   subProgress,
   toDoneItem,
   todayMeta,
@@ -102,5 +103,22 @@ describe("logic", () => {
       { text: " und mehr" },
     ]);
     expect(linkParts("https://a.de")).toEqual([{ text: "https://a.de", href: "https://a.de" }]);
+  });
+});
+
+describe("sortToday", () => {
+  const items = [
+    task({ id: "a", ordnung: 1, tageszeit: "abends" }),
+    task({ id: "j", ordnung: 2 }),
+    task({ id: "t", ordnung: 3, tageszeit: "mittags" }),
+    task({ id: "m2", ordnung: 5, tageszeit: "morgens" }),
+    task({ id: "m1", ordnung: 4, tageszeit: "morgens" }),
+  ];
+  const ids = (h: number) => sortToday(items, new Date(2026, 11, 12, h)).map((t) => t.id);
+  it("ordnet nach Tageszeit, Jederzeit nach der aktuellen", () => {
+    expect(ids(8)).toEqual(["m1", "m2", "j", "t", "a"]);
+    expect(ids(13)).toEqual(["m1", "m2", "t", "j", "a"]);
+    expect(ids(20)).toEqual(["m1", "m2", "t", "a", "j"]);
+    expect(ids(1)).toEqual(["m1", "m2", "t", "a", "j"]);
   });
 });

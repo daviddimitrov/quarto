@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { PRIORITIES, formFields, formProblem, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
-import type { Kontext, Task } from "./types";
+import type { Kontext, Tageszeit, Task } from "./types";
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
 export function Dialog({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
@@ -25,17 +25,43 @@ export function Dialog({ title, small, onClose, children }: { title: string; sma
   );
 }
 
+const TAGESZEITEN: { value: Tageszeit | null; label: string; icon: string }[] = [
+  { value: null, label: "Jederzeit", icon: "bi-clock" },
+  { value: "morgens", label: "Morgens", icon: "bi-sunrise" },
+  { value: "mittags", label: "Mittags", icon: "bi-sun" },
+  { value: "abends", label: "Abends", icon: "bi-moon-stars" },
+];
+
+/** Tageszeit: färbt und ordnet die Aufgabe in Heute. */
+function TageszeitPicker({ value, onChange }: { value: Tageszeit | null; onChange: (v: Tageszeit | null) => void }) {
+  return (
+    <div className="field">
+      <span>Tageszeit</span>
+      <div className="tz-seg" role="radiogroup" aria-label="Tageszeit">
+        {TAGESZEITEN.map((t) => (
+          <button key={t.label} type="button" role="radio" aria-checked={value === t.value} className={`tz-${t.value ?? "jederzeit"}${value === t.value ? " on" : ""}`} onClick={() => onChange(t.value)}>
+            <i className={`bi ${t.icon}`} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Details: Unteraufgaben (eine pro Zeile) und Notiz, für Heute und Einmalig. */
-export function DetailsDialog({ task, onSave, onClose }: { task: Task; onSave: (subtasks: string, notiz: string) => void; onClose: () => void }) {
+export function DetailsDialog({ task, onSave, onClose }: { task: Task; onSave: (subtasks: string, notiz: string, tageszeit: Tageszeit | null) => void; onClose: () => void }) {
   const [subtasks, setSubtasks] = useState((task.subtasks ?? []).map((s) => s.name).join("\n"));
   const [notiz, setNotiz] = useState(task.notiz ?? "");
+  const [tageszeit, setTageszeit] = useState(task.tageszeit ?? null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSave(subtasks, notiz);
+    onSave(subtasks, notiz, tageszeit);
   };
   return (
     <Dialog title={task.name} onClose={onClose}>
       <form onSubmit={submit}>
+        <TageszeitPicker value={tageszeit} onChange={setTageszeit} />
         <label className="field">
           <span>Unteraufgaben, eine pro Zeile</span>
           <textarea rows={5} value={subtasks} onChange={(e) => setSubtasks(e.target.value)} />
@@ -141,7 +167,7 @@ export function TaskDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const fields = formFields(!!task?.evergreen, kontext);
   const { privateOnly, schedule } = fields;
-  const field = (key: keyof TaskForm) => ({
+  const field = (key: Exclude<keyof TaskForm, "tageszeit">) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
   });
@@ -205,6 +231,7 @@ export function TaskDialog({
             )}
           </div>
         )}
+        <TageszeitPicker value={form.tageszeit} onChange={(tageszeit) => setForm((f) => ({ ...f, tageszeit }))} />
         <label className="field">
           <span>Unteraufgaben, eine pro Zeile</span>
           <textarea rows={3} {...field("subtasks")} />

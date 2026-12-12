@@ -238,3 +238,15 @@ input, select, textarea { border-radius: 12px !important; }
 .toast-bar { height: 3px !important; background: var(--gr) !important; opacity: 1 !important; box-shadow: 0 0 10px var(--glow); }
 .undo-alts button { border-radius: 999px !important; border-color: color-mix(in srgb, var(--glow) 45%, transparent) !important; }
 .undo-alts button.taken { color: #fff !important; background: var(--gr); border-color: transparent !important; }
+
+/* Tageszeit in Heute: nur Farbe (Rand, Haken, Chips), Reihenfolge macht sortToday */
+.col-today .row.tz-morgens { --gr: linear-gradient(120deg,#8FE3FF,#5B8CFF); --glow: #6FB8FF; }
+.col-today .row.tz-mittags { --gr: linear-gradient(120deg,#FFD36B,#FFA84D); --glow: #FFB84D; }
+.col-today .row.tz-abends { --gr: linear-gradient(120deg,#EC4FA8,#7B6CF6); --glow: #C45BDB; }
+.tz-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tz-seg button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: rgba(255,255,255,.75); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.tz-seg button i { font-size: 18px; }
+.tz-seg .tz-morgens { --gr: linear-gradient(120deg,#8FE3FF,#5B8CFF); --glow: #6FB8FF; }
+.tz-seg .tz-mittags { --gr: linear-gradient(120deg,#FFD36B,#FFA84D); --glow: #FFB84D; }
+.tz-seg .tz-abends { --gr: linear-gradient(120deg,#EC4FA8,#7B6CF6); --glow: #C45BDB; }
+.tz-seg button.on { background: var(--gr); border-color: transparent; color: #fff; box-shadow: 0 0 16px -4px var(--glow); }

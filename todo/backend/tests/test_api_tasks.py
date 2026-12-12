@@ -36,6 +36,18 @@ def test_anlegen_lesen_aendern_loeschen(profile, db):
     assert call("GET /user/{userId}/task/{taskId}", path={"taskId": tid})[0] == 404
 
 
+def test_tageszeit_setzen_pruefen_loeschen(profile, db):
+    tid = call("POST /task", {"name": "Pillen", "tageszeit": "morgens"})[1]["task"]["id"]
+
+    def put(body):
+        return call("PUT /user/{userId}/task/{taskId}", body, path={"taskId": tid})[1]["tageszeit"]
+
+    assert put({"name": "Pillen"}) == "morgens"
+    assert put({"tageszeit": "abends"}) == "abends"
+    assert put({"tageszeit": "nachts"}) is None
+    assert put({"tageszeit": None}) is None
+
+
 def test_anlegen_ohne_name(profile):
     assert call("POST /task", {"duration": 5})[0] == 400
 

@@ -43,7 +43,7 @@ describe("Alle", () => {
     expect(emptyForm().priority).toBe("4");
     const t = task({ dueDate: "2026-12-10", rhythm: "do", priorityLevel: { id: 2, name: "HIGH" }, duration: 30, notiz: "n", subtasks: [{ id: "a", name: "A", done: true }] });
     const form = formOf(t);
-    expect(form).toEqual({ name: "Fenster", dueDate: "2026-12-10", rhythm: "do", priority: "2", duration: "30", subtasks: "A", notiz: "n" });
+    expect(form).toEqual({ name: "Fenster", dueDate: "2026-12-10", rhythm: "do", priority: "2", duration: "30", subtasks: "A", notiz: "n", tageszeit: null });
     expect(formOf(task())).toMatchObject({ dueDate: "", rhythm: "", priority: "4", duration: "", subtasks: "", notiz: "" });
     const subs = [{ id: "a", name: "A", done: true }];
     expect(editBody(form, t, "privat", subs)).toEqual({
@@ -55,9 +55,11 @@ describe("Alle", () => {
       dueDate: "2026-12-10",
       rhythm: "do",
       today: 0,
+      tageszeit: null,
     });
     expect(editBody({ ...form, duration: "" }, t, "arbeit", [])).toMatchObject({ priorityLevel: { id: null }, duration: null });
-    expect(editBody(form, task({ evergreen: true }), "privat", [])).toEqual({ name: "Fenster", notiz: "n", subtasks: [] });
+    expect(editBody(form, task({ evergreen: true }), "privat", [])).toEqual({ name: "Fenster", notiz: "n", subtasks: [], tageszeit: null });
+    expect(editBody({ ...form, tageszeit: "abends" }, t, "privat", [])).toMatchObject({ tageszeit: "abends" });
     expect(createBody(form, "arbeit", [])).toMatchObject({ priority_level_id: null, duration: null, kontext: "arbeit", today: 0 });
     expect(createBody({ ...form, duration: "" }, "privat", [])).toMatchObject({ priority_level_id: 2, duration: null, kontext: "privat" });
   });
