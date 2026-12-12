@@ -262,3 +262,6 @@ input, select, textarea { border-radius: 12px !important; }
 .lock-ring .faceid { width: 60px; height: 60px; }
 .lock-screen .lock-title { font-size: 21px; font-weight: 700; }
 .lock-screen .btn { width: 100%; justify-content: center; min-height: 52px; font-size: 17px; }
+
+/* Geschenk-Ideen: Karten nicht aneinander kleben */
+.gift-row + .gift-row { margin-top: 8px; }
