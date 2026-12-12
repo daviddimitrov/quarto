@@ -7,7 +7,6 @@ import {
   linkParts,
   openStepsQuestion,
   orderGroup,
-  progressText,
   slotOrdnung,
   sortByOrdnung,
   sortToday,
@@ -73,11 +72,6 @@ describe("logic", () => {
       total: 3,
       pct: 33,
     });
-  });
-
-  it("counts progress next to the date", () => {
-    expect(progressText(0, 0)).toBe("");
-    expect(progressText(4, 3)).toBe("· 3 von 7");
   });
 
   it("explains vacations", () => {

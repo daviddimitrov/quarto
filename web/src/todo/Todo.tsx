@@ -7,7 +7,7 @@ import { Aufbruch } from "./Aufbruch";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, eveningPreview, evergreenChips, isThisWeek, isWork, openStepsQuestion, progressText, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningPreview, evergreenChips, isThisWeek, isWork, openStepsQuestion, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Kino } from "./Kino";
@@ -423,7 +423,6 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
           <div className="page-head">
             <h1>{TITLES[view]}</h1>
             <span className="mono muted">{formatDay(startOfToday())}</span>
-            {heute && <span className="mono muted view-count">{progressText(tasks.length, state.done.length)}</span>}
           </div>
 
           {heute && vacation && (
@@ -461,7 +460,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
                 {state.today === null && <Skeleton rows={6} />}
                 {state.today !== null && tasks.length === 0 &&
                   (state.done.length > 0 ? (
-                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Heute alles erledigt" text={`${state.done.length} ${state.done.length === 1 ? "Aufgabe" : "Aufgaben"} geschafft. Der Rest des Tages gehört dir.`} />
+                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Heute alles erledigt" text="Der Rest des Tages gehört dir." />
                   ) : (
                     <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
                   ))}

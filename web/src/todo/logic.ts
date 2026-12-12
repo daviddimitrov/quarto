@@ -114,12 +114,6 @@ export function subProgress(subs: Subtask[] = []): { done: number; total: number
 
 export const hasDetail = (t: Task) => (t.subtasks?.length ?? 0) > 0 || !!t.notiz;
 
-/** „· 3 von 7“ neben dem Datum: erledigt von allem, was heute ansteht. */
-export function progressText(open: number, done: number): string {
-  const total = open + done;
-  return total ? `· ${done} von ${total}` : "";
-}
-
 /** Hinweis in Heute, solange ein Urlaub ansteht oder läuft. */
 export function vacationText(p: Profile | null, now: number = Date.now()): string | null {
   if (!p?.vacationFrom || !p.vacationTo || daysUntil(p.vacationTo, now) < 0) return null;
