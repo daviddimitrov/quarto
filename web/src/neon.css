@@ -208,3 +208,19 @@ input, select, textarea { border-radius: 12px !important; }
     radial-gradient(90% 40% at 50% 100%, rgba(255,168,77,.16), transparent 70%) padding-box,
     linear-gradient(180deg, #140826, #2A0B3A 70%, #4A1240) padding-box,
     var(--gr) border-box; box-shadow: 0 0 30px -10px var(--glow); }
+/* Unterschritte: wie kleine Haupt-To-dos (runder leuchtender Haken, größere Schrift, eigene Karte) */
+.row.open > .check { align-self: flex-start; margin-top: 16px !important; }
+.sub-progress { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); margin: 4px 0 10px; }
+.sub-progress span { background: var(--gr); box-shadow: 0 0 8px var(--glow); }
+.subtask { gap: 12px; min-height: 48px; padding: 6px 12px; margin-bottom: 8px; font-size: 16px; border-radius: 16px;
+  background: linear-gradient(#241040, #241040) padding-box, linear-gradient(120deg, color-mix(in srgb, var(--glow) 55%, transparent), transparent) border-box;
+  border: 1px solid transparent; }
+.subtask .box { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--glow); box-shadow: 0 0 8px var(--glow); }
+.subtask .box i { font-size: 16px; color: #fff; }
+.subtask.done .box { background: var(--gr); border-color: transparent; }
+.subtask.done { opacity: .6; }
+/* Offene Karte: Meta-Zeile unter den Inhalt, damit Unterschritte die volle Breite haben */
+.row.open { flex-wrap: wrap; }
+.row.open > .row-main { flex: 1 1 calc(100% - 110px); }
+.row.open > .more { order: 2; align-self: flex-start; margin-top: 12px; }
+.row.open > .meta { order: 3; flex-basis: 100%; justify-content: flex-start; padding: 0 0 12px 44px; }
