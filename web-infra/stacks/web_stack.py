@@ -45,14 +45,15 @@ function handler(event) {
 # Was die App laden darf. Eingeschleustes Script könnte sonst Tokens aus dem localStorage lesen (der Refresh-Token
 # liegt im HttpOnly-Cookie, siehe auth/session.py, Access- und ID-Token gelten nur eine Stunde).
 # - connect-src: eigene APIs, Cognito-Login und S3 für Dokumente der Finanzen (vorsignierte Upload-URLs)
-# - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot)
+# - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot),
+#   Buchcover von Google Books
 # - style-src 'unsafe-inline': modern-screenshot setzt Inline-Styles; Styles können keine Tokens lesen
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://image.tmdb.org",
+        "img-src 'self' data: blob: https://image.tmdb.org https://books.google.com",
         "font-src 'self' data:",
         " ".join(
             [
