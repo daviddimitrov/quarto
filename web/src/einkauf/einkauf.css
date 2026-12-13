@@ -93,6 +93,8 @@
 
 /* Zubereitung im Editor und in der Kochansicht */
 .steps-field { margin-top: 14px; }
+.recipe-check { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-top: 10px; font-size: 14px; color: var(--text); }
+.recipe-check input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
 .steps-field textarea, .import-text textarea {
   width: 100%;
   resize: vertical;

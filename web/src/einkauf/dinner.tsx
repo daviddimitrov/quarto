@@ -247,6 +247,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const [link, setLink] = useState(start?.url ?? "");
   const [steps, setSteps] = useState(stepsText(start?.steps));
   const [group, setGroup] = useState(existing?.group ?? "");
+  const [noSwipe, setNoSwipe] = useState(existing?.noSwipe ?? false);
   // Name einer im Select neu angelegten Kategorie, null = keine neue
   const [newGroup, setNewGroup] = useState<string | null>(null);
   const [newGroupId] = useState(newId);
@@ -265,7 +266,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
     const typed = newGroup?.trim() ?? "";
     if (newGroup !== null && !typed) return setProblem("Name der neuen Kategorie fehlt");
     const same = groups.find((g) => g.name.toLowerCase() === typed.toLowerCase());
-    const recipe = recipeFromForm(name, rows, link, steps, newGroup === null ? group : (same?.id ?? newGroupId));
+    const recipe = recipeFromForm(name, rows, link, steps, newGroup === null ? group : (same?.id ?? newGroupId), noSwipe);
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
@@ -364,6 +365,10 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       <label className="field steps-field">
         <span>Zubereitung, ein Schritt pro Zeile (optional)</span>
         <textarea value={steps} rows={Math.min(12, Math.max(3, steps.split("\n").length + 1))} placeholder="Zwiebeln anbraten" onChange={(e) => setSteps(e.target.value)} />
+      </label>
+      <label className="recipe-check">
+        <input type="checkbox" checked={noSwipe} onChange={(e) => setNoSwipe(e.target.checked)} />
+        Nicht in „Was essen wir?“ zeigen (z. B. Plätzchen)
       </label>
       {problem && <p className="error">{problem}</p>}
       <div className="actions recipe-actions">

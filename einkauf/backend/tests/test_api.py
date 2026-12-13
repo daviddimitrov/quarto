@@ -341,3 +341,12 @@ def test_dinner_groups(repo):
     call(repo, "PUT", f"/recipes/{lasagne}", {**LASAGNE, "group": "../x"}, status=400)
     state = call(repo, "PUT", f"/recipes/{lasagne}", LASAGNE)
     assert "group" not in state["recipes"][0]
+
+
+def test_recipe_no_swipe(repo):
+    keks = call(repo, "POST", "/recipes", {**LASAGNE, "noSwipe": True})["created"]
+    assert call(repo, "GET", "/state")["recipes"][0]["noSwipe"] is True
+    # Haken raus entfernt das Feld wieder
+    state = call(repo, "PUT", f"/recipes/{keks}", LASAGNE)
+    assert "noSwipe" not in state["recipes"][0]
+    call(repo, "PUT", f"/recipes/{keks}", {**LASAGNE, "noSwipe": "ja"}, status=400)

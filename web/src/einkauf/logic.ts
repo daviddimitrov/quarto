@@ -184,6 +184,7 @@ export interface RecipeInput {
   url?: string;
   steps?: string[];
   group?: string;
+  noSwipe?: boolean;
 }
 
 /** Zubereitung im Formular: ein Schritt pro Zeile. */
@@ -220,7 +221,7 @@ export function urlHost(url: string): string {
 }
 
 /** Formular in Rezept umwandeln. Leere Zeilen fallen weg, eine Menge ohne Einheit zählt als Stück. Fehler als Text. */
-export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = "", group = ""): RecipeInput | string {
+export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = "", group = "", noSwipe = false): RecipeInput | string {
   if (!name.trim()) return "Name fehlt";
   const url = cleanUrl(link);
   if (url === null) return "Link ungültig, bitte die ganze Adresse einfügen";
@@ -235,7 +236,7 @@ export function recipeFromForm(name: string, rows: IngredientForm[], link = "", 
   const list = stepsFromText(steps);
   if (list.length > 40) return "Höchstens 40 Schritte";
   if (list.some((s) => s.length > 1000)) return "Ein Schritt ist zu lang (höchstens 1000 Zeichen)";
-  return { name: name.trim(), ingredients, url, steps: list, ...(group ? { group } : {}) };
+  return { name: name.trim(), ingredients, url, steps: list, ...(group ? { group } : {}), ...(noSwipe ? { noSwipe } : {}) };
 }
 
 /** Wie oft ein Rezept gerade eingeplant ist, je Rezept-ID. */
@@ -253,9 +254,9 @@ export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Re
   };
 }
 
-/** Essen-Swipe: zufälliges Rezept, das weder eingeplant noch in dieser Runde übersprungen ist. Keins mehr übrig heißt null. */
-export function nextSwipe<T extends { id: string }>(recipes: T[], planned: Record<string, number>, skipped: string[], rand = Math.random): T | null {
-  const left = recipes.filter((r) => !planned[r.id] && !skipped.includes(r.id));
+/** Essen-Swipe: zufälliges Rezept, das weder eingeplant, ausgeschlossen noch in dieser Runde übersprungen ist. Keins mehr übrig heißt null. */
+export function nextSwipe<T extends { id: string; noSwipe?: boolean }>(recipes: T[], planned: Record<string, number>, skipped: string[], rand = Math.random): T | null {
+  const left = recipes.filter((r) => !r.noSwipe && !planned[r.id] && !skipped.includes(r.id));
   return left.length ? left[Math.floor(rand() * left.length)] : null;
 }
 

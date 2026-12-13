@@ -111,6 +111,11 @@ def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(group, str) or not GROUP_ID.match(group):
             raise InvalidInput("group ist keine gültige Kategorie")
         recipe["group"] = group
+    no_swipe = body.get("noSwipe", False)
+    if not isinstance(no_swipe, bool):
+        raise InvalidInput("noSwipe muss true oder false sein")
+    if no_swipe:
+        recipe["noSwipe"] = True
     return recipe
 
 
