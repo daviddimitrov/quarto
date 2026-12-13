@@ -104,6 +104,31 @@ export interface Media {
   available?: boolean;
 }
 
+/** Bücher (`buecher.py`): rating 1 bis 3 Herzen, 0 = abgebrochen. */
+export interface BookHit {
+  googleId: string;
+  title: string;
+  author: string;
+  published?: string | null;
+  cover?: string | null;
+}
+
+export interface Book {
+  id: string;
+  title: string;
+  author: string;
+  cover?: string | null;
+  published?: string | null;
+  status: "merk" | "lese" | "gelesen";
+  rating?: number | null;
+  year?: number | null;
+  started?: string | null;
+}
+
+export interface BookSuggestion extends BookHit {
+  reason: string;
+}
+
 export interface MediaSearchResult {
   type: "movie" | "tv";
   tmdbId: number;

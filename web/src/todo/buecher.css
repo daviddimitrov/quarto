@@ -1,0 +1,37 @@
+/* Bücher: Regal nach Herzen (Entwurf 3), baut auf den Kino-Klassen auf */
+.books .media-msg:empty { display: none; }
+.books .media-result .chip-btn { margin-left: 0; flex: none; }
+.hearts { display: inline-flex; gap: 3px; align-items: center; font-size: 13px; }
+.hearts i { background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px var(--glow)); }
+.hearts i.bi-heart { opacity: .35; filter: none; }
+.hearts.broken i { background: none; color: #EC4FA8; filter: drop-shadow(0 0 6px #EC4FA8); }
+.hearts.big { font-size: 26px; gap: 6px; }
+.book-cover { display: block; object-fit: cover; }
+.book-cover.empty { display: flex; align-items: center; justify-content: center; background: var(--gr); color: #fff; opacity: .7; font-size: 22px; }
+.book-line { display: flex !important; align-items: center; gap: 12px; padding: 8px 10px 8px 12px !important; margin-bottom: 14px; }
+.book-line .book-cover { width: 40px; height: 60px; border-radius: 6px; flex: none; }
+.book-line-main { flex: 1; min-width: 0; }
+.book-line .media-title { font-size: 15px; font-weight: 700; }
+.book-strip { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 14px; margin-bottom: 8px; scrollbar-width: none; }
+.book-mini { flex: 0 0 116px; }
+.book-mini .book-cover { width: 116px; height: 174px; border-radius: 14px; margin-bottom: 6px; box-shadow: 0 10px 24px -12px var(--glow); }
+.book-mini .media-title { font-size: 13px; font-weight: 700; line-height: 1.2; }
+.book-mini-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.book-strip .suggest-card { flex: 0 0 250px; }
+.shelf { margin-bottom: 10px; }
+.shelf .section-head .hearts { font-size: 12px; }
+.shelf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 6px; align-items: start; }
+@media (min-width: 900px) { .shelf-grid { grid-template-columns: repeat(6, 1fr); } }
+.shelf-book { display: block; text-align: left; color: var(--text); padding: 0; }
+.shelf-book .book-cover { width: 100%; aspect-ratio: 2/3; border-radius: 12px; box-shadow: 0 10px 22px -12px var(--glow); }
+.shelf-title { display: block; font-size: 12px; font-weight: 600; margin-top: 5px; line-height: 1.2; }
+.rate-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(10,4,20,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; }
+.rate-sheet { width: min(360px, calc(100vw - 32px)); padding: 22px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; box-shadow: 0 0 50px -10px var(--glow); }
+.rate-cover { width: 96px; height: 144px; border-radius: 12px; box-shadow: 0 12px 30px -8px var(--glow); }
+.rate-title { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.rate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.rate-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; color: var(--text); font-weight: 600; font-size: 13px;
+  border: 1.5px solid color-mix(in srgb, var(--glow) 45%, transparent); background: rgba(255,255,255,.04); }
+.rate-btn.active { border-color: var(--glow); box-shadow: 0 0 18px -4px var(--glow); }
+.rate-actions { display: flex; gap: 10px; }

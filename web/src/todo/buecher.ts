@@ -1,0 +1,26 @@
+/** Fachlogik für Bücher ohne React. */
+
+import { fmtDate } from "./media";
+import type { Book } from "./types";
+
+export const SHELVES: { name: string; rating: number }[] = [
+  { name: "Lieblinge", rating: 3 },
+  { name: "Gut", rating: 2 },
+  { name: "Okay", rating: 1 },
+  { name: "Abgebrochen", rating: 0 },
+];
+
+/** Gelesenes je Herzen-Stufe, zuletzt Gelesenes zuerst. Leere Regale fallen weg. */
+export function shelves(books: Book[]): { name: string; rating: number; books: Book[] }[] {
+  const read = books.filter((b) => b.status === "gelesen").sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+  return SHELVES.map((s) => ({ ...s, books: read.filter((b) => b.rating === s.rating) })).filter((s) => s.books.length);
+}
+
+/** „erscheint 12. März 2027“, „erschienen 2024“ oder leer. Google liefert Jahr, Jahr-Monat oder Datum. */
+export function publishedText(published: string | null | undefined, now: number = Date.now()): string {
+  if (!published) return "";
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (published.length === 10 && published > today) return `erscheint ${fmtDate(published, true, now)}`;
+  if (published.slice(0, 4) > today.slice(0, 4)) return `erscheint ${published.slice(0, 4)}`;
+  return `erschienen ${published.slice(0, 4)}`;
+}
