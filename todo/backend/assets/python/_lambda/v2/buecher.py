@@ -133,8 +133,9 @@ def fill_covers(user_id, items):
         try:
             hit = lookup(i["title"], i.get("author") or "")
         except Exception as e:
+            # Bei Fehlern (etwa fehlender Schlüssel) beim nächsten Aufruf erneut versuchen
             print(f"Google Books {i['SK']}: {e}")
-            hit = None
+            return
         i["lookup"] = now
         if hit:
             i["cover"] = hit["cover"]

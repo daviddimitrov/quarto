@@ -91,7 +91,11 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       api
         .searchBooks(q)
         .then((r) => seq === searchSeq.current && setResults(r))
-        .catch(() => seq === searchSeq.current && setResults("error"));
+        .catch((e: unknown) => {
+          if (seq !== searchSeq.current) return;
+          setResults("error");
+          setMessage(errorText(e, ""));
+        });
     }, 300);
     return () => clearTimeout(timer);
   }, [api, query]);
