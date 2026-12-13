@@ -4,6 +4,7 @@ import json
 import os
 import re
 import secrets
+import urllib.error
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -1043,7 +1044,12 @@ def media_refresh(p, body):
 
 def books_search(p, body):
     q = (p.get("q") or "").strip()
-    return 200, buecher.search(q) if len(q) >= 2 else []
+    try:
+        return 200, buecher.search(q) if len(q) >= 2 else []
+    except urllib.error.HTTPError as e:
+        # Fehlercode zeigen (Schlüssel fehlt, gesperrt, Kontingent), sonst sieht man nur „nicht erreichbar“
+        print(f"Google Books Suche: {e.code} {e.read()[:500]!r}")
+        return 502, {"message": f"Google Books antwortet mit Fehler {e.code}"}
 
 
 def books_list(p, body):

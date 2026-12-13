@@ -87,3 +87,19 @@ def test_routen(profile):
     assert status == 400
     status, _ = call("DELETE /user/{userId}/books/{bookId}", path={"bookId": "x1"})
     assert status == 204
+
+
+def test_suche_meldet_google_fehler(profile, monkeypatch):
+    import io
+    import urllib.error
+
+    def kaputt(**params):
+        raise urllib.error.HTTPError("u", 403, "Forbidden", {}, io.BytesIO(b"API key not valid"))
+
+    monkeypatch.setattr(buecher, "google", kaputt)
+    status, body = call("GET /books/search", query={"q": "Thrones"})
+    assert status == 502
+    assert "403" in body["message"]
+    buecher.seed(USER)
+    buecher.fill_covers(USER, [i for i in buecher.query_all(f"USER#{USER}") if i["SK"].startswith("BOOK#")])
+    assert not any(i.get("lookup") for i in buecher.query_all(f"USER#{USER}"))  # nach Fehler erneut versuchen
