@@ -66,6 +66,7 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
     <div className="app">
       <aside className="sidebar">
         {nav}
+        {!locked.on && <>
         <div className="side-section">Finanzen</div>
         <nav className="side-nav">
           {VIEWS.map((v) => (
@@ -88,10 +89,11 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
           <i className="bi bi-gear" />
           <span>Einstellungen</span>
         </button>
+        </>}
       </aside>
 
       <main className="main">
-        <header className="topbar">
+        {!locked.on && <header className="topbar">
           <button
             type="button"
             className={`icon-btn ${menuOpen ? "active" : ""}`}
@@ -105,8 +107,8 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
             {current && <i className={`bi ${current.icon}`} />}
             {current?.label}
           </div>
-        </header>
-        {menuOpen && (
+        </header>}
+        {menuOpen && !locked.on && (
           <>
             <button type="button" className="menu-backdrop" aria-label="Menü schließen" onClick={() => setMenuOpen(false)} />
             <nav className="menu">
