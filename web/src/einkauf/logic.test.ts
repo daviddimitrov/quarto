@@ -141,6 +141,7 @@ describe("recipe form", () => {
       url: "",
       steps: [],
     });
+    expect(recipeFromForm("Plätzchen", [], "", "", "", true)).toEqual({ name: "Plätzchen", ingredients: [], url: "", steps: [], noSwipe: true });
     expect(recipeFromForm(" ", [])).toBe("Name fehlt");
     expect(recipeFromForm("X", [{ ...emptyIngredient(), name: "Eier", qty: "drei" }])).toBe("Menge bei Eier ungültig");
     expect(emptyIngredient().key).not.toBe(emptyIngredient().key);
@@ -184,6 +185,7 @@ describe("essen-swipe", () => {
     expect(nextSwipe(rs, { a: 1 }, ["b"])).toEqual({ id: "c" });
     expect(nextSwipe(rs, { a: 1 }, ["b", "c"])).toBeNull();
     expect(nextSwipe(rs, {}, [], () => 0.99)).toEqual({ id: "c" });
+    expect(nextSwipe([{ id: "a", noSwipe: true }], {}, [])).toBeNull();
   });
 });
 

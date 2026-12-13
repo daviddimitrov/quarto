@@ -52,6 +52,8 @@ export interface Recipe {
   steps?: string[];
   /** ID der Rezept-Kategorie, fehlt oder gelöscht heißt „Sonstiges“ */
   group?: string;
+  /** true = nicht im Essen-Swipe „Was essen wir?“ (z. B. Plätzchen) */
+  noSwipe?: boolean;
 }
 
 /** Rezept-Kategorie in Family Dinner, vom Haushalt selbst angelegt. */
