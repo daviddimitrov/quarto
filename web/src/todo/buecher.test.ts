@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+
+import { publishedText, shelves } from "./buecher";
+import type { Book } from "./types";
+
+const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
+const NOW = new Date("2026-12-13T12:00:00Z").getTime();
+
+describe("Bücher", () => {
+  it("sortiert Gelesenes in Regale nach Herzen, Neues zuerst, leere fallen weg", () => {
+    const s = shelves([book("a", 3, 2024), book("b", 3, 2026), book("c", 0), book("d", null, 2026, "lese")]);
+    expect(s.map((x) => [x.name, x.books.map((b) => b.id)])).toEqual([
+      ["Lieblinge", ["b", "a"]],
+      ["Abgebrochen", ["c"]],
+    ]);
+  });
+
+  it("zeigt Erscheinungsdatum für Kommendes und Jahr für Erschienenes", () => {
+    expect(publishedText("2027-03-12", NOW)).toBe("erscheint 12. März 2027");
+    expect(publishedText("2027", NOW)).toBe("erscheint 2027");
+    expect(publishedText("2016-07-26", NOW)).toBe("erschienen 2016");
+    expect(publishedText(null, NOW)).toBe("");
+  });
+});

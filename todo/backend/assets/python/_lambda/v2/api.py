@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from boto3.dynamodb.conditions import Attr
 
 import aufbruch
+import buecher
 import geschenke
 import media
 import planta
@@ -1037,6 +1038,50 @@ def media_refresh(p, body):
     return 200, {"changes": media.refresh_user(p["userId"]), "items": media.list_media(p["userId"])}
 
 
+# ---------- Bücher ----------
+
+
+def books_search(p, body):
+    q = (p.get("q") or "").strip()
+    return 200, buecher.search(q) if len(q) >= 2 else []
+
+
+def books_list(p, body):
+    owner = p["userId"] == user_id_for(os.environ.get("HAUSHALT_USER", ""))
+    return 200, buecher.list_books(p["userId"], seed_owner=owner)
+
+
+def books_add(p, body):
+    book = buecher.add(p["userId"], body)
+    if book is None:
+        return 400, {"message": "googleId und status merk oder lese nötig"}
+    return 201, book
+
+
+def books_update(p, body):
+    try:
+        book = buecher.update(p["userId"], p["bookId"], body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    return (200, book) if book else (404, {"message": "Nicht gefunden"})
+
+
+def books_delete(p, body):
+    table.delete_item(Key=buecher.key(p["userId"], p["bookId"]))
+    return 204, {}
+
+
+def books_suggestions(p, body):
+    return 200, buecher.suggestions(p["userId"], force=p.get("neu") == "1")
+
+
+def books_dismiss(p, body):
+    if not body.get("googleId"):
+        return 400, {"message": "googleId nötig"}
+    buecher.dismiss(p["userId"], str(body["googleId"])[:40])
+    return 201, {"ok": True}
+
+
 def aufbruch_get(p, body):
     vorlage = aufbruch.suggestions(aufbruch.get_vorlage(p["userId"]))
     return 200, {"plan": aufbruch.get_plan(p["userId"], today().isoformat()), **vorlage}
@@ -1167,6 +1212,13 @@ ROUTES = {
     "POST /user/{userId}/media/refresh": media_refresh,
     "GET /user/{userId}/media/suggestions": media_suggestions,
     "POST /user/{userId}/media/dismiss": media_dismiss,
+    "GET /books/search": books_search,
+    "GET /user/{userId}/books": books_list,
+    "POST /user/{userId}/books": books_add,
+    "PUT /user/{userId}/books/{bookId}": books_update,
+    "DELETE /user/{userId}/books/{bookId}": books_delete,
+    "GET /user/{userId}/books/suggestions": books_suggestions,
+    "POST /user/{userId}/books/dismiss": books_dismiss,
     "GET /user/{userId}/tasks": list_tasks,
     "GET /user/{userId}/tasks/today": lambda p, b: list_tasks(p, b, mode="today"),
     "GET /user/{userId}/tasks/long": lambda p, b: list_tasks(p, b, mode="long"),

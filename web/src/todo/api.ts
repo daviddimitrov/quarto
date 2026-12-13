@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task, TaskPatch } from "./types";
+import type { AufbruchData, Book, BookHit, BookSuggestion, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -304,6 +304,36 @@ export class TodoApi {
 
   async deleteIdea(personId: string, id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen/${safeId(id)}`));
+  }
+
+  // ---------- Bücher ----------
+
+  async books(): Promise<Book[]> {
+    return this.request<Book[]>("GET", await this.userPath("/books"));
+  }
+
+  async searchBooks(q: string): Promise<BookHit[]> {
+    return this.request<BookHit[]>("GET", `/books/search?q=${encodeURIComponent(q)}`);
+  }
+
+  async addBook(hit: BookHit, status: "merk" | "lese"): Promise<Book> {
+    return this.request<Book>("POST", await this.userPath("/books"), { ...hit, status });
+  }
+
+  async updateBook(id: string, patch: Pick<Book, "status"> & { rating?: number }): Promise<Book> {
+    return this.request<Book>("PUT", await this.userPath(`/books/${safeId(id)}`), patch);
+  }
+
+  async deleteBook(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/books/${safeId(id)}`));
+  }
+
+  async bookSuggestions(fresh = false): Promise<BookSuggestion[]> {
+    return this.request<BookSuggestion[]>("GET", await this.userPath(`/books/suggestions${fresh ? "?neu=1" : ""}`));
+  }
+
+  async dismissBook(googleId: string): Promise<void> {
+    await this.request("POST", await this.userPath("/books/dismiss"), { googleId });
   }
 
   // ---------- Kino & TV ----------
