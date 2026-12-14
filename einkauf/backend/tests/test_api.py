@@ -350,3 +350,25 @@ def test_recipe_no_swipe(repo):
     state = call(repo, "PUT", f"/recipes/{keks}", LASAGNE)
     assert "noSwipe" not in state["recipes"][0]
     call(repo, "PUT", f"/recipes/{keks}", {**LASAGNE, "noSwipe": "ja"}, status=400)
+
+
+def test_meal_bought_after_finish(repo):
+    lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    nur_salz = {"name": "Nur Salz", "ingredients": [{"name": "Salz", "pantry": True}]}
+    salz = call(repo, "POST", "/recipes", nur_salz)["created"]
+    call(repo, "POST", "/meals", {"recipe": salz})
+    state = call(repo, "POST", "/meals", {"recipe": lasagne})
+    bought = {m["name"]: m["bought"] for m in state["meals"]}
+    assert bought == {"Nur Salz": True, "Lasagne": False}  # ohne einkaufbare Zutaten direkt „Diese Woche“
+
+    # Teilweise gekauft und abgeschlossen: bleibt geplant
+    call(repo, "PATCH", "/lines", {"ids": group(state, "Eier")["ids"], "done": True})
+    state = call(repo, "POST", "/finish", {})
+    assert next(m for m in state["meals"] if m["name"] == "Lasagne")["bought"] is False
+
+    # Abhaken allein reicht nicht, erst „Einkauf abschließen“
+    ids = [i for g in state["list"] for i in g["ids"]]
+    state = call(repo, "PATCH", "/lines", {"ids": ids, "done": True})
+    assert next(m for m in state["meals"] if m["name"] == "Lasagne")["bought"] is False
+    state = call(repo, "POST", "/finish", {})
+    assert all(m["bought"] for m in state["meals"])

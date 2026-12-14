@@ -89,6 +89,8 @@ export interface Meal {
   recipe: string;
   name: string;
   created: string;
+  /** Keine Zutat mehr auf der Einkaufsliste: steht unter „Diese Woche“, sonst „Geplant“. */
+  bought?: boolean;
 }
 
 export interface State {

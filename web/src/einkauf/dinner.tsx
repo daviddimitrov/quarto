@@ -15,10 +15,13 @@ const go = (hash: string) => {
 /** Alle Essen mit Rezept. Abhaken plant ein, Tipp auf den Namen öffnet die Kochansicht. */
 export function DinnerView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
   const [marks, setMarks] = useState<Record<string, number>>({});
-  const planned = { ...plannedCount(state.meals), ...marks };
+  // Geplant = Zutaten noch auf der Liste, Diese Woche = eingekauft
+  const bought = plannedCount(state.meals.filter((m) => m.bought));
+  const planned = { ...plannedCount(state.meals.filter((m) => !m.bought)), ...marks };
   const recipes = [...state.recipes].sort(byName);
-  // Eingeplante oben unter „Diese Woche“, alle anderen darunter
-  const { week, rest } = splitPlanned(recipes, planned);
+  const week = splitPlanned(recipes, bought).week;
+  const { week: plan, rest: unplanned } = splitPlanned(recipes, planned);
+  const rest = unplanned.filter((r) => !bought[r.id]);
 
   const settle = (id: string, call: () => Promise<State>) =>
     void run(call).finally(() => setMarks((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id))));
@@ -26,8 +29,8 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
   const toggle = (r: Recipe) => {
     const count = planned[r.id] ?? 0;
     if (count > 0) {
-      // Das zuletzt eingeplante wieder herausnehmen
-      const meal = [...state.meals].reverse().find((m) => m.recipe === r.id);
+      // Das zuletzt geplante wieder herausnehmen
+      const meal = [...state.meals].reverse().find((m) => m.recipe === r.id && !m.bought);
       if (!meal) return;
       setMarks((m) => ({ ...m, [r.id]: count - 1 }));
       settle(r.id, () => api.deactivateMeal(meal.id));
@@ -42,13 +45,16 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
     settle(r.id, () => api.activateMeal(r.id));
   };
 
-  const row = (r: Recipe) => {
-    const count = planned[r.id] ?? 0;
+  // Diese Woche ohne Haken: weg nur über „Gekocht“ in der Kochansicht
+  const row = (r: Recipe, inWeek = false) => {
+    const count = (inWeek ? bought : planned)[r.id] ?? 0;
     return (
       <div key={r.id} className={`row item-row dinner-row${count ? " checked staple-on" : ""}`}>
-        <button type="button" className="check" aria-label={count ? "Nicht mehr einplanen" : "Einplanen"} onClick={() => toggle(r)}>
-          <i className="bi bi-check" />
-        </button>
+        {!inWeek && (
+          <button type="button" className="check" aria-label={count ? "Nicht mehr einplanen" : "Einplanen"} onClick={() => toggle(r)}>
+            <i className="bi bi-check" />
+          </button>
+        )}
         <div className="row-main">
           <a className="row-line" href={routeHash({ view: "kochen", id: r.id })}>
             <span className="name">
@@ -59,7 +65,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
           </a>
         </div>
         <div className="row-tools">
-          {count > 0 && (
+          {(count > 0 || inWeek) && (
             <button type="button" className="icon-btn small" aria-label="Noch einmal einplanen" onClick={() => again(r)}>
               <i className="bi bi-plus-lg" />
             </button>
@@ -74,7 +80,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
 
   return (
     <>
-      <p className="hint">Abhaken plant das Essen ein, die Zutaten landen auf der Einkaufsliste. Tipp auf den Namen öffnet die Kochansicht.</p>
+      <p className="hint">Abhaken plant das Essen ein, die Zutaten landen auf der Einkaufsliste. Nach „Einkauf abschließen“ steht es unter „Diese Woche“. Tipp auf den Namen öffnet die Kochansicht.</p>
       {recipes.length === 0 && <div className="empty">Noch keine Essen</div>}
       {week.length > 0 && (
         <>
@@ -83,7 +89,17 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
             <span className="mono muted">{week.length}</span>
             <span className="rule" />
           </div>
-          <div className="list">{week.map(row)}</div>
+          <div className="list">{week.map((r) => row(r, true))}</div>
+        </>
+      )}
+      {plan.length > 0 && (
+        <>
+          <div className="section-head">
+            <span>Geplant</span>
+            <span className="mono muted">{plan.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">{plan.map((r) => row(r))}</div>
         </>
       )}
       {groupRecipes(rest, state.dinnerGroups ?? []).map((g) => (
@@ -93,7 +109,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
             <span className="mono muted">{g.recipes.length}</span>
             <span className="rule" />
           </div>
-          <div className="list">{g.recipes.map(row)}</div>
+          <div className="list">{g.recipes.map((r) => row(r))}</div>
         </div>
       ))}
       <div className="dinner-add">
@@ -150,8 +166,8 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
 
   return (
     <div className="swipe">
-      <div className="swipe-count" aria-label={`${week} Essen diese Woche`}>
-        <i className="bi bi-egg-fried" /> {week} diese Woche
+      <div className="swipe-count" aria-label={`${week} Essen eingeplant`}>
+        <i className="bi bi-egg-fried" /> {week} eingeplant
       </div>
       {next ? (
         <>
@@ -176,7 +192,7 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
         </>
       ) : (
         <div className="empty">
-          {state.recipes.length ? `Alle Essen durch. ${week} diese Woche eingeplant.` : "Noch keine Essen"}
+          {state.recipes.length ? `Alle Essen durch. ${week} eingeplant.` : "Noch keine Essen"}
           {skipped.length > 0 && (
             <button type="button" className="ghost-btn" onClick={() => setSkipped([])}>
               <i className="bi bi-arrow-counterclockwise" />
@@ -513,7 +529,7 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
   useWakeLock();
   if (!recipe) return <div className="empty">Essen nicht gefunden</div>;
 
-  const meal = state.meals.find((m) => m.recipe === id);
+  const meal = state.meals.find((m) => m.recipe === id && m.bought) ?? state.meals.find((m) => m.recipe === id);
   const toggle = (key: string) => {
     const next = checks.includes(key) ? checks.filter((k) => k !== key) : [...checks, key];
     setChecks(next);
