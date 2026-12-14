@@ -45,7 +45,7 @@
 .br-bars { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; gap: 5px; }
 .br-bars > span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; }
 .br-bars > span.on { background: var(--gr); box-shadow: 0 0 8px var(--glow); }
-.br-bar-run { display: block; height: 100%; background: var(--gr); width: 0; animation: br-run 15s linear forwards; }
+.br-bar-run { display: block; height: 100%; background: var(--gr); width: 0; animation: br-run 9s linear forwards; }
 @keyframes br-run { to { width: 100%; } }
 .br-s-eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
 .br-s-num { font-size: 120px; font-weight: 800; line-height: 1; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px var(--glow)); }
@@ -57,7 +57,6 @@
 .br-s-hl { display: flex; flex-wrap: wrap; row-gap: 14px; justify-content: center; margin: 8px 0; }
 .br-s-hl .book-cover { width: min(72px, 17vw); aspect-ratio: 2/3; border-radius: 12px; margin: 0 -10px; box-shadow: 0 12px 30px -8px rgba(0,0,0,.7); border: 2px solid #1B0B30; }
 .br-s-hl .book-cover:nth-child(odd) { transform: rotate(-6deg); } .br-s-hl .book-cover:nth-child(even) { transform: rotate(5deg) translateY(-8px); }
-.br-s-titles { font-size: 13px; font-weight: 600; line-height: 1.35; opacity: .8; }
 .br-s-more { align-self: center; margin-left: 18px; font-weight: 700; opacity: .8; }
 .br-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .br-chip { border-color: var(--glow); box-shadow: 0 0 14px -3px var(--glow); color: #fff; }
