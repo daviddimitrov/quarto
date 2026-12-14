@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { publishedText, reviewYear, shelves, yearReview, type BookYear } from "./buecher";
+import { publishedText, recommendPrompt, reviewYear, shelves, yearReview, type BookYear } from "./buecher";
 import { BuecherRueckblick } from "./BuecherRueckblick";
 import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
@@ -59,6 +59,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       .catch(() => setCovers("error"));
   };
   const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState("");
   // Startseite (null) oder Unterseite eines Lesejahrs
   const [year, setYear] = useState<number | null>(null);
   const [story, setStory] = useState<BookYear | null>(null);
@@ -308,6 +309,21 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 </button>
               ))}
             </>
+          )}
+
+          {years.length > 0 && (
+            <button
+              type="button"
+              className="chip-btn book-prompt"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(recommendPrompt(items ?? []))
+                  .then(() => setCopied("Kopiert, jetzt in Claude einfügen"))
+                  .catch(() => setCopied("Kopieren hat nicht geklappt"))
+              }
+            >
+              <i className={`bi ${copied ? "bi-clipboard-check" : "bi-clipboard"}`} /> {copied || "Prompt fürs nächste Buch kopieren"}
+            </button>
           )}
         </>
       )}

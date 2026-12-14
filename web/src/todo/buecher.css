@@ -67,3 +67,4 @@
 .br-row-stats { flex: 1; display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
 .br-row-stats b { color: var(--text); font-size: 15px; }
 .br-row-stats i { color: #EC4FA8; }
+.book-prompt { display: flex; margin: 20px auto 0; }

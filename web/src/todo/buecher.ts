@@ -54,3 +54,23 @@ export function reviewYear(now: number = Date.now()): number | null {
   const d = new Date(now);
   return d.getMonth() === 0 ? d.getFullYear() - 1 : null;
 }
+
+/** Prompt für Claude: nächstes Buch finden aus Skala und allen Büchern (Titel – Autor – Lesejahr – Wertung). */
+export function recommendPrompt(books: Book[]): string {
+  const rating = (b: Book) => (b.rating === 0 ? "abgebrochen" : `${b.rating} ${b.rating === 1 ? "Herz" : "Herzen"}`);
+  const line = (b: Book, what: string) => `- ${b.title} – ${b.author || "?"} – ${what}`;
+  const read = books.filter((b) => b.status === "gelesen").sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || (b.rating ?? 0) - (a.rating ?? 0));
+  const reading = books.filter((b) => b.status === "lese");
+  const wish = books.filter((b) => b.status === "merk");
+  return [
+    "Hilf mir, mein nächstes Buch zu finden. Ich lese nur auf Deutsch, schlag also Bücher vor, die es auf Deutsch gibt, mit deutschem Titel.",
+    "Schau dir an, was mir gefallen hat und was nicht, erkläre kurz die Muster, die du siehst, und schlag mir 5 Bücher vor, jeweils mit einem Satz, warum sie zu mir passen. Keine Bücher, die unten schon stehen.",
+    "",
+    "Skala: 3 Herzen = Liebling, 2 Herzen = gut, 1 Herz = okay, abgebrochen = nicht zu Ende gelesen, hat mir nicht gefallen.",
+    "",
+    "Gelesen (Titel – Autor – Lesejahr – Wertung):",
+    ...read.map((b) => line(b, `${b.year ?? "?"} – ${rating(b)}`)),
+    ...(reading.length ? ["", "Lese ich gerade:", ...reading.map((b) => line(b, "läuft"))] : []),
+    ...(wish.length ? ["", "Steht schon auf meiner Merkliste:", ...wish.map((b) => line(b, "gemerkt"))] : []),
+  ].join("\n");
+}
