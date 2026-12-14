@@ -24,6 +24,9 @@ export const ROLLEN: Rollen = JSON.parse(fs.readFileSync(path.join(__dirname, '.
 
 export type Konto = { name: string; rolle: string; email: string };
 
+/** Hochzählen, um noch nicht angemeldeten Konten die Einladung neu zu schicken (siehe onUpdate unten). */
+export const EINLADUNG = '2';
+
 /**
  * Zusätzliche Konten aus dem GitHub-Secret QUARTO_KONTEN, Format `name:rolle:mail`, mehrere mit Komma.
  * Die Adresse steht so nicht im (öffentlichen) Repo. Fehler fallen beim Synth auf, nicht erst bei Cognito.
@@ -313,6 +316,15 @@ export class ElevenMinutesStack extends cdk.Stack {
           physicalResourceId: cr.PhysicalResourceId.of(`konto-${konto.name}`),
           ignoreErrorCodesMatching: 'UsernameExistsException',
           outputPaths: ['User.Username'],
+        },
+        // Einladung neu schicken (vorläufiges Passwort abgelaufen): EINLADUNG hochzählen, der nächste Deploy
+        // schickt allen noch nicht angemeldeten Konten eine neue Mail. Wer schon angemeldet ist, bekommt nichts.
+        onUpdate: {
+          service: 'CognitoIdentityServiceProvider',
+          action: 'adminCreateUser',
+          parameters: { ...pool, MessageAction: 'RESEND', DesiredDeliveryMediums: ['EMAIL'], ClientMetadata: { einladung: EINLADUNG } },
+          physicalResourceId: cr.PhysicalResourceId.of(`konto-${konto.name}`),
+          ignoreErrorCodesMatching: 'UnsupportedUserStateException|UserNotFoundException',
         },
         policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [userPool.userPoolArn] }),
         installLatestAwsSdk: false,

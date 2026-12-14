@@ -1,4 +1,4 @@
-"""Rollen im Einkauf: Familie darf Einkaufsliste und Family Dinner, nicht Haushalt und Lebensmittel."""
+"""Rollen im Einkauf: Familie darf Einkaufsliste, Family Dinner, Haushalt und Lebensmittel."""
 
 import json
 import pathlib
@@ -42,16 +42,16 @@ def test_hauptkonto_sieht_alles(repo):
     assert [s["name"] for s in state["staples"]] == ["Spülmittel"]
 
 
-def test_familie_ohne_vorrat(repo):
+def test_familie_mit_vorrat(repo):
     call(repo, "POST", "/staples", {"name": "Spülmittel", "list": "haushalt"}, groups=None)
     status, state = call(repo, "GET", "/state")
     assert status == 200
-    assert state["staples"] == []
-    assert call(repo, "POST", "/staples", {"name": "Salz", "list": "lebensmittel"})[0] == 403
-    staple_id = call(repo, "GET", "/state", groups=None)[1]["staples"][0]["id"]
-    assert call(repo, "POST", f"/staples/{staple_id}/toggle", {})[0] == 403
-    assert call(repo, "PUT", f"/staples/{staple_id}", {"name": "x", "list": "haushalt"})[0] == 403
-    assert call(repo, "DELETE", f"/staples/{staple_id}")[0] == 403
+    assert [x["name"] for x in state["staples"]] == ["Spülmittel"]
+    assert call(repo, "POST", "/staples", {"name": "Salz", "list": "lebensmittel"})[0] == 200
+
+
+def test_gast_ohne_vorrat(repo):
+    assert call(repo, "GET", "/state", groups="[gast]")[0] == 403
 
 
 def test_familie_darf_liste_und_dinner(repo):

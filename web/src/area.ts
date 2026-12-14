@@ -15,13 +15,13 @@ export const DEFAULT_AREA: Area = "todo";
 
 /** Ein Bereich der Navigation erscheint, sobald das Konto eine seiner Ansichten darf (rollen.json). */
 const CONTENTS: Record<Area, Bereich[]> = {
-  todo: ["todo", "aufbruch", "kino", "geschenke"],
+  todo: ["todo", "aufbruch", "kino", "buecher", "geschenke"],
   einkauf: ["einkauf", "dinner", "vorrat"],
   finanzen: ["finanzen"],
 };
 
 /**
- * Bereiche für dieses Konto. Ohne To-Do-Aufgaben heißt der To-Do-Bereich „Freizeit“ (Kino & TV, Geschenke)
+ * Bereiche für dieses Konto. Ohne To-Do-Aufgaben heißt der To-Do-Bereich „Freizeit“ (Kino & TV, Bücher, Geschenke)
  * und rückt hinter den Einkauf, der dann auch Startseite ist.
  */
 export function availableAreas(groups: string[] = userGroups()): AreaInfo[] {

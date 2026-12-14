@@ -51,7 +51,14 @@ def test_gruppen_aus_text_und_liste():
 def test_bereiche(monkeypatch):
     monkeypatch.setenv("ROLLEN", ROLLEN)
     assert rechte.bereiche({}) == rechte.ALLE
-    assert rechte.bereiche({"cognito:groups": "[familie]"}) == {"kino", "geschenke", "einkauf", "dinner"}
+    assert rechte.bereiche({"cognito:groups": "[familie]"}) == {
+        "kino",
+        "buecher",
+        "geschenke",
+        "einkauf",
+        "dinner",
+        "vorrat",
+    }
     # Unbekannte Gruppe: nichts erlaubt
     assert rechte.bereiche({"cognito:groups": "[gast]"}) == frozenset()
     # Ohne Konfiguration bleibt eine Rolle gesperrt
@@ -68,6 +75,8 @@ def test_route_area():
     assert api.route_area("POST /task") == "todo"
     assert api.route_area("POST /user/{userId}/push") == "todo"
     assert api.route_area("PUT /user/{userId}/geschenke/personen/{personId}") == "geschenke"
+    assert api.route_area("GET /books/search") == "buecher"
+    assert api.route_area("PUT /user/{userId}/books/{bookId}") == "buecher"
 
 
 def test_profil_wird_beim_ersten_aufruf_angelegt(profile, db):
@@ -188,3 +197,49 @@ def test_geschenke_familie_sieht_keine_anlaesse(profile):
     assert call(f"POST {base}/termine", {"name": "Jahrestag", "regel": "06-01"})[0] == 201
     assert as_judith(f"GET {base}", user_id=uid)[1]["termine"] == []
     assert as_judith(f"POST {base}/termine", {"name": "X", "regel": "01-01"}, user_id=uid)[0] == 403
+
+
+def test_buecher_eigene_liste_je_konto(profile, monkeypatch):
+    import buecher
+
+    monkeypatch.setattr(buecher, "lookup", lambda title, author: None)
+    monkeypatch.setattr(buecher, "openlibrary", lambda title, author: None)
+    uid = judith_id()
+    book = {"googleId": "j1", "title": "Momo", "author": "Ende", "status": "merk", "cover": "https://x/c.jpg"}
+    assert as_judith("POST /user/{userId}/books", book, user_id=uid)[0] == 201
+    status, hers = as_judith("GET /user/{userId}/books", user_id=uid)
+    assert status == 200
+    assert [b["title"] for b in hers] == ["Momo"]
+    assert all(b["title"] != "Momo" for b in call("GET /user/{userId}/books")[1])
+
+
+def test_geschenke_privat_nur_fuer_ersteller(profile):
+    uid = judith_id()
+    base = "/user/{userId}/geschenke"
+    status, david = as_judith(f"POST {base}/personen", {"name": "David"}, user_id=uid)
+    assert status == 201
+    assert david["eigen"]
+    route = f"PUT {base}/personen/{{personId}}"
+    status, david = as_judith(route, {"name": "David", "privat": True}, path={"personId": david["id"]}, user_id=uid)
+    assert status == 200
+    assert david["privat"]
+    assert [x["name"] for x in as_judith(f"GET {base}", user_id=uid)[1]["personen"]] == ["David"]
+    assert call(f"GET {base}")[1]["personen"] == []
+    assert call(route, {"name": "X"}, path={"personId": david["id"]})[0] == 404
+    # Fremde Listen darf sie nicht privat schalten, auch alte ohne owner nicht
+    _, mama = call(f"POST {base}/personen", {"name": "Mama"})
+    api.table.update_item(
+        Key={"PK": "GESCHENKE", "SK": f"PERSON#{mama['id']}"},
+        UpdateExpression="REMOVE #o",
+        ExpressionAttributeNames={"#o": "owner"},
+    )
+    status, mama_j = as_judith(route, {"name": "Mama", "privat": True}, path={"personId": mama["id"]}, user_id=uid)
+    assert status == 200
+    assert not mama_j["privat"]
+    assert not mama_j["eigen"]
+    # Das Hauptkonto darf alte Listen ohne owner privat schalten
+    status, mama_d = call(route, {"name": "Mama", "privat": True}, path={"personId": mama["id"]})
+    assert status == 200
+    assert mama_d["privat"]
+    assert as_judith(f"GET {base}", user_id=uid)[1]["personen"][0]["name"] == "David"
+    assert len(as_judith(f"GET {base}", user_id=uid)[1]["personen"]) == 1

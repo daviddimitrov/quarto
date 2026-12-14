@@ -5,6 +5,7 @@
     "aufbruch": "Aufbruch",
     "kino": "Kino & TV",
     "geschenke": "Geschenkideen",
+    "buecher": "Bücher (eigene Liste je Konto)",
     "einkauf": "Einkaufsliste",
     "dinner": "Family Dinner, Rezepte, Kochansicht",
     "vorrat": "Haushalt und Lebensmittel",
@@ -13,7 +14,7 @@
   "rollen": {
     "familie": {
       "name": "Familie",
-      "bereiche": ["kino", "geschenke", "einkauf", "dinner"]
+      "bereiche": ["kino", "buecher", "geschenke", "einkauf", "dinner", "vorrat"]
     }
   }
 }

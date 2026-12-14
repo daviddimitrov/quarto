@@ -169,6 +169,10 @@ export interface GiftPerson {
   hiddenFrom: string[];
   /** Wohnt weiter weg: je Anlass ein To-do „Geschenk an XY verschicken“, fällig 1 Woche vorher. */
   post?: boolean;
+  /** Nur wer die Person angelegt hat, sieht sie. */
+  privat?: boolean;
+  /** Dieses Konto darf „Privat“ schalten. */
+  eigen?: boolean;
   ideen: GiftIdea[];
 }
 

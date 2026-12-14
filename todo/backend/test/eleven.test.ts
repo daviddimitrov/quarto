@@ -143,6 +143,8 @@ test('Konten aus QUARTO_KONTEN: Einladung per Mail, vorhandenes Konto ist kein F
     expect(create).toContain('UsernameExistsException');
     expect(create).toContain('judith@example.org');
     expect(create).toContain('EMAIL');
+    expect(create).toContain('RESEND');
+    expect(create).toContain('UnsupportedUserStateException');
     const group = calls.find((c) => c.includes('adminAddUserToGroup'))!;
     expect(group).toContain('Update');
     expect(group).toContain('familie');
