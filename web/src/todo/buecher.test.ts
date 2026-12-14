@@ -42,5 +42,9 @@ describe("Bücher", () => {
     expect(p).toContain("- x – ? – 2024 – abgebrochen");
     expect(p).toContain("Lese ich gerade:\n- y");
     expect(p).toContain("Merkliste:\n- z");
+    const nur = recommendPrompt([{ ...book("a", 2), year: undefined }, book("b", 3), book("c", 1)]);
+    expect(nur).toContain("- a – ? – ? – 2 Herzen");
+    expect(nur.indexOf("- b")).toBeLessThan(nur.indexOf("- c"));
+    expect(nur).not.toContain("Merkliste");
   });
 });
