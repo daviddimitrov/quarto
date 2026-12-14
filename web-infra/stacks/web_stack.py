@@ -53,8 +53,12 @@ CONTENT_SECURITY_POLICY = "; ".join(
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://image.tmdb.org https://books.google.com https://covers.openlibrary.org"
-        " https://*.archive.org",
+        " ".join(
+            [
+                "img-src 'self' data: blob: https://image.tmdb.org https://books.google.com",
+                "https://covers.openlibrary.org https://*.archive.org",
+            ]
+        ),
         "font-src 'self' data:",
         " ".join(
             [
