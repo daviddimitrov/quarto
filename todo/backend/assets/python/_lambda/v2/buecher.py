@@ -56,9 +56,20 @@ def search(q):
 
 
 def lookup(title, author):
-    """Bestes Google-Ergebnis zu Titel und Autor, bevorzugt mit Cover."""
-    hits = [volume(v) for v in google(q=f'intitle:"{title}" inauthor:"{author}"', maxResults=5)]
-    return next((h for h in hits if h["cover"]), hits[0] if hits else None)
+    """Bestes Google-Ergebnis zu Titel und Autor, bevorzugt mit Cover und gleichem Titel.
+
+    Viele deutsche Ausgaben haben bei Google kein Bild, oft aber eine andere Ausgabe desselben Buchs.
+    Deshalb erst genau (Titel in Anführungszeichen), dann locker suchen, je 20 Treffer.
+    """
+    want = norm(title)
+    hits = []
+    for q in (f'intitle:"{title}" inauthor:"{author}"', f"{title} {author}"):
+        hits += [volume(v) for v in google(q=q, maxResults=20)]
+        covered = [h for h in hits if h["cover"]]
+        same = [h for h in covered if norm(h["title"]) == want]
+        if same:
+            return same[0]
+    return next((h for h in covered if want in norm(h["title"])), hits[0] if hits else None)
 
 
 # ---------- Speichern ----------
@@ -127,7 +138,7 @@ def update(user_id, book_id, body):
 def fill_covers(user_id, items):
     """Fehlende Cover (etwa nach dem Import) bei Google nachschlagen, je Buch höchstens einmal am Tag."""
     now = today()
-    todo = [i for i in items if not i.get("cover") and i.get("lookup") != now][:12]
+    todo = [i for i in items if not i.get("cover") and i.get("cover_lookup") != now][:12]
 
     def one(i):
         try:
@@ -136,7 +147,7 @@ def fill_covers(user_id, items):
             # Bei Fehlern (etwa fehlender Schlüssel) beim nächsten Aufruf erneut versuchen
             print(f"Google Books {i['SK']}: {e}")
             return
-        i["lookup"] = now
+        i["cover_lookup"] = now
         if hit:
             i["cover"] = hit["cover"]
             i["published"] = i.get("published") or hit["published"]
