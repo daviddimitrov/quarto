@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
 import { publishedText, shelves } from "./buecher";
+import { BuecherRueckblick } from "./BuecherRueckblick";
 import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
@@ -179,6 +180,8 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       <p className="small muted media-msg">{message}</p>
 
       {items?.length === 0 && <div className="empty">Noch keine Bücher. Oben nach einem Buch suchen.</div>}
+
+      {items && <BuecherRueckblick books={items} />}
 
       {reading.length > 0 && (
         <>
