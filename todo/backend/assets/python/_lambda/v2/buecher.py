@@ -20,6 +20,8 @@ OPENLIBRARY = "https://openlibrary.org/search.json"
 STATUS = ("merk", "lese", "gelesen")
 COVER_V = 3  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
 SEED_SK = "BOOK_SEED#v1"
+# Marker -> (Datei, Id-Präfix); jeder Import läuft genau einmal
+SEEDS = {SEED_SK: ("buecher_seed.json", "sheet"), "BOOK_SEED#v2": ("buecher_nachtrag.json", "nachtrag")}
 
 
 def today():
@@ -192,13 +194,14 @@ def fill_covers(user_id, items):
         table.put_item(Item={k: v for k, v in i.items() if v is not None})
 
 
-def seed(user_id):
-    """Einmaliger Import der Bücher aus Davids Google Sheet (buecher_seed.json)."""
-    with open(os.path.join(os.path.dirname(__file__), "buecher_seed.json"), encoding="utf-8") as f:
+def seed(user_id, marker=SEED_SK):
+    """Einmaliger Import: Google Sheet (v1), später nachgetragene Bücher (v2)."""
+    file, prefix = SEEDS[marker]
+    with open(os.path.join(os.path.dirname(__file__), file), encoding="utf-8") as f:
         rows = json.load(f)
     for n, (title, author, year, rating, *started) in enumerate(rows):
         item = {
-            **key(user_id, f"sheet-{n}"),
+            **key(user_id, f"{prefix}-{n}"),
             "title": title,
             "author": author,
             "status": "gelesen" if rating is not None else "lese",
@@ -208,13 +211,15 @@ def seed(user_id):
             "added": today(),
         }
         table.put_item(Item={k: v for k, v in item.items() if v is not None})
-    table.put_item(Item={"PK": f"USER#{user_id}", "SK": SEED_SK, "done": today()})
+    table.put_item(Item={"PK": f"USER#{user_id}", "SK": marker, "done": today()})
 
 
 def list_books(user_id, seed_owner=False):
     items = query_all(f"USER#{user_id}")
-    if seed_owner and not any(i["SK"] == SEED_SK for i in items):
-        seed(user_id)
+    missing = [m for m in SEEDS if not any(i["SK"] == m for i in items)] if seed_owner else []
+    for marker in missing:
+        seed(user_id, marker)
+    if missing:
         items = query_all(f"USER#{user_id}")
     books = [i for i in items if i["SK"].startswith("BOOK#")]
     fill_covers(user_id, books)

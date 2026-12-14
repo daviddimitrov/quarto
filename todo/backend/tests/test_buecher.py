@@ -65,12 +65,15 @@ def test_merken_lesen_bewerten():
 
 def test_import_einmalig_mit_covern(monkeypatch):
     books = buecher.list_books(USER, seed_owner=True)
-    assert len(books) == 26
+    assert len(books) == 60  # 26 aus dem Sheet + 34 nachgetragen
+    assert sum(b["rating"] == 0 for b in books if b["id"].startswith("nachtrag-")) == 3
     lese = [b for b in books if b["status"] == "lese"]
     assert [b["title"] for b in lese] == ["Morgen, morgen und wieder morgen"]
+    for _ in range(4):  # je Aufruf höchstens 12 Cover-Suchen
+        books = buecher.list_books(USER, seed_owner=True)
     assert [b["title"] for b in books if b["cover"]] == ["Dark Matter"]  # Testdaten kennen nur Dark Matter
     buecher.update(USER, "sheet-0", {"status": "gelesen", "rating": 3})
-    assert len(buecher.list_books(USER, seed_owner=True)) == 26  # kein zweiter Import
+    assert len(buecher.list_books(USER, seed_owner=True)) == 60  # kein zweiter Import
     assert buecher.list_books("andere", seed_owner=False) == []
 
 
