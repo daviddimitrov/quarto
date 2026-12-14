@@ -102,4 +102,14 @@ def test_suche_meldet_google_fehler(profile, monkeypatch):
     assert "403" in body["message"]
     buecher.seed(USER)
     buecher.fill_covers(USER, [i for i in buecher.query_all(f"USER#{USER}") if i["SK"].startswith("BOOK#")])
-    assert not any(i.get("lookup") for i in buecher.query_all(f"USER#{USER}"))  # nach Fehler erneut versuchen
+    assert not any(i.get("cover_lookup") for i in buecher.query_all(f"USER#{USER}"))  # nach Fehler erneut versuchen
+
+
+def test_cover_aus_anderer_ausgabe(monkeypatch):
+    def google(q, **params):
+        if q.startswith("intitle"):
+            return [vol("a", "Eva", "Verena Kessler", cover=False)]
+        return [vol("x", "Evangelium", "Verena Kessler"), vol("b", "Eva: Roman", "Verena Kessler")]
+
+    monkeypatch.setattr(buecher, "google", google)
+    assert buecher.lookup("Eva", "Verena Kessler")["googleId"] == "b"
