@@ -153,17 +153,6 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
     });
   };
 
-  const refresh = () => {
-    setMessage("Daten werden bei TMDB abgefragt …");
-    api
-      .refreshMedia()
-      .then((r) => {
-        keep(r.items);
-        setMessage(r.changes.length ? `Geändert: ${r.changes.map((c) => c.title + (c.season ? ` S${c.season}` : "")).join(", ")}` : "Alles aktuell.");
-      })
-      .catch(() => setMessage("Aktualisieren hat nicht geklappt."));
-  };
-
   const all = items ?? [];
   const open_ = (s: boolean) => all.filter((m) => !m.watched && !!m.shared === s).length;
   const groups = mediaGroups(all.filter((m) => !!m.shared === shared));
@@ -364,10 +353,6 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
               ))}
             </>
           )}
-
-          <button type="button" className="ghost-btn" onClick={refresh}>
-            <i className="bi bi-arrow-repeat" /> Daten aktualisieren
-          </button>
         </>
       )}
 

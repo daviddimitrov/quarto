@@ -359,10 +359,6 @@ export class TodoApi {
     await this.request("DELETE", await this.userPath(`/media/${safeId(id)}`));
   }
 
-  async refreshMedia(): Promise<{ items: Media[]; changes: { title: string; season?: number | null }[] }> {
-    return this.request("POST", await this.userPath("/media/refresh"));
-  }
-
   /** Beim Schließen der App: sofort und mit keepalive, damit der Request das Schließen überlebt. */
   sendOnClose(action: TaskAction, id: string, op: string): boolean {
     const token = storedIdToken();
