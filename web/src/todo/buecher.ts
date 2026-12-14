@@ -24,3 +24,25 @@ export function publishedText(published: string | null | undefined, now: number 
   if (published.slice(0, 4) > today.slice(0, 4)) return `erscheint ${published.slice(0, 4)}`;
   return `erschienen ${published.slice(0, 4)}`;
 }
+
+export interface BookYear {
+  year: number;
+  read: number;
+  aborted: number;
+  highlights: Book[];
+}
+
+/** Jahresrückblick je Lesejahr, neuestes zuerst: gelesen (1–3 Herzen), abgebrochen, Highlights (3 Herzen). */
+export function yearReview(books: Book[]): BookYear[] {
+  const done = books.filter((b) => b.status === "gelesen" && b.year && b.rating != null);
+  const years = [...new Set(done.map((b) => b.year as number))].sort((a, b) => b - a);
+  return years.map((year) => {
+    const inYear = done.filter((b) => b.year === year);
+    return {
+      year,
+      read: inYear.filter((b) => (b.rating ?? 0) > 0).length,
+      aborted: inYear.filter((b) => b.rating === 0).length,
+      highlights: inYear.filter((b) => b.rating === 3),
+    };
+  });
+}

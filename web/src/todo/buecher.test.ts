@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { publishedText, shelves } from "./buecher";
+import { publishedText, shelves, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -20,5 +20,13 @@ describe("Bücher", () => {
     expect(publishedText("2027", NOW)).toBe("erscheint 2027");
     expect(publishedText("2016-07-26", NOW)).toBe("erschienen 2016");
     expect(publishedText(null, NOW)).toBe("");
+  });
+
+  it("Jahresrückblick zählt gelesen, abgebrochen und 3-Herzen-Highlights je Lesejahr", () => {
+    const r = yearReview([book("a", 3, 2026), book("b", 1, 2026), book("c", 0, 2026), book("d", 2, 2024), book("e", null, 2026, "lese"), book("f", null, 2026)]);
+    expect(r.map((y) => [y.year, y.read, y.aborted, y.highlights.map((b) => b.id)])).toEqual([
+      [2026, 2, 1, ["a"]],
+      [2024, 1, 0, []],
+    ]);
   });
 });
