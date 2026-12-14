@@ -1023,11 +1023,6 @@ def media_delete(p, body):
     return 204, {}
 
 
-def media_refresh(p, body):
-    changes = media.refresh_user(p["userId"]) + media.refresh_user(media.SHARED)
-    return 200, {"changes": changes, "items": media.list_media(p["userId"])}
-
-
 # ---------- Bücher ----------
 
 
@@ -1198,7 +1193,6 @@ ROUTES = {
     "PATCH /user/{userId}/media/{mediaId}/watched": media_watched,
     "PUT /user/{userId}/media/{mediaId}": media_update,
     "DELETE /user/{userId}/media/{mediaId}": media_delete,
-    "POST /user/{userId}/media/refresh": media_refresh,
     "GET /books/search": books_search,
     "GET /user/{userId}/books": books_list,
     "POST /user/{userId}/books": books_add,

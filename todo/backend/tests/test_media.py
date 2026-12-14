@@ -105,9 +105,7 @@ def test_routen_anlegen_liste_geschaut_loeschen(profile):
 
 def test_refresh_meldet_aenderungen(profile, db):
     media.store(USER, "tv", 1, {"title": "Serie", "season": 2, "releaseDate": iso(30), "providers": []})
-    status, body = call("POST /user/{userId}/media/refresh")
-    assert status == 200
-    assert body["changes"][0]["after"] == iso(10)
+    assert media.refresh_user(USER)[0]["after"] == iso(10)
 
 
 def test_bewerten_jahr_und_verschieben(profile):

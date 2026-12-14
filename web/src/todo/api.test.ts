@@ -215,7 +215,6 @@ describe("TodoApi", () => {
     await api.updateMedia("tv-42-s2", { rating: 3, year: 2026 });
     await api.toggleWatched("tv-42-s2");
     await api.deleteMedia("tv-42-s2");
-    await api.refreshMedia();
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/profile", "PUT"],
       ["/api/todo/user/7/notifications", "PUT"],
@@ -234,7 +233,6 @@ describe("TodoApi", () => {
       ["/api/todo/user/7/media/tv-42-s2", "PUT"],
       ["/api/todo/user/7/media/tv-42-s2/watched", "PATCH"],
       ["/api/todo/user/7/media/tv-42-s2", "DELETE"],
-      ["/api/todo/user/7/media/refresh", "POST"],
     ]);
   });
 

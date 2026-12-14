@@ -370,7 +370,6 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PUT /user/{userId}/media/{mediaId}` | `media_update` | eigene Bewertung `{rating, year}` (setzt geschaut) oder verschieben `{shared}` |
 | `PATCH /user/{userId}/media/{mediaId}/watched` | `media_watched` | geschaut umschalten (Schaujahr = dieses Jahr, zurück löscht alle Bewertungen) |
 | `DELETE /user/{userId}/media/{mediaId}` | `media_delete` | entfernen |
-| `POST /user/{userId}/media/refresh` | `media_refresh` | alle ungeschauten Einträge beider Listen neu bei TMDB abfragen |
 | `GET /push/key` | `push_key` | öffentlicher VAPID-Schlüssel für das Abo im Browser |
 | `POST /user/{userId}/push` | `push_subscribe` | Push-Abo speichern, Body `{"subscription": …}` |
 | `DELETE /user/{userId}/push` | `push_unsubscribe` | Push-Abo löschen, Body `{"endpoint": …}` |
@@ -579,7 +578,6 @@ Eigene Seite für Filme und Serien, die man sehen will. Sie ist bewusst getrennt
 - **Gruppen:** Jetzt verfügbar (Dienst als Pille), Demnächst (nach Datum), Termin offen, als Poster-Raster. Ein Tipp auf ein Poster öffnet Geschaut, Verschieben und Entfernen.
 - **Bewerten** wie bei Bücher: 1 bis 3 Herzen, gebrochenes Herz = abgebrochen, dazu das Schaujahr (‹ 2026 ›). Jede Person bewertet selbst, auch Gemeinsames. Abhaken in Gemeinsam nimmt den Titel für beide von der Liste, bei der anderen Person steht er dann unter „Noch bewerten“. Im Dialog stehen die Herzen der anderen. Bewertet wird je Staffel.
 - **Geschaut** steht als Jahre unten; die Jahresseite zeigt das Regal nach Herzen (plus „Noch ohne Herzen“), gemeinsam Geschautes mit Paar-Symbol. Ab Januar des Folgejahres gibt es den Jahresrückblick als Story wie bei Bücher (`Rueckblick` in `BuecherRueckblick.tsx`): Filme und Staffeln, davon gemeinsam, dann je Herzen-Stufe die Poster. Abgebrochenes zählt nicht als geschaut.
-- **Daten aktualisieren** fragt alle ungeschauten Einträge neu bei TMDB ab und zeigt, was sich geändert hat.
 - Vorschläge gibt es nicht mehr (David wollte sie nicht).
 - **Automatische Prüfung** (`scheduled_handler`, täglich 9 Uhr):
   - Jeden Tag kommt eine Mitteilung für alles Ungeschaute, das heute erscheint, etwa „Heute neu: Severance Staffel 3 bei Apple TV“. Die gemeinsame Liste meldet sich bei allen mit Kino-Recht, die eigene nur bei ihrer Person.
