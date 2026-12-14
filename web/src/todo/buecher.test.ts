@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { publishedText, reviewYear, shelves, yearReview } from "./buecher";
+import { publishedText, recommendPrompt, reviewYear, shelves, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -33,5 +33,14 @@ describe("Bücher", () => {
   it("zeigt den Rückblick des Vorjahrs nur im Januar auf der Startseite", () => {
     expect(reviewYear(new Date(2027, 0, 15).getTime())).toBe(2026);
     expect(reviewYear(new Date(2026, 11, 14).getTime())).toBeNull();
+  });
+
+  it("Prompt für Claude enthält Skala und alle Bücher mit Autor, Jahr und Wertung", () => {
+    const p = recommendPrompt([{ ...book("Dark Matter", 1, 2026), author: "Blake Crouch" }, book("x", 0, 2024), book("y", null, 2026, "lese"), book("z", null, 2026, "merk")]);
+    expect(p).toContain("Skala: 3 Herzen = Liebling");
+    expect(p).toContain("- Dark Matter – Blake Crouch – 2026 – 1 Herz");
+    expect(p).toContain("- x – ? – 2024 – abgebrochen");
+    expect(p).toContain("Lese ich gerade:\n- y");
+    expect(p).toContain("Merkliste:\n- z");
   });
 });
