@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { publishedText, shelves } from "./buecher";
+import { publishedText, reviewYear, shelves, yearReview, type BookYear } from "./buecher";
 import { BuecherRueckblick } from "./BuecherRueckblick";
 import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
@@ -59,6 +59,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       .catch(() => setCovers("error"));
   };
   const [message, setMessage] = useState("");
+  // Startseite (null) oder Unterseite eines Lesejahrs
+  const [year, setYear] = useState<number | null>(null);
+  const [story, setStory] = useState<BookYear | null>(null);
   const searchSeq = useRef(0);
 
   const keep = (list: Book[]) => {
@@ -134,128 +137,182 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const reading = (items ?? []).filter((b) => b.status === "lese");
   const wish = (items ?? []).filter((b) => b.status === "merk");
+  const years = yearReview(items ?? []);
+  const shown = years.find((y) => y.year === year);
+  const januar = years.find((y) => y.year === reviewYear());
 
   return (
     <section className="media books">
-      <div className="media-search">
-        <div className="quick">
-          <i className="bi bi-search" />
-          <input
-            type="search"
-            aria-label="Buch suchen"
-            placeholder="Buch hinzufügen"
-            autoComplete="off"
-            enterKeyHint="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-        {results && (
-          <div className="media-results">
-            {results === "error" && <div className="empty">Suche nicht erreichbar</div>}
-            {results !== "error" && results.length === 0 && <div className="empty">Nichts gefunden</div>}
-            {results !== "error" &&
-              results.map((r) => (
-                <div key={r.googleId} className="media-result">
-                  <Cover src={r.cover} className="media-poster" />
-                  <span className="media-result-title">
-                    {r.title}
-                    <br />
-                    <span className="muted small">
-                      {r.author}
-                      {r.published ? ` · ${r.published.slice(0, 4)}` : ""}
-                    </span>
-                  </span>
-                  <button type="button" className="chip-btn" onClick={() => add(r, "merk")}>
-                    Merken
-                  </button>
-                  <button type="button" className="chip-btn" onClick={() => add(r, "lese")}>
-                    Lese ich
-                  </button>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-      <p className="small muted media-msg">{message}</p>
-
-      {items?.length === 0 && <div className="empty">Noch keine Bücher. Oben nach einem Buch suchen.</div>}
-
-      {items && <BuecherRueckblick books={items} />}
-
-      {reading.length > 0 && (
+      {shown ? (
         <>
-          <div className="section-head static">
-            <span>Lese ich gerade</span>
-            <span className="mono muted">{reading.length}</span>
-            <span className="rule" />
+          <div className="br-head">
+            <button type="button" className="chip-btn" onClick={() => setYear(null)}>
+              <i className="bi bi-chevron-left" /> Bücher
+            </button>
+            {shown.year < new Date().getFullYear() && (
+              <button type="button" className="chip-btn br-chip" onClick={() => setStory(shown)}>
+                <i className="bi bi-stars" /> Jahresrückblick
+              </button>
+            )}
           </div>
-          {reading.map((b) => (
-            <div key={b.id} className="row book-line">
-              <button type="button" className="check" aria-label="Fertig gelesen" onClick={() => setRate(b)}>
-                <i className="bi bi-check" />
-              </button>
-              <Cover src={b.cover} />
-              <div className="book-line-main">
-                <div className="media-title">{b.title}</div>
-                <div className="media-where mono">
-                  {b.author}
-                  {b.started ? ` · seit ${fmtDate(b.started)}` : ""}
-                </div>
+          <div className="br-year">{shown.year}</div>
+          {shelves((items ?? []).filter((b) => b.year === shown.year)).map((s) => (
+            <section key={s.name} className="shelf">
+              <div className="section-head static">
+                <span>{s.name}</span>
+                <Hearts rating={s.rating} />
+                <span className="mono muted">{s.books.length}</span>
+                <span className="rule" />
               </div>
-              <button type="button" className="more media-delete" aria-label="Entfernen" onClick={() => remove(b)}>
-                <i className="bi bi-x-lg" />
-              </button>
-            </div>
+              <div className="shelf-grid">
+                {s.books.map((b) => (
+                  <button key={b.id} type="button" className="shelf-book" onClick={() => setRate(b)}>
+                    <Cover src={b.cover} />
+                    <span className="shelf-title">{b.title}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
           ))}
         </>
-      )}
-
-      {wish.length > 0 && (
+      ) : (
         <>
-          <div className="section-head static">
-            <span>Merkliste</span>
-            <span className="mono muted">{wish.length}</span>
-            <span className="rule" />
+          <div className="media-search">
+            <div className="quick">
+              <i className="bi bi-search" />
+              <input
+                type="search"
+                aria-label="Buch suchen"
+                placeholder="Buch hinzufügen"
+                autoComplete="off"
+                enterKeyHint="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            {results && (
+              <div className="media-results">
+                {results === "error" && <div className="empty">Suche nicht erreichbar</div>}
+                {results !== "error" && results.length === 0 && <div className="empty">Nichts gefunden</div>}
+                {results !== "error" &&
+                  results.map((r) => (
+                    <div key={r.googleId} className="media-result">
+                      <Cover src={r.cover} className="media-poster" />
+                      <span className="media-result-title">
+                        {r.title}
+                        <br />
+                        <span className="muted small">
+                          {r.author}
+                          {r.published ? ` · ${r.published.slice(0, 4)}` : ""}
+                        </span>
+                      </span>
+                      <button type="button" className="chip-btn" onClick={() => add(r, "merk")}>
+                        Merken
+                      </button>
+                      <button type="button" className="chip-btn" onClick={() => add(r, "lese")}>
+                        Lese ich
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
-          <div className="book-strip">
-            {wish.map((b) => (
-              <div key={b.id} className="book-mini">
-                <Cover src={b.cover} />
-                <div className="media-title">{b.title}</div>
-                <div className="media-where mono">{publishedText(b.published) || b.author}</div>
-                <div className="book-mini-actions">
-                  <button type="button" className="chip-btn" onClick={() => change(b, { status: "lese" })}>
-                    Lesen
+          <p className="small muted media-msg">{message}</p>
+
+          {items?.length === 0 && <div className="empty">Noch keine Bücher. Oben nach einem Buch suchen.</div>}
+
+          {januar && (
+            <button type="button" className="chip-btn br-chip br-januar" onClick={() => setStory(januar)}>
+              <i className="bi bi-stars" /> Jahresrückblick {januar.year}
+            </button>
+          )}
+
+          {reading.length > 0 && (
+            <>
+              <div className="section-head static">
+                <span>Lese ich gerade</span>
+                <span className="mono muted">{reading.length}</span>
+                <span className="rule" />
+              </div>
+              {reading.map((b) => (
+                <div key={b.id} className="row book-line">
+                  <button type="button" className="check" aria-label="Fertig gelesen" onClick={() => setRate(b)}>
+                    <i className="bi bi-check" />
                   </button>
-                  <button type="button" className="more" aria-label="Entfernen" onClick={() => remove(b)}>
+                  <Cover src={b.cover} />
+                  <div className="book-line-main">
+                    <div className="media-title">{b.title}</div>
+                    <div className="media-where mono">
+                      {b.author}
+                      {b.started ? ` · seit ${fmtDate(b.started)}` : ""}
+                    </div>
+                  </div>
+                  <button type="button" className="more media-delete" aria-label="Entfernen" onClick={() => remove(b)}>
                     <i className="bi bi-x-lg" />
                   </button>
                 </div>
+              ))}
+            </>
+          )}
+
+          {wish.length > 0 && (
+            <>
+              <div className="section-head static">
+                <span>Merkliste</span>
+                <span className="mono muted">{wish.length}</span>
+                <span className="rule" />
               </div>
-            ))}
-          </div>
+              <div className="book-strip">
+                {wish.map((b) => (
+                  <div key={b.id} className="book-mini">
+                    <Cover src={b.cover} />
+                    <div className="media-title">{b.title}</div>
+                    <div className="media-where mono">{publishedText(b.published) || b.author}</div>
+                    <div className="book-mini-actions">
+                      <button type="button" className="chip-btn" onClick={() => change(b, { status: "lese" })}>
+                        Lesen
+                      </button>
+                      <button type="button" className="more" aria-label="Entfernen" onClick={() => remove(b)}>
+                        <i className="bi bi-x-lg" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {years.length > 0 && (
+            <>
+              <div className="section-head static">
+                <span>Gelesen</span>
+                <span className="rule" />
+              </div>
+              {years.map((y) => (
+                <button key={y.year} type="button" className="row br-row" onClick={() => {
+                    setYear(y.year);
+                    window.scrollTo(0, 0);
+                  }}>
+                  <span className="br-row-year">{y.year}</span>
+                  <span className="br-row-stats">
+                    <span>
+                      <b>{y.read}</b> gelesen
+                    </span>
+                    {y.aborted > 0 && (
+                      <span>
+                        <i className="bi bi-heartbreak-fill" /> <b>{y.aborted}</b>
+                      </span>
+                    )}
+                  </span>
+                  <i className="bi bi-chevron-right muted" />
+                </button>
+              ))}
+            </>
+          )}
         </>
       )}
 
-      {shelves(items ?? []).map((s) => (
-        <section key={s.name} className="shelf">
-          <div className="section-head static">
-            <span>{s.name}</span>
-            <Hearts rating={s.rating} />
-            <span className="mono muted">{s.books.length}</span>
-            <span className="rule" />
-          </div>
-          <div className="shelf-grid">
-            {s.books.map((b) => (
-              <button key={b.id} type="button" className="shelf-book" onClick={() => setRate(b)}>
-                <Cover src={b.cover} />
-                <span className="shelf-title">{b.title}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+      {story && <BuecherRueckblick y={story} onClose={() => setStory(null)} />}
 
       {rate && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>

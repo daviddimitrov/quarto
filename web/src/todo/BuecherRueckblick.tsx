@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import { yearReview } from "./buecher";
-import type { Book } from "./types";
+import type { BookYear } from "./buecher";
 
 function Cover({ src }: { src?: string | null }) {
   return src ? (
@@ -13,13 +12,9 @@ function Cover({ src }: { src?: string | null }) {
   );
 }
 
-/** Jahresrückblick als Story: Jahr wählen, dann durchtippen (gelesen, abgebrochen, Highlights). */
-export function BuecherRueckblick({ books }: { books: Book[] }) {
-  const years = yearReview(books);
-  const [year, setYear] = useState<number | null>(null);
+/** Jahresrückblick als Story über der Seite: durchtippen (gelesen, abgebrochen, Highlights), danach schließt sie. */
+export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
-  if (!years.length) return null;
-  const y = years.find((x) => x.year === year) ?? years[0];
   const slides = [
     <>
       <div className="br-s-eyebrow">Dein Lesejahr {y.year}</div>
@@ -42,27 +37,13 @@ export function BuecherRueckblick({ books }: { books: Book[] }) {
     </>,
   ];
   return (
-    <section className="br">
-      <div className="section-head static">
-        <span>Jahresrückblick</span>
-        <span className="rule" />
-      </div>
-      <div className="br-years">
-        {years.map((x) => (
-          <button
-            key={x.year}
-            type="button"
-            className={`chip-btn${x.year === y.year ? " active" : ""}`}
-            onClick={() => {
-              setYear(x.year);
-              setSlide(0);
-            }}
-          >
-            {x.year}
-          </button>
-        ))}
-      </div>
-      <button type="button" className="br-story" aria-label="Weiter" onClick={() => setSlide((slide + 1) % slides.length)}>
+    <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <button
+        type="button"
+        className="br-story"
+        aria-label={`Jahresrückblick ${y.year}, weiter`}
+        onClick={() => (slide + 1 < slides.length ? setSlide(slide + 1) : onClose())}
+      >
         <div className="br-bars">
           {slides.map((_, i) => (
             <span key={i} className={i <= slide ? "on" : ""} />
@@ -70,6 +51,6 @@ export function BuecherRueckblick({ books }: { books: Book[] }) {
         </div>
         {slides[slide]}
       </button>
-    </section>
+    </div>
   );
 }

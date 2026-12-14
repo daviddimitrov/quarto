@@ -40,10 +40,7 @@
 .cover-pick .book-cover { width: 100%; aspect-ratio: 2/3; border-radius: 8px; }
 .rate-actions { flex-wrap: wrap; justify-content: center; }
 /* Jahresrückblick */
-.br { margin-bottom: 18px; }
-.br-years { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
-.br-years .chip-btn.active { border-color: var(--glow); box-shadow: 0 0 14px -3px var(--glow); color: #fff; }
-.br-story { position: relative; width: 100%; min-height: 440px; padding: 34px 22px 26px; border-radius: 26px; color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+.br-story { position: relative; width: min(380px, calc(100vw - 32px)); min-height: 480px; padding: 34px 22px 26px; border-radius: 26px; color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   border: 1.5px solid transparent; background: linear-gradient(160deg, #2A0B3A, #140826 70%) padding-box, var(--gr) border-box; box-shadow: 0 0 50px -12px var(--glow); }
 .br-bars { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; gap: 5px; }
 .br-bars span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.2); }
@@ -56,3 +53,12 @@
 .br-s-hl .book-cover { width: min(104px, 22vw); aspect-ratio: 2/3; border-radius: 12px; margin: 0 -14px; box-shadow: 0 12px 30px -8px rgba(0,0,0,.7); border: 2px solid #1B0B30; }
 .br-s-hl .book-cover:nth-child(odd) { transform: rotate(-6deg); } .br-s-hl .book-cover:nth-child(even) { transform: rotate(5deg) translateY(-8px); }
 .br-s-titles { font-size: 15px; font-weight: 600; opacity: .9; }
+.br-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.br-chip { border-color: var(--glow); box-shadow: 0 0 14px -3px var(--glow); color: #fff; }
+.br-januar { margin-bottom: 16px; }
+.br-year { font-size: 56px; font-weight: 800; line-height: 1.1; margin-bottom: 10px; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.books .br-row { display: flex !important; align-items: center; gap: 14px; width: 100%; padding: 12px 16px !important; margin-bottom: 10px; text-align: left; color: var(--text); }
+.br-row-year { font-size: 26px; font-weight: 800; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.br-row-stats { flex: 1; display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+.br-row-stats b { color: var(--text); font-size: 15px; }
+.br-row-stats i { color: #EC4FA8; }

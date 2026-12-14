@@ -46,3 +46,9 @@ export function yearReview(books: Book[]): BookYear[] {
     };
   });
 }
+
+/** Im Januar das Vorjahr, sonst null: dann zeigt die Startseite den Rückblick. */
+export function reviewYear(now: number = Date.now()): number | null {
+  const d = new Date(now);
+  return d.getMonth() === 0 ? d.getFullYear() - 1 : null;
+}

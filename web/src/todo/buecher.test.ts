@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { publishedText, shelves, yearReview } from "./buecher";
+import { publishedText, reviewYear, shelves, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -28,5 +28,10 @@ describe("Bücher", () => {
       [2026, 2, 1, ["a"]],
       [2024, 1, 0, []],
     ]);
+  });
+
+  it("zeigt den Rückblick des Vorjahrs nur im Januar auf der Startseite", () => {
+    expect(reviewYear(new Date(2027, 0, 15).getTime())).toBe(2026);
+    expect(reviewYear(new Date(2026, 11, 14).getTime())).toBeNull();
   });
 });
