@@ -16,8 +16,9 @@ from zoneinfo import ZoneInfo
 from collect_today import query_all, table
 
 API = "https://www.googleapis.com/books/v1/volumes"
+OPENLIBRARY = "https://openlibrary.org/search.json"
 STATUS = ("merk", "lese", "gelesen")
-COVER_V = 2  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
+COVER_V = 3  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
 SEED_SK = "BOOK_SEED#v1"
 
 
@@ -73,6 +74,23 @@ def lookup(title, author):
         match = next((h for h in hits if h["cover"] and matches(h, title, author)), None)
         if match:
             return match
+    cover = openlibrary(title, author)
+    return {"cover": cover, "published": None} if cover else None
+
+
+def openlibrary(title, author):
+    """Ersatzquelle, wenn Google kein passendes Bild hat. Ohne Schlüssel, Cover über covers.openlibrary.org."""
+    main = re.split(r"[:(\u2013]", title)[0].strip()
+    query = urllib.parse.urlencode(
+        {"title": main, "author": author, "limit": 10, "fields": "title,author_name,cover_i"}
+    )
+    request = urllib.request.Request(f"{OPENLIBRARY}?{query}", headers={"User-Agent": "Quarto (privat)"})  # noqa: S310
+    with urllib.request.urlopen(request, timeout=6) as response:  # noqa: S310 - feste https-URL
+        docs = json.loads(response.read()).get("docs") or []
+    for d in docs:
+        hit = {"title": d.get("title") or "", "author": ", ".join(d.get("author_name") or [])}
+        if d.get("cover_i") and matches(hit, title, author):
+            return f"https://covers.openlibrary.org/b/id/{int(d['cover_i'])}-M.jpg"
     return None
 
 
@@ -129,7 +147,7 @@ def update(user_id, book_id, body):
     item["status"] = status
     if isinstance(body.get("cover"), str) and body["cover"].startswith("https://"):
         item["cover"] = body["cover"]
-        item["cover_v"] = COVER_V  # selbst gewählt, nicht wieder überschreiben
+        item["cover_manual"] = True  # selbst gewählt, nie automatisch ersetzen
     if status == "gelesen":
         item["rating"] = rating
         item["year"] = item.get("year") or int(today()[:4])
@@ -143,31 +161,35 @@ def update(user_id, book_id, body):
 
 
 def fill_covers(user_id, items):
-    """Fehlende Cover (etwa nach dem Import) bei Google nachschlagen, je Buch höchstens einmal am Tag."""
+    """Fehlende Cover (etwa nach dem Import) bei Google oder Open Library nachschlagen, je Buch einmal am Tag."""
     now = today()
     for i in items:
-        # Importierte Cover aus der alten, zu lockeren Suche einmal neu prüfen
-        if i["SK"].startswith("BOOK#sheet-") and i.get("cover_v") != COVER_V:
+        # Importierte Cover aus älteren Suchen einmal neu prüfen, selbst gewählte bleiben
+        if i["SK"].startswith("BOOK#sheet-") and i.get("cover_v") != COVER_V and not i.get("cover_manual"):
             i.pop("cover", None)
             i.pop("cover_lookup", None)
     todo = [i for i in items if not i.get("cover") and i.get("cover_lookup") != now][:12]
 
     def one(i):
         try:
-            hit = lookup(i["title"], i.get("author") or "")
+            return i, lookup(i["title"], i.get("author") or "")
         except Exception as e:
-            # Bei Fehlern (etwa fehlender Schlüssel) beim nächsten Aufruf erneut versuchen
-            print(f"Google Books {i['SK']}: {e}")
-            return
+            # Bei Fehlern (etwa Google-Limit) beim nächsten Aufruf erneut versuchen
+            print(f"Cover {i['SK']}: {e}")
+            return i, False
+
+    # Nur die Abfragen parallel, geschrieben wird nacheinander (die DynamoDB-Resource ist nicht threadsicher)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        found = list(pool.map(one, todo))
+    for i, hit in found:
+        if hit is False:
+            continue
         i["cover_lookup"] = now
         i["cover_v"] = COVER_V
         if hit:
             i["cover"] = hit["cover"]
             i["published"] = i.get("published") or hit["published"]
         table.put_item(Item={k: v for k, v in i.items() if v is not None})
-
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(one, todo))
 
 
 def seed(user_id):

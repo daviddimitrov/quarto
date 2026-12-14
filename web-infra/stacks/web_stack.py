@@ -46,14 +46,19 @@ function handler(event) {
 # liegt im HttpOnly-Cookie, siehe auth/session.py, Access- und ID-Token gelten nur eine Stunde).
 # - connect-src: eigene APIs, Cognito-Login und S3 für Dokumente der Finanzen (vorsignierte Upload-URLs)
 # - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot),
-#   Buchcover von Google Books
+#   Buchcover von Google Books und Open Library (leitet teils auf archive.org um)
 # - style-src 'unsafe-inline': modern-screenshot setzt Inline-Styles; Styles können keine Tokens lesen
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://image.tmdb.org https://books.google.com",
+        " ".join(
+            [
+                "img-src 'self' data: blob: https://image.tmdb.org https://books.google.com",
+                "https://covers.openlibrary.org https://*.archive.org",
+            ]
+        ),
         "font-src 'self' data:",
         " ".join(
             [
