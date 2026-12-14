@@ -30,6 +30,7 @@ export interface BookYear {
   read: number;
   aborted: number;
   highlights: Book[];
+  books: Book[];
 }
 
 /** Jahresrückblick je Lesejahr, neuestes zuerst: gelesen (1–3 Herzen), abgebrochen, Highlights (3 Herzen). */
@@ -43,6 +44,7 @@ export function yearReview(books: Book[]): BookYear[] {
       read: inYear.filter((b) => (b.rating ?? 0) > 0).length,
       aborted: inYear.filter((b) => b.rating === 0).length,
       highlights: inYear.filter((b) => b.rating === 3),
+      books: inYear,
     };
   });
 }
