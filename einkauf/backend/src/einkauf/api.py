@@ -112,8 +112,10 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
         {**s, "open": logic.staple_open(s["id"], state["lines"])}
         for s in sorted(state["staples"], key=lambda s: logic.sort_key(s["name"]))
     ]
+    # Gekauft heißt: keine Zeile des Essens mehr auf der Liste (nach „Einkauf abschließen“, gelöscht oder ohne Zutaten)
+    on_list = {(x.get("source") or {}).get("meal") for x in state["lines"]}
     meals = [
-        {**m, "name": names.get(m["recipe"], m.get("label", ""))}
+        {**m, "name": names.get(m["recipe"], m.get("label", "")), "bought": m["id"] not in on_list}
         for m in sorted(state["meals"], key=lambda m: m.get("created", ""))
     ]
     return {
