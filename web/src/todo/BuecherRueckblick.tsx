@@ -15,18 +15,15 @@ function Cover({ src }: { src?: string | null }) {
   );
 }
 
-/** Kleine Cover als Fächer, darunter die Titel. */
+/** Kleine Cover als Fächer. */
 function Fan({ books }: { books: Book[] }) {
   return (
-    <>
-      <div className="br-s-hl">
-        {books.slice(0, FAN_MAX).map((b) => (
-          <Cover key={b.id} src={b.cover} />
-        ))}
-        {books.length > FAN_MAX && <span className="br-s-more">+{books.length - FAN_MAX}</span>}
-      </div>
-      <div className="br-s-titles">{books.map((b) => b.title).join(" · ")}</div>
-    </>
+    <div className="br-s-hl">
+      {books.slice(0, FAN_MAX).map((b) => (
+        <Cover key={b.id} src={b.cover} />
+      ))}
+      {books.length > FAN_MAX && <span className="br-s-more">+{books.length - FAN_MAX}</span>}
+    </div>
   );
 }
 
@@ -48,7 +45,7 @@ const STEPS: { rating: number; one: string; many: string }[] = [
   { rating: 3, one: "Highlight mit drei Herzen", many: "Highlights mit drei Herzen" },
 ];
 
-/** Jahresrückblick als Story über der Seite: je Seite 15 s oder Antippen, nach der letzten schließt sie. */
+/** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen, nach der letzten schließt sie. */
 export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const slides = [
