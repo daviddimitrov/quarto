@@ -17,7 +17,6 @@
 .book-mini .book-cover { width: 116px; height: 174px; border-radius: 14px; margin-bottom: 6px; box-shadow: 0 10px 24px -12px var(--glow); }
 .book-mini .media-title { font-size: 13px; font-weight: 700; line-height: 1.2; }
 .book-mini-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
-.book-strip .suggest-card { flex: 0 0 250px; }
 .shelf { margin-bottom: 10px; }
 .shelf .section-head .hearts { font-size: 12px; }
 .shelf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 6px; align-items: start; }

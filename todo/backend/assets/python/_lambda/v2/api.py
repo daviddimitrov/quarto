@@ -1077,17 +1077,6 @@ def books_delete(p, body):
     return 204, {}
 
 
-def books_suggestions(p, body):
-    return 200, buecher.suggestions(p["userId"], force=p.get("neu") == "1")
-
-
-def books_dismiss(p, body):
-    if not body.get("googleId"):
-        return 400, {"message": "googleId nötig"}
-    buecher.dismiss(p["userId"], str(body["googleId"])[:40])
-    return 201, {"ok": True}
-
-
 def aufbruch_get(p, body):
     vorlage = aufbruch.suggestions(aufbruch.get_vorlage(p["userId"]))
     return 200, {"plan": aufbruch.get_plan(p["userId"], today().isoformat()), **vorlage}
@@ -1223,8 +1212,6 @@ ROUTES = {
     "POST /user/{userId}/books": books_add,
     "PUT /user/{userId}/books/{bookId}": books_update,
     "DELETE /user/{userId}/books/{bookId}": books_delete,
-    "GET /user/{userId}/books/suggestions": books_suggestions,
-    "POST /user/{userId}/books/dismiss": books_dismiss,
     "GET /user/{userId}/tasks": list_tasks,
     "GET /user/{userId}/tasks/today": lambda p, b: list_tasks(p, b, mode="today"),
     "GET /user/{userId}/tasks/long": lambda p, b: list_tasks(p, b, mode="long"),

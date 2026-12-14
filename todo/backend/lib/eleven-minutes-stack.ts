@@ -401,8 +401,6 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/media/{mediaId}/watched', [M.PATCH]],
       ['/books/search', [M.GET]],
       ['/user/{userId}/books', [M.GET, M.POST]],
-      ['/user/{userId}/books/suggestions', [M.GET]],
-      ['/user/{userId}/books/dismiss', [M.POST]],
       ['/user/{userId}/books/{bookId}', [M.PUT, M.DELETE]],
       ['/user/{userId}/tasks', [M.GET]],
       ['/user/{userId}/tasks/today', [M.GET, M.PATCH]],

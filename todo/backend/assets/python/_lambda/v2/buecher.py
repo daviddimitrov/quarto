@@ -1,4 +1,4 @@
-"""Bücher: Lese ich gerade, Merkliste, Gelesen mit 1 bis 3 Herzen (0 = abgebrochen), Vorschläge.
+"""Bücher: Lese ich gerade, Merkliste, Gelesen mit 1 bis 3 Herzen (0 = abgebrochen).
 
 Titel, Autor, Cover und Erscheinungsdatum kommen von Google Books. Ohne API-Schlüssel lehnt Google
 Anfragen aus der Cloud meist ab, deshalb setzt der Deploy GOOGLE_BOOKS_KEY aus dem gleichnamigen GitHub-Secret.
@@ -18,8 +18,6 @@ from collect_today import query_all, table
 API = "https://www.googleapis.com/books/v1/volumes"
 STATUS = ("merk", "lese", "gelesen")
 SEED_SK = "BOOK_SEED#v1"
-SUGGEST_SK = "BOOK_SUGGEST#v1"
-SUGGESTIONS = 10
 
 
 def today():
@@ -184,67 +182,3 @@ def list_books(user_id, seed_owner=False):
     books = [i for i in items if i["SK"].startswith("BOOK#")]
     fill_covers(user_id, books)
     return [to_dto(i) for i in books]
-
-
-# ---------- Vorschläge ----------
-
-
-def compute_suggestions(user_id):
-    """Neuere deutsche Bücher von Autorinnen und Autoren, die dir gefallen haben.
-
-    Gewicht je Autor: 3 Herzen 3, 2 Herzen 2, gerade gelesen oder gemerkt 1. Bücher mit 1 Herz oder
-    abgebrochen zählen nicht. Geprüft werden die sechs stärksten Autoren.
-    """
-    items = query_all(f"USER#{user_id}")
-    books = [i for i in items if i["SK"].startswith("BOOK#")]
-    have = {norm(i["title"]) for i in books} | {i["SK"].removeprefix("BOOK#") for i in books}
-    no = {i["SK"].removeprefix("BOOK_NO#") for i in items if i["SK"].startswith("BOOK_NO#")}
-    weight, source = {}, {}
-    for b in books:
-        w = {3: 3, 2: 2}.get(int(b["rating"]), 0) if b.get("status") == "gelesen" else 1
-        for a in (b.get("author") or "").split(", "):
-            if a and w:
-                weight[a] = weight.get(a, 0) + w
-                if b.get("rating") is not None and int(b["rating"]) >= 2:
-                    source.setdefault(a, b["title"])
-    authors = sorted(weight, key=lambda a: -weight[a])[:6]
-
-    def by(author):
-        try:
-            return author, google(q=f'inauthor:"{author}"', langRestrict="de", orderBy="newest", maxResults=20)
-        except Exception as e:
-            print(f"Google Books {author}: {e}")
-            return author, []
-
-    result, seen = [], set()
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        for author, hits in pool.map(by, authors):
-            for v in map(volume, hits):
-                n = norm(v["title"])
-                if not v["cover"] or n in have or n in seen or v["googleId"] in have or v["googleId"] in no:
-                    continue
-                seen.add(n)
-                reason = f"Weil dir {source[author]} gefallen hat" if author in source else f"Mehr von {author}"
-                year = (v["published"] or "")[:4]
-                # Bei gleichem Gewicht das neuere Buch zuerst
-                result.append(
-                    {**v, "reason": reason, "score": weight[author] + (int(year) / 10000 if year.isdigit() else 0)}
-                )
-    result.sort(key=lambda s: -s.pop("score"))
-    result = result[:SUGGESTIONS]
-    table.put_item(Item={"PK": f"USER#{user_id}", "SK": SUGGEST_SK, "computed": today(), "items": json.dumps(result)})
-    return result
-
-
-def suggestions(user_id, force=False):
-    """Vorschläge aus dem Speicher, höchstens eine Woche alt, sonst neu berechnet."""
-    cached = table.get_item(Key={"PK": f"USER#{user_id}", "SK": SUGGEST_SK}).get("Item")
-    if cached and not force and (datetime.fromisoformat(today()) - datetime.fromisoformat(cached["computed"])).days < 7:
-        items = query_all(f"USER#{user_id}")
-        gone = {i["SK"].split("#", 1)[1] for i in items if i["SK"].startswith(("BOOK#", "BOOK_NO#"))}
-        return [s for s in json.loads(cached["items"]) if s["googleId"] not in gone]
-    return compute_suggestions(user_id)
-
-
-def dismiss(user_id, google_id):
-    table.put_item(Item={"PK": f"USER#{user_id}", "SK": f"BOOK_NO#{google_id}", "added": today()})

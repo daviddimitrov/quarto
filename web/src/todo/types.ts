@@ -125,10 +125,6 @@ export interface Book {
   started?: string | null;
 }
 
-export interface BookSuggestion extends BookHit {
-  reason: string;
-}
-
 export interface MediaSearchResult {
   type: "movie" | "tv";
   tmdbId: number;

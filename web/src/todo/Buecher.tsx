@@ -4,11 +4,10 @@ import { errorText, type TodoApi } from "./api";
 import { publishedText, shelves } from "./buecher";
 import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
-import type { Book, BookHit, BookSuggestion } from "./types";
+import type { Book, BookHit } from "./types";
 import "./buecher.css";
 
 const BOOKS = "books";
-const SUGGEST = "bookSuggestions";
 
 function Cover({ src, className = "book-cover" }: { src?: string | null; className?: string }) {
   return src ? (
@@ -37,11 +36,9 @@ function Hearts({ rating, big = false }: { rating: number; big?: boolean }) {
   );
 }
 
-/** Bücher: Lese ich gerade, Merkliste, Regal nach Herzen, Vorschläge. Suche über Google Books. */
+/** Bücher: Lese ich gerade, Merkliste, Regal nach Herzen. Suche über Google Books. */
 export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [items, setItems] = useState<Book[] | null>(() => store.cached<Book[]>(BOOKS));
-  const [suggestions, setSuggestions] = useState<BookSuggestion[] | null>(() => store.cached<BookSuggestion[]>(SUGGEST));
-  const [suggestState, setSuggestState] = useState<"ok" | "loading" | "error">("ok");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BookHit[] | "error" | null>(null);
   const [rate, setRate] = useState<Book | null>(null);
@@ -52,30 +49,15 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
     setItems(list);
     store.remember(BOOKS, list);
   };
-  const keepSuggestions = (list: BookSuggestion[]) => {
-    setSuggestions(list);
-    store.remember(SUGGEST, list);
-  };
   const load = () => {
     api
       .books()
       .then(keep)
       .catch(() => undefined);
   };
-  const loadSuggestions = (fresh: boolean) => {
-    if (fresh || !store.cached(SUGGEST)) setSuggestState("loading");
-    api
-      .bookSuggestions(fresh)
-      .then((list) => {
-        keepSuggestions(list);
-        setSuggestState("ok");
-      })
-      .catch(() => setSuggestState((s) => (s === "loading" ? "error" : s)));
-  };
 
   useEffect(() => {
     load();
-    loadSuggestions(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
@@ -133,8 +115,6 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       load();
     });
   };
-
-  const drop = (s: BookSuggestion) => keepSuggestions((suggestions ?? []).filter((x) => x.googleId !== s.googleId));
 
   const reading = (items ?? []).filter((b) => b.status === "lese");
   const wish = (items ?? []).filter((b) => b.status === "merk");
@@ -258,59 +238,6 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
           </div>
         </section>
       ))}
-
-      <section className="media-suggest">
-        <div className="section-head static">
-          <span>Vorschläge</span>
-          <span className="rule" />
-          <button type="button" className="info-btn" aria-label="Neu berechnen" onClick={() => loadSuggestions(true)}>
-            <i className="bi bi-arrow-repeat" />
-          </button>
-        </div>
-        {suggestState === "loading" && <div className="empty">Vorschläge werden gesucht …</div>}
-        {suggestState === "error" && <div className="empty">Vorschläge nicht erreichbar</div>}
-        {suggestState === "ok" && suggestions?.length === 0 && (
-          <div className="empty">Noch keine Vorschläge. Je mehr Bücher mit Herzen, desto besser werden sie.</div>
-        )}
-        <div className="book-strip">
-          {suggestState === "ok" &&
-            suggestions?.map((s) => (
-              <div key={s.googleId} className="suggest-card">
-                <Cover src={s.cover} className="media-poster" />
-                <div className="suggest-body">
-                  <div className="media-title">{s.title}</div>
-                  <div className="media-where mono">
-                    {s.author}
-                    {s.published ? ` · ${publishedText(s.published)}` : ""}
-                  </div>
-                  <div className="suggest-reason">{s.reason}</div>
-                  <div className="suggest-actions">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        drop(s);
-                        add(s, "merk");
-                      }}
-                    >
-                      <i className="bi bi-plus-lg" /> Merken
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        drop(s);
-                        api.dismissBook(s.googleId).catch(() => undefined);
-                      }}
-                    >
-                      Nicht interessiert
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-        </div>
-      </section>
 
       {rate && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>
