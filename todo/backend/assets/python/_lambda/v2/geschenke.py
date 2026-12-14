@@ -2,7 +2,7 @@
 
 Alles liegt unter einem gemeinsamen Schlüssel (GESCHENKE), damit alle Nutzer dieselbe Liste sehen:
 - PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin),
-  post (wohnt weiter weg, Geschenk muss verschickt werden)
+  post (wohnt weiter weg, Geschenk muss verschickt werden), owner (wer sie angelegt hat), privat (nur owner sieht sie)
 - IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Jahr) oder nichts
 - TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT", "ostern" oder "muttertag", personen, owner,
   erstellt, post_erstellt = {personId: Datum} für die Versand-To-dos)
@@ -40,7 +40,14 @@ def members():
 
 
 def visible(person, user_id):
+    if person.get("privat") and person.get("owner") != user_id:
+        return False
     return user_id not in (person.get("hidden_from") or [])
+
+
+def eigen(person, user_id, claim):
+    """Darf „Privat“ schalten: wer die Person angelegt hat. Alte Personen ohne owner nur das Hauptkonto (claim)."""
+    return person.get("owner") == user_id or (not person.get("owner") and claim)
 
 
 def idea_dto(item):
@@ -54,7 +61,7 @@ def idea_dto(item):
     }
 
 
-def load(user_id):
+def load(user_id, claim=True):
     """Personen mit ihren Ideen (ohne die, die vor diesem Nutzer verborgen sind) und die bisherigen Anlässe."""
     items = query_all(PK)
     people = {i["id"]: i for i in items if i["SK"].startswith("PERSON#")}
@@ -81,6 +88,8 @@ def load(user_id):
                 "name": p["name"],
                 "hiddenFrom": list(p.get("hidden_from") or []),
                 "post": bool(p.get("post")),
+                "privat": bool(p.get("privat")),
+                "eigen": eigen(p, user_id, claim),
                 "ideen": own,
             }
         )
@@ -99,7 +108,7 @@ def clean_hidden(value, user_id):
     return sorted({text(v, 64) for v in (value or []) if text(v, 64) and text(v, 64) != user_id})
 
 
-def save_person(user_id, body, person_id=None):
+def save_person(user_id, body, person_id=None, claim=True):
     """Neu oder ändern. Rückgabe: (Person, Fehlermeldung)."""
     name = text(body.get("name"), 60)
     if not name:
@@ -109,19 +118,24 @@ def save_person(user_id, body, person_id=None):
         existing = get_person(user_id, person_id)
         if not existing:
             return None, None
-    item = existing or {"PK": PK, "SK": "", "id": uuid.uuid4().hex[:12], "created": now()}
+    item = existing or {"PK": PK, "SK": "", "id": uuid.uuid4().hex[:12], "created": now(), "owner": user_id}
     item["SK"] = f"PERSON#{item['id']}"
     item["name"] = name
     if "hiddenFrom" in body or not existing:
         item["hidden_from"] = clean_hidden(body.get("hiddenFrom"), user_id)
     if "post" in body or not existing:
         item["post"] = bool(body.get("post"))
+    if "privat" in body and eigen(item, user_id, claim):
+        item["owner"] = user_id
+        item["privat"] = bool(body.get("privat"))
     table.put_item(Item=item)
     dto = {
         "id": item["id"],
         "name": name,
         "hiddenFrom": item.get("hidden_from", []),
         "post": bool(item.get("post")),
+        "privat": bool(item.get("privat")),
+        "eigen": eigen(item, user_id, claim),
         "ideen": [],
     }
     return dto, None

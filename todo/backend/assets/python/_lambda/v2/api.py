@@ -862,6 +862,8 @@ def route_area(route_key):
         return "todo"
     if "/geschenke" in path:
         return "geschenke"
+    if "/books" in path:
+        return "buecher"
     return "todo"
 
 
@@ -1100,7 +1102,7 @@ def aufbruch_steps(p, body):
 
 
 def geschenke_get(p, body):
-    result = geschenke.load(p["userId"])
+    result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
         # Wer vor wem verborgen ist, geht Konten mit Rolle nichts an
         # Anlässe mit Erinnerungs-To-dos sind Sache des Hauptkontos
@@ -1130,11 +1132,15 @@ def geschenke_saved(result, status=200):
 
 
 def person_add(p, body):
-    return geschenke_saved(geschenke.save_person(p["userId"], person_body(p, body)), 201)
+    return geschenke_saved(
+        geschenke.save_person(p["userId"], person_body(p, body), claim=not p.get("eingeschraenkt")), 201
+    )
 
 
 def person_put(p, body):
-    status, item = geschenke_saved(geschenke.save_person(p["userId"], person_body(p, body), p["personId"]))
+    status, item = geschenke_saved(
+        geschenke.save_person(p["userId"], person_body(p, body), p["personId"], claim=not p.get("eingeschraenkt"))
+    )
     if status == 200 and item.get("post"):
         geschenke.create_todos(today())  # Versand-To-do sofort, nicht erst nachts
     return status, item

@@ -11,7 +11,7 @@ export type TodoView = "heute" | "alle" | "kino" | "buecher" | "geschenke" | "au
 const VIEW_KEYS: TodoView[] = ["alle", "kino", "buecher", "geschenke", "aufbruch", "konto"];
 
 /** Bereich aus rollen.json je Ansicht. Einstellungen (Sicherheit, Abmelden) hat jedes Konto. */
-const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", buecher: "todo", geschenke: "geschenke", aufbruch: "aufbruch", konto: null };
+const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", buecher: "buecher", geschenke: "geschenke", aufbruch: "aufbruch", konto: null };
 
 export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));

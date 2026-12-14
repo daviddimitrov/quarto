@@ -241,6 +241,7 @@ function PersonCard({
           <i className="bi bi-chevron-right chevron" />
           <span className="gift-name">{person.name}</span>
           {hidden && <i className="bi bi-eye-slash gift-hidden" title={hidden} aria-label={hidden} />}
+          {person.privat && <i className="bi bi-lock gift-hidden" title="Privat" aria-label="Privat" />}
           {person.post && <i className="bi bi-envelope gift-hidden" title="Per Post" aria-label="Per Post" />}
           <span className="mono muted gift-sum">{personSummary(person)}</span>
         </button>
@@ -324,19 +325,20 @@ function PersonDialog({
 }: {
   person: GiftPerson;
   options: { id: string; name: string }[];
-  onSave: (fields: { name: string; hiddenFrom: string[]; post: boolean }) => void;
+  onSave: (fields: { name: string; hiddenFrom: string[]; post: boolean; privat?: boolean }) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(person.name);
   const [hidden, setHidden] = useState(person.hiddenFrom);
   const [post, setPost] = useState(!!person.post);
+  const [privat, setPrivat] = useState(!!person.privat);
   return (
     <Dialog title={person.name} small onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) onSave({ name: name.trim(), hiddenFrom: hidden, post });
+          if (name.trim()) onSave({ name: name.trim(), hiddenFrom: hidden, post, ...(person.eigen ? { privat } : {}) });
         }}
       >
         <label className="field">
@@ -350,7 +352,16 @@ function PersonDialog({
             Per Post (To-do zum Verschicken 1 Woche vor jedem Anlass)
           </label>
         </div>
-        {options.length > 0 && (
+        {person.eigen && (
+          <div className="field">
+            <span>Privat</span>
+            <label className="gift-check">
+              <input type="checkbox" checked={privat} onChange={(e) => setPrivat(e.target.checked)} />
+              Nur ich sehe diese Liste
+            </label>
+          </div>
+        )}
+        {options.length > 0 && !privat && (
           <div className="field">
             <span>Sichtbarkeit</span>
             {options.map((m) => (
