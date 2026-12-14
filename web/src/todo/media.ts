@@ -39,7 +39,7 @@ export interface MediaGroup {
   collapsible: boolean;
 }
 
-/** Jetzt verfügbar, Demnächst, Termin offen, Geschaut (einklappbar). Leere Gruppen fallen weg. */
+/** Jetzt verfügbar, Demnächst, Termin offen. Geschautes steht in den Jahren. Leere Gruppen fallen weg. */
 export function mediaGroups(items: Media[], now: number = Date.now()): MediaGroup[] {
   const byDate = (a: Media, b: Media) => (a.releaseDate ?? "9999").localeCompare(b.releaseDate ?? "9999");
   const groups: MediaGroup[] = [
@@ -50,15 +50,61 @@ export function mediaGroups(items: Media[], now: number = Date.now()): MediaGrou
       collapsible: false,
     },
     { name: "Termin offen", items: items.filter((m) => !m.watched && !m.releaseDate), collapsible: false },
-    { name: "Geschaut", items: items.filter((m) => m.watched).sort(byDate).reverse(), collapsible: true },
   ];
   return groups.filter((g) => g.items.length);
 }
 
-/** Geschaut umschalten, wie es der Server danach sieht. */
+/** Geschaut umschalten, wie es der Server danach sieht: Schaujahr dieses Jahr, zurück auf die Liste löscht die Bewertung. */
 export function toggledWatched(m: Media, now: number = Date.now()): Media {
   const watched = !m.watched;
-  return { ...m, watched, available: !watched && !!m.releaseDate && daysUntil(m.releaseDate, now) <= 0 };
+  return {
+    ...m,
+    watched,
+    available: !watched && !!m.releaseDate && daysUntil(m.releaseDate, now) <= 0,
+    rating: null,
+    year: watched ? new Date(now).getFullYear() : null,
+    others: [],
+  };
+}
+
+/** Geschaut, aber noch ohne eigene Herzen. */
+export const toRate = (items: Media[]): Media[] => items.filter((m) => m.watched && m.rating == null);
+
+export interface MediaYear {
+  year: number;
+  movies: number;
+  seasons: number;
+  aborted: number;
+  items: Media[];
+}
+
+/** Geschautes je Schaujahr, neuestes zuerst. Abgebrochenes zählt nicht als geschaut. */
+export function mediaYears(items: Media[]): MediaYear[] {
+  const done = items.filter((m) => m.watched && m.year);
+  const years = [...new Set(done.map((m) => m.year as number))].sort((a, b) => b - a);
+  return years.map((year) => {
+    const inYear = done.filter((m) => m.year === year);
+    const seen = inYear.filter((m) => m.rating !== 0);
+    return {
+      year,
+      movies: seen.filter((m) => m.type === "movie").length,
+      seasons: seen.filter((m) => m.type === "tv").length,
+      aborted: inYear.length - seen.length,
+      items: inYear,
+    };
+  });
+}
+
+/** Regal nach Herzen wie bei Bücher, dazu „Noch ohne Herzen“. Leere Regale fallen weg. */
+export function mediaShelves(items: Media[]): { name: string; rating: number | null; items: Media[] }[] {
+  const shelves: { name: string; rating: number | null }[] = [
+    { name: "Lieblinge", rating: 3 },
+    { name: "Gut", rating: 2 },
+    { name: "Okay", rating: 1 },
+    { name: "Abgebrochen", rating: 0 },
+    { name: "Noch ohne Herzen", rating: null },
+  ];
+  return shelves.map((s) => ({ ...s, items: items.filter((m) => (m.rating ?? null) === s.rating) })).filter((s) => s.items.length);
 }
 
 /** Bei Serien ist die nächste kommende Staffel vorausgewählt, sonst die letzte. */

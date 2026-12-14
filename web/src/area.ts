@@ -6,6 +6,7 @@ export const AREAS = [
   { key: "todo", label: "To-Do", icon: "bi-check2-square" },
   { key: "einkauf", label: "Einkauf", icon: "bi-cart3" },
   { key: "finanzen", label: "Finanzen", icon: "bi-wallet2" },
+  { key: "freizeit", label: "Freizeit", icon: "bi-stars" },
 ] as const;
 
 export type Area = (typeof AREAS)[number]["key"];
@@ -15,28 +16,27 @@ export const DEFAULT_AREA: Area = "todo";
 
 /** Ein Bereich der Navigation erscheint, sobald das Konto eine seiner Ansichten darf (rollen.json). */
 const CONTENTS: Record<Area, Bereich[]> = {
-  todo: ["todo", "aufbruch", "kino", "buecher", "geschenke"],
+  todo: ["todo", "aufbruch"],
   einkauf: ["einkauf", "dinner", "vorrat"],
   finanzen: ["finanzen"],
+  freizeit: ["kino", "buecher", "geschenke"],
 };
 
-/**
- * Bereiche für dieses Konto. Ohne To-Do-Aufgaben heißt der To-Do-Bereich „Freizeit“ (Kino & TV, Bücher, Geschenke)
- * und rückt hinter den Einkauf, der dann auch Startseite ist.
- */
+/** Bereiche für dieses Konto, in fester Reihenfolge. */
 export function availableAreas(groups: string[] = userGroups()): AreaInfo[] {
-  const shown: AreaInfo[] = AREAS.filter((a) => CONTENTS[a.key].some((b) => darf(b, groups)));
-  if (darf("todo", groups)) return shown;
-  const freizeit = shown.filter((a) => a.key === "todo").map((a) => ({ ...a, label: "Freizeit", icon: "bi-film" }));
-  return [...shown.filter((a) => a.key !== "todo"), ...freizeit];
+  return AREAS.filter((a) => CONTENTS[a.key].some((b) => darf(b, groups)));
 }
 
 export function defaultArea(groups: string[] = userGroups()): Area {
   return availableAreas(groups)[0]?.key ?? DEFAULT_AREA;
 }
 
+/** Ansichten, die seit Dezember 2026 im Bereich Freizeit stehen. Alte Links wie `#/todo/kino` landen dort. */
+export const FREIZEIT_VIEWS = ["kino", "buecher", "geschenke"];
+
 export function parseArea(hash: string, groups: string[] = userGroups()): Area {
-  const key = hash.replace(/^#\/?/, "").split("/")[0];
+  const [first, second] = hash.replace(/^#\/?/, "").split("/");
+  const key = FREIZEIT_VIEWS.includes(second) ? "freizeit" : first;
   return availableAreas(groups).find((a) => a.key === key)?.key ?? defaultArea(groups);
 }
 

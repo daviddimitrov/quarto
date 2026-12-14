@@ -121,30 +121,27 @@ def test_aufgabe_anlegen_gesperrt(profile):
     assert status == 403
 
 
-def test_kino_ist_die_liste_des_haushalts(profile, monkeypatch):
+def test_kino_eigene_und_gemeinsame_liste(profile, monkeypatch):
     monkeypatch.setattr(media, "tmdb", lambda path, **params: {"title": "Film", "release_dates": {"results": []}})
     media.store(USER, "movie", 7, {"title": "Davids Film"})
+    media.store(media.SHARED, "movie", 6, {"title": "Gemeinsam"})
     uid = judith_id()
     status, items = as_judith("GET /user/{userId}/media", user_id=uid)
     assert status == 200
-    assert [i["title"] for i in items] == ["Davids Film"]
+    assert [i["title"] for i in items] == ["Gemeinsam"]
     status, item = as_judith("POST /user/{userId}/media", {"type": "movie", "tmdbId": 8}, user_id=uid)
     assert status == 201
-    # Landet bei David, nicht in einem eigenen Profil
-    assert len(call("GET /user/{userId}/media")[1]) == 2
+    # Landet in Judiths eigener Liste, David sieht sie nicht
+    assert [i["title"] for i in call("GET /user/{userId}/media")[1]] == ["Davids Film", "Gemeinsam"]
     route = "PATCH /user/{userId}/media/{mediaId}/watched"
     assert as_judith(route, path={"mediaId": item["id"]}, user_id=uid)[0] == 200
+    # Davids eigener Film ist für Judith nicht erreichbar
+    assert as_judith(route, path={"mediaId": "movie-7"}, user_id=uid)[0] == 404
 
 
 def test_fremde_nutzer_id_bleibt_gesperrt(profile):
     judith_id()
     assert as_judith("GET /user/{userId}/media", user_id=USER)[0] == 403
-
-
-def test_kino_ohne_haushalt_gesperrt(profile, monkeypatch):
-    monkeypatch.setenv("HAUSHALT_USER", "")
-    uid = judith_id()
-    assert as_judith("GET /user/{userId}/media", user_id=uid)[0] == 403
 
 
 def test_unbekannte_gruppe_darf_nichts(profile):

@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, Book, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task, TaskPatch } from "./types";
+import type { AufbruchData, Book, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -342,8 +342,13 @@ export class TodoApi {
     return this.request<Season[]>("GET", `/media/tv/${safeId(String(tmdbId))}/seasons`);
   }
 
-  async addMedia(type: "movie" | "tv", tmdbId: number, season?: number): Promise<Media> {
-    return this.request<Media>("POST", await this.userPath("/media"), { type, tmdbId, season });
+  async addMedia(type: "movie" | "tv", tmdbId: number, season?: number, shared = false): Promise<Media> {
+    return this.request<Media>("POST", await this.userPath("/media"), { type, tmdbId, season, shared });
+  }
+
+  /** Eigene Herzen und Schaujahr setzen oder in die andere Liste verschieben. */
+  async updateMedia(id: string, patch: { rating?: number | null; year?: number; shared?: boolean }): Promise<Media> {
+    return this.request<Media>("PUT", await this.userPath(`/media/${safeId(id)}`), patch);
   }
 
   async toggleWatched(id: string): Promise<void> {
@@ -356,14 +361,6 @@ export class TodoApi {
 
   async refreshMedia(): Promise<{ items: Media[]; changes: { title: string; season?: number | null }[] }> {
     return this.request("POST", await this.userPath("/media/refresh"));
-  }
-
-  async suggestions(fresh = false): Promise<Suggestion[]> {
-    return this.request<Suggestion[]>("GET", await this.userPath(`/media/suggestions${fresh ? "?neu=1" : ""}`));
-  }
-
-  async dismiss(s: Pick<Suggestion, "type" | "tmdbId" | "genreIds">): Promise<void> {
-    await this.request("POST", await this.userPath("/media/dismiss"), { type: s.type, tmdbId: s.tmdbId, genreIds: s.genreIds ?? [] });
   }
 
   /** Beim Schließen der App: sofort und mit keepalive, damit der Request das Schließen überlebt. */

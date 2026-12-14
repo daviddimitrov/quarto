@@ -64,7 +64,7 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
 
   return (
     <div className="shell">
-      {area === "todo" && <Todo store={todo} api={todoApi} nav={<AreaNav area="todo" />} />}
+      {(area === "todo" || area === "freizeit") && <Todo store={todo} api={todoApi} area={area} nav={<AreaNav area={area} />} />}
       {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" />} />}
       {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
       <TabBar area={area} />

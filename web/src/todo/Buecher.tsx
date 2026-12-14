@@ -23,7 +23,7 @@ function Cover({ src, className = "book-cover" }: { src?: string | null; classNa
 }
 
 /** 1 bis 3 Herzen, 0 = gebrochenes Herz (abgebrochen). */
-function Hearts({ rating, big = false }: { rating: number; big?: boolean }) {
+export function Hearts({ rating, big = false }: { rating: number; big?: boolean }) {
   if (rating === 0)
     return (
       <span className={`hearts broken${big ? " big" : ""}`} aria-label="abgebrochen">

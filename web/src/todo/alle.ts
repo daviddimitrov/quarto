@@ -5,6 +5,7 @@ import { deadlineKind, isWork, splitKontext, type Meta } from "./logic";
 import type { Kontext, Subtask, Tageszeit, Task } from "./types";
 import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
+import { FREIZEIT_VIEWS } from "../area";
 
 export type TodoView = "heute" | "alle" | "kino" | "buecher" | "geschenke" | "aufbruch" | "konto";
 
@@ -17,15 +18,20 @@ export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));
 }
 
-/** `#/todo/alle`, `#/todo/kino` usw., alles andere in To-Do zeigt Heute (bzw. die erste erlaubte Ansicht). */
+/** `#/todo/alle`, `#/freizeit/kino` usw. Sonst zeigt To-Do Heute und Freizeit Kino & TV (bzw. die erste erlaubte Ansicht). */
 export function todoView(hash: string, groups: string[] = userGroups()): TodoView {
-  const key = hash.replace(/^#\/?/, "").split("/")[1] as TodoView;
+  const [area, key] = hash.replace(/^#\/?/, "").split("/") as [string, TodoView];
   const allowed = allowedViews(groups);
-  const view = VIEW_KEYS.includes(key) ? key : "heute";
+  const view = VIEW_KEYS.includes(key) ? key : area === "freizeit" ? "kino" : "heute";
   return allowed.includes(view) ? view : allowed[0];
 }
 
-export const viewHash = (view: TodoView) => (view === "heute" ? "#/todo" : `#/todo/${view}`);
+/** Freizeit-Ansichten, die übrigen in To-Do. Einstellungen ohne To-Do-Recht (Judith) stehen in Freizeit. */
+export function viewHash(view: TodoView, groups: string[] = userGroups()): string {
+  if (view === "heute") return "#/todo";
+  const freizeit = FREIZEIT_VIEWS.includes(view) || (view === "konto" && !darf("todo", groups));
+  return `#/${freizeit ? "freizeit" : "todo"}/${view}`;
+}
 
 export const PRIORITIES = [
   { id: 4, label: "Niedrig" },

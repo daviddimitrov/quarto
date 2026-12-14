@@ -54,11 +54,6 @@ def fake_tmdb(path, **params):
         }
     if path == "/movie/4":
         return {"title": "Ohne DE", "release_dates": {"results": []}}
-    if path.endswith("/recommendations") or path.startswith(("/discover", "/trending")):
-        kind = "movie" if "movie" in path else "tv"
-        return {"results": [{"id": 2, "title": "Film", "release_date": iso(5), "genre_ids": [18], "media_type": kind}]}
-    if path.startswith("/genre"):
-        return {"genres": [{"id": 18, "name": "Drama"}]}
     raise AssertionError(path)
 
 
@@ -115,15 +110,72 @@ def test_refresh_meldet_aenderungen(profile, db):
     assert body["changes"][0]["after"] == iso(10)
 
 
-def test_vorschlaege_und_wegklicken(profile, db):
-    media.store(USER, "tv", 1, {"title": "Serie", "season": 2, "releaseDate": iso(10), "genres": ["Drama"]})
-    status, sugg = call("GET /user/{userId}/media/suggestions", query={"neu": "1"})
-    assert status == 200
-    assert [s["tmdbId"] for s in sugg] == [2]
-    assert call("GET /user/{userId}/media/suggestions")[1] == sugg
-    assert call("POST /user/{userId}/media/dismiss", {"type": "x"})[0] == 400
-    assert call("POST /user/{userId}/media/dismiss", {"type": "movie", "tmdbId": 2, "genreIds": [18]})[0] == 201
-    assert call("GET /user/{userId}/media/suggestions")[1] == []
+def test_bewerten_jahr_und_verschieben(profile):
+    status, item = call("POST /user/{userId}/media", {"type": "movie", "tmdbId": 2, "shared": True})
+    assert status == 201
+    assert item["shared"] is True
+    assert call("POST /user/{userId}/media", {"type": "movie", "tmdbId": 2})[0] == 409
+    route, path = "PUT /user/{userId}/media/{mediaId}", {"mediaId": item["id"]}
+    assert call(route, {"rating": 5, "year": 2026}, path=path)[0] == 400
+    assert call(route, {"rating": 2}, path=path)[0] == 400
+    status, rated = call(route, {"rating": 0, "year": 2025}, path=path)
+    assert (rated["watched"], rated["rating"], rated["year"]) == (True, 0, 2025)
+    status, moved = call(route, {"shared": False}, path=path)
+    assert moved["shared"] is False
+    assert moved["rating"] == 0
+    assert [i["shared"] for i in call("GET /user/{userId}/media")[1]] == [False]
+    assert call(route, {"rating": 1, "year": 2026}, path={"mediaId": "x"})[0] == 404
+
+
+def test_geschaut_setzt_jahr_und_zurueck_loescht_bewertung(profile):
+    media.store(USER, "movie", 2, {"title": "Film"})
+    path = {"mediaId": "movie-2"}
+    _, item = call("PATCH /user/{userId}/media/{mediaId}/watched", path=path)
+    assert item["year"] == media.year_now()
+    assert item["rating"] is None
+    _, item = call("PATCH /user/{userId}/media/{mediaId}/watched", path=path)
+    assert (item["watched"], item["year"]) == (False, None)
+
+
+def test_verschieben_auf_belegten_platz(profile):
+    media.store(USER, "movie", 2, {"title": "Film"})
+    media.store(media.SHARED, "movie", 2, {"title": "Film"})
+    status, _ = call("PUT /user/{userId}/media/{mediaId}", {"shared": True}, path={"mediaId": "movie-2"})
+    assert status == 400
+
+
+def test_herzen_der_anderen(profile, db):
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith"})
+    media.store(media.SHARED, "movie", 2, {"title": "Film"}, watched=True, ratings={"u2": {"rating": 3, "year": 2026}})
+    item = call("GET /user/{userId}/media")[1][0]
+    assert item["others"] == [{"name": "Judith", "rating": 3}]
+    assert item["rating"] is None
+
+
+def test_uebernahme_einmalig(profile, db, monkeypatch):
+    monkeypatch.setenv("HAUSHALT_USER", "david")
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith"})
+    for tid, title, watched in [(1, "Die Odyssee", True), (2, "Primetime", True), (3, "You Can See Everything", False)]:
+        db.put_item(
+            Item={
+                "PK": f"USER#{USER}",
+                "SK": f"MEDIA#movie-{tid}",
+                "tmdb_id": tid,
+                "kind": "movie",
+                "title": title,
+                "watched": watched,
+            }
+        )
+    items = {i["title"]: i for i in call("GET /user/{userId}/media")[1]}
+    assert items["Die Odyssee"]["shared"] is True
+    assert items["Die Odyssee"]["year"] == 2026
+    assert (items["Primetime"]["shared"], items["Primetime"]["year"]) == (False, 2026)
+    assert items["You Can See Everything"]["watched"] is False
+    judith = [i for i in media.list_media("u2") if not i["shared"]]
+    assert [(i["title"], i["watched"], i["year"]) for i in judith] == [("You Can See Everything", True, 2026)]
+    # Zweiter Aufruf ändert nichts mehr
+    call("PUT /user/{userId}/media/{mediaId}", {"rating": 3, "year": 2025}, path={"mediaId": "movie-2"})
+    assert {i["title"]: i["year"] for i in call("GET /user/{userId}/media")[1]}["Primetime"] == 2025
 
 
 def test_texte():
@@ -144,6 +196,20 @@ def test_taeglicher_lauf_meldet_heutige_starts(profile, db, no_network):
     titles = [m["title"] for m in no_network]
     assert titles == ["Heute neu: Heute im Kino"]
     assert "Neuer Termin: Serie Staffel 2" in no_network[0]["body"]
+
+
+def test_gemeinsame_liste_meldet_sich_bei_allen_mit_kino(profile, db, no_network, monkeypatch):
+    monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["kino"]}, "gast": {"bereiche": []}}}')
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    db.put_item(Item={"PK": "USER#u3", "SK": "PROFILE", "name": "Gast", "rolle": "gast"})
+    media.store(media.SHARED, "movie", 9, {"title": "Zusammen", "releaseDate": media.today(), "where": "kino"})
+    import push
+
+    for uid in (USER, "u2", "u3"):
+        push.save_subscription(uid, {"endpoint": f"https://{uid}", "keys": {"p256dh": "k", "auth": "a"}})
+    result = media.scheduled_handler({}, None)
+    assert [m["title"] for m in no_network] == ["Heute neu: Zusammen im Kino"] * 2
+    assert "u3" not in result
 
 
 def test_kurzdatum_kaputt():
