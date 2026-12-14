@@ -33,6 +33,7 @@
 :root[data-area="todo"] { --accent: #7B6CF6; --accent-dim: rgba(123, 108, 246, 0.4); --on-accent: #0E0A26; }
 :root[data-area="einkauf"] { --accent: #FFA84D; --accent-dim: rgba(255, 168, 77, 0.4); --on-accent: #1F1204; }
 :root[data-area="finanzen"] { --accent: #EC4FA8; --accent-dim: rgba(236, 79, 168, 0.4); --on-accent: #22061A; }
+:root[data-area="freizeit"] { --accent: #2EC4B6; --accent-dim: rgba(46, 196, 182, 0.4); --on-accent: #04201D; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

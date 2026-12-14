@@ -212,12 +212,10 @@ describe("TodoApi", () => {
     await api.searchMedia("Dune 2");
     await api.seasons(42);
     await api.addMedia("tv", 42, 2);
+    await api.updateMedia("tv-42-s2", { rating: 3, year: 2026 });
     await api.toggleWatched("tv-42-s2");
     await api.deleteMedia("tv-42-s2");
     await api.refreshMedia();
-    await api.suggestions();
-    await api.suggestions(true);
-    await api.dismiss({ type: "movie", tmdbId: 9 });
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/profile", "PUT"],
       ["/api/todo/user/7/notifications", "PUT"],
@@ -233,14 +231,11 @@ describe("TodoApi", () => {
       ["/api/todo/media/search?q=Dune%202", "GET"],
       ["/api/todo/media/tv/42/seasons", "GET"],
       ["/api/todo/user/7/media", "POST"],
+      ["/api/todo/user/7/media/tv-42-s2", "PUT"],
       ["/api/todo/user/7/media/tv-42-s2/watched", "PATCH"],
       ["/api/todo/user/7/media/tv-42-s2", "DELETE"],
       ["/api/todo/user/7/media/refresh", "POST"],
-      ["/api/todo/user/7/media/suggestions", "GET"],
-      ["/api/todo/user/7/media/suggestions?neu=1", "GET"],
-      ["/api/todo/user/7/media/dismiss", "POST"],
     ]);
-    expect(JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body))).toEqual({ type: "movie", tmdbId: 9, genreIds: [] });
   });
 
   it("passes the server message on", async () => {

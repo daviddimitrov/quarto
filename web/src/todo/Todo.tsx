@@ -19,6 +19,7 @@ import type { Media, Task } from "./types";
 import "./todo.css";
 import { EmptyState, Skeleton } from "../ui";
 import { darf } from "../rechte";
+import { FREIZEIT_VIEWS } from "../area";
 
 const QUICK_INFO = (
   <>
@@ -254,7 +255,7 @@ function AufbruchStrip({ store }: { store: TodoStore }) {
   );
 }
 
-export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?: ReactNode }) {
+export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api: TodoApi; nav?: ReactNode; area?: "todo" | "freizeit" }) {
   const view = useView();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   useEffect(() => store.setView(view), [store, view]);
@@ -367,7 +368,10 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
 
   const dialogTask = dialog && dialog.kind !== "new" ? store.find(dialog.id) : undefined;
   // Konten mit Rolle sehen nur ihre Ansichten (rollen.json), Einstellungen immer
-  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view));
+  const freizeit = area === "freizeit";
+  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view) && FREIZEIT_VIEWS.includes(v.view) === freizeit);
+  // Einstellungen im To-Do-Menü, ohne To-Do-Recht in Freizeit
+  const MENU = freizeit === !darf("todo") ? [...VIEWS, SETTINGS] : VIEWS;
   const alle = view === "alle";
   const heute = view === "heute";
   // Wie bisher: Zahl der verfügbaren Filme und Serien neben Kino & TV
@@ -380,7 +384,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
     <div className="app todo">
       <aside className="sidebar">
         {nav}
-        <div className="side-section">{darf("todo") ? "To-Do" : "Freizeit"}</div>
+        <div className="side-section">{freizeit ? "Freizeit" : "To-Do"}</div>
         <nav className="side-nav">
           {VIEWS.map((v) => (
             <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)}>
@@ -390,10 +394,12 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
             </a>
           ))}
         </nav>
-        <a className={`side-link side-account${view === SETTINGS.view ? " active" : ""}`} href={viewHash(SETTINGS.view)}>
-          <i className={`bi ${SETTINGS.icon}`} />
-          <span>{SETTINGS.label}</span>
-        </a>
+        {MENU.includes(SETTINGS) && (
+          <a className={`side-link side-account${view === SETTINGS.view ? " active" : ""}`} href={viewHash(SETTINGS.view)}>
+            <i className={`bi ${SETTINGS.icon}`} />
+            <span>{SETTINGS.label}</span>
+          </a>
+        )}
       </aside>
 
       <main className="main">
@@ -411,7 +417,7 @@ export function Todo({ store, api, nav }: { store: TodoStore; api: TodoApi; nav?
             <>
               <button type="button" className="menu-backdrop" aria-label="Menü schließen" onClick={() => setNavOpen(false)} />
               <nav className="menu">
-                {[...VIEWS, SETTINGS].map((v) => (
+                {MENU.map((v) => (
                   <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)} onClick={() => setNavOpen(false)}>
                     <i className={`bi ${v.icon}`} />
                     <span>{v.label}</span>

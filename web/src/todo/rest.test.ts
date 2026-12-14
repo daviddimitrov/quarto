@@ -18,7 +18,7 @@ import {
 } from "./aufbruch";
 import { todoView, viewHash } from "./alle";
 import { backlog, cleanNotification, demand, formatMinutes, intervalDays, plantaText, redistributeText } from "./konto";
-import { fmtDate, mediaGroups, mediaLabel, mediaWhere, nextSeason, toggledWatched } from "./media";
+import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, toRate, toggledWatched } from "./media";
 import type { AufbruchData, AufbruchPlan, Media, Task } from "./types";
 
 // Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
@@ -28,7 +28,7 @@ const planOf = (d: AufbruchData): AufbruchPlan => d.plan as AufbruchPlan;
 describe("Ansichten", () => {
   it("reads every To-Do view from the hash", () => {
     expect(["#/todo/kino", "#/todo/geschenke", "#/todo/aufbruch", "#/todo/konto", "#/todo/quatsch"].map((h) => todoView(h))).toEqual(["kino", "geschenke", "aufbruch", "konto", "heute"]);
-    expect(viewHash("konto")).toBe("#/todo/konto");
+    expect(viewHash("konto", [])).toBe("#/todo/konto");
   });
 });
 
@@ -198,12 +198,33 @@ describe("Kino & TV", () => {
       ["Jetzt verfügbar", ["b", "a"], false],
       ["Demnächst", ["d", "c"], false],
       ["Termin offen", ["e"], false],
-      ["Geschaut", ["g", "f"], true],
     ]);
     expect(mediaGroups([], NOW)).toEqual([]);
     expect(toggledWatched(m({ releaseDate: "2026-11-01" }), NOW)).toMatchObject({ watched: true, available: false });
     expect(toggledWatched(m({ watched: true, releaseDate: "2026-11-01" }), NOW)).toMatchObject({ watched: false, available: true });
     expect(toggledWatched(m({ watched: true }), NOW).available).toBe(false);
+    expect(toggledWatched(m({ rating: 2 }), NOW)).toMatchObject({ rating: null, year: new Date(NOW).getFullYear() });
+    expect(toggledWatched(m({ watched: true, year: 2025 }), NOW).year).toBeNull();
+  });
+
+  it("collects years, shelves and what still needs hearts", () => {
+    const items = [
+      m({ id: "a", type: "movie", watched: true, year: 2026, rating: 3 }),
+      m({ id: "b", type: "tv", watched: true, year: 2026, rating: null }),
+      m({ id: "c", type: "movie", watched: true, year: 2026, rating: 0 }),
+      m({ id: "d", type: "movie", watched: true, year: 2025, rating: 1 }),
+      m({ id: "e", type: "movie" }),
+    ];
+    expect(toRate(items).map((x) => x.id)).toEqual(["b"]);
+    expect(mediaYears(items).map((y) => [y.year, y.movies, y.seasons, y.aborted])).toEqual([
+      [2026, 1, 1, 1],
+      [2025, 1, 0, 0],
+    ]);
+    expect(mediaShelves(items.slice(0, 3)).map((s) => [s.name, s.items.map((x) => x.id)])).toEqual([
+      ["Lieblinge", ["a"]],
+      ["Abgebrochen", ["c"]],
+      ["Noch ohne Herzen", ["b"]],
+    ]);
   });
 
   it("preselects the next season", () => {

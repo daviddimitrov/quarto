@@ -867,17 +867,6 @@ def route_area(route_key):
     return "todo"
 
 
-def data_owner(uid, erlaubt, area):
-    """Wessen Daten eine Anfrage liest und ändert.
-
-    Kino & TV ist eine Liste für den ganzen Haushalt. Sie liegt beim Hauptkonto (HAUSHALT_USER), Konten mit Rolle
-    arbeiten deshalb dort. Alles andere bleibt beim eigenen Profil.
-    """
-    if uid is None or area != "kino" or erlaubt == rechte.ALLE:
-        return uid
-    return user_id_for(os.environ.get("HAUSHALT_USER", ""))
-
-
 # ---------- Push ----------
 
 
@@ -991,6 +980,8 @@ def media_seasons(p, body):
 
 
 def media_list(p, body):
+    if p["userId"] == user_id_for(os.environ.get("HAUSHALT_USER", "")):
+        media.migrate(p["userId"], user_id_for("judith"))
     return 200, media.list_media(p["userId"])
 
 
@@ -1001,44 +992,40 @@ def media_add(p, body):
     info = media.fetch_info(kind, int(body["tmdbId"]), body.get("season"))
     if kind == "tv" and info.get("season") is None:
         return 400, {"message": "Die Serie hat noch keine Staffel"}
-    return 201, media.to_dto(media.store(p["userId"], kind, int(body["tmdbId"]), info))
-
-
-def media_item(user_id, media_id):
-    return table.get_item(Key={"PK": f"USER#{user_id}", "SK": f"MEDIA#{media_id}"}).get("Item")
+    if media.exists(p["userId"], kind, int(body["tmdbId"]), info.get("season")):
+        return 409, {"message": "Steht schon auf einer Liste"}
+    owner = media.SHARED if body.get("shared") else p["userId"]
+    return 201, media.to_dto(media.store(owner, kind, int(body["tmdbId"]), info), p["userId"])
 
 
 def media_watched(p, body):
-    item = media_item(p["userId"], p["mediaId"])
+    item = media.find(p["userId"], p["mediaId"])
     if item is None:
         return 404, {"message": "Nicht gefunden"}
-    watched = not item.get("watched")
-    table.update_item(
-        Key={"PK": item["PK"], "SK": item["SK"]},
-        UpdateExpression="SET watched = :w",
-        ExpressionAttributeValues={":w": watched},
-    )
-    return 200, media.to_dto({**item, "watched": watched})
+    return 200, media.to_dto(media.toggle_watched(p["userId"], item), p["userId"])
+
+
+def media_update(p, body):
+    item = media.find(p["userId"], p["mediaId"])
+    if item is None:
+        return 404, {"message": "Nicht gefunden"}
+    try:
+        item = media.update(p["userId"], item, body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    return 200, media.to_dto(item, p["userId"], media.profile_names())
 
 
 def media_delete(p, body):
-    table.delete_item(Key={"PK": f"USER#{p['userId']}", "SK": f"MEDIA#{p['mediaId']}"})
+    item = media.find(p["userId"], p["mediaId"])
+    if item:
+        table.delete_item(Key={"PK": item["PK"], "SK": item["SK"]})
     return 204, {}
 
 
-def media_suggestions(p, body):
-    return 200, media.suggestions(p["userId"], force=p.get("neu") == "1")
-
-
-def media_dismiss(p, body):
-    if body.get("type") not in ("movie", "tv") or not body.get("tmdbId"):
-        return 400, {"message": "type und tmdbId nötig"}
-    media.dismiss(p["userId"], body["type"], body["tmdbId"], body.get("genreIds"))
-    return 201, {"ok": True}
-
-
 def media_refresh(p, body):
-    return 200, {"changes": media.refresh_user(p["userId"]), "items": media.list_media(p["userId"])}
+    changes = media.refresh_user(p["userId"]) + media.refresh_user(media.SHARED)
+    return 200, {"changes": changes, "items": media.list_media(p["userId"])}
 
 
 # ---------- Bücher ----------
@@ -1209,10 +1196,9 @@ ROUTES = {
     "GET /user/{userId}/media": media_list,
     "POST /user/{userId}/media": media_add,
     "PATCH /user/{userId}/media/{mediaId}/watched": media_watched,
+    "PUT /user/{userId}/media/{mediaId}": media_update,
     "DELETE /user/{userId}/media/{mediaId}": media_delete,
     "POST /user/{userId}/media/refresh": media_refresh,
-    "GET /user/{userId}/media/suggestions": media_suggestions,
-    "POST /user/{userId}/media/dismiss": media_dismiss,
     "GET /books/search": books_search,
     "GET /user/{userId}/books": books_list,
     "POST /user/{userId}/books": books_add,
@@ -1265,11 +1251,10 @@ def lambda_handler(event, context):
             erlaubt = rechte.bereiche(claims_of(event))
             area = route_area(event["routeKey"])
             login, uid = user_from_token(event)
-            owner = data_owner(uid, erlaubt, area)
-            if owner is None or params.get("userId", uid) != uid or (area and not rechte.darf(erlaubt, area)):
+            if uid is None or params.get("userId", uid) != uid or (area and not rechte.darf(erlaubt, area)):
                 status, payload = 403, {"message": "Forbidden"}
             else:
-                params["userId"] = owner
+                params["userId"] = uid
                 params["eingeschraenkt"] = erlaubt != rechte.ALLE
                 params["user_name"] = login
                 if isinstance(body, dict):

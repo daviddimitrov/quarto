@@ -8,6 +8,7 @@
 }
 :root[data-area="einkauf"] { --gr: linear-gradient(120deg,#FFD36B,#FFA84D,#FF7A45); --glow: #FFA84D; }
 :root[data-area="finanzen"] { --gr: linear-gradient(120deg,#FF8CCB,#EC4FA8,#B0308A); --glow: #FF6EC1; }
+:root[data-area="freizeit"] { --gr: linear-gradient(120deg,#6BF5E0,#2EC4B6,#1B8FA6); --glow: #3DE0C8; }
 /* iOS liest die Farbe hinter der Statusleiste aus background-color: ohne sie wird der Schleier weiß */
 html { background: radial-gradient(420px circle at 100% 0%, rgba(157,140,255,.22), transparent 70%) fixed, radial-gradient(380px circle at 0% 100%, rgba(255,168,77,.14), transparent 70%) fixed, linear-gradient(180deg,#140826 0%,#2A0B3A 70%,#4A1240 100%) fixed; background-color: #140826; min-height: 100%; }
 body { background: transparent !important; min-height: 100%; }

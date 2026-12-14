@@ -102,6 +102,14 @@ export interface Media {
   providers?: string[];
   watched?: boolean;
   available?: boolean;
+  /** In der gemeinsamen Liste statt der eigenen */
+  shared?: boolean;
+  /** Eigene Bewertung: 1 bis 3 Herzen, 0 = abgebrochen, null = noch nicht bewertet */
+  rating?: number | null;
+  /** Schaujahr */
+  year?: number | null;
+  /** Herzen der anderen bei gemeinsam Geschautem */
+  others?: { name: string; rating: number }[];
 }
 
 /** Bücher (`buecher.py`): rating 1 bis 3 Herzen, 0 = abgebrochen. */
@@ -137,13 +145,6 @@ export interface Season {
   season: number;
   airDate?: string | null;
   announced?: boolean;
-}
-
-export interface Suggestion extends Omit<Media, "id"> {
-  tmdbId: number;
-  year?: string | number | null;
-  reason: string;
-  genreIds?: number[];
 }
 
 /** Geschenke (`geschenke.py`): Ideen pro Person, für den ganzen Haushalt. */

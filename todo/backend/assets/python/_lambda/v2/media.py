@@ -11,14 +11,14 @@ import json
 import os
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import boto3
 from boto3.dynamodb.conditions import Attr
 
 import push
+import rechte
 from collect_today import AWS_CONFIG, query_all, table
 
 TMDB_PARAM = os.environ.get("TMDB_PARAM", "/quarto/tmdb")
@@ -223,15 +223,23 @@ def fetch_info(kind, tmdb_id, season=None):
 
 # ---------- Speichern ----------
 
+# Drei Listen: jede Person hat ihre eigene (USER#id), dazu die gemeinsame (PK KINO) für alle mit Kino-Recht.
+# Bewertungen stehen je Person am Eintrag: ratings = {userId: {"rating": 0..3, "year": 2026}}, 0 = abgebrochen.
+SHARED = "gemeinsam"
 
-def media_key(user_id, kind, tmdb_id, season=None):
+
+def pk(owner):
+    return "KINO" if owner == SHARED else f"USER#{owner}"
+
+
+def media_key(owner, kind, tmdb_id, season=None):
     suffix = f"-s{season}" if kind == "tv" and season is not None else ""
-    return {"PK": f"USER#{user_id}", "SK": f"MEDIA#{kind}-{tmdb_id}{suffix}"}
+    return {"PK": pk(owner), "SK": f"MEDIA#{kind}-{tmdb_id}{suffix}"}
 
 
-def store(user_id, kind, tmdb_id, info, watched=False, added=None):
+def store(owner, kind, tmdb_id, info, watched=False, added=None, ratings=None):
     item = {
-        **media_key(user_id, kind, tmdb_id, info.get("season")),
+        **media_key(owner, kind, tmdb_id, info.get("season")),
         "tmdb_id": int(tmdb_id),
         "kind": kind,
         "title": info.get("title") or "?",
@@ -244,6 +252,7 @@ def store(user_id, kind, tmdb_id, info, watched=False, added=None):
         "where": info.get("where"),
         "estimated": bool(info.get("estimated")),
         "watched": watched,
+        "ratings": ratings or {},
         "added": added or today(),
         "checked": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="minutes"),
     }
@@ -251,9 +260,15 @@ def store(user_id, kind, tmdb_id, info, watched=False, added=None):
     return item
 
 
-def to_dto(item):
+def _int(v):
+    return int(v) if v is not None else None
+
+
+def to_dto(item, user_id=None, names=None):
     now = today()
     release = item.get("release_date")
+    ratings = item.get("ratings") or {}
+    mine = ratings.get(user_id) or {}
     return {
         "id": item["SK"].removeprefix("MEDIA#"),
         "tmdbId": int(item["tmdb_id"]),
@@ -269,17 +284,111 @@ def to_dto(item):
         "watched": bool(item.get("watched")),
         "available": bool(release and release <= now) and not item.get("watched"),
         "added": item.get("added"),
+        "shared": item["PK"] == "KINO",
+        "rating": _int(mine.get("rating")),
+        "year": _int(mine.get("year")),
+        # Herzen der anderen bei gemeinsam Geschautem
+        "others": [
+            {"name": (names or {}).get(uid, "?"), "rating": int(r["rating"])}
+            for uid, r in ratings.items()
+            if uid != user_id and r.get("rating") is not None
+        ],
     }
 
 
+def profile_names():
+    profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
+    return {p["PK"].removeprefix("USER#"): p.get("name", "?") for p in profiles}
+
+
+def media_items(owner):
+    return [i for i in query_all(pk(owner)) if i["SK"].startswith("MEDIA#")]
+
+
 def list_media(user_id):
-    return [to_dto(i) for i in query_all(f"USER#{user_id}") if i["SK"].startswith("MEDIA#")]
+    items = media_items(user_id) + media_items(SHARED)
+    names = profile_names() if any(set(i.get("ratings") or {}) - {user_id} for i in items) else {}
+    return [to_dto(i, user_id, names) for i in items]
 
 
-def refresh_user(user_id):
+def find(user_id, media_id):
+    """Eintrag aus der eigenen oder der gemeinsamen Liste."""
+    for owner in (user_id, SHARED):
+        item = table.get_item(Key={"PK": pk(owner), "SK": f"MEDIA#{media_id}"}).get("Item")
+        if item:
+            return item
+    return None
+
+
+def year_now():
+    return datetime.now(ZoneInfo("Europe/Berlin")).year
+
+
+def toggle_watched(user_id, item):
+    """Geschaut: das Schaujahr ist dieses Jahr, Herzen kommen beim Bewerten. Zurück auf die Liste: Bewertungen weg."""
+    watched = not item.get("watched")
+    ratings = {user_id: {"year": year_now()}} if watched else {}
+    table.update_item(
+        Key={"PK": item["PK"], "SK": item["SK"]},
+        UpdateExpression="SET watched = :w, ratings = :r",
+        ExpressionAttributeValues={":w": watched, ":r": ratings},
+    )
+    return {**item, "watched": watched, "ratings": ratings}
+
+
+def update(user_id, item, body):
+    """Herzen und Schaujahr der eigenen Bewertung setzen oder den Eintrag in die andere Liste verschieben."""
+    item = dict(item)
+    if "rating" in body or "year" in body:
+        rating, year = body.get("rating"), body.get("year")
+        if rating not in (None, 0, 1, 2, 3) or not isinstance(year, int) or not 1900 <= year <= 2100:
+            raise ValueError("rating 0 bis 3 und year nötig")
+        mine = {"year": year, **({"rating": rating} if rating is not None else {})}
+        item["ratings"] = {**(item.get("ratings") or {}), user_id: mine}
+        item["watched"] = True
+    if "shared" in body:
+        target = pk(SHARED if body["shared"] else user_id)
+        if target != item["PK"]:
+            if table.get_item(Key={"PK": target, "SK": item["SK"]}).get("Item"):
+                raise ValueError("Steht dort schon")
+            table.delete_item(Key={"PK": item["PK"], "SK": item["SK"]})
+            item["PK"] = target
+    table.put_item(Item=item)
+    return item
+
+
+def exists(user_id, kind, tmdb_id, season=None):
+    """Steht der Titel schon auf der eigenen oder der gemeinsamen Liste?"""
+    sk = media_key(user_id, kind, tmdb_id, season)["SK"]
+    return any(table.get_item(Key={"PK": pk(o), "SK": sk}).get("Item") for o in (user_id, SHARED))
+
+
+MIGRATION_SK = "KINO_MIG#v1"
+
+
+def migrate(owner, partner):
+    """Einmalig beim Umbau (Dezember 2026): Geschautes vorher hatte kein Jahr. Laut David alles 2026,
+    die Odyssee habt ihr zusammen geschaut, sie wandert in die gemeinsame Liste. „You Can See Everything“ hat
+    Judith 2026 gesehen: Kopie als geschaut in ihre Liste, bei David bleibt der Film offen."""
+    if table.get_item(Key={"PK": pk(owner), "SK": MIGRATION_SK}).get("Item"):
+        return
+    for item in media_items(owner):
+        if partner and "you can see everything" in item["title"].lower():
+            table.put_item(Item={**item, "PK": pk(partner), "watched": True, "ratings": {partner: {"year": 2026}}})
+        if not item.get("watched") or "ratings" in item:
+            continue
+        if "odyssee" in item["title"].lower():
+            ratings = {u: {"year": 2026} for u in (owner, partner) if u}
+            update(owner, {**item, "ratings": ratings}, {"shared": True})
+        else:
+            table.put_item(Item={**item, "ratings": {owner: {"year": 2026}}})
+    table.put_item(Item={"PK": pk(owner), "SK": MIGRATION_SK, "done": today()})
+
+
+def refresh_user(owner):
     """Holt für alle ungeschauten Einträge die aktuellen Daten. Gibt zurück, was sich geändert hat."""
     changes = []
-    for item in [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith("MEDIA#") and not i.get("watched")]:
+    for item in [i for i in media_items(owner) if not i.get("watched")]:
         try:
             info = fetch_info(item["kind"], item["tmdb_id"], item.get("season"))
         except Exception as e:
@@ -287,7 +396,7 @@ def refresh_user(user_id):
             continue
         before = (item.get("release_date"), tuple(item.get("providers") or []))
         stored = store(
-            user_id, item["kind"], item["tmdb_id"], {**info, "season": item.get("season")}, added=item.get("added")
+            owner, item["kind"], item["tmdb_id"], {**info, "season": item.get("season")}, added=item.get("added")
         )
         after = (stored.get("release_date"), tuple(stored.get("providers") or []))
         if before != after:
@@ -301,264 +410,6 @@ def refresh_user(user_id):
                 }
             )
     return changes
-
-
-# ---------- Vorschläge ----------
-
-SUGGEST_SK = "MEDIA_SUGGEST#v3"  # neue Version, damit alte Vorschläge nicht eine Woche stehen bleiben
-MAX_SOURCES = 15  # so viele eigene Titel fließen höchstens ein, die neuesten zuerst
-SUGGESTIONS = 10
-MAX_CHECKS = 96  # so viele Kandidaten werden höchstens im Detail bei TMDB geprüft
-
-
-def dismissed(items):
-    return {i["SK"].removeprefix("MEDIA_NO#") for i in items if i["SK"].startswith("MEDIA_NO#")}
-
-
-def candidate_from(r, kind=None):
-    kind = kind or r.get("media_type")
-    date = r.get("release_date") if kind == "movie" else r.get("first_air_date")
-    return {
-        "tmdbId": r["id"],
-        "type": kind,
-        "title": r.get("title") or r.get("name"),
-        "year": (date or "")[:4] or None,
-        "poster": poster(r.get("poster_path")),
-        "genreIds": r.get("genre_ids") or [],
-        "date": date,
-    }
-
-
-def window():
-    """Zeitraum für Vorschläge: vom Ersten dieses Monats bis zum Ende des nächsten."""
-    now = date.fromisoformat(today())
-    start = now.replace(day=1)
-    after_next = date(now.year + (now.month + 1) // 12, (now.month + 1) % 12 + 1, 1)
-    return start.isoformat(), (after_next - timedelta(days=1)).isoformat()
-
-
-MONTHS_DE = [
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
-]
-
-
-def compute_suggestions(user_id):
-    """Was diesen oder nächsten Monat in Deutschland startet, sortiert nach dem, was zu dir passt.
-
-    Kandidaten: TMDB-Empfehlungen zu den eigenen Titeln, deutsche Kino- und Streamingstarts im
-    Zeitraum (Discover) und die Trends der Woche. Behalten wird nur, was im Zeitraum in Deutschland
-    ins Kino kommt oder bei einem Dienst startet, bei Serien eine Staffel, die im Zeitraum beginnt.
-
-    Punkte: Empfehlung zu einem eigenen Titel 1, zu einem geschauten 2, je Genre, das auf deiner
-    Liste vorkommt, 0,2 (höchstens 0,6), Trend 0,4, Beliebtheit bis 0,5. Abzug je Genre, das in
-    weggeklickten Vorschlägen vorkam.
-    """
-    start, end = window()
-    items = query_all(f"USER#{user_id}")
-    own = [i for i in items if i["SK"].startswith("MEDIA#")]
-    have = {f"{i['kind']}-{int(i['tmdb_id'])}" for i in own}
-    no = dismissed(items)
-    no_genres = {}
-    for i in items:
-        if i["SK"].startswith("MEDIA_NO#"):
-            for g in i.get("genre_ids") or []:
-                no_genres[int(g)] = no_genres.get(int(g), 0) + 1
-
-    sources = sorted(own, key=lambda i: i.get("added", ""), reverse=True)[:MAX_SOURCES]
-    scores, reasons, cands = {}, {}, {}
-    fresh = set()  # aus Discover, startet sicher im Zeitraum in Deutschland
-    oldest = (date.fromisoformat(start) - timedelta(days=365)).isoformat()
-
-    def add(c, points, reason=None, is_fresh=False):
-        key = f"{c['type']}-{c['tmdbId']}"
-        if key in have or key in no or not c.get("title"):
-            return
-        if is_fresh:
-            fresh.add(key)
-        # Filme, die weltweit vor über einem Jahr oder erst nach dem Zeitraum starten, kommen nicht infrage
-        d = c.get("date")
-        if c["type"] == "movie" and key not in fresh and d and not (oldest <= d <= end):
-            return
-        cands.setdefault(key, c)
-        scores[key] = scores.get(key, 0) + points
-        reasons.setdefault(key, [])
-        if reason and reason not in reasons[key]:
-            reasons[key].append(reason)
-
-    def safe(path, **params):
-        try:
-            return tmdb(path, **params).get("results", [])
-        except Exception as e:
-            print(f"TMDB {path}: {e}")
-            return []
-
-    def recs(i):
-        return i, safe(f"/{i['kind']}/{int(i['tmdb_id'])}/recommendations")[:20]
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        # Genres der eigenen Liste als Namen, für den Abgleich mit den Genre-IDs der Kandidaten
-        genre_names = {}
-        for kind in ("movie", "tv"):
-            try:
-                for g in tmdb(f"/genre/{kind}/list").get("genres", []):
-                    genre_names[g["id"]] = g["name"]
-            except Exception as e:
-                print(f"Genres {kind}: {e}")
-        liked = {}
-        for i in own:
-            for g in i.get("genres") or []:
-                liked[g] = liked.get(g, 0) + 1
-
-        for i, results in pool.map(recs, sources):
-            for r in results:
-                add(candidate_from(r, i["kind"]), 2 if i.get("watched") else 1, i["title"])
-
-        discover = [
-            (
-                "movie",
-                {
-                    "region": "DE",
-                    "with_release_type": "2|3",
-                    "release_date.gte": start,
-                    "release_date.lte": end,
-                    "sort_by": "popularity.desc",
-                },
-            ),
-            (
-                "movie",
-                {
-                    "watch_region": "DE",
-                    "with_watch_monetization_types": "flatrate|free|ads",
-                    "with_release_type": "4",
-                    "region": "DE",
-                    "release_date.gte": start,
-                    "release_date.lte": end,
-                    "sort_by": "popularity.desc",
-                },
-            ),
-            (
-                "tv",
-                {
-                    "watch_region": "DE",
-                    "with_watch_monetization_types": "flatrate|free|ads",
-                    "air_date.gte": start,
-                    "air_date.lte": end,
-                    "sort_by": "popularity.desc",
-                },
-            ),
-        ]
-        jobs = [(kind, params, page) for kind, params in discover for page in (1, 2)]
-        for kind, results in pool.map(lambda j: (j[0], safe(f"/discover/{j[0]}", page=j[2], **j[1])), jobs):
-            for rank, r in enumerate(results):
-                add(candidate_from(r, kind), 0.5 * (1 - rank / 40), is_fresh=True)
-        for r in safe("/trending/all/week")[:20]:
-            if r.get("media_type") in ("movie", "tv"):
-                add(candidate_from(r), 0.4, "Trend")
-
-        for key, c in cands.items():
-            names = [genre_names.get(int(g)) for g in c["genreIds"]]
-            scores[key] += min(0.6, 0.2 * sum(1 for n in names if n and n in liked))
-            scores[key] -= 0.3 * sum(no_genres.get(int(g), 0) for g in c["genreIds"])
-
-        # Sichere Kandidaten zuerst, innerhalb davon nach Punkten. Geprüft wird in Runden,
-        # bis genug Vorschläge da sind, damit viele alte Empfehlungen die neuen nicht verdrängen.
-        ranked = sorted(cands, key=lambda k: (k not in fresh, -scores[k]))[:MAX_CHECKS]
-
-        def details(key):
-            c = cands[key]
-            try:
-                return key, fetch_info(c["type"], c["tmdbId"])
-            except Exception as e:
-                print(f"Details {key}: {e}")
-                return key, None
-
-        result = []
-        checked = []
-        for b in range(0, len(ranked), 16):
-            checked += list(pool.map(details, ranked[b : b + 16]))
-            usable = sum(
-                1 for _, info in checked if info and info.get("releaseDate") and start <= info["releaseDate"] <= end
-            )
-            if usable >= SUGGESTIONS:
-                break
-        # Ausgabe nach Punkten, nicht nach Prüfreihenfolge
-        checked.sort(key=lambda ki: -scores[ki[0]])
-        for key, info in checked:
-            if not info or not info.get("releaseDate") or not (start <= info["releaseDate"] <= end):
-                continue
-            c = cands[key]
-            if c["type"] == "tv" and not info.get("deProviders"):
-                continue  # Serie ohne deutschen Dienst, etwa nur beim US-Sender
-            if c["type"] == "movie" and not info.get("providers") and info.get("where") != "kino":
-                continue
-            own_reasons = [r for r in reasons[key] if r != "Trend"]
-            month = MONTHS_DE[int(info["releaseDate"][5:7]) - 1]
-            if own_reasons:
-                why = "Weil du " + " und ".join(own_reasons[:2]) + " auf der Liste hast"
-            elif "Trend" in reasons[key]:
-                why = f"Diese Woche im Trend, neu im {month}"
-            else:
-                why = f"Neu im {month}"
-            result.append(
-                {
-                    **c,
-                    "poster": info.get("poster") or c["poster"],
-                    "providers": info.get("providers") or [],
-                    "releaseDate": info.get("releaseDate"),
-                    "where": info.get("where"),
-                    "estimated": bool(info.get("estimated")),
-                    "season": info.get("season"),
-                    "reason": why,
-                }
-            )
-            if len(result) >= SUGGESTIONS:
-                break
-
-    table.put_item(Item={"PK": f"USER#{user_id}", "SK": SUGGEST_SK, "computed": today(), "items": json.dumps(result)})
-    return result
-
-
-def suggestions(user_id, force=False):
-    """Vorschläge aus dem Speicher, höchstens eine Woche alt, sonst neu berechnet."""
-    cached = table.get_item(Key={"PK": f"USER#{user_id}", "SK": SUGGEST_SK}).get("Item")
-    if cached and not force:
-        age = (datetime.fromisoformat(today()) - datetime.fromisoformat(cached["computed"])).days
-        if age < 7:
-            items = query_all(f"USER#{user_id}")
-            have = {i["SK"].removeprefix("MEDIA#") for i in items if i["SK"].startswith("MEDIA#")}
-            no = dismissed(items)
-            # Inzwischen Hinzugefügtes oder Weggeklicktes fällt raus
-            return [
-                s
-                for s in json.loads(cached["items"])
-                if f"{s['type']}-{s['tmdbId']}" not in no
-                and not any(
-                    h == f"{s['type']}-{s['tmdbId']}" or h.startswith(f"{s['type']}-{s['tmdbId']}-") for h in have
-                )
-            ]
-    return compute_suggestions(user_id)
-
-
-def dismiss(user_id, kind, tmdb_id, genre_ids):
-    table.put_item(
-        Item={
-            "PK": f"USER#{user_id}",
-            "SK": f"MEDIA_NO#{kind}-{int(tmdb_id)}",
-            "genre_ids": [int(g) for g in genre_ids or []],
-            "added": today(),
-        }
-    )
 
 
 # ---------- Tägliche und wöchentliche Prüfung ----------
@@ -583,32 +434,37 @@ def short_date(iso):
     return f"{int(parts[2])}.{int(parts[1])}."
 
 
+def change_lines(changes, now):
+    lines = []
+    for c in changes:
+        name = c["title"] + (f" Staffel {int(c['season'])}" if c.get("season") is not None else "")
+        if c["after"] and c["after"] != c["before"] and c["after"] > now:
+            lines.append(f"Neuer Termin: {name} ab {short_date(c['after'])}")
+        elif c["providers"] and (not c["after"] or c["after"] <= now):
+            lines.append(f"Jetzt verfügbar: {name} bei {', '.join(c['providers'][:2])}")
+    return lines
+
+
 def scheduled_handler(event, context):
     """Täglich 9 Uhr deutscher Zeit (EventBridge Scheduler).
 
     Jeden Tag: Mitteilung für alles Ungeschaute, das heute erscheint.
-    Freitags zusätzlich: alle ungeschauten Einträge neu bei TMDB abfragen, über geänderte Termine
-    oder neue Dienste informieren und die Vorschläge neu berechnen.
+    Freitags zusätzlich: alle ungeschauten Einträge neu bei TMDB abfragen und über geänderte Termine
+    oder neue Dienste informieren. Die gemeinsame Liste meldet sich bei allen mit Kino-Recht,
+    die eigene nur bei ihrer Person.
     """
     weekly = bool((event or {}).get("weekly")) or datetime.now(ZoneInfo("Europe/Berlin")).weekday() == 4
     now = today()
+    shared_lines = change_lines(refresh_user(SHARED), now) if weekly else []
+    shared_items = media_items(SHARED)
     results = {}
     for profile in table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]:
         user_id = profile["PK"].removeprefix("USER#")
-        lines = []
-        if weekly:
-            for c in refresh_user(user_id):
-                name = c["title"] + (f" Staffel {int(c['season'])}" if c.get("season") is not None else "")
-                if c["after"] and c["after"] != c["before"] and c["after"] > now:
-                    lines.append(f"Neuer Termin: {name} ab {short_date(c['after'])}")
-                elif c["providers"] and (not c["after"] or c["after"] <= now):
-                    lines.append(f"Jetzt verfügbar: {name} bei {', '.join(c['providers'][:2])}")
-            try:
-                compute_suggestions(user_id)
-            except Exception as e:
-                print(f"Vorschläge {user_id}: {e}")
+        if not rechte.darf(rechte.bereiche({"cognito:groups": profile.get("rolle")}), "kino"):
+            continue
+        lines = (change_lines(refresh_user(user_id), now) if weekly else []) + shared_lines
         items = query_all(f"USER#{user_id}")
-        for item in items:
+        for item in items + shared_items:
             if item["SK"].startswith("MEDIA#") and not item.get("watched") and item.get("release_date") == now:
                 line = f"Heute neu: {label(item)}{where_short(item)}"
                 if line not in lines:
@@ -617,7 +473,7 @@ def scheduled_handler(event, context):
             message = {
                 "title": lines[0],
                 "body": "\n".join(lines[1:]),
-                "url": push.APP_URL + "#/todo/kino",
+                "url": push.APP_URL + "#/freizeit/kino",
                 "tag": "quarto-kino",
             }
             results[user_id] = push.send_to_user(user_id, message, items)

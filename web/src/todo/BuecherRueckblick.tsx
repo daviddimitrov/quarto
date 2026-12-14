@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { BookYear } from "./buecher";
-import type { Book } from "./types";
 
 const FAN_MAX = 6;
 
@@ -15,8 +14,11 @@ function Cover({ src }: { src?: string | null }) {
   );
 }
 
+/** Was im Rückblick vorkommt: Bücher oder Filme und Staffeln. */
+export type Entry = { id: string; cover?: string | null; rating?: number | null };
+
 /** Kleine Cover als Fächer. */
-function Fan({ books }: { books: Book[] }) {
+function Fan({ books }: { books: Entry[] }) {
   return (
     <div className="br-s-hl">
       {books.slice(0, FAN_MAX).map((b) => (
@@ -38,7 +40,9 @@ function Icon({ rating }: { rating: number }) {
   );
 }
 
-const STEPS: { rating: number; one: string; many: string }[] = [
+export type Step = { rating: number; one: string; many: string };
+
+const STEPS: Step[] = [
   { rating: 0, one: "Buch abgebrochen", many: "Bücher abgebrochen" },
   { rating: 1, one: "Buch mit einem Herz", many: "Bücher mit einem Herz" },
   { rating: 2, one: "Buch mit zwei Herzen", many: "Bücher mit zwei Herzen" },
@@ -46,16 +50,12 @@ const STEPS: { rating: number; one: string; many: string }[] = [
 ];
 
 /** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen, nach der letzten schließt sie. */
-export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => void }) {
+export function Rueckblick({ label, intro, entries, steps, onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const slides = [
-    <>
-      <div className="br-s-eyebrow">Dein Lesejahr {y.year}</div>
-      <div className="br-s-num">{y.read}</div>
-      <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
-    </>,
-    ...STEPS.map((s) => {
-      const books = y.books.filter((b) => b.rating === s.rating);
+    intro,
+    ...steps.map((s) => {
+      const books = entries.filter((b) => b.rating === s.rating);
       return (
         <>
           <Icon rating={s.rating} />
@@ -69,7 +69,7 @@ export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => 
   const next = () => (slide + 1 < slides.length ? setSlide(slide + 1) : onClose());
   return (
     <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <button type="button" className="br-story" aria-label={`Jahresrückblick ${y.year}, weiter`} onClick={next}>
+      <button type="button" className="br-story" aria-label={`${label}, weiter`} onClick={next}>
         <div className="br-bars">
           {slides.map((_, i) => (
             <span key={i} className={i < slide ? "on" : ""}>
@@ -80,5 +80,23 @@ export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => 
         {slides[slide]}
       </button>
     </div>
+  );
+}
+
+export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => void }) {
+  return (
+    <Rueckblick
+      label={`Jahresrückblick ${y.year}`}
+      intro={
+        <>
+          <div className="br-s-eyebrow">Dein Lesejahr {y.year}</div>
+          <div className="br-s-num">{y.read}</div>
+          <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
+        </>
+      }
+      entries={y.books}
+      steps={STEPS}
+      onClose={onClose}
+    />
   );
 }
