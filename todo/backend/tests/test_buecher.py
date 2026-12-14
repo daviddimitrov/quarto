@@ -68,15 +68,6 @@ def test_import_einmalig_mit_covern(monkeypatch):
     assert buecher.list_books("andere", seed_owner=False) == []
 
 
-def test_vorschlaege_ohne_eigene_und_duplikate():
-    buecher.add(USER, {"googleId": "d1", "title": "Dark Matter", "author": "Blake Crouch", "status": "lese"})
-    s = buecher.suggestions(USER)
-    assert [x["googleId"] for x in s] == ["r1"]
-    assert s[0]["reason"] == "Mehr von Blake Crouch"
-    buecher.dismiss(USER, "r1")
-    assert buecher.suggestions(USER) == []
-
-
 def test_routen(profile):
     status, body = call("GET /books/search", query={"q": "c"})
     assert status == 200

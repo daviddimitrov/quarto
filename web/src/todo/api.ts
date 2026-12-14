@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, Book, BookHit, BookSuggestion, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task, TaskPatch } from "./types";
+import type { AufbruchData, Book, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Suggestion, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -326,14 +326,6 @@ export class TodoApi {
 
   async deleteBook(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/books/${safeId(id)}`));
-  }
-
-  async bookSuggestions(fresh = false): Promise<BookSuggestion[]> {
-    return this.request<BookSuggestion[]>("GET", await this.userPath(`/books/suggestions${fresh ? "?neu=1" : ""}`));
-  }
-
-  async dismissBook(googleId: string): Promise<void> {
-    await this.request("POST", await this.userPath("/books/dismiss"), { googleId });
   }
 
   // ---------- Kino & TV ----------
