@@ -1,7 +1,12 @@
+import io
+import json
+
 import pytest
 
 import buecher
 from conftest import USER, call
+
+OPENLIBRARY = buecher.openlibrary  # echte Funktion, die Fixture ersetzt sie sonst
 
 
 def vol(i, title, author="Blake Crouch", published="2019-06-11", cover=True):
@@ -27,6 +32,7 @@ def fake_google(monkeypatch):
         return [vol("x1", "Dark Matter", published="2016")]
 
     monkeypatch.setattr(buecher, "google", google)
+    monkeypatch.setattr(buecher, "openlibrary", lambda title, author: None)
     return calls
 
 
@@ -122,3 +128,17 @@ def test_falsche_importcover_neu_pruefen_und_selbst_waehlen(monkeypatch):
     b = buecher.update(USER, "sheet-0", {"cover": "https://neu"})
     assert b["cover"] == "https://neu"
     assert {b["id"]: b for b in buecher.list_books(USER)}["sheet-0"]["cover"] == "https://neu"
+
+
+def test_open_library_als_ersatz(monkeypatch):
+    docs = {
+        "docs": [
+            {"title": "Kaskaden", "author_name": ["Louise Böhm"], "cover_i": 1},
+            {"title": "Kuckuckskind", "author_name": ["Eva Lohmann"], "cover_i": 42},
+        ]
+    }
+    monkeypatch.setattr(buecher.urllib.request, "urlopen", lambda req, timeout: io.BytesIO(json.dumps(docs).encode()))
+    assert OPENLIBRARY("Kuckuckskind", "Eva Lohmann") == "https://covers.openlibrary.org/b/id/42-M.jpg"
+    assert OPENLIBRARY("Gym", "Verena Kessler") is None
+    monkeypatch.setattr(buecher, "openlibrary", lambda t, a: "https://covers.openlibrary.org/b/id/42-M.jpg")
+    assert buecher.lookup("Kuckuckskind", "Eva Lohmann")["cover"].endswith("42-M.jpg")
