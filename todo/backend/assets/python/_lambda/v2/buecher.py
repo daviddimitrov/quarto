@@ -17,6 +17,7 @@ from collect_today import query_all, table
 
 API = "https://www.googleapis.com/books/v1/volumes"
 STATUS = ("merk", "lese", "gelesen")
+COVER_V = 2  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
 SEED_SK = "BOOK_SEED#v1"
 
 
@@ -53,21 +54,26 @@ def search(q):
     return [volume(v) for v in google(q=q, maxResults=10)]
 
 
+def matches(hit, title, author):
+    """Gleiches Buch: Googles Titel beginnt mit unserem (Untertitel egal), Nachname des Autors kommt vor."""
+    want, got = norm(title), norm(hit["title"])
+    surname = norm((author or "").split(",")[0].split()[-1] if author else "")
+    same_title = bool(want) and got.startswith(want)
+    return same_title and surname in norm(hit["author"])
+
+
 def lookup(title, author):
-    """Bestes Google-Ergebnis zu Titel und Autor, bevorzugt mit Cover und gleichem Titel.
+    """Cover einer passenden Ausgabe, sonst None (dann lieber Platzhalter als ein falsches Bild).
 
     Viele deutsche Ausgaben haben bei Google kein Bild, oft aber eine andere Ausgabe desselben Buchs.
     Deshalb erst genau (Titel in Anführungszeichen), dann locker suchen, je 20 Treffer.
     """
-    want = norm(title)
-    hits = []
     for q in (f'intitle:"{title}" inauthor:"{author}"', f"{title} {author}"):
-        hits += [volume(v) for v in google(q=q, maxResults=20)]
-        covered = [h for h in hits if h["cover"]]
-        same = [h for h in covered if norm(h["title"]) == want]
-        if same:
-            return same[0]
-    return next((h for h in covered if want in norm(h["title"])), hits[0] if hits else None)
+        hits = [volume(v) for v in google(q=q, maxResults=20)]
+        match = next((h for h in hits if h["cover"] and matches(h, title, author)), None)
+        if match:
+            return match
+    return None
 
 
 # ---------- Speichern ----------
@@ -112,7 +118,7 @@ def add(user_id, body):
 
 
 def update(user_id, book_id, body):
-    """Status wechseln (Merkliste, Lese ich gerade, Gelesen) und bewerten."""
+    """Status wechseln (Merkliste, Lese ich gerade, Gelesen), bewerten oder Cover ändern."""
     item = table.get_item(Key=key(user_id, book_id)).get("Item")
     if item is None:
         return None
@@ -121,6 +127,9 @@ def update(user_id, book_id, body):
     if status not in STATUS or (status == "gelesen" and rating not in (0, 1, 2, 3)):
         raise ValueError("status merk, lese oder gelesen, gelesen braucht rating 0 bis 3")
     item["status"] = status
+    if isinstance(body.get("cover"), str) and body["cover"].startswith("https://"):
+        item["cover"] = body["cover"]
+        item["cover_v"] = COVER_V  # selbst gewählt, nicht wieder überschreiben
     if status == "gelesen":
         item["rating"] = rating
         item["year"] = item.get("year") or int(today()[:4])
@@ -136,6 +145,11 @@ def update(user_id, book_id, body):
 def fill_covers(user_id, items):
     """Fehlende Cover (etwa nach dem Import) bei Google nachschlagen, je Buch höchstens einmal am Tag."""
     now = today()
+    for i in items:
+        # Importierte Cover aus der alten, zu lockeren Suche einmal neu prüfen
+        if i["SK"].startswith("BOOK#sheet-") and i.get("cover_v") != COVER_V:
+            i.pop("cover", None)
+            i.pop("cover_lookup", None)
     todo = [i for i in items if not i.get("cover") and i.get("cover_lookup") != now][:12]
 
     def one(i):
@@ -146,6 +160,7 @@ def fill_covers(user_id, items):
             print(f"Google Books {i['SK']}: {e}")
             return
         i["cover_lookup"] = now
+        i["cover_v"] = COVER_V
         if hit:
             i["cover"] = hit["cover"]
             i["published"] = i.get("published") or hit["published"]

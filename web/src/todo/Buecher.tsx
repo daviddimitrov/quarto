@@ -5,6 +5,8 @@ import { publishedText, shelves } from "./buecher";
 import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
+
+type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover">>;
 import "./buecher.css";
 
 const BOOKS = "books";
@@ -41,7 +43,20 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [items, setItems] = useState<Book[] | null>(() => store.cached<Book[]>(BOOKS));
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BookHit[] | "error" | null>(null);
-  const [rate, setRate] = useState<Book | null>(null);
+  const [rate, setRateBook] = useState<Book | null>(null);
+  const [covers, setCovers] = useState<BookHit[] | "loading" | "error" | null>(null);
+  const setRate = (b: Book | null) => {
+    setRateBook(b);
+    setCovers(null);
+  };
+  // Andere Ausgaben desselben Buchs zur Auswahl, falls das automatische Cover falsch ist
+  const findCovers = (b: Book) => {
+    setCovers("loading");
+    api
+      .searchBooks(`${b.title} ${b.author}`)
+      .then((hits) => setCovers(hits.filter((h) => h.cover)))
+      .catch(() => setCovers("error"));
+  };
   const [message, setMessage] = useState("");
   const searchSeq = useRef(0);
 
@@ -94,7 +109,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       .catch((e: unknown) => setMessage(errorText(e, "Hinzufügen hat nicht geklappt.")));
   };
 
-  const change = (b: Book, patch: Pick<Book, "status"> & { rating?: number }) => {
+  const change = (b: Book, patch: BookPatch) => {
     setRate(null);
     keep((items ?? []).map((x) => (x.id === b.id ? { ...x, ...patch } : x)));
     api
@@ -242,7 +257,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       {rate && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>
           <div className="rate-sheet" role="dialog" aria-label={`${rate.title} bewerten`}>
-            <Cover src={rate.cover} className="rate-cover" />
+            <Cover src={rate.cover} className="book-cover rate-cover" />
             <div className="rate-title">Wie fandest du {rate.title}?</div>
             <div className="rate-grid">
               {[3, 2, 1, 0].map((r) => (
@@ -252,7 +267,25 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 </button>
               ))}
             </div>
+            {covers && (
+              <div className="cover-pick">
+                {covers === "loading" && <div className="empty">Cover werden gesucht …</div>}
+                {covers === "error" && <div className="empty">Suche nicht erreichbar</div>}
+                {Array.isArray(covers) && covers.length === 0 && <div className="empty">Keine Cover gefunden</div>}
+                {Array.isArray(covers) &&
+                  covers.map((h) => (
+                    <button key={h.googleId} type="button" aria-label={`Cover von ${h.title}`} onClick={() => change(rate, { cover: h.cover })}>
+                      <Cover src={h.cover} />
+                    </button>
+                  ))}
+              </div>
+            )}
             <div className="rate-actions">
+              {!covers && (
+                <button type="button" className="btn" onClick={() => findCovers(rate)}>
+                  Cover ändern
+                </button>
+              )}
               <button type="button" className="btn" onClick={() => setRate(null)}>
                 {rate.status === "gelesen" ? "Schließen" : "Später bewerten"}
               </button>

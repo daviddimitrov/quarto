@@ -62,7 +62,7 @@ def test_import_einmalig_mit_covern(monkeypatch):
     assert len(books) == 26
     lese = [b for b in books if b["status"] == "lese"]
     assert [b["title"] for b in lese] == ["Morgen, morgen und wieder morgen"]
-    assert sum(1 for b in books if b["cover"]) == 12  # höchstens 12 Nachschläge pro Aufruf
+    assert [b["title"] for b in books if b["cover"]] == ["Dark Matter"]  # Testdaten kennen nur Dark Matter
     buecher.update(USER, "sheet-0", {"status": "gelesen", "rating": 3})
     assert len(buecher.list_books(USER, seed_owner=True)) == 26  # kein zweiter Import
     assert buecher.list_books("andere", seed_owner=False) == []
@@ -99,8 +99,26 @@ def test_suche_meldet_google_fehler(profile, monkeypatch):
 def test_cover_aus_anderer_ausgabe(monkeypatch):
     def google(q, **params):
         if q.startswith("intitle"):
-            return [vol("a", "Eva", "Verena Kessler", cover=False)]
-        return [vol("x", "Evangelium", "Verena Kessler"), vol("b", "Eva: Roman", "Verena Kessler")]
+            return [vol("a", "Eva", "Verena Kessler", cover=False), vol("w", "8 Wochen", "Eva Lohmann")]
+        return [vol("x", "Evangelium", "Jemand"), vol("b", "Eva: Roman", "Verena Kessler")]
 
     monkeypatch.setattr(buecher, "google", google)
     assert buecher.lookup("Eva", "Verena Kessler")["googleId"] == "b"
+    assert buecher.lookup("Kuckuckskind", "Eva Lohmann") is None  # lieber Platzhalter als falsches Cover
+    panem = buecher.volume(vol("p", "Die Tribute von Panem X. Das Lied von Vogel und Schlange", "Suzanne Collins"))
+    assert buecher.matches(panem, "Die Tribute von Panem X \u2013 Das Lied von Vogel und Schlange", "Suzanne Collins")
+
+
+def test_falsche_importcover_neu_pruefen_und_selbst_waehlen(monkeypatch):
+    buecher.seed(USER)
+    buecher.table.update_item(
+        Key=buecher.key(USER, "sheet-0"),
+        UpdateExpression="SET cover = :c",
+        ExpressionAttributeValues={":c": "https://alt"},
+    )
+    monkeypatch.setattr(buecher, "lookup", lambda t, a: None)
+    books = {b["id"]: b for b in buecher.list_books(USER)}
+    assert books["sheet-0"]["cover"] is None
+    b = buecher.update(USER, "sheet-0", {"cover": "https://neu"})
+    assert b["cover"] == "https://neu"
+    assert {b["id"]: b for b in buecher.list_books(USER)}["sheet-0"]["cover"] == "https://neu"
