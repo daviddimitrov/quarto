@@ -70,7 +70,8 @@ export function CheckUpTab({ api }: { api: Api }) {
           })()}
           <RestTiles
             monthShare={view.month_share_left}
-            lines={view.lines.map((l) => ({ name: l.name, rest: l.rest, budget: l.budget, perDay: l.per_day, ok: l.on_track }))}
+            // Total groß oben, LIFE und FUN darunter
+            lines={[view.lines[2], view.lines[0], view.lines[1]].map((l) => ({ name: l.name, rest: l.rest, budget: l.budget, perDay: l.per_day, ok: l.on_track }))}
           />
           <AboBanners abos={abos} />
           </div>
