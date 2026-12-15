@@ -37,8 +37,8 @@ export function CheckUpTab({ api }: { api: Api }) {
     <>
       <PageHead title="Check Up" />
       <div className="grid2" key={formKey}>
-        <AmountInput label="LIFE Rest" value={life} onChange={setLife} />
-        <AmountInput label="FUN Rest" value={fun} onChange={setFun} />
+        <AmountInput label="LIFE Rest" negative value={life} onChange={setLife} />
+        <AmountInput label="FUN Rest" negative value={fun} onChange={setFun} />
       </div>
       <div className="actions start">
         <button
