@@ -39,6 +39,7 @@ describe("format", () => {
     expect(parseAmount("1.354,50")).toBe(1354.5);
     expect(parseAmount("14,99 €")).toBe(14.99);
     expect(parseAmount("1354")).toBe(1354);
+    expect(parseAmount("-35")).toBe(-35);
     expect(parseAmount("")).toBeNull();
     expect(parseAmount("abc")).toBeNull();
   });

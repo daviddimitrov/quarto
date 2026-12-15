@@ -8,6 +8,8 @@ export function AmountInput(props: {
   value: number | null | undefined;
   onChange: (value: number | null) => void;
   hint?: string;
+  /** ±-Knopf, weil die iPhone-Zifferntastatur kein Minus hat */
+  negative?: boolean;
 }) {
   const [text, setText] = useState(
     props.value === null || props.value === undefined
@@ -15,19 +17,32 @@ export function AmountInput(props: {
       : String(props.value),
   );
   const invalid = text.trim() !== "" && parseAmount(text) === null;
+  const change = (value: string) => {
+    setText(value);
+    props.onChange(parseAmount(value));
+  };
   return (
     <label className="field">
       <span>{props.label}</span>
-      <input
-        inputMode="decimal"
-        enterKeyHint="done"
-        value={text}
-        aria-invalid={invalid}
-        onChange={(e) => {
-          setText(e.target.value);
-          props.onChange(parseAmount(e.target.value));
-        }}
-      />
+      <div className="amount-row">
+        <input
+          inputMode="decimal"
+          enterKeyHint="done"
+          value={text}
+          aria-invalid={invalid}
+          onChange={(e) => change(e.target.value)}
+        />
+        {props.negative && (
+          <button
+            type="button"
+            className="btn"
+            aria-label="Vorzeichen wechseln"
+            onClick={() => change(text.trim().startsWith("-") ? text.trim().slice(1) : `-${text.trim()}`)}
+          >
+            ±
+          </button>
+        )}
+      </div>
       {props.hint && <small>{props.hint}</small>}
     </label>
   );

@@ -37,8 +37,8 @@ export function CheckUpTab({ api }: { api: Api }) {
     <>
       <PageHead title="Check Up" />
       <div className="grid2" key={formKey}>
-        <AmountInput label="LIFE Rest" value={life} onChange={setLife} />
-        <AmountInput label="FUN Rest" value={fun} onChange={setFun} />
+        <AmountInput label="LIFE Rest" negative value={life} onChange={setLife} />
+        <AmountInput label="FUN Rest" negative value={fun} onChange={setFun} />
       </div>
       <div className="actions start">
         <button
@@ -70,7 +70,8 @@ export function CheckUpTab({ api }: { api: Api }) {
           })()}
           <RestTiles
             monthShare={view.month_share_left}
-            lines={view.lines.map((l) => ({ name: l.name, rest: l.rest, budget: l.budget, perDay: l.per_day, ok: l.on_track }))}
+            // Total groß oben, LIFE und FUN darunter
+            lines={[view.lines[2], view.lines[0], view.lines[1]].map((l) => ({ name: l.name, rest: l.rest, budget: l.budget, perDay: l.per_day, ok: l.on_track }))}
           />
           <AboBanners abos={abos} />
           </div>

@@ -278,6 +278,8 @@ a { color: var(--accent); text-decoration: none; }
 }
 
 .field input:focus, .field select:focus, .inline-input:focus { border-color: #4A4D55; }
+.amount-row { display: flex; gap: 8px; }
+.amount-row input { flex: 1; min-width: 0; }
 .field input[aria-invalid="true"] { border-color: var(--danger); }
 .field input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 42px; display: block; }
 
