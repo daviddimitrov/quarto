@@ -504,6 +504,16 @@ def highlights(user_id):
     return sorted(out, key=lambda h: h["at"], reverse=True)
 
 
+def reading(user_id):
+    """Was die anderen gerade lesen (pausierte stehen wieder auf der Merkliste und fehlen damit)."""
+    fields = ("id", "title", "author", "cover", "published", "genre", "sachbuch")
+    return [
+        {**{k: b[k] for k in fields}, "name": p.get("name", "?")}
+        for p, items in partners(user_id)
+        for b in [to_dto(i) for i in items if i.get("status") == "lese"]
+    ]
+
+
 def highlight_seen(user_id, key_):
     """Hinweis weggetippt oder gemerkt: nie wieder zeigen."""
     table.update_item(

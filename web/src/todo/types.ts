@@ -130,6 +130,9 @@ export interface BookHighlight extends Omit<BookHit, "googleId"> {
   sachbuch?: boolean;
 }
 
+/** Buch einer anderen Person (liest sie gerade) */
+export type OtherBook = Omit<BookHighlight, "key">;
+
 export interface Book {
   id: string;
   title: string;

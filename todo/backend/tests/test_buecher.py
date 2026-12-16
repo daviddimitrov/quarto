@@ -391,3 +391,15 @@ def test_highlights_der_anderen(profile, db, monkeypatch):
     assert call("POST /user/{userId}/books/highlights", {})[0] == 400
     buecher.update("u2", "w", {"rating": 3})  # hochgesetzt auf 3 zählt
     assert [h["title"] for h in buecher.highlights(USER)] == ["Wedding People"]
+
+
+def test_was_die_anderen_lesen(profile, db, monkeypatch):
+    monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["buecher"]}}}')
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    buecher.add("u2", {"googleId": "e", "title": "Eva", "status": "lese"})
+    buecher.add("u2", {"googleId": "p", "title": "Pause", "status": "lese"})
+    buecher.update("u2", "p", {"status": "merk"})
+    buecher.add(USER, {"googleId": "m", "title": "Meins", "status": "lese"})
+    status, body = call("GET /user/{userId}/books/reading")
+    assert status == 200
+    assert [(b["title"], b["name"]) for b in body] == [("Eva", "Judith")]
