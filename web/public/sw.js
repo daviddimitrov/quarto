@@ -1,6 +1,8 @@
 // Service Worker für Mitteilungen, die Zahl am App-Icon und den Start ohne Netz (z. B. im Laden mit schlechtem Empfang).
 // Die Daten selbst cacht er nicht: /api läuft immer direkt, den letzten Stand merkt sich die App.
 const CACHE = "quarto-app";
+const COVERS = "quarto-cover";
+const COVER_HOSTS = ["books.google.com", "covers.openlibrary.org"];
 /** Länger warten lohnt bei schlechtem Netz nicht, dann startet die App aus dem Cache und lädt im Hintergrund nach. */
 const NETWORK_WAIT_MS = 4000;
 
@@ -12,6 +14,10 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method === "GET" && COVER_HOSTS.includes(url.hostname)) {
+    event.respondWith(coverFirst(request));
+    return;
+  }
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(cacheFirst(request));
@@ -21,6 +27,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(event, key));
   }
 });
+
+/** Buchcover ändern sich unter derselben Adresse nie: einmal laden, dann vom Handy. */
+async function coverFirst(request) {
+  const cache = await caches.open(COVERS);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  // Fremde Bilder kommen ohne CORS als „opaque“ (Status 0), auch die lassen sich speichern
+  if (response.ok || response.type === "opaque") await cache.put(request, response.clone());
+  return response;
+}
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
