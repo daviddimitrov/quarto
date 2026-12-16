@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { durationText, extremes, publishedText, readHours, recommendPrompt, reviewYear, shelves, yearReview } from "./buecher";
+import { bothRead, countdown, durationText, extremes, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -66,5 +66,33 @@ describe("Bücher", () => {
     expect(nur).toContain("- a – ? – ? – 2 Herzen");
     expect(nur.indexOf("- b")).toBeLessThan(nur.indexOf("- c"));
     expect(nur).not.toContain("Merkliste");
+  });
+
+  it("seit wann ich lese und Countdown bis zum Erscheinen", () => {
+    expect([sinceText("2026-12-13T07:00", NOW), sinceText("2026-12-12", NOW), sinceText("2026-12-06T22:00", NOW), sinceText(null, NOW)]).toEqual(["seit heute", "seit gestern", "seit 7 Tagen", ""]);
+    expect([countdown("2026-12-14", NOW), countdown("2026-12-25", NOW), countdown("2027-03-13", NOW)]).toEqual(["morgen", "noch 12 Tage", "in 3 Monaten"]);
+    expect([countdown("2026-12-13", NOW), countdown("2027", NOW), countdown(null, NOW)]).toEqual(["", "", ""]);
+  });
+
+  it("Zeitleiste erst ab 3 Büchern mit Start und Ende, mit längster Pause", () => {
+    const books = [timed("a", "2026-01-01T00:00", "2026-01-15T00:00"), timed("b", "2026-01-10T00:00", "2026-02-01T00:00"), timed("c", "2026-04-01T00:00", "2026-04-10T00:00")];
+    const t = timeline([...books, timed("alt", null, null)], 2026);
+    expect(t?.bars.map((b) => b.book.id)).toEqual(["a", "b", "c"]);
+    expect(t?.bars[0].from).toBe(0);
+    expect(t?.pauseWeeks).toBe(8);
+    expect(timeline(books.slice(0, 2), 2026)).toBeNull();
+  });
+
+  it("beide gelesen nach Titel, uneinig erst ab 2 Herzen Unterschied", () => {
+    const mine = [{ ...book("Momo", 3), title: "Momo" }, { ...book("Gym", 1), title: "Gym" }, book("Nur ich", 2)];
+    const r = bothRead(mine, [{ title: "momo", rating: 0 }, { title: "Gym", rating: 2 }]);
+    expect(r.both.map((b) => [b.title, b.mine, b.theirs])).toEqual([["Momo", 3, 0], ["Gym", 1, 2]]);
+    expect(r.apart?.title).toBe("Momo");
+    expect(bothRead(mine, [{ title: "Gym", rating: 2 }]).apart).toBeNull();
+  });
+
+  it("Teilen-Fächer: Lieblinge zuerst, ohne Abgebrochene, höchstens 5", () => {
+    const fan = shareFan([book("a", 1), book("b", 3), book("c", 0), book("d", 2), book("e", 1), book("f", 1), book("g", 2)]);
+    expect(fan.map((b) => b.id)).toEqual(["b", "d", "g", "a", "e"]);
   });
 });

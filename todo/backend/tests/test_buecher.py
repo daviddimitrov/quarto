@@ -157,3 +157,52 @@ def test_open_library_als_ersatz(monkeypatch):
     assert OPENLIBRARY("Gym", "Verena Kessler") is None
     monkeypatch.setattr(buecher, "openlibrary", lambda t, a: "https://covers.openlibrary.org/b/id/42-M.jpg")
     assert buecher.lookup("Kuckuckskind", "Eva Lohmann")["cover"].endswith("42-M.jpg")
+
+
+def test_gemeinsamer_rueckblick_zeigt_nur_andere_mit_buechern(profile, db, monkeypatch):
+    monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["buecher"]}, "gast": {"bereiche": []}}}')
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    db.put_item(Item={"PK": "USER#u3", "SK": "PROFILE", "name": "Gast", "rolle": "gast"})
+    db.put_item(Item={"PK": "USER#u4", "SK": "PROFILE", "name": "Leer"})
+    for uid in ("u2", "u3"):
+        buecher.add(uid, {"googleId": "m1", "title": "Momo", "status": "lese"})
+        buecher.update(uid, "m1", {"status": "gelesen", "rating": 3, "finished": "2025-05-01T20:00"})
+    buecher.add("u2", {"googleId": "m2", "title": "Später", "status": "lese"})
+    buecher.update("u2", "m2", {"status": "gelesen", "rating": 1, "finished": "2026-02-01T20:00"})
+    buecher.add("u2", {"googleId": "m3", "title": "Merkbuch", "status": "merk"})
+    status, body = call("GET /user/{userId}/books/together", query={"year": "2025"})
+    assert status == 200
+    momo = {"id": "m1", "title": "Momo", "author": "", "cover": None, "rating": 3}
+    assert body == [{"name": "Judith", "books": [momo]}]
+    assert call("GET /user/{userId}/books/together", query={"year": "x"})[0] == 400
+
+
+def test_cover_nur_von_bekannten_hosts(profile, monkeypatch):
+    class Resp(io.BytesIO):
+        headers = type("H", (), {"get_content_type": lambda self: "image/jpeg"})()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(buecher.urllib.request, "urlopen", lambda url, timeout: Resp(b"jpg"))
+    assert buecher.cover_data("https://books.google.com/books/content?id=1") == "data:image/jpeg;base64,anBn"
+    assert buecher.cover_data("https://evil.example/x.jpg") is None
+    status, body = call("GET /books/cover", query={"url": "http://169.254.169.254/"})
+    assert status == 400
+    status, body = call("GET /books/cover", query={"url": "https://covers.openlibrary.org/b/id/1-M.jpg"})
+    assert body == {"data": "data:image/jpeg;base64,anBn"}
+
+
+def test_push_am_erscheinungstag(profile, no_network):
+    import media
+    import push
+
+    push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
+    buecher.add(USER, {"googleId": "s1", "title": "Sonnenaufgang", "status": "merk", "published": media.today()})
+    buecher.add(USER, {"googleId": "s2", "title": "Später", "status": "merk", "published": "2099-01-01"})
+    media.scheduled_handler({}, None)
+    assert [m["title"] for m in no_network] == ["Heute erscheint „Sonnenaufgang“"]
+    assert no_network[0]["body"] == "Steht auf deiner Merkliste."

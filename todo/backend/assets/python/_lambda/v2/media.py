@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import boto3
 from boto3.dynamodb.conditions import Attr
 
+import buecher
 import push
 import rechte
 from collect_today import AWS_CONFIG, query_all, table
@@ -449,6 +450,7 @@ def scheduled_handler(event, context):
     """Täglich 9 Uhr deutscher Zeit (EventBridge Scheduler).
 
     Jeden Tag: Mitteilung für alles Ungeschaute, das heute erscheint.
+    Außerdem: Mitteilung für gemerkte Bücher, die heute erscheinen.
     Freitags zusätzlich: alle ungeschauten Einträge neu bei TMDB abfragen und über geänderte Termine
     oder neue Dienste informieren. Die gemeinsame Liste meldet sich bei allen mit Kino-Recht,
     die eigene nur bei ihrer Person.
@@ -460,10 +462,20 @@ def scheduled_handler(event, context):
     results = {}
     for profile in table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]:
         user_id = profile["PK"].removeprefix("USER#")
-        if not rechte.darf(rechte.bereiche({"cognito:groups": profile.get("rolle")}), "kino"):
+        erlaubt = rechte.bereiche({"cognito:groups": profile.get("rolle")})
+        items = query_all(f"USER#{user_id}")
+        books = buecher.release_today(items, now) if rechte.darf(erlaubt, "buecher") else []
+        if books:
+            message = {
+                "title": f"Heute erscheint „{books[0]}“",
+                "body": "Steht auf deiner Merkliste." if len(books) == 1 else "Außerdem: " + ", ".join(books[1:]),
+                "url": push.APP_URL + "#/freizeit/buecher",
+                "tag": "quarto-buecher",
+            }
+            results[f"{user_id}-buecher"] = push.send_to_user(user_id, message, items)
+        if not rechte.darf(erlaubt, "kino"):
             continue
         lines = (change_lines(refresh_user(user_id), now) if weekly else []) + shared_lines
-        items = query_all(f"USER#{user_id}")
         for item in items + shared_items:
             if item["SK"].startswith("MEDIA#") and not item.get("watched") and item.get("release_date") == now:
                 line = f"Heute neu: {label(item)}{where_short(item)}"

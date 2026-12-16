@@ -73,3 +73,43 @@
 .rate-dur { font-weight: 700; opacity: .85; }
 .rate-dates { width: 100%; text-align: left; display: grid; gap: 10px; }
 .rate-dates .field { margin-bottom: 0; }
+/* Lese ich gerade: Karussell, mehrere Bücher nebeneinander zum Wischen */
+.read-carousel { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px 10px; padding: 8px calc(50% - 110px) 16px; }
+.read-slide { flex: 0 0 220px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.read-cover { padding: 0; margin-bottom: 8px; }
+.read-cover .book-cover { width: 200px; height: 300px; border-radius: 16px; border: 2px solid var(--glow); box-shadow: 0 0 34px -4px var(--glow), 0 20px 40px -16px #000; }
+.read-title { font-size: 16px; font-weight: 800; line-height: 1.25; }
+.read-since { margin-top: 6px; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #06201c; background: var(--gr); box-shadow: 0 0 14px -2px var(--glow); }
+.read-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.read-actions .chip-btn { margin: 0; }
+/* Merkliste: Erscheint bald mit Countdown */
+.book-mini-cover { position: relative; }
+.soon-pill { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; color: #06201c; background: var(--gr); box-shadow: 0 0 12px var(--glow); }
+.book-mini.soon .book-cover { border: 2px solid var(--glow); box-shadow: 0 0 22px -2px var(--glow); }
+.soon-head > span:first-child { color: var(--glow); }
+/* Rückblick: Zeitleiste */
+.br-tl { position: relative; width: 100%; padding: 4px 0 22px; text-align: left; }
+.br-tl-month { position: absolute; bottom: 0; font-size: 10px; opacity: .55; }
+.br-tl-row { position: relative; height: 26px; }
+.br-tl-bar { position: absolute; top: 5px; height: 14px; border-radius: 7px; background: var(--gr); box-shadow: 0 0 10px var(--glow); }
+.br-tl-title { position: absolute; top: 3px; padding: 0 6px; font-size: 11px; font-weight: 600; white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.br-tl-title.left { text-align: right; }
+/* Rückblick: Du & Partner */
+.br-duel { display: flex; gap: 10px; width: 100%; }
+.br-duel-card { flex: 1; display: flex; flex-direction: column; padding: 10px; border-radius: 16px; border: 1.5px solid color-mix(in srgb, var(--glow) 45%, transparent); font-size: 13px; opacity: .9; }
+.br-duel-card b { font-size: 48px; line-height: 1.1; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.br-duel-card.win { border-color: var(--glow); box-shadow: 0 0 18px -4px var(--glow); }
+.br-duel-card i { color: var(--glow); }
+.br-both { display: flex; gap: 10px; justify-content: center; font-size: 11px; }
+.br-both .book-cover { width: 74px; aspect-ratio: 2/3; border-radius: 10px; margin-bottom: 4px; }
+.br-both .br-s-icon { font-size: 10px; gap: 1px; }
+.br-apart { font-size: 13px; opacity: .9; }
+/* Rückblick: Teilen-Bild */
+.br-share { width: 100%; padding: 14px 6px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--glow) 28%, transparent), transparent 70%), linear-gradient(160deg, #2A0B3A, #140826); }
+.br-share-year { font-size: 64px; font-weight: 800; line-height: 1; text-shadow: 0 0 24px var(--glow); }
+.br-share-fan { display: flex; justify-content: center; margin: 18px 0 14px; height: 150px; align-items: center; }
+.br-share-fan img { width: 74px; aspect-ratio: 2/3; object-fit: cover; border-radius: 10px; margin: 0 -14px; border: 1.5px solid rgba(255,255,255,.35); box-shadow: 0 12px 26px -8px #000; position: relative; }
+.br-share-stats { display: flex; gap: 22px; }
+.br-share-stats div { display: flex; flex-direction: column; font-size: 12px; opacity: .85; }
+.br-share-stats b { font-size: 30px; }
+.br-share-brand { margin-top: 8px; font-size: 11px; letter-spacing: .2em; opacity: .55; }
