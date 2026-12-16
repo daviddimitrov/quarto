@@ -242,10 +242,14 @@ function useUndo(store: EinkaufStore) {
       undo?.undo();
       setUndo(null);
     },
+    close() {
+      commitFinish();
+      setUndo(null);
+    },
   };
 }
 
-function UndoBar({ undo, onUndo }: { undo: Undo | null; onUndo: () => void }) {
+function UndoBar({ undo, onUndo, onClose }: { undo: Undo | null; onUndo: () => void; onClose: () => void }) {
   if (!undo) return null;
   return (
     <div
@@ -255,6 +259,9 @@ function UndoBar({ undo, onUndo }: { undo: Undo | null; onUndo: () => void }) {
       style={{ ["--toast-ms" as string]: `${UNDO_MS}ms` }}
     >
       <span className="undo-text">{undo.label}</span>
+      <button type="button" className="undo-x" aria-label="Schließen" onClick={onClose}>
+        <i className="bi bi-x-lg" />
+      </button>
       <button type="button" className="undo-btn" onClick={onUndo}>
         Rückgängig
       </button>
@@ -367,7 +374,7 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
           </button>
         </>
       )}
-      <UndoBar undo={undo.undo} onUndo={undo.run} />
+      <UndoBar undo={undo.undo} onUndo={undo.run} onClose={undo.close} />
       {editing && (
         <AmountDialog
           item={editing}

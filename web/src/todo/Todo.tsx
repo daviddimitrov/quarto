@@ -67,6 +67,9 @@ function UndoToast({ store }: { store: TodoStore }) {
   return (
     <div className={`toast${pending ? " run" : ""}`} key={pending?.seq ?? "alts"} role="status" style={{ ["--toast-ms" as string]: `${pending?.ms ?? 0}ms` }}>
       <span className="undo-text">{counting ? altsText(alts.taken.length, alts.minutes) : pending?.label}</span>
+      <button type="button" className="undo-x" aria-label="Schließen" onClick={() => { void store.commit(); store.closeAlts(); }}>
+        <i className="bi bi-x-lg" />
+      </button>
       {pending && !alts?.locked ? (
         <button type="button" className="undo-btn" onClick={() => store.undo()}>
           Rückgängig <kbd className="key-hint">⌘Z</kbd>

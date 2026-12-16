@@ -323,3 +323,11 @@ input, select, textarea { border-radius: 12px !important; }
 
 /* Leere Zustände: Symbol immer in der Bereichsfarbe */
 .empty-state.quiet > i { color: var(--accent); }
+
+/* Rückgängig-Leiste: Abstand rundum, Kreuz oben rechts schließt sofort, Rückgängig als breiter weißer Knopf unten */
+.toast { padding: 18px 16px 18px 18px !important; row-gap: 16px !important; }
+.undo-alts { padding: 0 !important; }
+.undo-x { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,.18); font-size: 14px; }
+.toast .undo-btn { order: 9; flex-basis: 100%; justify-content: center; background: #fff !important; color: var(--glow) !important; border-color: #fff !important; font-weight: 700 !important; }
+:root[data-area="einkauf"] .toast .undo-x { color: #1B0B30; background: rgba(27,11,48,.14); }
+:root[data-area="einkauf"] .toast .undo-btn { color: #1B0B30 !important; border-color: #fff !important; }
