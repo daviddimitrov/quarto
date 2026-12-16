@@ -159,6 +159,8 @@ export interface Shared {
   cover?: string | null;
   mine: number;
   theirs: number;
+  /** Sachbuch bei mir: Gehirne statt Herzen */
+  sachbuch?: boolean;
 }
 
 const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -167,7 +169,7 @@ const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 export function bothRead(mine: Book[], theirs: { title: string; rating?: number | null }[]): { both: Shared[]; apart: Shared | null } {
   const both = mine.flatMap((m) => {
     const t = theirs.find((x) => same(x.title) === same(m.title));
-    return t && m.rating != null && t.rating != null ? [{ title: m.title, cover: m.cover, mine: m.rating, theirs: t.rating }] : [];
+    return t && m.rating != null && t.rating != null ? [{ title: m.title, cover: m.cover, mine: m.rating, theirs: t.rating, sachbuch: m.sachbuch }] : [];
   });
   const apart = [...both].sort((a, b) => Math.abs(b.mine - b.theirs) - Math.abs(a.mine - a.theirs))[0];
   return { both, apart: apart && Math.abs(apart.mine - apart.theirs) >= 2 ? apart : null };

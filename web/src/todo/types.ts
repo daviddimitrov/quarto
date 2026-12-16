@@ -122,6 +122,14 @@ export interface BookHit {
   genre?: string | null;
 }
 
+/** Neues Highlight einer anderen Person (3 Herzen oder Gehirne), als kleiner Hinweis auf der Startseite */
+export interface BookHighlight extends Omit<BookHit, "googleId"> {
+  id: string;
+  key: string;
+  name: string;
+  sachbuch?: boolean;
+}
+
 export interface Book {
   id: string;
   title: string;

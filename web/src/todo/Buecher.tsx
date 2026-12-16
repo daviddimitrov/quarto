@@ -4,7 +4,7 @@ import { errorText, type TodoApi } from "./api";
 import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
-import type { Book, BookHit } from "./types";
+import type { Book, BookHighlight, BookHit } from "./types";
 
 type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
 import "./buecher.css";
@@ -71,6 +71,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   // Startseite (null) oder Unterseite eines Lesejahrs
   const [year, setYear] = useState<number | null>(null);
   const [story, setStory] = useState<BookYear | null>(null);
+  // Neue Highlights der anderen: schwebendes Mini-Cover, Antippen öffnet es
+  const [highlights, setHighlights] = useState<BookHighlight[]>([]);
+  const [hlOpen, setHlOpen] = useState(false);
   const searchSeq = useRef(0);
 
   const keep = (list: Book[]) => {
@@ -86,8 +89,18 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   useEffect(() => {
     load();
+    api.bookHighlights().then(setHighlights, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
+
+  // Weg oder Merken: der nächste Hinweis kommt dran
+  const seen = (h: BookHighlight, keep: boolean) => {
+    setHlOpen(false);
+    setHighlights(highlights.filter((x) => x.key !== h.key));
+    if (keep) add({ ...h, googleId: h.id }, "merk");
+    api.seenHighlight(h.key).catch(() => undefined);
+  };
+  const hl = highlights[0];
 
   // Suche mit kurzer Pause nach dem Tippen; ältere Antworten werden verworfen
   useEffect(() => {
@@ -366,6 +379,37 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </button>
           )}
         </>
+      )}
+
+      {hl && !shown && !hlOpen && (
+        <button type="button" className="hl-bubble" aria-label={`${hl.name} hat ${hl.title} als Highlight`} onClick={() => setHlOpen(true)}>
+          <Cover src={hl.cover} />
+          <span className="hl-badge">{hl.sachbuch ? <Brain /> : <i className="bi bi-heart-fill" />}</span>
+        </button>
+      )}
+
+      {hl && hlOpen && (
+        <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setHlOpen(false)}>
+          <div className="rate-sheet" role="dialog" aria-label={hl.title}>
+            <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setHlOpen(false)}>
+              <i className="bi bi-x-lg" />
+            </button>
+            <Cover src={hl.cover} className="book-cover rate-cover" />
+            <div className="hl-who">
+              {hl.name} <Hearts rating={3} brain={hl.sachbuch} /> Highlight
+            </div>
+            <div className="rate-title">{hl.title}</div>
+            <div className="media-where mono">{hl.author}</div>
+            <div className="rate-actions">
+              <button type="button" className="btn" onClick={() => seen(hl, false)}>
+                Weg
+              </button>
+              <button type="button" className="btn primary" onClick={() => seen(hl, true)}>
+                <i className="bi bi-bookmark-plus" /> Merken
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {story && <BuecherRueckblick api={api} y={story} onCrown={crown} onClose={() => setStory(null)} />}
