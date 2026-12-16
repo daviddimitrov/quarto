@@ -10,6 +10,7 @@ type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | 
 import "./buecher.css";
 
 const BOOKS = "books";
+const RATING_NAMES = ["abgebrochen", "Okay", "Gut", "Liebling"];
 
 function Cover({ src, className = "book-cover" }: { src?: string | null; className?: string }) {
   return src ? (
@@ -45,9 +46,11 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [results, setResults] = useState<BookHit[] | "error" | null>(null);
   const [rate, setRateBook] = useState<Book | null>(null);
   const [covers, setCovers] = useState<BookHit[] | "loading" | "error" | null>(null);
+  const [edit, setEdit] = useState<"rate" | "dur" | null>(null);
   const setRate = (b: Book | null) => {
     setRateBook(b);
     setCovers(null);
+    setEdit(null);
   };
   // Andere Ausgaben desselben Buchs zur Auswahl, falls das automatische Cover falsch ist
   const findCovers = (b: Book) => {
@@ -350,21 +353,47 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
 
       {rate && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>
-          <div className="rate-sheet" role="dialog" aria-label={`${rate.title} bewerten`}>
+          <div className="rate-sheet" role="dialog" aria-label={rate.title}>
+            <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setRate(null)}>
+              <i className="bi bi-x-lg" />
+            </button>
             <Cover src={rate.cover} className="book-cover rate-cover" />
-            <div className="rate-title">{rate.status === "merk" ? rate.title : `Wie fandest du ${rate.title}?`}</div>
+            <div className="rate-title">{rate.title}</div>
             <div className="media-where mono">{rate.status === "merk" ? [rate.author, publishedText(rate.published)].filter(Boolean).join(" · ") : rate.author}</div>
-            {readHours(rate) != null && <div className="rate-dur">in {durationText(readHours(rate) as number).replace("Tage", "Tagen")} gelesen</div>}
-            {rate.status !== "merk" && (
-              <>
+            {rate.status === "gelesen" && (
+              <button type="button" className="rate-now" aria-expanded={edit === "rate"} onClick={() => setEdit(edit === "rate" ? null : "rate")}>
+                <Hearts rating={rate.rating ?? 0} big />
+                <span>{RATING_NAMES[rate.rating ?? 0]}</span>
+              </button>
+            )}
+            {edit === "rate" && (
               <div className="rate-grid">
                 {[3, 2, 1, 0].map((r) => (
-                  <button key={r} type="button" className={`rate-btn${rate.status === "gelesen" && rate.rating === r ? " active" : ""}`} onClick={() => change(rate, { status: "gelesen", rating: r })}>
+                  <button key={r} type="button" className={`rate-btn${rate.status === "gelesen" && rate.rating === r ? " active" : ""}`} onClick={() => {
+                      setEdit(null);
+                      change(rate, { status: "gelesen", rating: r }, rate.status === "gelesen");
+                    }}>
                     <Hearts rating={r} big />
-                    <span>{["abgebrochen", "Okay", "Gut", "Liebling"][r]}</span>
+                    <span>{RATING_NAMES[r]}</span>
                   </button>
                 ))}
               </div>
+            )}
+            {rate.status !== "merk" && (
+              <button type="button" className={`read-since rate-pill${edit === "dur" ? " on" : ""}`} aria-expanded={edit === "dur"} onClick={() => setEdit(edit === "dur" ? null : "dur")}>
+                {rate.status === "lese" ? (
+                  <>
+                    <i className="bi bi-hourglass-split" /> {rate.started ? sinceText(rate.started) : "Start eintragen"}
+                  </>
+                ) : readHours(rate) != null ? (
+                  `in ${durationText(readHours(rate) as number).replace("Tage", "Tagen")} gelesen`
+                ) : (
+                  "Dauer eintragen"
+                )}{" "}
+                <i className="bi bi-pencil" />
+              </button>
+            )}
+            {edit === "dur" && (
               <div className="rate-dates">
                 <label className="field">
                   <span>Angefangen</span>
@@ -377,7 +406,24 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                   </label>
                 )}
               </div>
-              </>
+            )}
+            {rate.status !== "gelesen" && edit !== "rate" && (
+              <div className="rate-actions">
+                {rate.status === "lese" ? (
+                  <>
+                    <button type="button" className="btn primary" onClick={() => setEdit("rate")}>
+                      <i className="bi bi-check-lg" /> Fertig gelesen
+                    </button>
+                    <button type="button" className="btn" onClick={() => change(rate, { status: "merk" })}>
+                      <i className="bi bi-pause" /> Pause
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn primary" onClick={() => change(rate, { status: "lese" })}>
+                    <i className="bi bi-book" /> Lesen
+                  </button>
+                )}
+              </div>
             )}
             {covers && (
               <div className="cover-pick">
@@ -392,26 +438,13 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                   ))}
               </div>
             )}
-            <div className="rate-actions">
+            <div className="rate-links">
               {!covers && (
-                <button type="button" className="btn" onClick={() => findCovers(rate)}>
+                <button type="button" onClick={() => findCovers(rate)}>
                   Cover ändern
                 </button>
               )}
-              <button type="button" className="btn" onClick={() => setRate(null)}>
-                Schließen
-              </button>
-              {rate.status === "merk" && (
-                <button type="button" className="btn" onClick={() => change(rate, { status: "lese" })}>
-                  <i className="bi bi-book" /> Lesen
-                </button>
-              )}
-              {rate.status === "lese" && (
-                <button type="button" className="btn" onClick={() => change(rate, { status: "merk" })}>
-                  <i className="bi bi-pause" /> Pause
-                </button>
-              )}
-              <button type="button" className="btn danger" onClick={() => remove(rate)}>
+              <button type="button" className="danger" onClick={() => remove(rate)}>
                 Entfernen
               </button>
             </div>
