@@ -1060,18 +1060,14 @@ def books_together(p, body):
     return 200, buecher.together(p["userId"], int(year))
 
 
-def books_highlights(p, body):
-    return 200, buecher.highlights(p["userId"])
+def books_feed(p, body):
+    return 200, buecher.feed(p["userId"])
 
 
-def books_reading(p, body):
-    return 200, buecher.reading(p["userId"])
-
-
-def books_highlight_seen(p, body):
-    if not isinstance(body.get("key"), str):
-        return 400, {"message": "key nötig"}
-    buecher.highlight_seen(p["userId"], body["key"])
+def books_feed_seen(p, body):
+    if not isinstance(body.get("id"), str) or not isinstance(body.get("at"), str):
+        return 400, {"message": "id und at nötig"}
+    buecher.feed_seen(p["userId"], body["id"], body["at"])
     return 204, {}
 
 
@@ -1230,9 +1226,8 @@ ROUTES = {
     "GET /books/search": books_search,
     "GET /books/cover": books_cover,
     "GET /user/{userId}/books/together": books_together,
-    "GET /user/{userId}/books/highlights": books_highlights,
-    "GET /user/{userId}/books/reading": books_reading,
-    "POST /user/{userId}/books/highlights": books_highlight_seen,
+    "GET /user/{userId}/books/feed": books_feed,
+    "POST /user/{userId}/books/feed": books_feed_seen,
     "GET /user/{userId}/books": books_list,
     "POST /user/{userId}/books": books_add,
     "PUT /user/{userId}/books/{bookId}": books_update,

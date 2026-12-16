@@ -4,7 +4,7 @@ import { errorText, type TodoApi } from "./api";
 import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
-import type { Book, BookHighlight, BookHit, OtherBook } from "./types";
+import type { Book, BookFeed, BookHit, OtherBook } from "./types";
 
 type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
 import "./buecher.css";
@@ -71,13 +71,13 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   // Startseite (null) oder Unterseite eines Lesejahrs
   const [year, setYear] = useState<number | null>(null);
   const [story, setStory] = useState<BookYear | null>(null);
-  // Neue Highlights der anderen: schwebendes Mini-Cover, Antippen öffnet es
-  const [highlights, setHighlights] = useState<BookHighlight[]>([]);
-  // Was die anderen gerade lesen
-  const [theirs, setTheirs] = useState<OtherBook[]>([]);
+  // Was die anderen lesen und zuletzt beendet haben: Chip je Person, pulsiert pink bei Neuem
+  const [feed, setFeed] = useState<BookFeed[]>([]);
   const [chip, setChip] = useState<string | null>(null);
-  // Geöffnetes Buch einer anderen Person: Highlight (mit key) oder „liest gerade“
-  const [peek, setPeek] = useState<OtherBook | BookHighlight | null>(null);
+  // Stand vor dem Öffnen: was damals neu war, bleibt im Fenster getönt
+  const [tint, setTint] = useState<Record<string, string>>({});
+  // Geöffnetes Buch einer anderen Person
+  const [peek, setPeek] = useState<(OtherBook & { name: string }) | null>(null);
   const searchSeq = useRef(0);
 
   const keep = (list: Book[]) => {
@@ -93,22 +93,25 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   useEffect(() => {
     load();
-    api.bookHighlights().then(setHighlights, () => undefined);
-    api.booksReading().then(setTheirs, () => undefined);
+    api.booksFeed().then(setFeed, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
-  // Weg, Schließen oder Merken; ein Highlight kommt danach nie wieder
-  const closePeek = (b: OtherBook | BookHighlight, keep: boolean) => {
+  const closePeek = (b: OtherBook, keep: boolean) => {
     setPeek(null);
     if (keep) add({ ...b, googleId: b.id }, "merk");
-    if ("key" in b) {
-      setHighlights(highlights.filter((x) => x.key !== b.key));
-      api.seenHighlight(b.key).catch(() => undefined);
-    }
   };
+  // Öffnen gilt als gesehen: das Glühen geht aus, Neues bleibt im Fenster noch getönt
+  const openChip = (f: BookFeed) => {
+    setChip(chip === f.id ? null : f.id);
+    if (f.at <= f.seen) return;
+    api.seenFeed(f.id, f.at).catch(() => undefined);
+    setTint({ ...tint, [f.id]: f.seen });
+    setFeed(feed.map((x) => (x.id === f.id ? { ...x, seen: f.at } : x)));
+  };
+  const shownFeed = feed.find((f) => f.id === chip);
+  const fresh = (b: OtherBook) => shownFeed !== undefined && (b.at ?? "") > (tint[shownFeed.id] ?? shownFeed.seen);
   const onMyList = (title: string) => (items ?? []).some((b) => b.title.toLowerCase() === title.toLowerCase());
-  const hl = highlights[0];
 
   // Suche mit kurzer Pause nach dem Tippen; ältere Antworten werden verworfen
   useEffect(() => {
@@ -317,54 +320,74 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </button>
           )}
 
-          {(reading.length > 0 || theirs.length > 0) && (
+          {(reading.length > 0 || feed.length > 0) && (
             <div className="read-head">
               <div className="section-head static">
                 <span>Lese ich gerade</span>
                 {reading.length > 0 && <span className="mono muted">{reading.length}</span>}
                 <span className="rule" />
-                {[...new Set(theirs.map((b) => b.name))].map((name) => (
+                {feed.map((f) => (
                   <button
-                    key={name}
+                    key={f.id}
                     type="button"
-                    className={`their-chip${chip === name ? " on" : ""}`}
-                    aria-expanded={chip === name}
-                    onClick={() => setChip(chip === name ? null : name)}
+                    className={`their-chip${chip === f.id ? " on" : ""}${f.at > f.seen ? " news" : ""}`}
+                    aria-expanded={chip === f.id}
+                    aria-label={f.at > f.seen ? `${f.name}: Neues` : f.name}
+                    onClick={() => openChip(f)}
                   >
-                    {theirs
-                      .filter((b) => b.name === name)
+                    {(f.reading.length ? f.reading : [f.last])
+                      .filter((b) => b !== null)
                       .slice(0, 2)
                       .map((b) => (
                         <Cover key={b.id} src={b.cover} eager />
                       ))}
-                    {name}
+                    {f.name}
                   </button>
                 ))}
               </div>
-              {chip && (
+              {shownFeed && (
                 <>
                   <button type="button" className="their-shade" aria-label="Schließen" onClick={() => setChip(null)} />
                   <div className="their-pop">
-                    <div className="their-label">{chip} liest gerade</div>
-                    {theirs
-                      .filter((b) => b.name === chip)
-                      .map((b) => (
+                    <div className="their-label">{shownFeed.name} liest gerade</div>
+                    {shownFeed.reading.length === 0 && <div className="their-none">gerade nichts</div>}
+                    {shownFeed.reading.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        className={`their-item${fresh(b) ? " fresh" : ""}`}
+                        onClick={() => {
+                          setChip(null);
+                          setPeek({ ...b, name: shownFeed.name });
+                        }}
+                      >
+                        <Cover src={b.cover} eager />
+                        <span>
+                          {b.title}
+                          <small>{b.at ? `liest ${sinceText(b.at)}` : b.author}</small>
+                        </span>
+                      </button>
+                    ))}
+                    {shownFeed.last && (
+                      <>
+                        <div className="their-label sep">Zuletzt beendet</div>
                         <button
-                          key={b.id}
                           type="button"
-                          className="their-item"
+                          className={`their-item${fresh(shownFeed.last) ? " fresh" : ""}`}
                           onClick={() => {
                             setChip(null);
-                            setPeek(b);
+                            if (shownFeed.last) setPeek({ ...shownFeed.last, name: shownFeed.name });
                           }}
                         >
-                          <Cover src={b.cover} eager />
+                          <Cover src={shownFeed.last.cover} eager />
                           <span>
-                            {b.title}
-                            <small>{b.author}</small>
+                            {shownFeed.last.title}
+                            <small>{shownFeed.last.rating === 0 ? "abgebrochen" : "gelesen"}</small>
                           </span>
+                          <Hearts rating={shownFeed.last.rating ?? 0} brain={shownFeed.last.sachbuch} />
                         </button>
-                      ))}
+                      </>
+                    )}
                   </div>
                 </>
               )}
@@ -436,13 +459,6 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         </>
       )}
 
-      {hl && !shown && !peek && (
-        <button type="button" className="hl-bubble" aria-label={`${hl.name} hat ${hl.title} als Highlight`} onClick={() => setPeek(hl)}>
-          <Cover src={hl.cover} />
-          <span className="hl-badge">{hl.sachbuch ? <Brain /> : <i className="bi bi-heart-fill" />}</span>
-        </button>
-      )}
-
       {peek && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setPeek(null)}>
           <div className="rate-sheet" role="dialog" aria-label={peek.title}>
@@ -451,19 +467,19 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </button>
             <Cover src={peek.cover} className="book-cover rate-cover" />
             <div className="hl-who">
-              {"key" in peek ? (
-                <>
-                  {peek.name} <Hearts rating={3} brain={peek.sachbuch} /> Highlight
-                </>
-              ) : (
+              {peek.rating === undefined ? (
                 `${peek.name} liest gerade`
+              ) : (
+                <>
+                  {peek.name} <Hearts rating={peek.rating} brain={peek.sachbuch} />
+                </>
               )}
             </div>
             <div className="rate-title">{peek.title}</div>
             <div className="media-where mono">{peek.author}</div>
             <div className="rate-actions">
               <button type="button" className="btn" onClick={() => closePeek(peek, false)}>
-                {"key" in peek ? "Weg" : "Schließen"}
+                Schließen
               </button>
               {!onMyList(peek.title) && (
                 <button type="button" className="btn primary" onClick={() => closePeek(peek, true)}>

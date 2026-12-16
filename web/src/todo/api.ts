@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, Book, BookHighlight, BookHit, OtherBook, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, Book, BookFeed, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -329,19 +329,14 @@ export class TodoApi {
     return this.request("GET", await this.userPath(`/books/together?year=${year}`));
   }
 
-  /** Neue Highlights der anderen, die man noch nicht weggetippt hat. */
-  async bookHighlights(): Promise<BookHighlight[]> {
-    return this.request("GET", await this.userPath("/books/highlights"));
+  /** Was die anderen gerade lesen und zuletzt beendet haben. */
+  async booksFeed(): Promise<BookFeed[]> {
+    return this.request("GET", await this.userPath("/books/feed"));
   }
 
-  /** Was die anderen gerade lesen. */
-  async booksReading(): Promise<OtherBook[]> {
-    return this.request("GET", await this.userPath("/books/reading"));
-  }
-
-  /** Hinweis weggetippt oder gemerkt: nie wieder zeigen. */
-  async seenHighlight(key: string): Promise<void> {
-    await this.request("POST", await this.userPath("/books/highlights"), { key });
+  /** Chip geöffnet: alles bis at gesehen. */
+  async seenFeed(id: string, at: string): Promise<void> {
+    await this.request("POST", await this.userPath("/books/feed"), { id, at });
   }
 
   /** Cover als data-URL: Google erlaubt das Abmalen fürs Teilen-Bild sonst nicht. */

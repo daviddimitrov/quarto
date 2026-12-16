@@ -146,9 +146,6 @@
 .br-s-icon.brains .brain.off { filter: none; }
 .br-s-icon.brains .brain.broken { filter: drop-shadow(0 0 14px #EC4FA8); }
 /* Neues Highlight der anderen Person: kleines schwebendes Cover über der Tab-Leiste */
-.hl-bubble { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 96px); z-index: 20; width: 46px; padding: 0; transform: rotate(6deg); }
-.hl-bubble .book-cover { width: 46px; height: 69px; border-radius: 8px; border: 2px solid var(--glow); box-shadow: 0 0 20px -2px var(--glow); }
-.hl-badge { position: absolute; top: -9px; left: -11px; width: 24px; height: 24px; border-radius: 50%; background: #1B0B30; border: 1.5px solid var(--glow); display: grid; place-items: center; font-size: 10px; color: var(--glow); }
 .hl-who { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; opacity: .85; margin-top: 10px; }
 /* Was die andere Person gerade liest: kleine Reihe unter „Lese ich gerade“ */
 .read-head { position: relative; }
@@ -163,3 +160,14 @@
 .their-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 0; text-align: left; color: var(--text); font-size: 13px; background: none; border: 0; }
 .their-item .book-cover { width: 34px; height: 51px; border-radius: 6px; flex-shrink: 0; }
 .their-item small { display: block; font-size: 11px; opacity: .7; }
+.their-item .hearts { margin-left: auto; font-size: 11px; }
+.their-item.fresh { background: #EC4FA81a; border-radius: 10px; padding: 6px; margin: 0 -6px; width: calc(100% + 12px); }
+.their-label.sep { margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff14; }
+.their-none { font-size: 12px; opacity: .6; padding: 4px 0; }
+/* Neues seit dem letzten Öffnen: pink, pulsiert langsam */
+.their-chip.news { border-color: #FF8CCB; background: #EC4FA822; animation: their-pulse 2.4s ease-in-out infinite; }
+@keyframes their-pulse {
+  0%, 100% { box-shadow: 0 0 10px 0 #EC4FA888, 0 0 3px #FF8CCB; }
+  50% { box-shadow: 0 0 24px 6px #EC4FA8cc, 0 0 8px #FF8CCB, inset 0 0 8px #EC4FA866; }
+}
+@media (prefers-reduced-motion: reduce) { .their-chip.news { animation: none; box-shadow: 0 0 22px 4px #EC4FA8cc; } }
