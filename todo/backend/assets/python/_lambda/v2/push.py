@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+import buecher
 from collect_today import AWS_CONFIG, query_all, table
 
 VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
@@ -285,6 +286,10 @@ def lambda_handler(event, context):
             sent.append(send_to_user(user_id, message, items) if message else "nichts")
         results[user_id] = sent
     print(json.dumps({"slot": slot, **results}))
+    try:
+        buecher.background(profiles)
+    except Exception as e:  # Bücher dürfen die Mitteilungen nie aufhalten
+        print(f"Bücher im Hintergrund: {e}")
     return results
 
 

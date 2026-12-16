@@ -338,3 +338,37 @@ def test_judiths_import():
     eva = next(b for b in books if b["title"] == "8 Wochen")
     assert (eva["started"], eva["finished"], eva["year"]) == ("2025-12-01T00:00", "2025-12-31T23:59", 2025)
     assert len(buecher.list_books(USER, seeds=buecher.JUDITH_SEEDS)) == 44  # kein zweiter Import
+
+
+def test_aeltere_erkennung_laeuft_neu_selbst_gewaehlt_bleibt(monkeypatch):
+    buecher.add(USER, {"googleId": "a", "title": "Sapiens", "status": "lese"})
+    buecher.add(USER, {"googleId": "b", "title": "Eva", "status": "lese"})
+    for book_id in ("a", "b"):
+        buecher.table.update_item(
+            Key=buecher.key(USER, book_id), UpdateExpression="SET kind_v = :v", ExpressionAttributeValues={":v": 1}
+        )
+    buecher.update(USER, "b", {"sachbuch": False})
+    monkeypatch.setattr(buecher, "dnb_sachbuch", lambda t, a: True)
+    assert {b["id"]: b["sachbuch"] for b in buecher.list_books(USER)} == {"a": True, "b": False}
+
+
+def test_ddc_wenn_keine_sachgruppe(monkeypatch):
+    xml = {"v": ""}
+    monkeypatch.setattr(buecher.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(xml["v"].encode()))
+    ddc = (
+        '<record xmlns="x"><datafield tag="245"><subfield code="a">{}</subfield></datafield>'
+        '<datafield tag="082"><subfield code="a">{}</subfield></datafield></record>'
+    )
+    xml["v"] = ddc.format("Sapiens", "306.09")
+    assert DNB_SACHBUCH("Sapiens", "Harari") is True
+    xml["v"] = ddc.format("Sapiens", "833.92") + marc("Sapiens", "306")
+    assert DNB_SACHBUCH("Sapiens", "Harari") is True  # Sachgruppe geht vor DDC
+
+
+def test_hintergrund_importiert_judith(db):
+    db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "Judith"})
+    db.put_item(Item={"PK": f"USER#{USER}", "SK": "PROFILE", "name": "David"})
+    profiles = [{"PK": "USER#j", "name": "Judith"}, {"PK": f"USER#{USER}", "name": "David"}]
+    buecher.background(profiles)
+    assert len(buecher.list_books("j")) == 44
+    assert buecher.list_books(USER) == []

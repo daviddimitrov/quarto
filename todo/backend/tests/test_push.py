@@ -170,3 +170,11 @@ def test_kostenwarnung_ohne_empfaenger_schickt_nichts(profile, db, no_network, m
     monkeypatch.delenv("ALERT_USERS", raising=False)
     assert push.alert_handler(budget_event(), None) == {}
     assert no_network == []
+
+
+def test_buecher_im_hintergrund_halten_mitteilungen_nicht_auf(profile, db, no_network, monkeypatch):
+    def kaputt(profiles):
+        raise TimeoutError
+
+    monkeypatch.setattr(push.buecher, "background", kaputt)
+    assert isinstance(push.lambda_handler({}, None), dict)
