@@ -6,7 +6,7 @@ import { BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
 
-type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished">>;
+type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown">>;
 import "./buecher.css";
 
 const BOOKS = "books";
@@ -127,6 +127,15 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       });
   };
 
+  // Buch des Jahres: Krone wandert innerhalb des Lesejahrs
+  const crown = (b: Book) => {
+    keep((items ?? []).map((x) => (x.year === b.year ? { ...x, crown: x.id === b.id } : x)));
+    api.updateBook(b.id, { crown: true }).catch(() => {
+      window.alert("Konnte nicht gespeichert werden.");
+      load();
+    });
+  };
+
   const remove = (b: Book) => {
     if (!window.confirm(`${b.title} entfernen?`)) return;
     setRate(null);
@@ -190,6 +199,20 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             )}
           </div>
           <div className="br-year">{shown.year}</div>
+          {shown.books
+            .filter((b) => b.crown)
+            .map((b) => (
+              <button key={b.id} type="button" className="row br-king" onClick={() => setRate(b)}>
+                <Cover src={b.cover} />
+                <span>
+                  <span className="br-king-label">
+                    <i className="bi bi-award-fill" /> Buch des Jahres
+                  </span>
+                  <span className="br-king-title">{b.title}</span>
+                  <span className="media-where mono">{b.author}</span>
+                </span>
+              </button>
+            ))}
           {shelves((items ?? []).filter((b) => b.year === shown.year)).map((s) => (
             <section key={s.name} className="shelf">
               <div className="section-head static">
@@ -346,7 +369,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         </>
       )}
 
-      {story && <BuecherRueckblick api={api} y={story} onClose={() => setStory(null)} />}
+      {story && <BuecherRueckblick api={api} y={story} onCrown={crown} onClose={() => setStory(null)} />}
 
       {rate && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>
