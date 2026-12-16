@@ -399,3 +399,47 @@ def test_feed_der_anderen(profile, db, monkeypatch):
     assert buecher.feed(USER)[0]["at"] > j["at"]
     buecher.update("u2", "e", {"status": "merk"})  # Pausieren macht nichts neu
     assert buecher.feed(USER)[0]["reading"] == []
+
+
+def test_noch_mal_lesen():
+    buecher.add(USER, {"googleId": "a", "title": "Der Astronaut", "status": "lese"})
+    buecher.update(USER, "a", {"status": "gelesen", "rating": 2, "finished": "2023-05-01T20:00"})
+    buecher.update(USER, "a", {"crown": True})
+    # Erneut über die Suche: überschreibt nichts, startet eine neue Lesung
+    b = buecher.add(USER, {"googleId": "a", "title": "Der Astronaut", "status": "lese"})
+    assert (b["status"], b["rating"], b["year"], b["crown"]) == ("lese", None, None, False)
+    assert [(r["year"], r["rating"], r["crown"]) for r in b["reads"]] == [(2023, 2, True)]
+    assert buecher.add(USER, {"googleId": "a", "title": "x", "status": "merk"})["status"] == "lese"
+    b = buecher.update(USER, "a", {"status": "gelesen", "rating": 0, "finished": "2026-12-01T20:00"})
+    assert (b["rating"], b["year"], b["reads"][0]["rating"]) == (0, 2026, 2)  # Abbruch nur diese Lesung
+    b = buecher.update(USER, "a", {"again": True})
+    assert [r["year"] for r in b["reads"]] == [2023, 2026]
+    with pytest.raises(ValueError, match="noch mal"):
+        buecher.update(USER, "a", {"again": True})
+
+
+def test_krone_fuer_fruehere_lesung():
+    for i in ("a", "b"):
+        buecher.add(USER, {"googleId": i, "title": i, "status": "lese"})
+        buecher.update(USER, i, {"status": "gelesen", "rating": 3, "finished": "2025-05-01T20:00"})
+    buecher.update(USER, "b", {"crown": True})
+    buecher.update(USER, "a", {"again": True})
+    buecher.update(USER, "a", {"status": "gelesen", "rating": 3, "finished": "2026-05-01T20:00"})
+    buecher.update(USER, "a", {"crown": True, "year": 2025})
+    books = {b["id"]: b for b in buecher.list_books(USER)}
+    assert (books["a"]["reads"][0]["crown"], books["a"]["crown"], books["b"]["crown"]) == (True, False, False)
+    with pytest.raises(ValueError, match="Krone"):
+        buecher.update(USER, "a", {"crown": True, "year": 2020})
+
+
+def test_feed_und_rueckblick_kennen_neu_lesen(profile, db, monkeypatch):
+    monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["buecher"]}}}')
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    buecher.add("u2", {"googleId": "e", "title": "Eva", "status": "lese"})
+    buecher.update("u2", "e", {"status": "gelesen", "rating": 1, "finished": "2026-02-01T20:00"})
+    buecher.update("u2", "e", {"again": True})
+    assert buecher.feed(USER)[0]["reading"][0]["again"] is True
+    buecher.update("u2", "e", {"status": "gelesen", "rating": 3, "finished": "2026-11-01T20:00"})
+    assert buecher.feed(USER)[0]["last"]["again"] is True
+    [j] = buecher.together(USER, 2026)
+    assert sorted(b["rating"] for b in j["books"]) == [1, 3]

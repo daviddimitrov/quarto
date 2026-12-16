@@ -128,6 +128,8 @@ export interface OtherBook extends Omit<BookHit, "googleId"> {
   sachbuch?: boolean;
   rating?: number;
   at?: string | null;
+  /** liest bzw. las es nicht zum ersten Mal */
+  again?: boolean;
 }
 
 /** Was eine andere Person gerade liest und zuletzt beendet hat; at > seen = Neues seit dem letzten Öffnen */
@@ -158,6 +160,19 @@ export interface Book {
   crown?: boolean;
   /** Sachbuch: Gehirne statt Herzen (DNB erkennt es, im Bewerten umschaltbar) */
   sachbuch?: boolean;
+  /** Frühere Lesungen, älteste zuerst; die aktuelle steht in den Feldern oben */
+  reads?: BookRead[];
+  /** Nur im Regal und Rückblick (readings): wievielte Lesung und Bewertung der Lesung davor */
+  n?: number;
+  before?: number | null;
+}
+
+export interface BookRead {
+  year: number | null;
+  rating: number;
+  started?: string | null;
+  finished?: string | null;
+  crown?: boolean;
 }
 
 export interface MediaSearchResult {

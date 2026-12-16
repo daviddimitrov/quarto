@@ -232,13 +232,44 @@ def to_dto(item):
         "firstYear": int(item["first_year"]) if item.get("first_year") else None,
         "crown": bool(item.get("crown")),
         "sachbuch": bool(item.get("sachbuch")),
+        # Frühere Lesungen, älteste zuerst; die aktuelle steht in den Feldern oben
+        "reads": [
+            {
+                "year": int(r["year"]) if r.get("year") is not None else None,
+                "rating": int(r["rating"]),
+                "started": r.get("started"),
+                "finished": r.get("finished"),
+                "crown": bool(r.get("crown")),
+            }
+            for r in item.get("reads", [])
+        ],
     }
+
+
+READ_FIELDS = ("year", "rating", "started", "finished", "crown")
+
+
+def again(item):
+    """Noch mal lesen: die aktuelle Lesung wandert zu den früheren, eine neue beginnt jetzt."""
+    if item["status"] != "gelesen":
+        raise ValueError("Nur gelesene Bücher kann man noch mal lesen")
+    item.setdefault("reads", []).append({k: item[k] for k in READ_FIELDS if item.get(k) is not None})
+    for k in (*READ_FIELDS, "rated_at"):
+        item.pop(k, None)
+    item["status"] = "lese"
+    item["started"] = now()
 
 
 def add(user_id, body):
     book_id = str(body.get("googleId") or "")
     if not re.fullmatch(r"[\w-]{1,40}", book_id) or body.get("status") not in ("merk", "lese"):
         return None
+    old = table.get_item(Key=key(user_id, book_id)).get("Item")
+    if old and (old["status"] == "gelesen" or old.get("reads")):
+        # Schon gelesen: nie überschreiben, sonst wären Herzen und Lesejahr weg
+        if body["status"] == "lese":
+            return update(user_id, book_id, {"again": True} if old["status"] == "gelesen" else {"status": "lese"})
+        return to_dto(old)
     cover = body.get("cover")
     item = {
         **key(user_id, book_id),
@@ -261,6 +292,10 @@ def update(user_id, book_id, body):
     item = table.get_item(Key=key(user_id, book_id)).get("Item")
     if item is None:
         return None
+    if body.get("again"):
+        again(item)
+        table.put_item(Item=item)
+        return to_dto(item)
     status = body.get("status", item["status"])
     rating = body.get("rating", item.get("rating"))
     was = (item["status"], item.get("rating"))
@@ -277,7 +312,7 @@ def update(user_id, book_id, body):
         item["sachbuch"] = body["sachbuch"]
         item["kind_manual"] = True  # selbst gewählt, nie automatisch ändern
     if "crown" in body:
-        crown(user_id, item, bool(body["crown"]))
+        crown(user_id, item, bool(body["crown"]), body.get("year"))
     if status == "gelesen":
         item["rating"] = rating
         # Neu bewertet (auch Abbruch oder geändert): die anderen sehen es am Chip
@@ -299,18 +334,33 @@ def update(user_id, book_id, body):
     return to_dto(item)
 
 
-def crown(user_id, item, on):
-    """Buch des Jahres: höchstens eins je Lesejahr, die Krone wandert vom alten zum neuen."""
+def lesungen(item):
+    """Alle Lesungen eines Buchs: frühere, dann die aktuelle, falls gelesen."""
+    return [*item.get("reads", []), *([item] if item.get("status") == "gelesen" else [])]
+
+
+def crown(user_id, item, on, year=None):
+    """Buch des Jahres: höchstens eins je Lesejahr, die Krone wandert vom alten zum neuen.
+
+    year: Lesejahr, falls eine frühere Lesung die Krone bekommt (Rückblick eines alten Jahrs).
+    """
     if not on:
         item.pop("crown", None)
         return
-    if item.get("status") != "gelesen" or item.get("year") is None:
+    year = int(year) if isinstance(year, int) else item.get("year")
+    target = next((r for r in reversed(lesungen(item)) if r.get("year") == year), None)
+    if year is None or target is None:
         raise ValueError("Nur gelesene Bücher bekommen die Krone")
     for other in query_all(f"USER#{user_id}"):
-        same_year = other.get("crown") and other.get("year") == item["year"]
-        if other["SK"].startswith("BOOK#") and same_year and other["SK"] != item["SK"]:
-            table.update_item(Key={"PK": other["PK"], "SK": other["SK"]}, UpdateExpression="REMOVE crown")
-    item["crown"] = True
+        if not other["SK"].startswith("BOOK#"):
+            continue
+        mine = other["SK"] == item["SK"]
+        crowned = [r for r in lesungen(item if mine else other) if r.get("crown") and r.get("year") == year]
+        for r in crowned:
+            r.pop("crown")
+        if crowned and not mine:
+            table.put_item(Item=other)
+    target["crown"] = True
 
 
 def lookup_genre(title, author):
@@ -491,7 +541,9 @@ def feed(user_id):
     for p, items in partners(user_id):
         uid = p["PK"].removeprefix("USER#")
         reading = [
-            {**{k: to_dto(i)[k] for k in FIELDS}, "at": i.get("started")} for i in items if i["status"] == "lese"
+            {**{k: to_dto(i)[k] for k in FIELDS}, "at": i.get("started"), "again": bool(i.get("reads"))}
+            for i in items
+            if i["status"] == "lese"
         ]
         done = [i for i in items if i["status"] == "gelesen"]
         # Bewertungen mit Zeitpunkt zählen vor alten Importen (deren Ende kann ein Monatsende in der Zukunft sein)
@@ -502,6 +554,7 @@ def feed(user_id):
             **{k: to_dto(last)[k] for k in FIELDS},
             "rating": int(last["rating"]),
             "at": last.get("rated_at"),
+            "again": bool(last.get("reads")),
         }
         at = max([b["at"] or "" for b in reading] + [(last or {}).get("at") or ""])
         out.append(
@@ -532,11 +585,12 @@ def together(user_id, year):
     """
     out = []
     for p, items in partners(user_id):
-        read = [to_dto(i) for i in items if i.get("status") == "gelesen" and i.get("year") is not None]
+        # Jede Lesung im Jahr zählt, auch ein noch mal gelesenes Buch
         books = [
-            {k: b[k] for k in ("id", "title", "author", "cover", "rating", "sachbuch")}
-            for b in read
-            if b["year"] == year
+            {**{k: to_dto(i)[k] for k in ("id", "title", "author", "cover", "sachbuch")}, "rating": int(r["rating"])}
+            for i in items
+            for r in lesungen(i)
+            if r.get("year") == year
         ]
         out.append({"name": p.get("name", "?"), "books": books})
     return out

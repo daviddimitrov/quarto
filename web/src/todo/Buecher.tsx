@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
+import { countdown, durationText, publishedText, readHours, readings, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookFeed, BookHit, OtherBook } from "./types";
 
 type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
+
+/** Pille unten auf dem Cover: noch mal gelesen, ab der 3. Lesung mit Anzahl. */
+function Again({ n }: { n?: number }) {
+  if (!n || n < 2) return null;
+  return (
+    <span className="again-pill" aria-label={`${n}. Lesung`}>
+      <i className="bi bi-arrow-repeat" />
+      {n > 2 && `${n}×`}
+    </span>
+  );
+}
 import "./buecher.css";
 
 const BOOKS = "books";
@@ -112,6 +123,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const shownFeed = feed.find((f) => f.id === chip);
   const fresh = (b: OtherBook) => shownFeed !== undefined && (b.at ?? "") > (tint[shownFeed.id] ?? shownFeed.seen);
   const onMyList = (title: string) => (items ?? []).some((b) => b.title.toLowerCase() === title.toLowerCase());
+  // Schon gelesen (auch andere Ausgabe mit gleichem Titel): Suche bietet „Noch mal lesen“ an
+  const readBefore = (hit: BookHit) =>
+    (items ?? []).find((b) => b.status === "gelesen" && (b.id === hit.googleId || b.title.toLowerCase() === hit.title.toLowerCase()));
 
   // Suche mit kurzer Pause nach dem Tippen; ältere Antworten werden verworfen
   useEffect(() => {
@@ -160,14 +174,33 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       });
   };
 
-  // Buch des Jahres: Krone wandert innerhalb des Lesejahrs
+  const readAgain = (b: Book) => {
+    setRate(null);
+    setQuery("");
+    setResults(null);
+    api
+      .updateBook(b.id, { again: true })
+      .then((saved) => {
+        keep((store.cached<Book[]>(BOOKS) ?? []).map((x) => (x.id === saved.id ? saved : x)));
+        setMessage(`${saved.title} liest du jetzt zum ${(saved.reads?.length ?? 0) + 1}. Mal.`);
+      })
+      .catch(() => window.alert("Konnte nicht gespeichert werden."));
+  };
+
+  // Buch des Jahres: Krone wandert innerhalb des Lesejahrs (auch auf eine frühere Lesung, daher year)
   const crown = (b: Book) => {
     keep((items ?? []).map((x) => (x.year === b.year ? { ...x, crown: x.id === b.id } : x)));
-    api.updateBook(b.id, { crown: true }).catch(() => {
-      window.alert("Konnte nicht gespeichert werden.");
-      load();
-    });
+    api
+      .updateBook(b.id, { crown: true, year: b.year ?? undefined })
+      .then(load)
+      .catch(() => {
+        window.alert("Konnte nicht gespeichert werden.");
+        load();
+      });
   };
+  // Regal und Rückblick zeigen Lesungen, das Menü immer das Buch selbst
+  const open = (b: Book) => setRate((items ?? []).find((x) => x.id === b.id) ?? b);
+  const allReads = readings(items ?? []);
 
   const remove = (b: Book) => {
     if (!window.confirm(`${b.title} entfernen?`)) return;
@@ -203,7 +236,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         </div>
       </>
     );
-  const years = yearReview(items ?? []);
+  const years = yearReview(allReads);
   const shown = years.find((y) => y.year === year);
   const januar = years.find((y) => y.year === reviewYear());
 
@@ -225,7 +258,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
           {[yearKing(shown.books)]
             .filter((b) => b !== undefined)
             .map((b) => (
-              <button key={b.id} type="button" className="row br-king" onClick={() => setRate(b)}>
+              <button key={b.id} type="button" className="row br-king" onClick={() => open(b)}>
                 <Cover src={b.cover} />
                 <span>
                   <span className="br-king-label">
@@ -238,7 +271,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             ))}
           {[false, true].map((sach) => {
             // Romane oben, Sachbücher als eigener Block darunter
-            const list = shelves((items ?? []).filter((b) => b.year === shown.year && !!b.sachbuch === sach));
+            const list = shelves(allReads.filter((b) => b.year === shown.year && !!b.sachbuch === sach));
             return (
               <div key={String(sach)}>
                 {sach && list.length > 0 && (
@@ -256,8 +289,11 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                     </div>
                     <div className="shelf-grid">
                       {s.books.map((b) => (
-                        <button key={b.id} type="button" className="shelf-book" onClick={() => setRate(b)}>
-                          <Cover src={b.cover} />
+                        <button key={b.id} type="button" className="shelf-book" onClick={() => open(b)}>
+                          <span className="again-wrap">
+                            <Cover src={b.cover} />
+                            <Again n={b.n} />
+                          </span>
                           <span className="shelf-title">{b.title}</span>
                         </button>
                       ))}
@@ -288,25 +324,41 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 {results === "error" && <div className="empty">Suche nicht erreichbar</div>}
                 {results !== "error" && results.length === 0 && <div className="empty">Nichts gefunden</div>}
                 {results !== "error" &&
-                  results.map((r) => (
-                    <div key={r.googleId} className="media-result">
-                      <Cover src={r.cover} className="media-poster" />
-                      <span className="media-result-title">
-                        {r.title}
-                        <br />
-                        <span className="muted small">
-                          {r.author}
-                          {r.published ? ` · ${r.published.slice(0, 4)}` : ""}
+                  results.map((r) => {
+                    const old = readBefore(r);
+                    return (
+                      <div key={r.googleId} className="media-result">
+                        <Cover src={r.cover} className="media-poster" />
+                        <span className="media-result-title">
+                          {r.title}
+                          <br />
+                          <span className="muted small">
+                            {r.author}
+                            {r.published ? ` · ${r.published.slice(0, 4)}` : ""}
+                          </span>
+                          {old && (
+                            <span className="read-before">
+                              <i className="bi bi-arrow-repeat" /> schon gelesen {old.year} <Hearts rating={old.rating ?? 0} brain={old.sachbuch} />
+                            </span>
+                          )}
                         </span>
-                      </span>
-                      <button type="button" className="chip-btn" onClick={() => add(r, "merk")}>
-                        Merken
-                      </button>
-                      <button type="button" className="chip-btn" onClick={() => add(r, "lese")}>
-                        Lese ich
-                      </button>
-                    </div>
-                  ))}
+                        {old ? (
+                          <button type="button" className="chip-btn" onClick={() => readAgain(old)}>
+                            Noch mal lesen
+                          </button>
+                        ) : (
+                          <>
+                            <button type="button" className="chip-btn" onClick={() => add(r, "merk")}>
+                              Merken
+                            </button>
+                            <button type="button" className="chip-btn" onClick={() => add(r, "lese")}>
+                              Lese ich
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </div>
@@ -358,7 +410,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                         <Cover src={b.cover} eager />
                         <span>
                           {b.title}
-                          <small>{b.at ? `liest ${sinceText(b.at)}` : b.author}</small>
+                          <small>
+                            {b.at ? `liest ${b.again ? "noch mal " : ""}${sinceText(b.at)}` : b.author}
+                          </small>
                         </span>
                       </button>
                     ))}
@@ -376,7 +430,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                           <Cover src={shownFeed.last.cover} eager />
                           <span>
                             {shownFeed.last.title}
-                            <small>{shownFeed.last.rating === 0 ? "abgebrochen" : "gelesen"}</small>
+                            <small>{shownFeed.last.rating === 0 ? "abgebrochen" : shownFeed.last.again ? "noch mal gelesen" : "gelesen"}</small>
                           </span>
                           <Hearts rating={shownFeed.last.rating ?? 0} brain={shownFeed.last.sachbuch} />
                         </button>
@@ -392,12 +446,14 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <div className="read-carousel">
               {reading.map((b) => (
                 <div key={b.id} className="read-slide">
-                  <button type="button" className="read-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
+                  <button type="button" className="read-cover again-wrap" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
                     <Cover src={b.cover} eager />
+                    <Again n={(b.reads?.length ?? 0) + 1} />
                   </button>
                   {b.started && (
                     <span className="read-since">
                       <i className="bi bi-hourglass-split" /> {sinceText(b.started)}
+                      {b.reads?.length ? ` · zum ${b.reads.length + 1}. Mal` : ""}
                     </span>
                   )}
                 </div>
@@ -462,7 +518,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <Cover src={peek.cover} className="book-cover rate-cover" />
             <div className="hl-who">
               {peek.rating === undefined ? (
-                `${peek.name} liest gerade`
+                `${peek.name} liest gerade${peek.again ? " noch mal" : ""}`
               ) : (
                 <>
                   {peek.name} <Hearts rating={peek.rating} brain={peek.sachbuch} />
@@ -502,6 +558,11 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 <span>{RATING_NAMES[rate.rating ?? 0]}</span>
               </button>
             )}
+            {edit === "rate" && rate.status === "lese" && rate.reads?.length ? (
+              <div className="small muted">
+                {rate.reads.at(-1)?.year} hattest du <Hearts rating={rate.reads.at(-1)?.rating ?? 0} brain={rate.sachbuch} /> vergeben. Stimmt das noch?
+              </div>
+            ) : null}
             {edit === "rate" && (
               <div className="seg seg-small rate-kind">
                 {[false, true].map((sach) => (
@@ -514,7 +575,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             {edit === "rate" && (
               <div className="rate-grid">
                 {[3, 2, 1, 0].map((r) => (
-                  <button key={r} type="button" className={`rate-btn${rate.status === "gelesen" && rate.rating === r ? " active" : ""}`} onClick={() => {
+                  <button key={r} type="button" className={`rate-btn${(rate.status === "gelesen" ? rate.rating : rate.reads?.at(-1)?.rating) === r ? " active" : ""}`} onClick={() => {
                       setEdit(null);
                       change(rate, { status: "gelesen", rating: r }, rate.status === "gelesen");
                     }}>
@@ -550,6 +611,24 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                     <input type="datetime-local" value={rate.finished ?? ""} onChange={(e) => e.target.value && change(rate, { finished: e.target.value }, true)} />
                   </label>
                 )}
+              </div>
+            )}
+            {rate.reads?.length ? (
+              <div className="read-list">
+                <span className="muted small">Früher gelesen</span>
+                {[...rate.reads].reverse().map((r, i) => (
+                  <div key={i} className="read-list-row">
+                    <span>{r.year ?? "?"}</span>
+                    <Hearts rating={r.rating} brain={rate.sachbuch} />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {rate.status === "gelesen" && edit === null && (
+              <div className="rate-actions">
+                <button type="button" className="btn primary" onClick={() => readAgain(rate)}>
+                  <i className="bi bi-arrow-repeat" /> Noch mal lesen
+                </button>
               </div>
             )}
             {rate.status !== "gelesen" && edit !== "rate" && (
