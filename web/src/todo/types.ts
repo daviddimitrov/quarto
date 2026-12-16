@@ -138,6 +138,8 @@ export interface Book {
   genre?: string | null;
   /** Buch des Jahres, höchstens eins je Lesejahr */
   crown?: boolean;
+  /** Sachbuch: Gehirne statt Herzen (DNB erkennt es, im Bewerten umschaltbar) */
+  sachbuch?: boolean;
 }
 
 export interface MediaSearchResult {

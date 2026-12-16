@@ -5,9 +5,11 @@ Anfragen aus der Cloud meist ab, deshalb setzt der Deploy GOOGLE_BOOKS_KEY aus d
 """
 
 import base64
+import html
 import json
 import os
 import re
+import unicodedata
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -21,11 +23,16 @@ from collect_today import query_all, table
 
 API = "https://www.googleapis.com/books/v1/volumes"
 OPENLIBRARY = "https://openlibrary.org/search.json"
+DNB = "https://services.dnb.de/sru/dnb"
 STATUS = ("merk", "lese", "gelesen")
 COVER_V = 3  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
 SEED_SK = "BOOK_SEED#v1"
 # Marker -> (Datei, Id-Präfix); jeder Import läuft genau einmal
 SEEDS = {SEED_SK: ("buecher_seed.json", "sheet"), "BOOK_SEED#v2": ("buecher_nachtrag.json", "nachtrag")}
+# Judiths Listen aus Microsoft To Do (2025, 2026), Monate aus den Notizen als Start/Ende
+JUDITH_SEEDS = {"BOOK_SEED#judith1": ("buecher_judith.json", "judith")}
+# Google-Genres, die für ein Sachbuch sprechen, wenn die DNB das Buch nicht kennt
+SACH_GENRES = {"Sachbuch", "Ratgeber", "Psychologie", "Politik", "Geschichte"}
 
 
 def today():
@@ -54,7 +61,9 @@ def google(**params):
 
 def norm(title):
     """Gleiche Bücher in verschiedenen Ausgaben erkennen: nur Buchstaben und Ziffern, ohne Untertitel."""
-    return re.sub(r"\W+", "", re.split(r"[:(\u2013]", title or "")[0].lower())
+    # DNB schreibt mal „&“, mal „und“, Umlaute teils zerlegt
+    title = unicodedata.normalize("NFC", title or "").replace("&", " und ")
+    return re.sub(r"\W+", "", re.split(r"[:(\u2013]", title)[0].lower())
 
 
 # Googles Kategorien (meist englisch) auf deutsche Genres, alles andere bleibt wie geliefert
@@ -157,6 +166,41 @@ def openlibrary(title, author):
     return f"https://covers.openlibrary.org/b/id/{int(docs[0]['cover_i'])}-M.jpg" if docs else None
 
 
+def dnb_sachbuch(title, author):
+    """Sachbuch laut Deutscher Nationalbibliothek: True, False oder None (unbekannt).
+
+    Artikel stehen dort zwischen &#152; und &#156; (nicht sortieren), die fallen vor dem Vergleich weg.
+    Sachgruppe (MARC 082, Quelle sdnb) B = Belletristik. Hat auch nur eine passende Ausgabe B, ist es ein Roman
+    (Memoiren stehen mal hier, mal dort). Comics (741.5) und Kinderbücher (K) zählen als Roman,
+    jede andere Sachgruppe als Sachbuch.
+    """
+    words = re.findall(r"\w+", re.split(r"[:(\u2013]", title)[0])[:4]
+    surname = (author or "").split(",")[0].split()[-1:] if author else []
+    query = " and ".join([f"tit={w}" for w in words] + [f"per={n}" for n in surname])
+    params = urllib.parse.urlencode(
+        {
+            "version": "1.1",
+            "operation": "searchRetrieve",
+            "recordSchema": "MARC21-xml",
+            "maximumRecords": 10,
+            "query": query,
+        }
+    )
+    with urllib.request.urlopen(f"{DNB}?{params}", timeout=6) as response:  # noqa: S310 - feste https-URL
+        xml = response.read().decode()
+    groups = set()
+    for record in re.findall(r"<record xmlns.*?</record>", xml, re.S):
+        got = re.search(r'tag="245".*?code="a">([^<]*)', record, re.S)
+        if not got or not norm(html.unescape(re.sub(r"&#15[26];", "", got.group(1)))).startswith(norm(title)):
+            continue  # die Suche liefert auch fremde Titel
+        for field in re.findall(r'<datafield tag="082"[^>]*>(.*?)</datafield>', record, re.S):
+            if "sdnb" in field:
+                groups.update(re.findall(r'code="a">([^<]*)', field))
+    if "B" in groups:
+        return False
+    return bool(groups - {"K", "741.5"}) or None
+
+
 def first_year(title, author):
     """Jahr der Erstausgabe. Google kennt nur die Ausgabe (1984 als Neuauflage von 2021), Open Library das Werk."""
     years = [int(d["first_publish_year"]) for d in openlibrary_docs(title, author, "first_publish_year")]
@@ -186,6 +230,7 @@ def to_dto(item):
         "genre": item.get("genre"),
         "firstYear": int(item["first_year"]) if item.get("first_year") else None,
         "crown": bool(item.get("crown")),
+        "sachbuch": bool(item.get("sachbuch")),
     }
 
 
@@ -226,6 +271,9 @@ def update(user_id, book_id, body):
     for field in ("started", "finished"):
         if moment(body.get(field)):
             item[field] = moment(body[field])
+    if isinstance(body.get("sachbuch"), bool):
+        item["sachbuch"] = body["sachbuch"]
+        item["kind_v"] = 1  # selbst gewählt, nicht mehr automatisch erkennen
     if "crown" in body:
         crown(user_id, item, bool(body["crown"]))
     if status == "gelesen":
@@ -280,6 +328,21 @@ def fill_genres(items):
         table.put_item(Item={k: v for k, v in i.items() if v is not None})
 
 
+def fill_kinds(items):
+    """Roman oder Sachbuch einmal je Buch erkennen: DNB, sonst Googles Genre. Höchstens 12 je Aufruf."""
+    for i in [i for i in items if not i.get("kind_v")][:12]:
+        try:
+            sach = dnb_sachbuch(i["title"], i.get("author") or "")
+        except Exception as e:
+            print(f"DNB {i['SK']}: {e}")
+            return  # beim nächsten Aufruf weiter
+        if sach is None and not i.get("genre_v"):
+            continue  # Google-Genre fehlt noch, später entscheiden
+        i["kind_v"] = 1
+        i["sachbuch"] = sach if sach is not None else i.get("genre") in SACH_GENRES
+        table.put_item(Item={k: v for k, v in i.items() if v is not None})
+
+
 def fill_first_years(items):
     """Erstausgabe-Jahr für die Zeitreise einmal je gelesenem Buch bei Open Library nachschlagen, max. 12 je Aufruf."""
     for i in [i for i in items if i.get("status") == "gelesen" and not i.get("first_v")][:12]:
@@ -326,12 +389,16 @@ def fill_covers(user_id, items):
         table.put_item(Item={k: v for k, v in i.items() if v is not None})
 
 
-def seed(user_id, marker=SEED_SK):
-    """Einmaliger Import: Google Sheet (v1), später nachgetragene Bücher (v2)."""
-    file, prefix = SEEDS[marker]
+def seed(user_id, marker=SEED_SK, seeds=SEEDS):
+    """Einmaliger Import: Google Sheet (v1), später nachgetragene Bücher (v2), Judiths Listen.
+
+    Zeile: Titel, Autor, Lesejahr, Herzen, optional Start, Ende, Sachbuch (dann schon entschieden).
+    """
+    file, prefix = seeds[marker]
     with open(os.path.join(os.path.dirname(__file__), file), encoding="utf-8") as f:
         rows = json.load(f)
-    for n, (title, author, year, rating, *started) in enumerate(rows):
+    for n, (title, author, year, rating, *rest) in enumerate(rows):
+        started, finished, sachbuch = [*rest, None, None, None][:3]
         item = {
             **key(user_id, f"{prefix}-{n}"),
             "title": title,
@@ -339,23 +406,28 @@ def seed(user_id, marker=SEED_SK):
             "status": "gelesen" if rating is not None else "lese",
             "rating": rating,
             "year": year,
-            "started": started[0] if started else None,
+            "started": started,
+            "finished": finished,
+            "sachbuch": sachbuch,
+            "kind_v": 1 if sachbuch is not None else None,
             "added": today(),
         }
         table.put_item(Item={k: v for k, v in item.items() if v is not None})
     table.put_item(Item={"PK": f"USER#{user_id}", "SK": marker, "done": today()})
 
 
-def list_books(user_id, seed_owner=False):
+def list_books(user_id, seeds=None):
+    """seeds: Importe dieses Kontos (Marker -> Datei), jeder läuft genau einmal."""
     items = query_all(f"USER#{user_id}")
-    missing = [m for m in SEEDS if not any(i["SK"] == m for i in items)] if seed_owner else []
+    missing = [m for m in seeds or {} if not any(i["SK"] == m for i in items)]
     for marker in missing:
-        seed(user_id, marker)
+        seed(user_id, marker, seeds)
     if missing:
         items = query_all(f"USER#{user_id}")
     books = [i for i in items if i["SK"].startswith("BOOK#")]
     fill_covers(user_id, books)
     fill_genres(books)
+    fill_kinds(books)
     fill_first_years(books)
     return [to_dto(i) for i in books]
 
@@ -391,7 +463,11 @@ def together(user_id, year):
         if not items:
             continue
         read = [to_dto(i) for i in items if i.get("status") == "gelesen" and i.get("year") is not None]
-        books = [{k: b[k] for k in ("id", "title", "author", "cover", "rating")} for b in read if b["year"] == year]
+        books = [
+            {k: b[k] for k in ("id", "title", "author", "cover", "rating", "sachbuch")}
+            for b in read
+            if b["year"] == year
+        ]
         out.append({"name": p.get("name", "?"), "books": books})
     return out
 

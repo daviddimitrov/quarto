@@ -17,8 +17,23 @@ function Cover({ src }: { src?: string | null }) {
   );
 }
 
+/** Gehirn (Tabler Icons, MIT), gebrochen mit Riss. Sachbücher bekommen Gehirne statt Herzen. */
+export function Brain({ on = true, broken = false }: { on?: boolean; broken?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`brain${on ? "" : " off"}${broken ? " broken" : ""}`} aria-hidden="true">
+      <path d="M15.5 13a3.5 3.5 0 0 0 -3.5 3.5v1a3.5 3.5 0 0 0 7 0v-1.8" />
+      <path d="M8.5 13a3.5 3.5 0 0 1 3.5 3.5v1a3.5 3.5 0 0 1 -7 0v-1.8" />
+      <path d="M17.5 16a3.5 3.5 0 0 0 0 -7h-.5" />
+      <path d="M19 9.3v-2.8a3.5 3.5 0 0 0 -7 0" />
+      <path d="M6.5 16a3.5 3.5 0 0 1 0 -7h.5" />
+      <path d="M5 9.3v-2.8a3.5 3.5 0 0 1 7 0v10" />
+      {broken && <path className="crack" d="M13 2.5l-2.5 5 3 2.5-3 4 2 3" />}
+    </svg>
+  );
+}
+
 /** Was im Rückblick vorkommt: Bücher oder Filme und Staffeln. */
-export type Entry = { id: string; cover?: string | null; rating?: number | null };
+export type Entry = { id: string; cover?: string | null; rating?: number | null; sachbuch?: boolean };
 
 /** Kleine Cover als Fächer. */
 function Fan({ books }: { books: Entry[] }) {
@@ -32,7 +47,13 @@ function Fan({ books }: { books: Entry[] }) {
   );
 }
 
-function Icon({ rating }: { rating: number }) {
+function Icon({ rating, brain = false }: { rating: number; brain?: boolean }) {
+  if (brain)
+    return (
+      <span className="br-s-icon brains">
+        {rating === 0 ? <Brain broken /> : [1, 2, 3].map((n) => <Brain key={n} on={n <= rating} />)}
+      </span>
+    );
   if (rating === 0) return <i className="bi bi-heartbreak-fill br-s-icon broken" />;
   return (
     <span className="br-s-icon">
@@ -43,13 +64,18 @@ function Icon({ rating }: { rating: number }) {
   );
 }
 
-export type Step = { rating: number; one: string; many: string };
+/** brain: Seite für Sachbücher (Gehirne), sonst nur Romane bzw. Filme */
+export type Step = { rating: number; one: string; many: string; brain?: boolean };
 
 const STEPS: Step[] = [
   { rating: 0, one: "Buch abgebrochen", many: "Bücher abgebrochen" },
   { rating: 1, one: "Buch mit einem Herz", many: "Bücher mit einem Herz" },
   { rating: 2, one: "Buch mit zwei Herzen", many: "Bücher mit zwei Herzen" },
   { rating: 3, one: "Highlight mit drei Herzen", many: "Highlights mit drei Herzen" },
+  { rating: 0, one: "Sachbuch abgebrochen", many: "Sachbücher abgebrochen", brain: true },
+  { rating: 1, one: "Sachbuch mit einem Gehirn", many: "Sachbücher mit einem Gehirn", brain: true },
+  { rating: 2, one: "Sachbuch mit zwei Gehirnen", many: "Sachbücher mit zwei Gehirnen", brain: true },
+  { rating: 3, one: "Highlight mit drei Gehirnen", many: "Highlights mit drei Gehirnen", brain: true },
 ];
 
 /** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen (linkes Drittel zurück), nach der letzten schließt sie.
@@ -59,11 +85,11 @@ export function Rueckblick({ label, intro, entries, steps, extra = [], hold = 0,
   const slides = [
     intro,
     ...steps.flatMap((s) => {
-      const books = entries.filter((b) => b.rating === s.rating);
+      const books = entries.filter((b) => b.rating === s.rating && !!b.sachbuch === !!s.brain);
       if (!books.length) return [];
       return [
         <>
-          <Icon rating={s.rating} />
+          <Icon rating={s.rating} brain={s.brain} />
           <div className="br-s-num">{books.length}</div>
           <div className="br-s-label">{books.length === 1 ? s.one : s.many}</div>
           <Fan books={books} />
