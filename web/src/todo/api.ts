@@ -320,7 +320,7 @@ export class TodoApi {
     return this.request<Book>("POST", await this.userPath("/books"), { ...hit, status });
   }
 
-  async updateBook(id: string, patch: Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown">>): Promise<Book> {
+  async updateBook(id: string, patch: Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch" | "year">> & { again?: boolean }): Promise<Book> {
     return this.request<Book>("PUT", await this.userPath(`/books/${safeId(id)}`), patch);
   }
 

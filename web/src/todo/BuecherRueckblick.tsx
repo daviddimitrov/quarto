@@ -33,14 +33,21 @@ export function Brain({ on = true, broken = false }: { on?: boolean; broken?: bo
 }
 
 /** Was im Rückblick vorkommt: Bücher oder Filme und Staffeln. */
-export type Entry = { id: string; cover?: string | null; rating?: number | null; sachbuch?: boolean };
+export type Entry = { id: string; cover?: string | null; rating?: number | null; sachbuch?: boolean; n?: number };
 
 /** Kleine Cover als Fächer. */
 function Fan({ books }: { books: Entry[] }) {
   return (
     <div className="br-s-hl">
       {books.slice(0, FAN_MAX).map((b) => (
-        <Cover key={b.id} src={b.cover} />
+        <span key={b.id} className="br-fan-item">
+          <Cover src={b.cover} />
+          {(b.n ?? 1) > 1 && (
+            <span className="again-pill" aria-label="noch mal gelesen">
+              <i className="bi bi-arrow-repeat" />
+            </span>
+          )}
+        </span>
       ))}
       {books.length > FAN_MAX && <span className="br-s-more">+{books.length - FAN_MAX}</span>}
     </div>
@@ -168,6 +175,25 @@ function Feature({ eyebrow, value, label, books }: { eyebrow: string; value: str
       <div className="br-s-value">{value}</div>
       <div className="br-s-label">{label}</div>
       <Fan books={books} />
+    </>
+  );
+}
+
+/** Noch mal gelesen: Anzahl, Cover und wie sich die Herzen gegenüber der Lesung davor geändert haben. */
+function Again({ books }: { books: Book[] }) {
+  return (
+    <>
+      <div className="br-s-eyebrow">
+        <i className="bi bi-arrow-repeat" /> Erneut gelesen
+      </div>
+      <div className="br-s-num">{books.length}</div>
+      <div className="br-s-label">{books.length === 1 ? "Buch noch mal gelesen" : "Bücher noch mal gelesen"}</div>
+      <Fan books={books} />
+      {books.slice(0, 4).map((b) => (
+        <div key={b.id} className="br-again-row">
+          <b>{b.title}</b> <Icon rating={b.before ?? 0} brain={b.sachbuch} /> <i className="bi bi-arrow-right" /> <Icon rating={b.rating ?? 0} brain={b.sachbuch} />
+        </div>
+      ))}
     </>
   );
 }
@@ -302,6 +328,7 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
   const author = authorOfYear(y.books);
   const time = timeTravel(y.books);
   const choices = crownChoices(y.books);
+  const again = y.books.filter((b) => (b.n ?? 1) > 1);
   const [crowned, setCrowned] = useState<string | null>(y.books.find((b) => b.crown)?.id ?? null);
   const [partners, setPartners] = useState<Partner[]>([]);
   useEffect(() => {
@@ -320,6 +347,7 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
       entries={y.books}
       steps={STEPS}
       extra={[
+        ...(again.length ? [<Again key="again" books={again} />] : []),
         ...(x ? [<Duration key="l" title="Längste Lektüre" books={x.longest} text={x.long} />, <Duration key="s" title="Kürzeste Lektüre" books={x.shortest} text={x.short} />] : []),
         ...(t ? [<Timeline key="t" t={t} />] : []),
         ...(month ? [<Feature key="m" eyebrow="Stärkster Lesemonat" value={month.month} label={`${month.books.length} Bücher fertig gelesen`} books={month.books} />] : []),
