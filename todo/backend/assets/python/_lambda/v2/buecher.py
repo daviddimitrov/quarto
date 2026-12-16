@@ -263,7 +263,7 @@ def update(user_id, book_id, body):
         return None
     status = body.get("status", item["status"])
     rating = body.get("rating", item.get("rating"))
-    was_highlight = item["status"] == "gelesen" and item.get("rating") == 3
+    was = (item["status"], item.get("rating"))
     if status not in STATUS or (status == "gelesen" and rating not in (0, 1, 2, 3)):
         raise ValueError("status merk, lese oder gelesen, gelesen braucht rating 0 bis 3")
     item["status"] = status
@@ -280,11 +280,9 @@ def update(user_id, book_id, body):
         crown(user_id, item, bool(body["crown"]))
     if status == "gelesen":
         item["rating"] = rating
-        # Neues Highlight (3 Herzen oder Gehirne): die anderen sehen es als kleinen Hinweis
-        if rating == 3 and not was_highlight:
-            item["highlight_at"] = now()
-        elif rating != 3:
-            item.pop("highlight_at", None)
+        # Neu bewertet (auch Abbruch oder geändert): die anderen sehen es am Chip
+        if was != ("gelesen", rating):
+            item["rated_at"] = now()
         if not item.get("finished") and item.get("started"):
             item["finished"] = now()
         # Lesejahr folgt dem Ende; ohne Ende (Nachtrag) bleibt es wie bisher
@@ -294,7 +292,7 @@ def update(user_id, book_id, body):
         item.pop("year", None)
         item.pop("finished", None)
         item.pop("crown", None)
-        item.pop("highlight_at", None)
+        item.pop("rated_at", None)
     if status == "lese" and not item.get("started"):
         item["started"] = now()
     table.put_item(Item=item)
@@ -479,49 +477,52 @@ def partners(user_id):
             yield p, items
 
 
-SEEN_SK = "BOOK_HL_SEEN"
+SEEN_SK = "BOOK_FEED_SEEN"
+FIELDS = ("id", "title", "author", "cover", "published", "genre", "sachbuch")
 
 
-def highlights(user_id):
-    """Neue Highlights der anderen, neueste zuerst. Weggetippte und Bücher auf der eigenen Liste fallen weg."""
-    mine = query_all(f"USER#{user_id}")
-    titles = {norm(i["title"]) for i in mine if i["SK"].startswith("BOOK#")}
-    seen = next((set(i.get("keys", ())) for i in mine if i["SK"] == SEEN_SK), set())
+def feed(user_id):
+    """Je andere Person: was sie gerade liest, ihr zuletzt beendetes Buch und ob seit dem letzten Öffnen etwas neu ist.
+
+    at = jüngstes Ereignis (angefangen oder bewertet). Pausieren macht nichts neu.
+    """
+    seen = (table.get_item(Key={"PK": f"USER#{user_id}", "SK": SEEN_SK}).get("Item") or {}).get("at", {})
     out = []
     for p, items in partners(user_id):
-        for i in items:
-            key_ = f"{p['PK'].removeprefix('USER#')}:{i['SK'].removeprefix('BOOK#')}"
-            if i.get("highlight_at") and key_ not in seen and norm(i["title"]) not in titles:
-                b = to_dto(i)
-                out.append(
-                    {
-                        **{k: b[k] for k in ("id", "title", "author", "cover", "published", "genre", "sachbuch")},
-                        "key": key_,
-                        "name": p.get("name", "?"),
-                        "at": i["highlight_at"],
-                    }
-                )
-    return sorted(out, key=lambda h: h["at"], reverse=True)
+        uid = p["PK"].removeprefix("USER#")
+        reading = [
+            {**{k: to_dto(i)[k] for k in FIELDS}, "at": i.get("started")} for i in items if i["status"] == "lese"
+        ]
+        done = [i for i in items if i["status"] == "gelesen"]
+        # Bewertungen mit Zeitpunkt zählen vor alten Importen (deren Ende kann ein Monatsende in der Zukunft sein)
+        last = max(
+            done, key=lambda i: (bool(i.get("rated_at")), i.get("rated_at") or i.get("finished") or ""), default=None
+        )
+        last = last and {
+            **{k: to_dto(last)[k] for k in FIELDS},
+            "rating": int(last["rating"]),
+            "at": last.get("rated_at"),
+        }
+        at = max([b["at"] or "" for b in reading] + [(last or {}).get("at") or ""])
+        out.append(
+            {
+                "id": uid,
+                "name": p.get("name", "?"),
+                "reading": reading,
+                "last": last,
+                "at": at,
+                "seen": seen.get(uid, ""),
+            }
+        )
+    return out
 
 
-def reading(user_id):
-    """Was die anderen gerade lesen (pausierte stehen wieder auf der Merkliste und fehlen damit)."""
-    fields = ("id", "title", "author", "cover", "published", "genre", "sachbuch")
-    return [
-        {**{k: b[k] for k in fields}, "name": p.get("name", "?")}
-        for p, items in partners(user_id)
-        for b in [to_dto(i) for i in items if i.get("status") == "lese"]
-    ]
-
-
-def highlight_seen(user_id, key_):
-    """Hinweis weggetippt oder gemerkt: nie wieder zeigen."""
-    table.update_item(
-        Key={"PK": f"USER#{user_id}", "SK": SEEN_SK},
-        UpdateExpression="ADD #k :k",
-        ExpressionAttributeNames={"#k": "keys"},
-        ExpressionAttributeValues={":k": {str(key_)[:100]}},
-    )
+def feed_seen(user_id, uid, at):
+    """Chip geöffnet: alles bis at gilt als gesehen."""
+    k = {"PK": f"USER#{user_id}", "SK": SEEN_SK}
+    item = table.get_item(Key=k).get("Item") or k
+    item["at"] = {**item.get("at", {}), str(uid)[:60]: str(at)[:40]}
+    table.put_item(Item=item)
 
 
 def together(user_id, year):

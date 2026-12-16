@@ -122,16 +122,23 @@ export interface BookHit {
   genre?: string | null;
 }
 
-/** Neues Highlight einer anderen Person (3 Herzen oder Gehirne), als kleiner Hinweis auf der Startseite */
-export interface BookHighlight extends Omit<BookHit, "googleId"> {
+/** Buch einer anderen Person: liest sie gerade (at = angefangen) oder zuletzt beendet (rating, at = bewertet) */
+export interface OtherBook extends Omit<BookHit, "googleId"> {
   id: string;
-  key: string;
-  name: string;
   sachbuch?: boolean;
+  rating?: number;
+  at?: string | null;
 }
 
-/** Buch einer anderen Person (liest sie gerade) */
-export type OtherBook = Omit<BookHighlight, "key">;
+/** Was eine andere Person gerade liest und zuletzt beendet hat; at > seen = Neues seit dem letzten Öffnen */
+export interface BookFeed {
+  id: string;
+  name: string;
+  reading: OtherBook[];
+  last: OtherBook | null;
+  at: string;
+  seen: string;
+}
 
 export interface Book {
   id: string;

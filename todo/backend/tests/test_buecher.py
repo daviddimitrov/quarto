@@ -374,32 +374,28 @@ def test_hintergrund_importiert_judith(db):
     assert buecher.list_books(USER) == []
 
 
-def test_highlights_der_anderen(profile, db, monkeypatch):
+def test_feed_der_anderen(profile, db, monkeypatch):
     monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["buecher"]}}}')
     db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
-    buecher.seed("u2", "BOOK_SEED#judith1", buecher.JUDITH_SEEDS)  # alte Highlights zählen nicht
-    for book_id, title in (("e", "Eva"), ("m", "Momo"), ("w", "Wedding People")):
-        buecher.add("u2", {"googleId": book_id, "title": title, "status": "lese"})
-        buecher.update("u2", book_id, {"status": "gelesen", "rating": 3})
-    buecher.add(USER, {"googleId": "x", "title": "Momo", "status": "merk"})  # steht schon auf meiner Liste
-    buecher.update("u2", "w", {"rating": 2})  # wieder runter: kein Highlight mehr
-    status, body = call("GET /user/{userId}/books/highlights")
-    assert status == 200
-    assert [(h["title"], h["name"], h["key"]) for h in body] == [("Eva", "Judith", "u2:e")]
-    assert call("POST /user/{userId}/books/highlights", {"key": "u2:e"})[0] == 204
-    assert call("GET /user/{userId}/books/highlights")[1] == []
-    assert call("POST /user/{userId}/books/highlights", {})[0] == 400
-    buecher.update("u2", "w", {"rating": 3})  # hochgesetzt auf 3 zählt
-    assert [h["title"] for h in buecher.highlights(USER)] == ["Wedding People"]
-
-
-def test_was_die_anderen_lesen(profile, db, monkeypatch):
-    monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["buecher"]}}}')
-    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    buecher.seed("u2", "BOOK_SEED#judith1", buecher.JUDITH_SEEDS)  # Importe ohne Bewertungszeitpunkt
     buecher.add("u2", {"googleId": "e", "title": "Eva", "status": "lese"})
     buecher.add("u2", {"googleId": "p", "title": "Pause", "status": "lese"})
     buecher.update("u2", "p", {"status": "merk"})
-    buecher.add(USER, {"googleId": "m", "title": "Meins", "status": "lese"})
-    status, body = call("GET /user/{userId}/books/reading")
+    buecher.add("u2", {"googleId": "m", "title": "Momo", "status": "lese"})
+    buecher.update("u2", "m", {"status": "gelesen", "rating": 0})
+    buecher.add(USER, {"googleId": "x", "title": "Meins", "status": "lese"})
+    status, body = call("GET /user/{userId}/books/feed")
     assert status == 200
-    assert [(b["title"], b["name"]) for b in body] == [("Eva", "Judith")]
+    [j] = body
+    assert (j["id"], j["name"], [b["title"] for b in j["reading"]]) == ("u2", "Judith", ["Eva"])
+    assert (j["last"]["title"], j["last"]["rating"]) == ("Momo", 0)
+    assert j["at"] == j["last"]["at"]
+    assert j["seen"] == ""
+    assert call("POST /user/{userId}/books/feed", {"id": "u2", "at": j["at"]})[0] == 204
+    assert call("POST /user/{userId}/books/feed", {"id": "u2"})[0] == 400
+    assert buecher.feed(USER)[0]["seen"] == j["at"]
+    monkeypatch.setattr(buecher, "now", lambda: "2099-01-01T00:00")
+    buecher.update("u2", "m", {"rating": 2})  # Bewertung geändert: wieder neu
+    assert buecher.feed(USER)[0]["at"] > j["at"]
+    buecher.update("u2", "e", {"status": "merk"})  # Pausieren macht nichts neu
+    assert buecher.feed(USER)[0]["reading"] == []
