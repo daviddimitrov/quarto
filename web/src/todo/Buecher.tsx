@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { publishedText, recommendPrompt, reviewYear, shelves, yearReview, type BookYear } from "./buecher";
+import { durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, yearReview, type BookYear } from "./buecher";
 import { BuecherRueckblick } from "./BuecherRueckblick";
 import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
 
-type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover">>;
+type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished">>;
 import "./buecher.css";
 
 const BOOKS = "books";
@@ -114,8 +114,10 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       .catch((e: unknown) => setMessage(errorText(e, "Hinzufügen hat nicht geklappt.")));
   };
 
-  const change = (b: Book, patch: BookPatch) => {
-    setRate(null);
+  // stay: Dialog bleibt offen (Start/Ende bearbeiten)
+  const change = (b: Book, patch: BookPatch, stay = false) => {
+    if (stay) setRateBook({ ...b, ...patch });
+    else setRate(null);
     keep((items ?? []).map((x) => (x.id === b.id ? { ...x, ...patch } : x)));
     api
       .updateBook(b.id, patch)
@@ -335,6 +337,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
           <div className="rate-sheet" role="dialog" aria-label={`${rate.title} bewerten`}>
             <Cover src={rate.cover} className="book-cover rate-cover" />
             <div className="rate-title">Wie fandest du {rate.title}?</div>
+            {readHours(rate) != null && <div className="rate-dur">in {durationText(readHours(rate) as number).replace("Tage", "Tagen")} gelesen</div>}
             <div className="rate-grid">
               {[3, 2, 1, 0].map((r) => (
                 <button key={r} type="button" className={`rate-btn${rate.status === "gelesen" && rate.rating === r ? " active" : ""}`} onClick={() => change(rate, { status: "gelesen", rating: r })}>
@@ -342,6 +345,18 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                   <span>{["abgebrochen", "Okay", "Gut", "Liebling"][r]}</span>
                 </button>
               ))}
+            </div>
+            <div className="rate-dates">
+              <label className="field">
+                <span>Angefangen</span>
+                <input type="datetime-local" value={rate.started?.length === 10 ? `${rate.started}T00:00` : (rate.started ?? "")} onChange={(e) => e.target.value && change(rate, { started: e.target.value }, true)} />
+              </label>
+              {rate.status === "gelesen" && (
+                <label className="field">
+                  <span>Fertig</span>
+                  <input type="datetime-local" value={rate.finished ?? ""} onChange={(e) => e.target.value && change(rate, { finished: e.target.value }, true)} />
+                </label>
+              )}
             </div>
             {covers && (
               <div className="cover-pick">

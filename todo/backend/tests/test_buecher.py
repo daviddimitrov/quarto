@@ -55,12 +55,24 @@ def test_merken_lesen_bewerten():
     assert b["status"] == "merk"
     assert b["cover"] is None
     b = buecher.update(USER, "x1", {"status": "lese"})
-    assert b["started"] == buecher.today()
+    assert b["started"][:10] == buecher.today()
+    assert len(b["started"]) == 16
     with pytest.raises(ValueError, match="rating"):
         buecher.update(USER, "x1", {"status": "gelesen"})
     b = buecher.update(USER, "x1", {"status": "gelesen", "rating": 0})
     assert (b["rating"], b["year"]) == (0, int(buecher.today()[:4]))
+    assert b["finished"][:10] == buecher.today()
     assert buecher.add(USER, {"googleId": "../x", "status": "merk"}) is None
+
+
+def test_lesedauer_bearbeiten():
+    buecher.add(USER, {"googleId": "d1", "title": "Eva", "status": "lese"})
+    b = buecher.update(USER, "d1", {"started": "2025-12-30T20:00", "finished": "kaputt"})
+    assert (b["started"], b["finished"]) == ("2025-12-30T20:00", None)
+    b = buecher.update(USER, "d1", {"status": "gelesen", "rating": 2, "finished": "2026-01-02T09:15"})
+    assert (b["finished"], b["year"]) == ("2026-01-02T09:15", 2026)
+    b = buecher.update(USER, "d1", {"status": "merk"})
+    assert (b["finished"], b["started"]) == (None, "2025-12-30T20:00")  # Pause: Start bleibt
 
 
 def test_import_einmalig_mit_covern(monkeypatch):

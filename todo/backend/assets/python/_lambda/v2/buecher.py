@@ -28,6 +28,19 @@ def today():
     return datetime.now(ZoneInfo("Europe/Berlin")).date().isoformat()
 
 
+def now():
+    """Ortszeit minutengenau wie ein datetime-local-Feld, z. B. 2026-12-16T08:45 (für die Lesedauer)."""
+    return datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%dT%H:%M")
+
+
+def moment(value):
+    """Selbst eingetragener Zeitpunkt oder None, wenn er keiner ist."""
+    try:
+        return datetime.fromisoformat(value).strftime("%Y-%m-%dT%H:%M") if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
 def google(**params):
     key = os.environ.get("GOOGLE_BOOKS_KEY", "").strip()
     query = urllib.parse.urlencode({"printType": "books", **params, **({"key": key} if key else {})})
@@ -114,6 +127,7 @@ def to_dto(item):
         "rating": int(item["rating"]) if item.get("rating") is not None else None,
         "year": int(item["year"]) if item.get("year") is not None else None,
         "started": item.get("started"),
+        "finished": item.get("finished"),
         "added": item.get("added"),
     }
 
@@ -130,7 +144,7 @@ def add(user_id, body):
         "published": str(body.get("published") or "")[:10] or None,
         "cover": cover if isinstance(cover, str) and cover.startswith("https://") else None,
         "status": body["status"],
-        "started": today() if body["status"] == "lese" else None,
+        "started": now() if body["status"] == "lese" else None,
         "added": today(),
     }
     table.put_item(Item={k: v for k, v in item.items() if v is not None})
@@ -150,14 +164,21 @@ def update(user_id, book_id, body):
     if isinstance(body.get("cover"), str) and body["cover"].startswith("https://"):
         item["cover"] = body["cover"]
         item["cover_manual"] = True  # selbst gewählt, nie automatisch ersetzen
+    for field in ("started", "finished"):
+        if moment(body.get(field)):
+            item[field] = moment(body[field])
     if status == "gelesen":
         item["rating"] = rating
-        item["year"] = item.get("year") or int(today()[:4])
+        if not item.get("finished") and item.get("started"):
+            item["finished"] = now()
+        # Lesejahr folgt dem Ende; ohne Ende (Nachtrag) bleibt es wie bisher
+        item["year"] = int(item["finished"][:4]) if item.get("finished") else item.get("year") or int(today()[:4])
     else:
         item.pop("rating", None)
         item.pop("year", None)
+        item.pop("finished", None)
     if status == "lese" and not item.get("started"):
-        item["started"] = today()
+        item["started"] = now()
     table.put_item(Item=item)
     return to_dto(item)
 

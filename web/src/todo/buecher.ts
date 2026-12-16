@@ -25,6 +25,32 @@ export function publishedText(published: string | null | undefined, now: number 
   return `erschienen ${published.slice(0, 4)}`;
 }
 
+/** Stunden vom Start bis zum Ende. Unter 1 Stunde oder ohne Start/Ende null: dann war es ein Nachtrag. */
+export function readHours(b: Book): number | null {
+  if (!b.started || !b.finished) return null;
+  // Alte Starts sind nur ein Tag: dann ab 0 Uhr
+  const at = (s: string) => new Date(s.length === 10 ? `${s}T00:00` : s).getTime();
+  const h = (at(b.finished) - at(b.started)) / 36e5;
+  return h >= 1 ? h : null;
+}
+
+/** Unter 24 Stunden „5 Std.“, sonst gerundete Tage. */
+export function durationText(h: number): string {
+  if (h < 24) return `${Math.round(h)} Std.`;
+  const d = Math.round(h / 24);
+  return `${d} ${d === 1 ? "Tag" : "Tage"}`;
+}
+
+/** Längste und kürzeste Lektüre der gelesenen Bücher (ohne abgebrochene), Gleichstand nach angezeigter Dauer. Unter 2 Büchern mit Dauer leer. */
+export function extremes(books: Book[]): { longest: Book[]; shortest: Book[]; long: string; short: string } | null {
+  const timed = books.filter((b) => (b.rating ?? 0) > 0 && readHours(b) != null).sort((a, b) => (readHours(b) as number) - (readHours(a) as number));
+  if (timed.length < 2) return null;
+  const text = (b: Book) => durationText(readHours(b) as number);
+  const long = text(timed[0]);
+  const short = text(timed[timed.length - 1]);
+  return { longest: timed.filter((b) => text(b) === long), shortest: timed.filter((b) => text(b) === short), long, short };
+}
+
 export interface BookYear {
   year: number;
   read: number;

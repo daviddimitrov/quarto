@@ -1,12 +1,32 @@
 import { describe, expect, it } from "vitest";
 
-import { publishedText, recommendPrompt, reviewYear, shelves, yearReview } from "./buecher";
+import { durationText, extremes, publishedText, readHours, recommendPrompt, reviewYear, shelves, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
 const NOW = new Date("2026-12-13T12:00:00Z").getTime();
 
+const timed = (id: string, started: string | null, finished: string | null, rating = 2): Book => ({ ...book(id, rating, 2026), started, finished });
+
 describe("Bücher", () => {
+  it("Lesedauer erst ab 1 Stunde, alter Start ohne Uhrzeit zählt ab 0 Uhr", () => {
+    expect(readHours(timed("a", "2026-12-16T08:00", "2026-12-16T08:59"))).toBeNull();
+    expect(readHours(timed("b", null, "2026-12-16T08:00"))).toBeNull();
+    expect(readHours(timed("c", "2026-12-16", "2026-12-16T05:00"))).toBe(5);
+    expect([durationText(5.4), durationText(30), durationText(80)]).toEqual(["5 Std.", "1 Tag", "3 Tage"]);
+  });
+
+  it("längste und kürzeste Lektüre ohne Abgebrochene, Gleichstand zeigt alle, unter 2 Büchern nichts", () => {
+    const x = extremes([
+      timed("lang", "2026-01-01T00:00", "2026-01-11T00:00"),
+      timed("kurz1", "2026-02-01T10:00", "2026-02-01T13:00"),
+      timed("kurz2", "2026-03-01T10:00", "2026-03-01T13:10"),
+      timed("ab", "2025-01-01T00:00", "2026-01-01T00:00", 0),
+    ]);
+    expect([x?.longest.map((b) => b.id), x?.long, x?.shortest.map((b) => b.id), x?.short]).toEqual([["lang"], "10 Tage", ["kurz2", "kurz1"], "3 Std."]);
+    expect(extremes([timed("a", "2026-01-01T00:00", "2026-01-02T00:00"), timed("b", null, null)])).toBeNull();
+  });
+
   it("sortiert Gelesenes in Regale nach Herzen, Neues zuerst, leere fallen weg", () => {
     const s = shelves([book("a", 3, 2024), book("b", 3, 2026), book("c", 0), book("d", null, 2026, "lese")]);
     expect(s.map((x) => [x.name, x.books.map((b) => b.id)])).toEqual([
