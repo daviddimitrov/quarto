@@ -151,9 +151,15 @@
 .hl-badge { position: absolute; top: -9px; left: -11px; width: 24px; height: 24px; border-radius: 50%; background: #1B0B30; border: 1.5px solid var(--glow); display: grid; place-items: center; font-size: 10px; color: var(--glow); }
 .hl-who { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; opacity: .85; margin-top: 10px; }
 /* Was die andere Person gerade liest: kleine Reihe unter „Lese ich gerade“ */
-.their-reading { margin: 4px 0 18px; }
-.their-label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-bottom: 6px; }
-.their-row { display: flex; gap: 12px; overflow-x: auto; }
-.their-book { width: 58px; padding: 0; text-align: left; color: var(--text); font-size: 10px; line-height: 1.2; opacity: .85; flex-shrink: 0; }
-.their-book .book-cover { width: 58px; height: 87px; border-radius: 8px; margin-bottom: 4px; border: 1px solid color-mix(in srgb, var(--glow) 35%, transparent); }
-.their-book span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.read-head { position: relative; }
+.their-chip { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 3px 10px 3px 4px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--glow) 55%, transparent); background: #ffffff08; color: var(--text); font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.their-chip.on { border-color: var(--glow); box-shadow: 0 0 12px -4px var(--glow); }
+.their-chip .book-cover { width: 14px; height: 21px; border-radius: 3px; }
+.their-chip .book-cover + .book-cover { margin-left: -12px; transform: rotate(8deg); }
+.their-shade { position: fixed; inset: 0; z-index: 30; background: transparent; border: 0; padding: 0; }
+.their-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 31; width: 230px; padding: 12px; border-radius: 18px; background: #1B0B30; border: 1.5px solid var(--glow); box-shadow: 0 10px 40px -8px var(--glow); }
+.their-pop::before { content: ""; position: absolute; top: -8px; right: 26px; width: 14px; height: 14px; background: #1B0B30; border-left: 1.5px solid var(--glow); border-top: 1.5px solid var(--glow); transform: rotate(45deg); }
+.their-label { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
+.their-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 0; text-align: left; color: var(--text); font-size: 13px; background: none; border: 0; }
+.their-item .book-cover { width: 34px; height: 51px; border-radius: 6px; flex-shrink: 0; }
+.their-item small { display: block; font-size: 11px; opacity: .7; }
