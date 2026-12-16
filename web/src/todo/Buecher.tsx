@@ -161,20 +161,10 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         <div className="book-strip">
           {list.map((b) => (
             <div key={b.id} className={`book-mini${isSoon ? " soon" : ""}`}>
-              <div className="book-mini-cover">
+              <button type="button" className="book-mini-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
                 <Cover src={b.cover} />
                 {isSoon && <span className="soon-pill">{countdown(b.published)}</span>}
-              </div>
-              <div className="media-title">{b.title}</div>
-              <div className="media-where mono">{publishedText(b.published) || b.author}</div>
-              <div className="book-mini-actions">
-                <button type="button" className="chip-btn" onClick={() => change(b, { status: "lese" })}>
-                  Lesen
-                </button>
-                <button type="button" className="more" aria-label="Entfernen" onClick={() => remove(b)}>
-                  <i className="bi bi-x-lg" />
-                </button>
-              </div>
+              </button>
             </div>
           ))}
         </div>
@@ -362,29 +352,33 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>
           <div className="rate-sheet" role="dialog" aria-label={`${rate.title} bewerten`}>
             <Cover src={rate.cover} className="book-cover rate-cover" />
-            <div className="rate-title">Wie fandest du {rate.title}?</div>
-            <div className="media-where mono">{rate.author}</div>
+            <div className="rate-title">{rate.status === "merk" ? rate.title : `Wie fandest du ${rate.title}?`}</div>
+            <div className="media-where mono">{rate.status === "merk" ? [rate.author, publishedText(rate.published)].filter(Boolean).join(" · ") : rate.author}</div>
             {readHours(rate) != null && <div className="rate-dur">in {durationText(readHours(rate) as number).replace("Tage", "Tagen")} gelesen</div>}
-            <div className="rate-grid">
-              {[3, 2, 1, 0].map((r) => (
-                <button key={r} type="button" className={`rate-btn${rate.status === "gelesen" && rate.rating === r ? " active" : ""}`} onClick={() => change(rate, { status: "gelesen", rating: r })}>
-                  <Hearts rating={r} big />
-                  <span>{["abgebrochen", "Okay", "Gut", "Liebling"][r]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="rate-dates">
-              <label className="field">
-                <span>Angefangen</span>
-                <input type="datetime-local" value={rate.started?.length === 10 ? `${rate.started}T00:00` : (rate.started ?? "")} onChange={(e) => e.target.value && change(rate, { started: e.target.value }, true)} />
-              </label>
-              {rate.status === "gelesen" && (
+            {rate.status !== "merk" && (
+              <>
+              <div className="rate-grid">
+                {[3, 2, 1, 0].map((r) => (
+                  <button key={r} type="button" className={`rate-btn${rate.status === "gelesen" && rate.rating === r ? " active" : ""}`} onClick={() => change(rate, { status: "gelesen", rating: r })}>
+                    <Hearts rating={r} big />
+                    <span>{["abgebrochen", "Okay", "Gut", "Liebling"][r]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="rate-dates">
                 <label className="field">
-                  <span>Fertig</span>
-                  <input type="datetime-local" value={rate.finished ?? ""} onChange={(e) => e.target.value && change(rate, { finished: e.target.value }, true)} />
+                  <span>Angefangen</span>
+                  <input type="datetime-local" value={rate.started?.length === 10 ? `${rate.started}T00:00` : (rate.started ?? "")} onChange={(e) => e.target.value && change(rate, { started: e.target.value }, true)} />
                 </label>
-              )}
-            </div>
+                {rate.status === "gelesen" && (
+                  <label className="field">
+                    <span>Fertig</span>
+                    <input type="datetime-local" value={rate.finished ?? ""} onChange={(e) => e.target.value && change(rate, { finished: e.target.value }, true)} />
+                  </label>
+                )}
+              </div>
+              </>
+            )}
             {covers && (
               <div className="cover-pick">
                 {covers === "loading" && <div className="empty">Cover werden gesucht …</div>}
@@ -407,16 +401,19 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
               <button type="button" className="btn" onClick={() => setRate(null)}>
                 Schließen
               </button>
+              {rate.status === "merk" && (
+                <button type="button" className="btn" onClick={() => change(rate, { status: "lese" })}>
+                  <i className="bi bi-book" /> Lesen
+                </button>
+              )}
               {rate.status === "lese" && (
                 <button type="button" className="btn" onClick={() => change(rate, { status: "merk" })}>
                   <i className="bi bi-pause" /> Pause
                 </button>
               )}
-              {rate.status !== "merk" && (
-                <button type="button" className="btn danger" onClick={() => remove(rate)}>
-                  Entfernen
-                </button>
-              )}
+              <button type="button" className="btn danger" onClick={() => remove(rate)}>
+                Entfernen
+              </button>
             </div>
           </div>
         </div>
