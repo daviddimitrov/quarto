@@ -18,11 +18,11 @@ export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));
 }
 
-/** `#/todo/alle`, `#/freizeit/kino` usw. Sonst zeigt To-Do Heute und Freizeit Kino & TV (bzw. die erste erlaubte Ansicht). */
+/** `#/todo/alle`, `#/freizeit/kino` usw. Sonst zeigt To-Do Heute und Freizeit Bücher (bzw. die erste erlaubte Ansicht). */
 export function todoView(hash: string, groups: string[] = userGroups()): TodoView {
   const [area, key] = hash.replace(/^#\/?/, "").split("/") as [string, TodoView];
   const allowed = allowedViews(groups);
-  const view = VIEW_KEYS.includes(key) ? key : area === "freizeit" ? "kino" : "heute";
+  const view = VIEW_KEYS.includes(key) ? key : area === "freizeit" ? "buecher" : "heute";
   return allowed.includes(view) ? view : allowed[0];
 }
 
