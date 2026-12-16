@@ -7,6 +7,7 @@ import buecher
 from conftest import USER, call
 
 OPENLIBRARY = buecher.openlibrary  # echte Funktion, die Fixture ersetzt sie sonst
+FIRST_YEAR = buecher.first_year
 
 
 def vol(i, title, author="Blake Crouch", published="2019-06-11", cover=True):
@@ -33,6 +34,7 @@ def fake_google(monkeypatch):
 
     monkeypatch.setattr(buecher, "google", google)
     monkeypatch.setattr(buecher, "openlibrary", lambda title, author: None)
+    monkeypatch.setattr(buecher, "first_year", lambda title, author: None)
     return calls
 
 
@@ -228,6 +230,38 @@ def test_genre_wird_einmal_nachgeschlagen(monkeypatch):
     assert [b["genre"] for b in buecher.list_books(USER)] == ["Thriller"]
     monkeypatch.setattr(buecher, "google", lambda **p: pytest.fail("schon nachgeschlagen"))
     buecher.list_books(USER)
+
+
+def test_erstausgabe_statt_neuauflage(monkeypatch):
+    docs = {
+        "docs": [
+            {"title": "1984", "author_name": ["George Orwell"], "first_publish_year": 1950},
+            {"title": "1984", "author_name": ["George Orwell"], "first_publish_year": 1949},
+            {"title": "1984", "author_name": ["Jemand"], "first_publish_year": 1900},
+        ]
+    }
+    monkeypatch.setattr(buecher.urllib.request, "urlopen", lambda req, timeout: io.BytesIO(json.dumps(docs).encode()))
+    assert FIRST_YEAR("1984", "George Orwell") == 1949
+    assert FIRST_YEAR("Gym", "Verena Kessler") is None
+
+    monkeypatch.setattr(buecher, "first_year", lambda t, a: 1949)
+    buecher.add(USER, {"googleId": "o", "title": "1984", "author": "George Orwell", "status": "lese"})
+    buecher.update(USER, "o", {"status": "gelesen", "rating": 3})
+    assert [b["firstYear"] for b in buecher.list_books(USER)] == [1949]
+    monkeypatch.setattr(buecher, "first_year", lambda t, a: pytest.fail("schon nachgeschlagen"))
+    buecher.list_books(USER)
+
+
+def test_erstausgabe_fehler_spaeter_erneut(monkeypatch):
+    def kaputt(t, a):
+        raise OSError("weg")
+
+    monkeypatch.setattr(buecher, "first_year", kaputt)
+    buecher.add(USER, {"googleId": "o", "title": "1984", "status": "lese"})
+    buecher.update(USER, "o", {"status": "gelesen", "rating": 3})
+    assert [b["firstYear"] for b in buecher.list_books(USER)] == [None]
+    monkeypatch.setattr(buecher, "first_year", lambda t, a: 1949)
+    assert [b["firstYear"] for b in buecher.list_books(USER)] == [1949]
 
 
 def test_krone_nur_ein_buch_je_jahr():

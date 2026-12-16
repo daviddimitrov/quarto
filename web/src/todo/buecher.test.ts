@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearReview } from "./buecher";
+import { authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -117,5 +117,18 @@ describe("Bücher", () => {
   it("Buch des Jahres aus Lieblingen, sonst aus zwei Herzen", () => {
     expect(crownChoices([book("a", 3), book("b", 2)]).map((b) => b.id)).toEqual(["a"]);
     expect(crownChoices([book("b", 2), book("c", 1)]).map((b) => b.id)).toEqual(["b"]);
+  });
+
+  it("Einziger Kandidat ist automatisch Buch des Jahres, sonst nur das gekrönte", () => {
+    expect(yearKing([book("a", 3), book("b", 2)])?.id).toBe("a");
+    expect(yearKing([book("a", 3), book("b", 3)])).toBeUndefined();
+    expect(yearKing([book("a", 3), { ...book("b", 3), crown: true }])?.id).toBe("b");
+    expect(yearKing([book("c", 1)])).toBeUndefined();
+  });
+
+  it("Erstausgabe schlägt Neuauflage", () => {
+    expect(firstYear({ ...book("o", 3), published: "2021-05-01", firstYear: 1949 })).toBe(1949);
+    expect(firstYear({ ...book("o", 3), published: "2021" })).toBe(2021);
+    expect(firstYear(book("o", 3))).toBe(0);
   });
 });

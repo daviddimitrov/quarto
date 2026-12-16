@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearReview, type BookYear } from "./buecher";
+import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
@@ -199,8 +199,8 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             )}
           </div>
           <div className="br-year">{shown.year}</div>
-          {shown.books
-            .filter((b) => b.crown)
+          {[yearKing(shown.books)]
+            .filter((b) => b !== undefined)
             .map((b) => (
               <button key={b.id} type="button" className="row br-king" onClick={() => setRate(b)}>
                 <Cover src={b.cover} />
@@ -294,27 +294,14 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
               <div className="read-carousel">
                 {reading.map((b) => (
                   <div key={b.id} className="read-slide">
-                    <button type="button" className="read-cover" aria-label={`${b.title} fertig gelesen`} onClick={() => setRate(b)}>
+                    <button type="button" className="read-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
                       <Cover src={b.cover} />
                     </button>
-                    <div className="read-title">{b.title}</div>
-                    <div className="media-where mono">{b.author}</div>
                     {b.started && (
                       <span className="read-since">
                         <i className="bi bi-hourglass-split" /> {sinceText(b.started)}
                       </span>
                     )}
-                    <div className="read-actions">
-                      <button type="button" className="chip-btn" onClick={() => setRate(b)}>
-                        <i className="bi bi-check-lg" /> Fertig
-                      </button>
-                      <button type="button" className="chip-btn" onClick={() => change(b, { status: "merk" })}>
-                        <i className="bi bi-pause" /> Pause
-                      </button>
-                      <button type="button" className="more" aria-label="Entfernen" onClick={() => remove(b)}>
-                        <i className="bi bi-x-lg" />
-                      </button>
-                    </div>
                   </div>
                 ))}
               </div>
@@ -376,6 +363,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
           <div className="rate-sheet" role="dialog" aria-label={`${rate.title} bewerten`}>
             <Cover src={rate.cover} className="book-cover rate-cover" />
             <div className="rate-title">Wie fandest du {rate.title}?</div>
+            <div className="media-where mono">{rate.author}</div>
             {readHours(rate) != null && <div className="rate-dur">in {durationText(readHours(rate) as number).replace("Tage", "Tagen")} gelesen</div>}
             <div className="rate-grid">
               {[3, 2, 1, 0].map((r) => (
@@ -417,9 +405,14 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 </button>
               )}
               <button type="button" className="btn" onClick={() => setRate(null)}>
-                {rate.status === "gelesen" ? "Schließen" : "Später bewerten"}
+                Schließen
               </button>
-              {rate.status === "gelesen" && (
+              {rate.status === "lese" && (
+                <button type="button" className="btn" onClick={() => change(rate, { status: "merk" })}>
+                  <i className="bi bi-pause" /> Pause
+                </button>
+              )}
+              {rate.status !== "merk" && (
                 <button type="button" className="btn danger" onClick={() => remove(rate)}>
                   Entfernen
                 </button>

@@ -138,20 +138,29 @@ def lookup(title, author):
     return {"cover": cover, "published": None} if cover else None
 
 
-def openlibrary(title, author):
-    """Ersatzquelle, wenn Google kein passendes Bild hat. Ohne Schlüssel, Cover über covers.openlibrary.org."""
+def openlibrary_docs(title, author, field):
+    """Passende Open-Library-Treffer (ohne Schlüssel), die das Feld haben."""
     main = re.split(r"[:(\u2013]", title)[0].strip()
     query = urllib.parse.urlencode(
-        {"title": main, "author": author, "limit": 10, "fields": "title,author_name,cover_i"}
+        {"title": main, "author": author, "limit": 10, "fields": f"title,author_name,{field}"}
     )
     request = urllib.request.Request(f"{OPENLIBRARY}?{query}", headers={"User-Agent": "Quarto (privat)"})  # noqa: S310
     with urllib.request.urlopen(request, timeout=6) as response:  # noqa: S310 - feste https-URL
         docs = json.loads(response.read()).get("docs") or []
-    for d in docs:
-        hit = {"title": d.get("title") or "", "author": ", ".join(d.get("author_name") or [])}
-        if d.get("cover_i") and matches(hit, title, author):
-            return f"https://covers.openlibrary.org/b/id/{int(d['cover_i'])}-M.jpg"
-    return None
+    hit = lambda d: {"title": d.get("title") or "", "author": ", ".join(d.get("author_name") or [])}  # noqa: E731
+    return [d for d in docs if d.get(field) and matches(hit(d), title, author)]
+
+
+def openlibrary(title, author):
+    """Ersatzquelle, wenn Google kein passendes Bild hat. Cover über covers.openlibrary.org."""
+    docs = openlibrary_docs(title, author, "cover_i")
+    return f"https://covers.openlibrary.org/b/id/{int(docs[0]['cover_i'])}-M.jpg" if docs else None
+
+
+def first_year(title, author):
+    """Jahr der Erstausgabe. Google kennt nur die Ausgabe (1984 als Neuauflage von 2021), Open Library das Werk."""
+    years = [int(d["first_publish_year"]) for d in openlibrary_docs(title, author, "first_publish_year")]
+    return min(years) if years else None
 
 
 # ---------- Speichern ----------
@@ -175,6 +184,7 @@ def to_dto(item):
         "finished": item.get("finished"),
         "added": item.get("added"),
         "genre": item.get("genre"),
+        "firstYear": int(item["first_year"]) if item.get("first_year") else None,
         "crown": bool(item.get("crown")),
     }
 
@@ -270,6 +280,20 @@ def fill_genres(items):
         table.put_item(Item={k: v for k, v in i.items() if v is not None})
 
 
+def fill_first_years(items):
+    """Erstausgabe-Jahr für die Zeitreise einmal je gelesenem Buch bei Open Library nachschlagen, max. 12 je Aufruf."""
+    for i in [i for i in items if i.get("status") == "gelesen" and not i.get("first_v")][:12]:
+        try:
+            year = first_year(i["title"], i.get("author") or "")
+        except Exception as e:
+            print(f"Erstausgabe {i['SK']}: {e}")
+            return  # beim nächsten Aufruf weiter
+        i["first_v"] = 1
+        if year:
+            i["first_year"] = year
+        table.put_item(Item={k: v for k, v in i.items() if v is not None})
+
+
 def fill_covers(user_id, items):
     """Fehlende Cover (etwa nach dem Import) bei Google oder Open Library nachschlagen, je Buch einmal am Tag."""
     now = today()
@@ -332,6 +356,7 @@ def list_books(user_id, seed_owner=False):
     books = [i for i in items if i["SK"].startswith("BOOK#")]
     fill_covers(user_id, books)
     fill_genres(books)
+    fill_first_years(books)
     return [to_dto(i) for i in books]
 
 
