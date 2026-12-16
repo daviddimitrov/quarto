@@ -12,9 +12,9 @@ import "./buecher.css";
 const BOOKS = "books";
 const RATING_NAMES = ["abgebrochen", "Okay", "Gut", "Liebling"];
 
-function Cover({ src, className = "book-cover" }: { src?: string | null; className?: string }) {
+function Cover({ src, className = "book-cover", eager = false }: { src?: string | null; className?: string; eager?: boolean }) {
   return src ? (
-    <img className={className} src={src} alt="" loading="lazy" />
+    <img className={className} src={src} alt="" loading={eager ? "eager" : "lazy"} />
   ) : (
     <div className={`${className} empty`}>
       <i className="bi bi-book" />
@@ -191,7 +191,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
           {list.map((b) => (
             <div key={b.id} className={`book-mini${isSoon ? " soon" : ""}`}>
               <button type="button" className="book-mini-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
-                <Cover src={b.cover} />
+                <Cover src={b.cover} eager />
                 {isSoon && <span className="soon-pill">{countdown(b.published)}</span>}
               </button>
             </div>
@@ -327,7 +327,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 {reading.map((b) => (
                   <div key={b.id} className="read-slide">
                     <button type="button" className="read-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
-                      <Cover src={b.cover} />
+                      <Cover src={b.cover} eager />
                     </button>
                     {b.started && (
                       <span className="read-since">
