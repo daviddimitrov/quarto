@@ -335,12 +335,6 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                     aria-label={f.at > f.seen ? `${f.name}: Neues` : f.name}
                     onClick={() => openChip(f)}
                   >
-                    {(f.reading.length ? f.reading : [f.last])
-                      .filter((b) => b !== null)
-                      .slice(0, 2)
-                      .map((b) => (
-                        <Cover key={b.id} src={b.cover} eager />
-                      ))}
                     {f.name}
                   </button>
                 ))}
