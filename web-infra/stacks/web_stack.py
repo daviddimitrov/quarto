@@ -45,7 +45,7 @@ function handler(event) {
 # Was die App laden darf. Eingeschleustes Script könnte sonst Tokens aus dem localStorage lesen (der Refresh-Token
 # liegt im HttpOnly-Cookie, siehe auth/session.py, Access- und ID-Token gelten nur eine Stunde).
 # - connect-src: eigene APIs, Cognito-Login und S3 für Dokumente der Finanzen (vorsignierte Upload-URLs),
-#   Buchcover-Hosts, weil der Service Worker die Cover selbst lädt und speichert
+#   Cover- und Poster-Hosts, weil der Service Worker die Bilder selbst lädt und speichert
 # - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot),
 #   Buchcover von Google Books und Open Library (leitet teils auf archive.org um)
 # - style-src 'unsafe-inline': modern-screenshot setzt Inline-Styles; Styles können keine Tokens lesen
@@ -67,7 +67,7 @@ CONTENT_SECURITY_POLICY = "; ".join(
                 "https://cognito-idp.eu-central-1.amazonaws.com",
                 "https://*.s3.amazonaws.com",
                 "https://*.s3.eu-central-1.amazonaws.com",
-                "https://books.google.com https://covers.openlibrary.org https://*.archive.org",
+                "https://image.tmdb.org https://books.google.com https://covers.openlibrary.org https://*.archive.org",
             ]
         ),
         "worker-src 'self' blob:",

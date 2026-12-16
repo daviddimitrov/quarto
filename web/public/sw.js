@@ -2,7 +2,7 @@
 // Die Daten selbst cacht er nicht: /api läuft immer direkt, den letzten Stand merkt sich die App.
 const CACHE = "quarto-app";
 const COVERS = "quarto-cover";
-const COVER_HOSTS = ["books.google.com", "covers.openlibrary.org"];
+const COVER_HOSTS = ["books.google.com", "covers.openlibrary.org", "image.tmdb.org"];
 /** Länger warten lohnt bei schlechtem Netz nicht, dann startet die App aus dem Cache und lädt im Hintergrund nach. */
 const NETWORK_WAIT_MS = 4000;
 
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-/** Buchcover ändern sich unter derselben Adresse nie: einmal laden, dann vom Handy. */
+/** Buchcover und Kino-Poster ändern sich unter derselben Adresse nie: einmal laden, dann vom Handy. */
 async function coverFirst(request) {
   const cache = await caches.open(COVERS);
   const hit = await cache.match(request);
