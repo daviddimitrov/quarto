@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
+import { ratedBy, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -9,15 +9,23 @@ const NOW = new Date("2026-12-13T12:00:00Z").getTime();
 const timed = (id: string, started: string | null, finished: string | null, rating = 2): Book => ({ ...book(id, rating, 2026), started, finished });
 
 describe("Bücher", () => {
-  it("jede Lesung zählt in ihrem Jahr, mit Nummer und Bewertung davor", () => {
-    const b: Book = { ...book("a", 3, 2026), reads: [{ year: 2023, rating: 2, crown: true }, { year: 2026, rating: 1 }] };
-    expect(readings([b]).map((r) => [r.year, r.rating, r.n, r.before, r.crown])).toEqual([
-      [2023, 2, 1, null, true],
-      [2026, 3, 3, 1, false],
+  it("jede Lesung zählt in ihrem Jahr, mit Nummer und der einen Bewertung des Buchs", () => {
+    const b: Book = { ...book("a", 3, 2026), reads: [{ year: 2023, crown: true }, { year: 2026 }] };
+    expect(readings([b]).map((r) => [r.year, r.rating, r.n, r.crown])).toEqual([
+      [2023, 3, 1, true],
+      [2026, 3, 3, false],
     ]);
-    const lese: Book = { ...book("l", null, 2026, "lese"), reads: [{ year: 2024, rating: 2 }] };
-    expect(readings([lese]).map((r) => [r.status, r.year, r.n])).toEqual([["gelesen", 2024, 1]]);
+    const lese: Book = { ...book("l", 2, 2026, "lese"), reads: [{ year: 2024 }] };
+    expect(readings([lese]).map((r) => [r.status, r.year, r.rating, r.n])).toEqual([["gelesen", 2024, 2, 1]]);
     expect(readings([book("x", 2)]).map((r) => r.n)).toEqual([1]);
+  });
+  it("zeigt Bewertungen der anderen nur für Gelesenes mit gleichem Titel", () => {
+    const people = [
+      { name: "Judith", rated: [{ title: "Der Astronaut: Roman", rating: 2 }, { title: "Eva", rating: 3, sachbuch: true }] },
+      { name: "Du", rated: [book("Eva", null, 2026, "merk")] },
+    ];
+    expect(ratedBy(people, "Der  Astronaut")).toEqual([{ name: "Judith", rating: 2, sachbuch: undefined }]);
+    expect(ratedBy(people, "eva")).toEqual([{ name: "Judith", rating: 3, sachbuch: true }]);
   });
   it("Lesedauer erst ab 1 Stunde, alter Start ohne Uhrzeit zählt ab 0 Uhr", () => {
     expect(readHours(timed("a", "2026-12-16T08:00", "2026-12-16T08:59"))).toBeNull();

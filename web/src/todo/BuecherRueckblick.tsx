@@ -179,7 +179,7 @@ function Feature({ eyebrow, value, label, books }: { eyebrow: string; value: str
   );
 }
 
-/** Noch mal gelesen: Anzahl, Cover und wie sich die Herzen gegenüber der Lesung davor geändert haben. */
+/** Noch mal gelesen: Anzahl und Cover. */
 function Again({ books }: { books: Book[] }) {
   return (
     <>
@@ -189,11 +189,6 @@ function Again({ books }: { books: Book[] }) {
       <div className="br-s-num">{books.length}</div>
       <div className="br-s-label">{books.length === 1 ? "Buch noch mal gelesen" : "Bücher noch mal gelesen"}</div>
       <Fan books={books} />
-      {books.slice(0, 4).map((b) => (
-        <div key={b.id} className="br-again-row">
-          <b>{b.title}</b> <Icon rating={b.before ?? 0} brain={b.sachbuch} /> <i className="bi bi-arrow-right" /> <Icon rating={b.rating ?? 0} brain={b.sachbuch} />
-        </div>
-      ))}
     </>
   );
 }

@@ -16,13 +16,13 @@ export function shelves(books: Book[]): { name: string; rating: number; books: B
   return SHELVES.map((s) => ({ ...s, books: read.filter((b) => b.rating === s.rating) })).filter((s) => s.books.length);
 }
 
-/** Jede Lesung als eigenes Buch fürs Regal und den Rückblick: n = wievielte Lesung, before = Bewertung der Lesung davor.
+/** Jede Lesung als eigenes Buch fürs Regal und den Rückblick, alle mit der einen Bewertung des Buchs; n = wievielte Lesung.
  * Liest man ein Buch zweimal im selben Jahr, zählt dort nur die letzte Lesung. */
 export function readings(books: Book[]): Book[] {
   return books.flatMap((b) => {
     const all = [...(b.reads ?? []), ...(b.status === "gelesen" ? [{ ...b, crown: !!b.crown }] : [])];
     return all
-      .map((r, i) => ({ ...b, ...r, status: "gelesen" as const, n: i + 1, before: i ? all[i - 1].rating : null }))
+      .map((r, i) => ({ ...b, ...r, status: "gelesen" as const, n: i + 1 }))
       .filter((r, i, list) => !list.slice(i + 1).some((x) => x.year === r.year));
   });
 }
@@ -175,6 +175,23 @@ export interface Shared {
 }
 
 const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+export interface Rated {
+  name: string;
+  rating: number;
+  sachbuch?: boolean;
+}
+
+// Gleiches Buch in anderer Ausgabe: Untertitel zählt nicht
+const base = (t: string) => same(t.split(/[:(\u2013]/)[0]);
+
+/** Wer den Titel gelesen hat und wie bewertet (gleicher Titel, egal welche Ausgabe). Ohne Bewertung: nicht dabei. */
+export function ratedBy(people: { name: string; rated?: { title: string; rating?: number | null; sachbuch?: boolean }[] }[], title: string): Rated[] {
+  return people.flatMap((p) => {
+    const r = (p.rated ?? []).find((x) => x.rating != null && base(x.title) === base(title));
+    return r ? [{ name: p.name, rating: r.rating as number, sachbuch: r.sachbuch }] : [];
+  });
+}
 
 /** Bücher, die ihr beide im Jahr gelesen habt (gleicher Titel), und das mit den verschiedensten Herzen (ab 2 Unterschied). */
 export function bothRead(mine: Book[], theirs: { title: string; rating?: number | null }[]): { both: Shared[]; apart: Shared | null } {
