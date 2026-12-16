@@ -131,6 +131,7 @@ export interface Book {
   rating?: number | null;
   year?: number | null;
   started?: string | null;
+  finished?: string | null;
 }
 
 export interface MediaSearchResult {

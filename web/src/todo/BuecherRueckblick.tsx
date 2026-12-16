@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 
-import type { BookYear } from "./buecher";
+import { extremes, type BookYear } from "./buecher";
 
 const FAN_MAX = 6;
 
@@ -50,7 +50,7 @@ const STEPS: Step[] = [
 ];
 
 /** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen, nach der letzten schließt sie. */
-export function Rueckblick({ label, intro, entries, steps, onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; onClose: () => void }) {
+export function Rueckblick({ label, intro, entries, steps, extra = [], onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; extra?: ReactNode[]; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const slides = [
     intro,
@@ -65,6 +65,7 @@ export function Rueckblick({ label, intro, entries, steps, onClose }: { label: s
         </>
       );
     }),
+    ...extra,
   ];
   const next = () => (slide + 1 < slides.length ? setSlide(slide + 1) : onClose());
   return (
@@ -83,7 +84,23 @@ export function Rueckblick({ label, intro, entries, steps, onClose }: { label: s
   );
 }
 
+/** Seite mit großem Cover (bei Gleichstand mehreren) und der Dauer. */
+function Duration({ title, books, text }: { title: string; books: Entry[]; text: string }) {
+  return (
+    <>
+      <div className="br-s-eyebrow">{title}</div>
+      <div className="br-s-hl br-s-big">
+        {books.slice(0, FAN_MAX).map((b) => (
+          <Cover key={b.id} src={b.cover} />
+        ))}
+      </div>
+      <div className="br-s-num br-s-dur">{text}</div>
+    </>
+  );
+}
+
 export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => void }) {
+  const x = extremes(y.books);
   return (
     <Rueckblick
       label={`Jahresrückblick ${y.year}`}
@@ -96,6 +113,7 @@ export function BuecherRueckblick({ y, onClose }: { y: BookYear; onClose: () => 
       }
       entries={y.books}
       steps={STEPS}
+      extra={x ? [<Duration key="l" title="Längste Lektüre" books={x.longest} text={x.long} />, <Duration key="s" title="Kürzeste Lektüre" books={x.shortest} text={x.short} />] : []}
       onClose={onClose}
     />
   );

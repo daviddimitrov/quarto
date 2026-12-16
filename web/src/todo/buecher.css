@@ -68,3 +68,8 @@
 .br-row-stats b { color: var(--text); font-size: 15px; }
 .br-row-stats i { color: #EC4FA8; }
 .book-prompt { display: flex; margin: 20px auto 0; }
+.br-s-big .book-cover { width: min(150px, 38vw); margin: 0 -14px; }
+.br-s-dur { font-size: 64px; }
+.rate-dur { font-weight: 700; opacity: .85; }
+.rate-dates { width: 100%; text-align: left; display: grid; gap: 10px; }
+.rate-dates .field { margin-bottom: 0; }
