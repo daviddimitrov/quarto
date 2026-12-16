@@ -55,7 +55,8 @@ def test_merken_lesen_bewerten():
     assert b["status"] == "merk"
     assert b["cover"] is None
     b = buecher.update(USER, "x1", {"status": "lese"})
-    assert b["started"][:10] == buecher.today() and len(b["started"]) == 16
+    assert b["started"][:10] == buecher.today()
+    assert len(b["started"]) == 16
     with pytest.raises(ValueError, match="rating"):
         buecher.update(USER, "x1", {"status": "gelesen"})
     b = buecher.update(USER, "x1", {"status": "gelesen", "rating": 0})
