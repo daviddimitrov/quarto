@@ -4,6 +4,7 @@ Titel, Autor, Cover und Erscheinungsdatum kommen von Google Books. Ohne API-Schl
 Anfragen aus der Cloud meist ab, deshalb setzt der Deploy GOOGLE_BOOKS_KEY aus dem gleichnamigen GitHub-Secret.
 """
 
+import base64
 import json
 import os
 import re
@@ -13,6 +14,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from boto3.dynamodb.conditions import Attr
+
+import rechte
 from collect_today import query_all, table
 
 API = "https://www.googleapis.com/books/v1/volumes"
@@ -245,3 +249,48 @@ def list_books(user_id, seed_owner=False):
     books = [i for i in items if i["SK"].startswith("BOOK#")]
     fill_covers(user_id, books)
     return [to_dto(i) for i in books]
+
+
+# ---------- Jahresrückblick und Erscheinungstag ----------
+
+COVER_HOSTS = ("https://books.google.com/", "https://covers.openlibrary.org/")
+
+
+def cover_data(url):
+    """Cover als data-URL fürs Teilen-Bild. Google schickt keine CORS-Header, ohne Umweg bleibt das Bild leer."""
+    if not isinstance(url, str) or not url.startswith(COVER_HOSTS):
+        return None
+    with urllib.request.urlopen(url, timeout=6) as response:  # noqa: S310 - nur die beiden Cover-Hosts
+        kind = response.headers.get_content_type()
+        data = response.read(2_000_000)
+    if not kind.startswith("image/"):
+        return None
+    return f"data:{kind};base64,{base64.b64encode(data).decode()}"
+
+
+def together(user_id, year):
+    """Gelesenes der anderen Konten mit Bücher-Recht in einem Lesejahr, für die Seite „Ihr zwei“ im Rückblick.
+
+    Nur Konten, die überhaupt Bücher haben. Gezeigt werden Titel, Cover und Herzen, sonst nichts.
+    """
+    out = []
+    for p in table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]:
+        uid = p["PK"].removeprefix("USER#")
+        if uid == user_id or not rechte.darf(rechte.bereiche({"cognito:groups": p.get("rolle")}), "buecher"):
+            continue
+        items = [i for i in query_all(p["PK"]) if i["SK"].startswith("BOOK#")]
+        if not items:
+            continue
+        read = [to_dto(i) for i in items if i.get("status") == "gelesen" and i.get("year") is not None]
+        books = [{k: b[k] for k in ("id", "title", "author", "cover", "rating")} for b in read if b["year"] == year]
+        out.append({"name": p.get("name", "?"), "books": books})
+    return out
+
+
+def release_today(items, day):
+    """Gemerkte Bücher, die heute erscheinen (nur mit genauem Datum)."""
+    return [
+        i["title"]
+        for i in items
+        if i["SK"].startswith("BOOK#") and i.get("status") == "merk" and i.get("published") == day
+    ]

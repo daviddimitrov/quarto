@@ -324,6 +324,16 @@ export class TodoApi {
     return this.request<Book>("PUT", await this.userPath(`/books/${safeId(id)}`), patch);
   }
 
+  /** Gelesenes der anderen Konten im Lesejahr, für „Ihr zwei“ im Rückblick. */
+  async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating">[] }[]> {
+    return this.request("GET", await this.userPath(`/books/together?year=${year}`));
+  }
+
+  /** Cover als data-URL: Google erlaubt das Abmalen fürs Teilen-Bild sonst nicht. */
+  async bookCover(url: string): Promise<string> {
+    return (await this.request<{ data: string }>("GET", `/books/cover?url=${encodeURIComponent(url)}`)).data;
+  }
+
   async deleteBook(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/books/${safeId(id)}`));
   }

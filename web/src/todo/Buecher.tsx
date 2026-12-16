@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, yearReview, type BookYear } from "./buecher";
+import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearReview, type BookYear } from "./buecher";
 import { BuecherRueckblick } from "./BuecherRueckblick";
-import { fmtDate } from "./media";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
 
@@ -140,6 +139,38 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const reading = (items ?? []).filter((b) => b.status === "lese");
   const wish = (items ?? []).filter((b) => b.status === "merk");
+  // Erscheint bald: genaues Datum in der Zukunft, nächstes zuerst
+  const soon = wish.filter((b) => countdown(b.published)).sort((a, b) => String(a.published).localeCompare(String(b.published)));
+  const strip = (name: string, list: Book[], isSoon: boolean) =>
+    list.length > 0 && (
+      <>
+        <div className={`section-head static${isSoon ? " soon-head" : ""}`}>
+          <span>{name}</span>
+          <span className="mono muted">{list.length}</span>
+          <span className="rule" />
+        </div>
+        <div className="book-strip">
+          {list.map((b) => (
+            <div key={b.id} className={`book-mini${isSoon ? " soon" : ""}`}>
+              <div className="book-mini-cover">
+                <Cover src={b.cover} />
+                {isSoon && <span className="soon-pill">{countdown(b.published)}</span>}
+              </div>
+              <div className="media-title">{b.title}</div>
+              <div className="media-where mono">{publishedText(b.published) || b.author}</div>
+              <div className="book-mini-actions">
+                <button type="button" className="chip-btn" onClick={() => change(b, { status: "lese" })}>
+                  Lesen
+                </button>
+                <button type="button" className="more" aria-label="Entfernen" onClick={() => remove(b)}>
+                  <i className="bi bi-x-lg" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </>
+    );
   const years = yearReview(items ?? []);
   const shown = years.find((y) => y.year === year);
   const januar = years.find((y) => y.year === reviewYear());
@@ -237,43 +268,25 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 <span className="mono muted">{reading.length}</span>
                 <span className="rule" />
               </div>
-              {reading.map((b) => (
-                <div key={b.id} className="row book-line">
-                  <button type="button" className="check" aria-label="Fertig gelesen" onClick={() => setRate(b)}>
-                    <i className="bi bi-check" />
-                  </button>
-                  <Cover src={b.cover} />
-                  <div className="book-line-main">
-                    <div className="media-title">{b.title}</div>
-                    <div className="media-where mono">
-                      {b.author}
-                      {b.started ? ` · seit ${fmtDate(b.started)}` : ""}
-                    </div>
-                  </div>
-                  <button type="button" className="more media-delete" aria-label="Entfernen" onClick={() => remove(b)}>
-                    <i className="bi bi-x-lg" />
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-
-          {wish.length > 0 && (
-            <>
-              <div className="section-head static">
-                <span>Merkliste</span>
-                <span className="mono muted">{wish.length}</span>
-                <span className="rule" />
-              </div>
-              <div className="book-strip">
-                {wish.map((b) => (
-                  <div key={b.id} className="book-mini">
-                    <Cover src={b.cover} />
-                    <div className="media-title">{b.title}</div>
-                    <div className="media-where mono">{publishedText(b.published) || b.author}</div>
-                    <div className="book-mini-actions">
-                      <button type="button" className="chip-btn" onClick={() => change(b, { status: "lese" })}>
-                        Lesen
+              <div className="read-carousel">
+                {reading.map((b) => (
+                  <div key={b.id} className="read-slide">
+                    <button type="button" className="read-cover" aria-label={`${b.title} fertig gelesen`} onClick={() => setRate(b)}>
+                      <Cover src={b.cover} />
+                    </button>
+                    <div className="read-title">{b.title}</div>
+                    <div className="media-where mono">{b.author}</div>
+                    {b.started && (
+                      <span className="read-since">
+                        <i className="bi bi-hourglass-split" /> {sinceText(b.started)}
+                      </span>
+                    )}
+                    <div className="read-actions">
+                      <button type="button" className="chip-btn" onClick={() => setRate(b)}>
+                        <i className="bi bi-check-lg" /> Fertig
+                      </button>
+                      <button type="button" className="chip-btn" onClick={() => change(b, { status: "merk" })}>
+                        <i className="bi bi-pause" /> Pause
                       </button>
                       <button type="button" className="more" aria-label="Entfernen" onClick={() => remove(b)}>
                         <i className="bi bi-x-lg" />
@@ -284,6 +297,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
               </div>
             </>
           )}
+
+          {strip("Erscheint bald", soon, true)}
+          {strip("Merkliste", wish.filter((b) => !soon.includes(b)), false)}
 
           {years.length > 0 && (
             <>
@@ -330,7 +346,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         </>
       )}
 
-      {story && <BuecherRueckblick y={story} onClose={() => setStory(null)} />}
+      {story && <BuecherRueckblick api={api} y={story} onClose={() => setStory(null)} />}
 
       {rate && (
         <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>

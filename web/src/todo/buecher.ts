@@ -100,3 +100,83 @@ export function recommendPrompt(books: Book[]): string {
     ...(wish.length ? ["", "Steht schon auf meiner Merkliste:", ...wish.map((b) => line(b, "gemerkt"))] : []),
   ].join("\n");
 }
+
+const DAY = 864e5;
+const midnight = (t: number | string) => {
+  const d = typeof t === "string" ? new Date(`${t.slice(0, 10)}T00:00`) : new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+
+/** „seit heute“, „seit gestern“, „seit 7 Tagen“ ab dem Tag, an dem du angefangen hast. */
+export function sinceText(started: string | null | undefined, now: number = Date.now()): string {
+  if (!started) return "";
+  const d = Math.round((midnight(now) - midnight(started)) / DAY);
+  if (d <= 0) return "seit heute";
+  return d === 1 ? "seit gestern" : `seit ${d} Tagen`;
+}
+
+/** Countdown bis zum Erscheinen, nur mit genauem Datum in der Zukunft: „morgen“, „noch 12 Tage“, „in 3 Monaten“. */
+export function countdown(published: string | null | undefined, now: number = Date.now()): string {
+  if (!published || published.length !== 10) return "";
+  const d = Math.round((midnight(published) - midnight(now)) / DAY);
+  if (d <= 0) return "";
+  if (d === 1) return "morgen";
+  if (d <= 60) return `noch ${d} Tage`;
+  return `in ${Math.round(d / 30)} Monaten`;
+}
+
+export interface Bar {
+  book: Book;
+  /** Anteil am Jahr, 0 bis 1 */
+  from: number;
+  to: number;
+}
+
+/** Zeitleiste fürs Lesejahr: nur Bücher mit echtem Start und Ende. Unter 3 solchen Büchern null (alte Jahre haben keine Daten). */
+export function timeline(books: Book[], year: number): { bars: Bar[]; pauseWeeks: number } | null {
+  const start = new Date(year, 0, 1).getTime();
+  const span = new Date(year + 1, 0, 1).getTime() - start;
+  const at = (s: string) => new Date(s.length === 10 ? `${s}T00:00` : s).getTime();
+  const pos = (s: string) => Math.min(1, Math.max(0, (at(s) - start) / span));
+  const bars = books
+    .filter((b) => b.year === year && readHours(b) != null)
+    .map((b) => ({ book: b, from: pos(b.started as string), to: pos(b.finished as string) }))
+    .sort((a, b) => a.from - b.from);
+  if (bars.length < 3) return null;
+  // Längste Zeit ohne offenes Buch, in ganzen Wochen
+  let end = bars[0].to;
+  let gap = 0;
+  for (const b of bars.slice(1)) {
+    gap = Math.max(gap, b.from - end);
+    end = Math.max(end, b.to);
+  }
+  return { bars, pauseWeeks: Math.floor((gap * span) / (7 * DAY)) };
+}
+
+export interface Shared {
+  title: string;
+  cover?: string | null;
+  mine: number;
+  theirs: number;
+}
+
+const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** Bücher, die ihr beide im Jahr gelesen habt (gleicher Titel), und das mit den verschiedensten Herzen (ab 2 Unterschied). */
+export function bothRead(mine: Book[], theirs: { title: string; rating?: number | null }[]): { both: Shared[]; apart: Shared | null } {
+  const both = mine.flatMap((m) => {
+    const t = theirs.find((x) => same(x.title) === same(m.title));
+    return t && m.rating != null && t.rating != null ? [{ title: m.title, cover: m.cover, mine: m.rating, theirs: t.rating }] : [];
+  });
+  const apart = [...both].sort((a, b) => Math.abs(b.mine - b.theirs) - Math.abs(a.mine - a.theirs))[0];
+  return { both, apart: apart && Math.abs(apart.mine - apart.theirs) >= 2 ? apart : null };
+}
+
+/** Cover fürs Teilen-Bild: Highlights zuerst, dann nach Herzen, höchstens 5. */
+export function shareFan(books: Book[]): Book[] {
+  return books
+    .filter((b) => (b.rating ?? 0) > 0)
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+    .slice(0, 5);
+}
