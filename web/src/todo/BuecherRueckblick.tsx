@@ -183,7 +183,7 @@ function Share({ api, y }: { api: TodoApi; y: BookYear }) {
   const [data, setData] = useState<Record<string, string>>({});
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    Promise.all(fan.filter((b) => b.cover).map((b) => api.bookCover(b.cover as string).then((d) => [b.id, d] as const, () => [b.id, ""] as const))).then((pairs) =>
+    void Promise.all(fan.filter((b) => b.cover).map((b) => api.bookCover(b.cover as string).then((d) => [b.id, d] as const, () => [b.id, ""] as const))).then((pairs) =>
       setData(Object.fromEntries(pairs.filter(([, d]) => d))),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
