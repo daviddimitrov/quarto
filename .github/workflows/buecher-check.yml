@@ -1,0 +1,30 @@
+name: Bücher prüfen
+
+# Von Hand starten: zählt je Konto Bücher, Cover, Genre, Sachbücher und ob Importe gelaufen sind.
+# Nur lesend und nur Zahlen im Log (das Repo ist öffentlich), keine Titel.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    name: Bücher prüfen
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::035192536335:role/quarto-github-deploy
+          aws-region: eu-central-1
+      # Die Deploy-Rolle darf nur die CDK-Rollen übernehmen; die Lookup-Rolle darf nur lesen
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::035192536335:role/cdk-hnb659fds-lookup-role-035192536335-eu-central-1
+          role-chaining: true
+          aws-region: eu-central-1
+      - run: pip install boto3
+      - run: python scripts/buecher_check.py
