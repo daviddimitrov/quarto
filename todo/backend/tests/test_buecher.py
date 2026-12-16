@@ -372,3 +372,22 @@ def test_hintergrund_importiert_judith(db):
     buecher.background(profiles)
     assert len(buecher.list_books("j")) == 44
     assert buecher.list_books(USER) == []
+
+
+def test_highlights_der_anderen(profile, db, monkeypatch):
+    monkeypatch.setenv("ROLLEN", '{"rollen": {"familie": {"bereiche": ["buecher"]}}}')
+    db.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    buecher.seed("u2", "BOOK_SEED#judith1", buecher.JUDITH_SEEDS)  # alte Highlights zählen nicht
+    for book_id, title in (("e", "Eva"), ("m", "Momo"), ("w", "Wedding People")):
+        buecher.add("u2", {"googleId": book_id, "title": title, "status": "lese"})
+        buecher.update("u2", book_id, {"status": "gelesen", "rating": 3})
+    buecher.add(USER, {"googleId": "x", "title": "Momo", "status": "merk"})  # steht schon auf meiner Liste
+    buecher.update("u2", "w", {"rating": 2})  # wieder runter: kein Highlight mehr
+    status, body = call("GET /user/{userId}/books/highlights")
+    assert status == 200
+    assert [(h["title"], h["name"], h["key"]) for h in body] == [("Eva", "Judith", "u2:e")]
+    assert call("POST /user/{userId}/books/highlights", {"key": "u2:e"})[0] == 204
+    assert call("GET /user/{userId}/books/highlights")[1] == []
+    assert call("POST /user/{userId}/books/highlights", {})[0] == 400
+    buecher.update("u2", "w", {"rating": 3})  # hochgesetzt auf 3 zählt
+    assert [h["title"] for h in buecher.highlights(USER)] == ["Wedding People"]

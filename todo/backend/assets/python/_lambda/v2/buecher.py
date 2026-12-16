@@ -263,6 +263,7 @@ def update(user_id, book_id, body):
         return None
     status = body.get("status", item["status"])
     rating = body.get("rating", item.get("rating"))
+    was_highlight = item["status"] == "gelesen" and item.get("rating") == 3
     if status not in STATUS or (status == "gelesen" and rating not in (0, 1, 2, 3)):
         raise ValueError("status merk, lese oder gelesen, gelesen braucht rating 0 bis 3")
     item["status"] = status
@@ -279,6 +280,11 @@ def update(user_id, book_id, body):
         crown(user_id, item, bool(body["crown"]))
     if status == "gelesen":
         item["rating"] = rating
+        # Neues Highlight (3 Herzen oder Gehirne): die anderen sehen es als kleinen Hinweis
+        if rating == 3 and not was_highlight:
+            item["highlight_at"] = now()
+        elif rating != 3:
+            item.pop("highlight_at", None)
         if not item.get("finished") and item.get("started"):
             item["finished"] = now()
         # Lesejahr folgt dem Ende; ohne Ende (Nachtrag) bleibt es wie bisher
@@ -288,6 +294,7 @@ def update(user_id, book_id, body):
         item.pop("year", None)
         item.pop("finished", None)
         item.pop("crown", None)
+        item.pop("highlight_at", None)
     if status == "lese" and not item.get("started"):
         item["started"] = now()
     table.put_item(Item=item)
@@ -461,19 +468,59 @@ def cover_data(url):
     return f"data:{kind};base64,{base64.b64encode(data).decode()}"
 
 
+def partners(user_id):
+    """Die anderen Konten mit Bücher-Recht und Büchern: (Profil, Bücher)."""
+    for p in table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]:
+        uid = p["PK"].removeprefix("USER#")
+        if uid == user_id or not rechte.darf(rechte.bereiche({"cognito:groups": p.get("rolle")}), "buecher"):
+            continue
+        items = [i for i in query_all(p["PK"]) if i["SK"].startswith("BOOK#")]
+        if items:
+            yield p, items
+
+
+SEEN_SK = "BOOK_HL_SEEN"
+
+
+def highlights(user_id):
+    """Neue Highlights der anderen, neueste zuerst. Weggetippte und Bücher auf der eigenen Liste fallen weg."""
+    mine = query_all(f"USER#{user_id}")
+    titles = {norm(i["title"]) for i in mine if i["SK"].startswith("BOOK#")}
+    seen = next((set(i.get("keys", ())) for i in mine if i["SK"] == SEEN_SK), set())
+    out = []
+    for p, items in partners(user_id):
+        for i in items:
+            key_ = f"{p['PK'].removeprefix('USER#')}:{i['SK'].removeprefix('BOOK#')}"
+            if i.get("highlight_at") and key_ not in seen and norm(i["title"]) not in titles:
+                b = to_dto(i)
+                out.append(
+                    {
+                        **{k: b[k] for k in ("id", "title", "author", "cover", "published", "genre", "sachbuch")},
+                        "key": key_,
+                        "name": p.get("name", "?"),
+                        "at": i["highlight_at"],
+                    }
+                )
+    return sorted(out, key=lambda h: h["at"], reverse=True)
+
+
+def highlight_seen(user_id, key_):
+    """Hinweis weggetippt oder gemerkt: nie wieder zeigen."""
+    table.update_item(
+        Key={"PK": f"USER#{user_id}", "SK": SEEN_SK},
+        UpdateExpression="ADD #k :k",
+        ExpressionAttributeNames={"#k": "keys"},
+        ExpressionAttributeValues={":k": {str(key_)[:100]}},
+    )
+
+
 def together(user_id, year):
     """Gelesenes der anderen Konten mit Bücher-Recht in einem Lesejahr, für die Seite „Ihr zwei“ im Rückblick.
 
     Nur Konten, die überhaupt Bücher haben. Gezeigt werden Titel, Cover und Herzen, sonst nichts.
     """
     out = []
-    for p in table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]:
-        uid = p["PK"].removeprefix("USER#")
-        if uid == user_id or not rechte.darf(rechte.bereiche({"cognito:groups": p.get("rolle")}), "buecher"):
-            continue
-        items = [i for i in query_all(p["PK"]) if i["SK"].startswith("BOOK#")]
-        if not items:
-            continue
+    for p, items in partners(user_id):
         read = [to_dto(i) for i in items if i.get("status") == "gelesen" and i.get("year") is not None]
         books = [
             {k: b[k] for k in ("id", "title", "author", "cover", "rating", "sachbuch")}

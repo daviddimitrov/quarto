@@ -1060,6 +1060,17 @@ def books_together(p, body):
     return 200, buecher.together(p["userId"], int(year))
 
 
+def books_highlights(p, body):
+    return 200, buecher.highlights(p["userId"])
+
+
+def books_highlight_seen(p, body):
+    if not isinstance(body.get("key"), str):
+        return 400, {"message": "key nötig"}
+    buecher.highlight_seen(p["userId"], body["key"])
+    return 204, {}
+
+
 def books_add(p, body):
     book = buecher.add(p["userId"], body)
     if book is None:
@@ -1215,6 +1226,8 @@ ROUTES = {
     "GET /books/search": books_search,
     "GET /books/cover": books_cover,
     "GET /user/{userId}/books/together": books_together,
+    "GET /user/{userId}/books/highlights": books_highlights,
+    "POST /user/{userId}/books/highlights": books_highlight_seen,
     "GET /user/{userId}/books": books_list,
     "POST /user/{userId}/books": books_add,
     "PUT /user/{userId}/books/{bookId}": books_update,

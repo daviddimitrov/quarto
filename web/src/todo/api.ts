@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, Book, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, Book, BookHighlight, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -327,6 +327,16 @@ export class TodoApi {
   /** Gelesenes der anderen Konten im Lesejahr, für „Ihr zwei“ im Rückblick. */
   async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating">[] }[]> {
     return this.request("GET", await this.userPath(`/books/together?year=${year}`));
+  }
+
+  /** Neue Highlights der anderen, die man noch nicht weggetippt hat. */
+  async bookHighlights(): Promise<BookHighlight[]> {
+    return this.request("GET", await this.userPath("/books/highlights"));
+  }
+
+  /** Hinweis weggetippt oder gemerkt: nie wieder zeigen. */
+  async seenHighlight(key: string): Promise<void> {
+    await this.request("POST", await this.userPath("/books/highlights"), { key });
   }
 
   /** Cover als data-URL: Google erlaubt das Abmalen fürs Teilen-Bild sonst nicht. */

@@ -232,8 +232,8 @@ function Together({ mine, p }: { mine: Book[]; p: Partner }) {
             {both.slice(0, 3).map((b) => (
               <div key={b.title}>
                 <Cover src={b.cover} />
-                <div>Du <Icon rating={b.mine} /></div>
-                <div>{p.name.slice(0, 1)} <Icon rating={b.theirs} /></div>
+                <div>Du <Icon rating={b.mine} brain={b.sachbuch} /></div>
+                <div>{p.name.slice(0, 1)} <Icon rating={b.theirs} brain={b.sachbuch} /></div>
               </div>
             ))}
           </div>
