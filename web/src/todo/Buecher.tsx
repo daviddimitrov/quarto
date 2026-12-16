@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { countdown, durationText, publishedText, readHours, readings, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
+import { countdown, durationText, publishedText, ratedBy, readHours, readings, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookFeed, BookHit, OtherBook } from "./types";
 
 type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
+
+/** Bewertung der anderen (und im fremden Fenster die eigene): nur wer das Buch gelesen hat. */
+function RatedBy({ list }: { list: ReturnType<typeof ratedBy> }) {
+  return (
+    <>
+      {list.map((o) => (
+        <div key={o.name} className="other-rating">
+          <i className="bi bi-person-heart" /> {o.name} <Hearts rating={o.rating} brain={o.sachbuch} />
+        </div>
+      ))}
+    </>
+  );
+}
 
 /** Pille unten auf dem Cover: noch mal gelesen, ab der 3. Lesung mit Anzahl. */
 function Again({ n }: { n?: number }) {
@@ -336,6 +349,11 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                             {r.author}
                             {r.published ? ` · ${r.published.slice(0, 4)}` : ""}
                           </span>
+                          {ratedBy(feed, r.title).map((o) => (
+                            <span key={o.name} className="read-before">
+                              <i className="bi bi-person-heart" /> {o.name} <Hearts rating={o.rating} brain={o.sachbuch} />
+                            </span>
+                          ))}
                           {old && (
                             <span className="read-before">
                               <i className="bi bi-arrow-repeat" /> schon gelesen {old.year} <Hearts rating={old.rating ?? 0} brain={old.sachbuch} />
@@ -527,6 +545,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </div>
             <div className="rate-title">{peek.title}</div>
             <div className="media-where mono">{peek.author}</div>
+            <RatedBy list={ratedBy([{ name: "Du", rated: items ?? [] }], peek.title)} />
             <div className="rate-actions">
               <button type="button" className="btn" onClick={() => closePeek(peek, false)}>
                 Schließen
@@ -552,15 +571,16 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <Cover src={rate.cover} className="book-cover rate-cover" />
             <div className="rate-title">{rate.title}</div>
             <div className="media-where mono">{rate.status === "merk" ? [rate.author, publishedText(rate.published)].filter(Boolean).join(" · ") : rate.author}</div>
+            <RatedBy list={ratedBy(feed, rate.title)} />
             {rate.status === "gelesen" && (
               <button type="button" className="rate-now" aria-expanded={edit === "rate"} onClick={() => setEdit(edit === "rate" ? null : "rate")}>
                 <Hearts rating={rate.rating ?? 0} big brain={rate.sachbuch} />
                 <span>{RATING_NAMES[rate.rating ?? 0]}</span>
               </button>
             )}
-            {edit === "rate" && rate.status === "lese" && rate.reads?.length ? (
+            {edit === "rate" && rate.status !== "gelesen" && rate.rating != null ? (
               <div className="small muted">
-                {rate.reads.at(-1)?.year} hattest du <Hearts rating={rate.reads.at(-1)?.rating ?? 0} brain={rate.sachbuch} /> vergeben. Stimmt das noch?
+                Bisher <Hearts rating={rate.rating} brain={rate.sachbuch} />. Stimmt das noch?
               </div>
             ) : null}
             {edit === "rate" && (
@@ -575,7 +595,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             {edit === "rate" && (
               <div className="rate-grid">
                 {[3, 2, 1, 0].map((r) => (
-                  <button key={r} type="button" className={`rate-btn${(rate.status === "gelesen" ? rate.rating : rate.reads?.at(-1)?.rating) === r ? " active" : ""}`} onClick={() => {
+                  <button key={r} type="button" className={`rate-btn${rate.rating === r ? " active" : ""}`} onClick={() => {
                       setEdit(null);
                       change(rate, { status: "gelesen", rating: r }, rate.status === "gelesen");
                     }}>
@@ -619,7 +639,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 {[...rate.reads].reverse().map((r, i) => (
                   <div key={i} className="read-list-row">
                     <span>{r.year ?? "?"}</span>
-                    <Hearts rating={r.rating} brain={rate.sachbuch} />
+                    <span>{readHours({ ...rate, ...r }) != null ? `in ${durationText(readHours({ ...rate, ...r }) as number).replace("Tage", "Tagen")}` : "–"}</span>
                   </div>
                 ))}
               </div>

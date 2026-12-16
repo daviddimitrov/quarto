@@ -407,11 +407,13 @@ def test_noch_mal_lesen():
     buecher.update(USER, "a", {"crown": True})
     # Erneut über die Suche: überschreibt nichts, startet eine neue Lesung
     b = buecher.add(USER, {"googleId": "a", "title": "Der Astronaut", "status": "lese"})
-    assert (b["status"], b["rating"], b["year"], b["crown"]) == ("lese", None, None, False)
-    assert [(r["year"], r["rating"], r["crown"]) for r in b["reads"]] == [(2023, 2, True)]
+    # Eine Bewertung je Buch: bleibt beim Neu-Lesen stehen, der Abschluss korrigiert sie
+    assert (b["status"], b["rating"], b["year"], b["crown"]) == ("lese", 2, None, False)
+    assert [(r["year"], r["crown"]) for r in b["reads"]] == [(2023, True)]
     assert buecher.add(USER, {"googleId": "a", "title": "x", "status": "merk"})["status"] == "lese"
+    assert buecher.update(USER, "a", {"status": "merk"})["rating"] == 2  # Pause behält sie
     b = buecher.update(USER, "a", {"status": "gelesen", "rating": 0, "finished": "2026-12-01T20:00"})
-    assert (b["rating"], b["year"], b["reads"][0]["rating"]) == (0, 2026, 2)  # Abbruch nur diese Lesung
+    assert (b["rating"], b["year"], "rating" in b["reads"][0]) == (0, 2026, False)
     b = buecher.update(USER, "a", {"again": True})
     assert [r["year"] for r in b["reads"]] == [2023, 2026]
     with pytest.raises(ValueError, match="noch mal"):
@@ -442,4 +444,5 @@ def test_feed_und_rueckblick_kennen_neu_lesen(profile, db, monkeypatch):
     buecher.update("u2", "e", {"status": "gelesen", "rating": 3, "finished": "2026-11-01T20:00"})
     assert buecher.feed(USER)[0]["last"]["again"] is True
     [j] = buecher.together(USER, 2026)
-    assert sorted(b["rating"] for b in j["books"]) == [1, 3]
+    assert [b["rating"] for b in j["books"]] == [3, 3]  # beide Lesungen, eine Bewertung
+    assert buecher.feed(USER)[0]["rated"] == [{"title": "Eva", "rating": 3, "sachbuch": False}]

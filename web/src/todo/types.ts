@@ -138,6 +138,8 @@ export interface BookFeed {
   name: string;
   reading: OtherBook[];
   last: OtherBook | null;
+  /** Ihre Bewertung je gelesenem Titel */
+  rated?: { title: string; rating: number; sachbuch?: boolean }[];
   at: string;
   seen: string;
 }
@@ -160,16 +162,14 @@ export interface Book {
   crown?: boolean;
   /** Sachbuch: Gehirne statt Herzen (DNB erkennt es, im Bewerten umschaltbar) */
   sachbuch?: boolean;
-  /** Frühere Lesungen, älteste zuerst; die aktuelle steht in den Feldern oben */
+  /** Frühere Lesungen, älteste zuerst, ohne eigene Bewertung (eine je Buch); die aktuelle steht in den Feldern oben */
   reads?: BookRead[];
-  /** Nur im Regal und Rückblick (readings): wievielte Lesung und Bewertung der Lesung davor */
+  /** Nur im Regal und Rückblick (readings): wievielte Lesung */
   n?: number;
-  before?: number | null;
 }
 
 export interface BookRead {
   year: number | null;
-  rating: number;
   started?: string | null;
   finished?: string | null;
   crown?: boolean;

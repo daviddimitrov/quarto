@@ -232,11 +232,10 @@ def to_dto(item):
         "firstYear": int(item["first_year"]) if item.get("first_year") else None,
         "crown": bool(item.get("crown")),
         "sachbuch": bool(item.get("sachbuch")),
-        # Frühere Lesungen, älteste zuerst; die aktuelle steht in den Feldern oben
+        # Frühere Lesungen, älteste zuerst, ohne eigene Bewertung (eine je Buch); die aktuelle steht oben
         "reads": [
             {
                 "year": int(r["year"]) if r.get("year") is not None else None,
-                "rating": int(r["rating"]),
                 "started": r.get("started"),
                 "finished": r.get("finished"),
                 "crown": bool(r.get("crown")),
@@ -246,11 +245,14 @@ def to_dto(item):
     }
 
 
-READ_FIELDS = ("year", "rating", "started", "finished", "crown")
+READ_FIELDS = ("year", "started", "finished", "crown")
 
 
 def again(item):
-    """Noch mal lesen: die aktuelle Lesung wandert zu den früheren, eine neue beginnt jetzt."""
+    """Noch mal lesen: die aktuelle Lesung wandert zu den früheren, eine neue beginnt jetzt.
+
+    Die Bewertung bleibt am Buch (eine je Buch) und wird beim Abschluss korrigiert.
+    """
     if item["status"] != "gelesen":
         raise ValueError("Nur gelesene Bücher kann man noch mal lesen")
     item.setdefault("reads", []).append({k: item[k] for k in READ_FIELDS if item.get(k) is not None})
@@ -323,7 +325,8 @@ def update(user_id, book_id, body):
         # Lesejahr folgt dem Ende; ohne Ende (Nachtrag) bleibt es wie bisher
         item["year"] = int(item["finished"][:4]) if item.get("finished") else item.get("year") or int(today()[:4])
     else:
-        item.pop("rating", None)
+        if not item.get("reads"):  # noch mal lesen: die eine Bewertung bleibt bis zum Korrigieren
+            item.pop("rating", None)
         item.pop("year", None)
         item.pop("finished", None)
         item.pop("crown", None)
@@ -563,6 +566,12 @@ def feed(user_id):
                 "name": p.get("name", "?"),
                 "reading": reading,
                 "last": last,
+                # Bewertung je gelesenem Titel, fürs Buch-Menü und die Suche
+                "rated": [
+                    {"title": i["title"], "rating": int(i["rating"]), "sachbuch": bool(i.get("sachbuch"))}
+                    for i in items
+                    if i.get("rating") is not None
+                ],
                 "at": at,
                 "seen": seen.get(uid, ""),
             }
@@ -587,10 +596,10 @@ def together(user_id, year):
     for p, items in partners(user_id):
         # Jede Lesung im Jahr zählt, auch ein noch mal gelesenes Buch
         books = [
-            {**{k: to_dto(i)[k] for k in ("id", "title", "author", "cover", "sachbuch")}, "rating": int(r["rating"])}
+            {**{k: to_dto(i)[k] for k in ("id", "title", "author", "cover", "sachbuch")}, "rating": int(i["rating"])}
             for i in items
             for r in lesungen(i)
-            if r.get("year") == year
+            if r.get("year") == year and i.get("rating") is not None
         ]
         out.append({"name": p.get("name", "?"), "books": books})
     return out

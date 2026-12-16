@@ -177,5 +177,5 @@
 .read-before .hearts { font-size: 11px; }
 .read-list { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .read-list-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 14px; font-weight: 600; }
-.br-again-row { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; margin-top: 4px; }
-.br-again-row .br-s-icon { font-size: 13px; margin: 0; }
+.other-rating { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--muted, #C9B6E8); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.other-rating .bi-person-heart { color: var(--glow); }
