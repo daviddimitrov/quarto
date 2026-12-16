@@ -4,7 +4,7 @@ import { errorText, type TodoApi } from "./api";
 import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
-import type { Book, BookHighlight, BookHit } from "./types";
+import type { Book, BookHighlight, BookHit, OtherBook } from "./types";
 
 type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
 import "./buecher.css";
@@ -73,7 +73,10 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [story, setStory] = useState<BookYear | null>(null);
   // Neue Highlights der anderen: schwebendes Mini-Cover, Antippen öffnet es
   const [highlights, setHighlights] = useState<BookHighlight[]>([]);
-  const [hlOpen, setHlOpen] = useState(false);
+  // Was die anderen gerade lesen
+  const [theirs, setTheirs] = useState<OtherBook[]>([]);
+  // Geöffnetes Buch einer anderen Person: Highlight (mit key) oder „liest gerade“
+  const [peek, setPeek] = useState<OtherBook | BookHighlight | null>(null);
   const searchSeq = useRef(0);
 
   const keep = (list: Book[]) => {
@@ -90,16 +93,20 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   useEffect(() => {
     load();
     api.bookHighlights().then(setHighlights, () => undefined);
+    api.booksReading().then(setTheirs, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
-  // Weg oder Merken: der nächste Hinweis kommt dran
-  const seen = (h: BookHighlight, keep: boolean) => {
-    setHlOpen(false);
-    setHighlights(highlights.filter((x) => x.key !== h.key));
-    if (keep) add({ ...h, googleId: h.id }, "merk");
-    api.seenHighlight(h.key).catch(() => undefined);
+  // Weg, Schließen oder Merken; ein Highlight kommt danach nie wieder
+  const closePeek = (b: OtherBook | BookHighlight, keep: boolean) => {
+    setPeek(null);
+    if (keep) add({ ...b, googleId: b.id }, "merk");
+    if ("key" in b) {
+      setHighlights(highlights.filter((x) => x.key !== b.key));
+      api.seenHighlight(b.key).catch(() => undefined);
+    }
   };
+  const onMyList = (title: string) => (items ?? []).some((b) => b.title.toLowerCase() === title.toLowerCase());
   const hl = highlights[0];
 
   // Suche mit kurzer Pause nach dem Tippen; ältere Antworten werden verworfen
@@ -333,6 +340,22 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </>
           )}
 
+          {[...new Set(theirs.map((b) => b.name))].map((name) => (
+            <div key={name} className="their-reading">
+              <div className="their-label">{name} liest</div>
+              <div className="their-row">
+                {theirs
+                  .filter((b) => b.name === name)
+                  .map((b) => (
+                    <button key={b.id} type="button" className="their-book" onClick={() => setPeek(b)}>
+                      <Cover src={b.cover} />
+                      <span>{b.title}</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+
           {strip("Erscheint bald", soon, true)}
           {strip("Merkliste", wish.filter((b) => !soon.includes(b)), false)}
 
@@ -381,32 +404,40 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         </>
       )}
 
-      {hl && !shown && !hlOpen && (
-        <button type="button" className="hl-bubble" aria-label={`${hl.name} hat ${hl.title} als Highlight`} onClick={() => setHlOpen(true)}>
+      {hl && !shown && !peek && (
+        <button type="button" className="hl-bubble" aria-label={`${hl.name} hat ${hl.title} als Highlight`} onClick={() => setPeek(hl)}>
           <Cover src={hl.cover} />
           <span className="hl-badge">{hl.sachbuch ? <Brain /> : <i className="bi bi-heart-fill" />}</span>
         </button>
       )}
 
-      {hl && hlOpen && (
-        <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setHlOpen(false)}>
-          <div className="rate-sheet" role="dialog" aria-label={hl.title}>
-            <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setHlOpen(false)}>
+      {peek && (
+        <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setPeek(null)}>
+          <div className="rate-sheet" role="dialog" aria-label={peek.title}>
+            <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setPeek(null)}>
               <i className="bi bi-x-lg" />
             </button>
-            <Cover src={hl.cover} className="book-cover rate-cover" />
+            <Cover src={peek.cover} className="book-cover rate-cover" />
             <div className="hl-who">
-              {hl.name} <Hearts rating={3} brain={hl.sachbuch} /> Highlight
+              {"key" in peek ? (
+                <>
+                  {peek.name} <Hearts rating={3} brain={peek.sachbuch} /> Highlight
+                </>
+              ) : (
+                `${peek.name} liest gerade`
+              )}
             </div>
-            <div className="rate-title">{hl.title}</div>
-            <div className="media-where mono">{hl.author}</div>
+            <div className="rate-title">{peek.title}</div>
+            <div className="media-where mono">{peek.author}</div>
             <div className="rate-actions">
-              <button type="button" className="btn" onClick={() => seen(hl, false)}>
-                Weg
+              <button type="button" className="btn" onClick={() => closePeek(peek, false)}>
+                {"key" in peek ? "Weg" : "Schließen"}
               </button>
-              <button type="button" className="btn primary" onClick={() => seen(hl, true)}>
-                <i className="bi bi-bookmark-plus" /> Merken
-              </button>
+              {!onMyList(peek.title) && (
+                <button type="button" className="btn primary" onClick={() => closePeek(peek, true)}>
+                  <i className="bi bi-bookmark-plus" /> Merken
+                </button>
+              )}
             </div>
           </div>
         </div>

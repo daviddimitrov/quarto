@@ -1064,6 +1064,10 @@ def books_highlights(p, body):
     return 200, buecher.highlights(p["userId"])
 
 
+def books_reading(p, body):
+    return 200, buecher.reading(p["userId"])
+
+
 def books_highlight_seen(p, body):
     if not isinstance(body.get("key"), str):
         return 400, {"message": "key nötig"}
@@ -1227,6 +1231,7 @@ ROUTES = {
     "GET /books/cover": books_cover,
     "GET /user/{userId}/books/together": books_together,
     "GET /user/{userId}/books/highlights": books_highlights,
+    "GET /user/{userId}/books/reading": books_reading,
     "POST /user/{userId}/books/highlights": books_highlight_seen,
     "GET /user/{userId}/books": books_list,
     "POST /user/{userId}/books": books_add,
