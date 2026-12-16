@@ -75,6 +75,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [highlights, setHighlights] = useState<BookHighlight[]>([]);
   // Was die anderen gerade lesen
   const [theirs, setTheirs] = useState<OtherBook[]>([]);
+  const [chip, setChip] = useState<string | null>(null);
   // Geöffnetes Buch einer anderen Person: Highlight (mit key) oder „liest gerade“
   const [peek, setPeek] = useState<OtherBook | BookHighlight | null>(null);
   const searchSeq = useRef(0);
@@ -316,45 +317,76 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </button>
           )}
 
-          {reading.length > 0 && (
-            <>
+          {(reading.length > 0 || theirs.length > 0) && (
+            <div className="read-head">
               <div className="section-head static">
                 <span>Lese ich gerade</span>
-                <span className="mono muted">{reading.length}</span>
+                {reading.length > 0 && <span className="mono muted">{reading.length}</span>}
                 <span className="rule" />
-              </div>
-              <div className="read-carousel">
-                {reading.map((b) => (
-                  <div key={b.id} className="read-slide">
-                    <button type="button" className="read-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
-                      <Cover src={b.cover} eager />
-                    </button>
-                    {b.started && (
-                      <span className="read-since">
-                        <i className="bi bi-hourglass-split" /> {sinceText(b.started)}
-                      </span>
-                    )}
-                  </div>
+                {[...new Set(theirs.map((b) => b.name))].map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={`their-chip${chip === name ? " on" : ""}`}
+                    aria-expanded={chip === name}
+                    onClick={() => setChip(chip === name ? null : name)}
+                  >
+                    {theirs
+                      .filter((b) => b.name === name)
+                      .slice(0, 2)
+                      .map((b) => (
+                        <Cover key={b.id} src={b.cover} eager />
+                      ))}
+                    {name}
+                  </button>
                 ))}
               </div>
-            </>
+              {chip && (
+                <>
+                  <button type="button" className="their-shade" aria-label="Schließen" onClick={() => setChip(null)} />
+                  <div className="their-pop">
+                    <div className="their-label">{chip} liest gerade</div>
+                    {theirs
+                      .filter((b) => b.name === chip)
+                      .map((b) => (
+                        <button
+                          key={b.id}
+                          type="button"
+                          className="their-item"
+                          onClick={() => {
+                            setChip(null);
+                            setPeek(b);
+                          }}
+                        >
+                          <Cover src={b.cover} eager />
+                          <span>
+                            {b.title}
+                            <small>{b.author}</small>
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
+            </div>
           )}
 
-          {[...new Set(theirs.map((b) => b.name))].map((name) => (
-            <div key={name} className="their-reading">
-              <div className="their-label">{name} liest</div>
-              <div className="their-row">
-                {theirs
-                  .filter((b) => b.name === name)
-                  .map((b) => (
-                    <button key={b.id} type="button" className="their-book" onClick={() => setPeek(b)}>
-                      <Cover src={b.cover} />
-                      <span>{b.title}</span>
-                    </button>
-                  ))}
-              </div>
+          {reading.length > 0 && (
+            <div className="read-carousel">
+              {reading.map((b) => (
+                <div key={b.id} className="read-slide">
+                  <button type="button" className="read-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
+                    <Cover src={b.cover} eager />
+                  </button>
+                  {b.started && (
+                    <span className="read-since">
+                      <i className="bi bi-hourglass-split" /> {sinceText(b.started)}
+                    </span>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
+          )}
 
           {strip("Erscheint bald", soon, true)}
           {strip("Merkliste", wish.filter((b) => !soon.includes(b)), false)}
