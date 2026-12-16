@@ -201,12 +201,16 @@ def test_buecher_eigene_liste_je_konto(profile, monkeypatch):
 
     monkeypatch.setattr(buecher, "lookup", lambda title, author: None)
     monkeypatch.setattr(buecher, "openlibrary", lambda title, author: None)
+    monkeypatch.setattr(buecher, "google", lambda **params: [])
+    monkeypatch.setattr(buecher, "first_year", lambda title, author: None)
+    monkeypatch.setattr(buecher, "dnb_sachbuch", lambda title, author: None)
     uid = judith_id()
     book = {"googleId": "j1", "title": "Momo", "author": "Ende", "status": "merk", "cover": "https://x/c.jpg"}
     assert as_judith("POST /user/{userId}/books", book, user_id=uid)[0] == 201
     status, hers = as_judith("GET /user/{userId}/books", user_id=uid)
     assert status == 200
-    assert [b["title"] for b in hers] == ["Momo"]
+    assert len(hers) == 45  # Momo + Judiths Import aus To Do
+    assert "Momo" in [b["title"] for b in hers]
     assert all(b["title"] != "Momo" for b in call("GET /user/{userId}/books")[1])
 
 

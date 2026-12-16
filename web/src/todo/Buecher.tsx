@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
 import { countdown, durationText, publishedText, readHours, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
-import { BuecherRueckblick } from "./BuecherRueckblick";
+import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookHit } from "./types";
 
-type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown">>;
+type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
 import "./buecher.css";
 
 const BOOKS = "books";
@@ -22,8 +22,14 @@ function Cover({ src, className = "book-cover" }: { src?: string | null; classNa
   );
 }
 
-/** 1 bis 3 Herzen, 0 = gebrochenes Herz (abgebrochen). */
-export function Hearts({ rating, big = false }: { rating: number; big?: boolean }) {
+/** 1 bis 3 Herzen, 0 = gebrochenes Herz (abgebrochen). brain: Gehirne fürs Sachbuch. */
+export function Hearts({ rating, big = false, brain = false }: { rating: number; big?: boolean; brain?: boolean }) {
+  if (brain)
+    return (
+      <span className={`hearts brains${big ? " big" : ""}`} aria-label={rating === 0 ? "abgebrochen" : `${rating} von 3 Gehirnen`}>
+        {rating === 0 ? <Brain broken /> : [1, 2, 3].map((n) => <Brain key={n} on={n <= rating} />)}
+      </span>
+    );
   if (rating === 0)
     return (
       <span className={`hearts broken${big ? " big" : ""}`} aria-label="abgebrochen">
@@ -206,24 +212,37 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 </span>
               </button>
             ))}
-          {shelves((items ?? []).filter((b) => b.year === shown.year)).map((s) => (
-            <section key={s.name} className="shelf">
-              <div className="section-head static">
-                <span>{s.name}</span>
-                <Hearts rating={s.rating} />
-                <span className="mono muted">{s.books.length}</span>
-                <span className="rule" />
-              </div>
-              <div className="shelf-grid">
-                {s.books.map((b) => (
-                  <button key={b.id} type="button" className="shelf-book" onClick={() => setRate(b)}>
-                    <Cover src={b.cover} />
-                    <span className="shelf-title">{b.title}</span>
-                  </button>
+          {[false, true].map((sach) => {
+            // Romane oben, Sachbücher als eigener Block darunter
+            const list = shelves((items ?? []).filter((b) => b.year === shown.year && !!b.sachbuch === sach));
+            return (
+              <div key={String(sach)}>
+                {sach && list.length > 0 && (
+                  <div className="shelf-block">
+                    <Brain /> Sachbücher
+                  </div>
+                )}
+                {list.map((s) => (
+                  <section key={s.name} className="shelf">
+                    <div className="section-head static">
+                      <span>{s.name}</span>
+                      <Hearts rating={s.rating} brain={sach} />
+                      <span className="mono muted">{s.books.length}</span>
+                      <span className="rule" />
+                    </div>
+                    <div className="shelf-grid">
+                      {s.books.map((b) => (
+                        <button key={b.id} type="button" className="shelf-book" onClick={() => setRate(b)}>
+                          <Cover src={b.cover} />
+                          <span className="shelf-title">{b.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
-            </section>
-          ))}
+            );
+          })}
         </>
       ) : (
         <>
@@ -362,9 +381,18 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <div className="media-where mono">{rate.status === "merk" ? [rate.author, publishedText(rate.published)].filter(Boolean).join(" · ") : rate.author}</div>
             {rate.status === "gelesen" && (
               <button type="button" className="rate-now" aria-expanded={edit === "rate"} onClick={() => setEdit(edit === "rate" ? null : "rate")}>
-                <Hearts rating={rate.rating ?? 0} big />
+                <Hearts rating={rate.rating ?? 0} big brain={rate.sachbuch} />
                 <span>{RATING_NAMES[rate.rating ?? 0]}</span>
               </button>
+            )}
+            {edit === "rate" && (
+              <div className="seg seg-small rate-kind">
+                {[false, true].map((sach) => (
+                  <button key={String(sach)} type="button" className={!!rate.sachbuch === sach ? "active" : ""} aria-pressed={!!rate.sachbuch === sach} onClick={() => change(rate, { sachbuch: sach }, true)}>
+                    {sach ? <Brain /> : <i className="bi bi-heart-fill" />} {sach ? "Sachbuch" : "Roman"}
+                  </button>
+                ))}
+              </div>
             )}
             {edit === "rate" && (
               <div className="rate-grid">
@@ -373,7 +401,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                       setEdit(null);
                       change(rate, { status: "gelesen", rating: r }, rate.status === "gelesen");
                     }}>
-                    <Hearts rating={r} big />
+                    <Hearts rating={r} big brain={rate.sachbuch} />
                     <span>{RATING_NAMES[r]}</span>
                   </button>
                 ))}

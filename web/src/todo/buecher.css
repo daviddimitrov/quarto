@@ -134,3 +134,14 @@
 .rate-links { display: flex; gap: 22px; }
 .rate-links button { background: none; border: 0; padding: 4px; font: inherit; font-size: 13px; color: var(--muted); }
 .rate-links .danger { color: var(--danger); }
+/* Sachbücher: Gehirne statt Herzen */
+.brain { width: 1em; height: 1em; fill: none; stroke: var(--glow); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px var(--glow)); }
+.brain.off { opacity: .35; filter: none; }
+.brain.broken { stroke: #EC4FA8; filter: drop-shadow(0 0 6px #EC4FA8); }
+.brain .crack { stroke: #1B0B30; stroke-width: 2.6; }
+.shelf-block { display: flex; align-items: center; gap: 8px; margin: 26px 0 4px; padding-top: 14px; border-top: 1.5px solid var(--glow); font-size: 20px; font-weight: 800; }
+.rate-kind { width: 100%; margin-bottom: 10px; }
+.rate-kind button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.br-s-icon.brains .brain { filter: drop-shadow(0 0 10px var(--glow)); }
+.br-s-icon.brains .brain.off { filter: none; }
+.br-s-icon.brains .brain.broken { filter: drop-shadow(0 0 14px #EC4FA8); }

@@ -1037,8 +1037,11 @@ def books_search(p, body):
 
 
 def books_list(p, body):
-    owner = p["userId"] == user_id_for(os.environ.get("HAUSHALT_USER", ""))
-    return 200, buecher.list_books(p["userId"], seed_owner=owner)
+    seeds = {
+        user_id_for(os.environ.get("HAUSHALT_USER", "")): buecher.SEEDS,
+        user_id_for("judith"): buecher.JUDITH_SEEDS,
+    }.get(p["userId"])
+    return 200, buecher.list_books(p["userId"], seeds=seeds)
 
 
 def books_cover(p, body):

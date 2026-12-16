@@ -8,6 +8,7 @@ from conftest import USER, call
 
 OPENLIBRARY = buecher.openlibrary  # echte Funktion, die Fixture ersetzt sie sonst
 FIRST_YEAR = buecher.first_year
+DNB_SACHBUCH = buecher.dnb_sachbuch
 
 
 def vol(i, title, author="Blake Crouch", published="2019-06-11", cover=True):
@@ -35,6 +36,7 @@ def fake_google(monkeypatch):
     monkeypatch.setattr(buecher, "google", google)
     monkeypatch.setattr(buecher, "openlibrary", lambda title, author: None)
     monkeypatch.setattr(buecher, "first_year", lambda title, author: None)
+    monkeypatch.setattr(buecher, "dnb_sachbuch", lambda title, author: None)
     return calls
 
 
@@ -79,17 +81,17 @@ def test_lesedauer_bearbeiten():
 
 
 def test_import_einmalig_mit_covern(monkeypatch):
-    books = buecher.list_books(USER, seed_owner=True)
+    books = buecher.list_books(USER, seeds=buecher.SEEDS)
     assert len(books) == 60  # 26 aus dem Sheet + 34 nachgetragen
     assert sum(b["rating"] == 0 for b in books if b["id"].startswith("nachtrag-")) == 3
     lese = [b for b in books if b["status"] == "lese"]
     assert [b["title"] for b in lese] == ["Morgen, morgen und wieder morgen"]
     for _ in range(4):  # je Aufruf höchstens 12 Cover-Suchen
-        books = buecher.list_books(USER, seed_owner=True)
+        books = buecher.list_books(USER, seeds=buecher.SEEDS)
     assert [b["title"] for b in books if b["cover"]] == ["Dark Matter"]  # Testdaten kennen nur Dark Matter
     buecher.update(USER, "sheet-0", {"status": "gelesen", "rating": 3})
-    assert len(buecher.list_books(USER, seed_owner=True)) == 60  # kein zweiter Import
-    assert buecher.list_books("andere", seed_owner=False) == []
+    assert len(buecher.list_books(USER, seeds=buecher.SEEDS)) == 60  # kein zweiter Import
+    assert buecher.list_books("andere") == []
 
 
 def test_routen(profile):
@@ -175,7 +177,7 @@ def test_gemeinsamer_rueckblick_zeigt_nur_andere_mit_buechern(profile, db, monke
     buecher.add("u2", {"googleId": "m3", "title": "Merkbuch", "status": "merk"})
     status, body = call("GET /user/{userId}/books/together", query={"year": "2025"})
     assert status == 200
-    momo = {"id": "m1", "title": "Momo", "author": "", "cover": None, "rating": 3}
+    momo = {"id": "m1", "title": "Momo", "author": "", "cover": None, "rating": 3, "sachbuch": False}
     assert body == [{"name": "Judith", "books": [momo]}]
     assert call("GET /user/{userId}/books/together", query={"year": "x"})[0] == 400
 
@@ -275,3 +277,64 @@ def test_krone_nur_ein_buch_je_jahr():
     with pytest.raises(ValueError, match="Krone"):
         buecher.update(USER, "m", {"crown": True})
     assert buecher.update(USER, "b", {"crown": False})["crown"] is False
+
+
+def marc(title, *groups):
+    fields = "".join(
+        f'<datafield tag="082"><subfield code="a">{g}</subfield><subfield code="2">23sdnb</subfield></datafield>'
+        for g in groups
+    )
+    return f'<record xmlns="x"><datafield tag="245"><subfield code="a">{title}</subfield></datafield>{fields}</record>'
+
+
+def test_dnb_erkennt_sachbuch(monkeypatch):
+    answers = {}
+
+    def urlopen(url, timeout):
+        assert url.startswith("https://services.dnb.de/sru/dnb?")
+        return io.BytesIO(answers["xml"].encode())
+
+    monkeypatch.setattr(buecher.urllib.request, "urlopen", urlopen)
+    answers["xml"] = marc("&#152;Das&#156; Geburtsbuch", "610") + marc("Ganz anders", "B")
+    assert DNB_SACHBUCH("Das Geburtsbuch", "Nora Imlau") is True  # fremder Titel zählt nicht
+    answers["xml"] = marc("Trauriger Tiger", "360") + marc("Trauriger Tiger", "830", "B")
+    assert DNB_SACHBUCH("Trauriger Tiger", "Neige Sinno") is False  # eine Ausgabe Belletristik reicht
+    answers["xml"] = marc("Mythen, Macht und Muttermund", "900")
+    assert DNB_SACHBUCH("Mythen, Macht & Muttermund", "Helena Barop") is True
+    answers["xml"] = marc("Persepolis", "741.5")
+    assert DNB_SACHBUCH("Persepolis", "Marjane Satrapi") is None  # Comic: unbekannt, dann Google
+    answers["xml"] = ""
+    assert DNB_SACHBUCH("8 Wochen", "") is None
+
+
+def test_sachbuch_erkennen_und_umschalten(monkeypatch):
+    for book_id, title in (("a", "Homo Deus"), ("b", "Eva"), ("c", "Persepolis")):
+        buecher.add(USER, {"googleId": book_id, "title": title, "status": "lese"})
+    monkeypatch.setattr(buecher, "dnb_sachbuch", lambda t, a: {"Homo Deus": True, "Eva": False}.get(t))
+    books = {b["id"]: b["sachbuch"] for b in buecher.list_books(USER)}
+    assert books == {"a": True, "b": False, "c": False}
+    monkeypatch.setattr(buecher, "dnb_sachbuch", lambda t, a: pytest.fail("schon erkannt"))
+    buecher.list_books(USER)
+    assert buecher.update(USER, "b", {"sachbuch": True})["sachbuch"] is True
+
+
+def test_dnb_fehler_spaeter_erneut(monkeypatch):
+    buecher.add(USER, {"googleId": "a", "title": "Eva", "status": "lese"})
+
+    def kaputt(t, a):
+        raise TimeoutError
+
+    monkeypatch.setattr(buecher, "dnb_sachbuch", kaputt)
+    buecher.list_books(USER)
+    monkeypatch.setattr(buecher, "dnb_sachbuch", lambda t, a: True)
+    assert buecher.list_books(USER)[0]["sachbuch"] is True
+
+
+def test_judiths_import():
+    books = buecher.list_books(USER, seeds=buecher.JUDITH_SEEDS)
+    assert len(books) == 44
+    assert sum(b["sachbuch"] for b in books) == 11
+    assert all(b["status"] == "gelesen" and b["rating"] in (1, 2, 3) for b in books)
+    eva = next(b for b in books if b["title"] == "8 Wochen")
+    assert (eva["started"], eva["finished"], eva["year"]) == ("2025-12-01T00:00", "2025-12-31T23:59", 2025)
+    assert len(buecher.list_books(USER, seeds=buecher.JUDITH_SEEDS)) == 44  # kein zweiter Import
