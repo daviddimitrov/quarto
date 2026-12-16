@@ -133,6 +133,8 @@ export interface Book {
   year?: number | null;
   started?: string | null;
   finished?: string | null;
+  /** Jahr der Erstausgabe (Open Library) */
+  firstYear?: number | null;
   genre?: string | null;
   /** Buch des Jahres, höchstens eins je Lesejahr */
   crown?: boolean;

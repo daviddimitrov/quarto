@@ -78,10 +78,7 @@
 .read-slide { flex: 0 0 220px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
 .read-cover { padding: 0; margin-bottom: 8px; }
 .read-cover .book-cover { width: 200px; height: 300px; border-radius: 16px; border: 2px solid var(--glow); box-shadow: 0 0 34px -4px var(--glow), 0 20px 40px -16px #000; }
-.read-title { font-size: 16px; font-weight: 800; line-height: 1.25; }
-.read-since { margin-top: 6px; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #06201c; background: var(--gr); box-shadow: 0 0 14px -2px var(--glow); }
-.read-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.read-actions .chip-btn { margin: 0; }
+.read-since { margin-top: 2px; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #06201c; background: var(--gr); box-shadow: 0 0 14px -2px var(--glow); }
 /* Merkliste: Erscheint bald mit Countdown */
 .book-mini-cover { position: relative; }
 .soon-pill { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; color: #06201c; background: var(--gr); box-shadow: 0 0 12px var(--glow); }

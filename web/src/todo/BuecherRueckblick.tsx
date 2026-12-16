@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ShareImageButton } from "../finanzen/ui";
 import type { TodoApi } from "./api";
-import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, shareFan, timeTravel, timeline, topGenre, type BookYear } from "./buecher";
+import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, firstYear, shareFan, timeTravel, timeline, topGenre, yearKing, type BookYear } from "./buecher";
 import type { Book } from "./types";
 
 const FAN_MAX = 6;
@@ -52,29 +52,35 @@ const STEPS: Step[] = [
   { rating: 3, one: "Highlight mit drei Herzen", many: "Highlights mit drei Herzen" },
 ];
 
-/** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen, nach der letzten schließt sie.
- * hold: so viele letzte Seiten laufen nicht ab (dort wird gewählt und geteilt). */
+/** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen (linkes Drittel zurück), nach der letzten schließt sie.
+ * Leere Herz-Seiten fallen weg. hold: so viele letzte Seiten laufen nicht ab (dort wird gewählt und geteilt). */
 export function Rueckblick({ label, intro, entries, steps, extra = [], hold = 0, onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; extra?: ReactNode[]; hold?: number; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const slides = [
     intro,
-    ...steps.map((s) => {
+    ...steps.flatMap((s) => {
       const books = entries.filter((b) => b.rating === s.rating);
-      return (
+      if (!books.length) return [];
+      return [
         <>
           <Icon rating={s.rating} />
           <div className="br-s-num">{books.length}</div>
           <div className="br-s-label">{books.length === 1 ? s.one : s.many}</div>
           <Fan books={books} />
-        </>
-      );
+        </>,
+      ];
     }),
     ...extra,
   ];
   const next = () => (slide + 1 < slides.length ? setSlide(slide + 1) : onClose());
+  const tap = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX - r.left < r.width / 3) setSlide(Math.max(0, slide - 1));
+    else next();
+  };
   return (
     <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <button type="button" className="br-story" aria-label={`${label}, weiter`} onClick={next}>
+      <button type="button" className="br-story" aria-label={`${label}, weiter`} onClick={tap}>
         <div className="br-bars">
           {slides.map((_, i) => (
             <span key={i} className={i < slide || (i === slide && i >= slides.length - hold) ? "on" : ""}>
@@ -219,7 +225,7 @@ function Together({ mine, p }: { mine: Book[]; p: Partner }) {
 /** Letzte Seite: Fächer der Lieblinge und die Zahlen als Bild zum Teilen. Cover als data-URL, sonst bleibt das Bild leer. */
 function Share({ api, y, crowned }: { api: TodoApi; y: BookYear; crowned: string | null }) {
   // Buch des Jahres (sonst das beste) in die Mitte, die nächsten abwechselnd links und rechts daneben
-  const king = y.books.find((b) => b.id === crowned);
+  const king = y.books.find((b) => b.id === crowned) ?? yearKing(y.books);
   const best = king ? [king, ...shareFan(y.books.filter((b) => b !== king)).slice(0, 4)] : shareFan(y.books);
   const fan = [3, 1, 0, 2, 4].map((i) => best[i]).filter(Boolean);
   const [data, setData] = useState<Record<string, string>>({});
@@ -294,10 +300,10 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
         ...(genre ? [<Feature key="g" eyebrow="Lieblingsgenre" value={genre.genre} label={`${genre.books.length} Bücher`} books={genre.books} />] : []),
         ...(author ? [<Feature key="a" eyebrow="Autor:in des Jahres" value={author.author} label={`${author.books.length} Bücher`} books={author.books} />] : []),
         ...(time
-          ? [<Feature key="z" eyebrow="Zeitreise" value={`${time.oldest.published?.slice(0, 4)} – ${time.newest.published?.slice(0, 4)}`} label={`Im Schnitt erschienen ${time.avg}`} books={[time.oldest, time.newest]} />]
+          ? [<Feature key="z" eyebrow="Zeitreise" value={`${firstYear(time.oldest)} – ${firstYear(time.newest)}`} label={`Im Schnitt erschienen ${time.avg}`} books={[time.oldest, time.newest]} />]
           : []),
         ...partners.map((p) => <Together key={`p-${p.name}`} mine={y.books} p={p} />),
-        ...(choices.length
+        ...(choices.length > 1
           ? [
               <Crown
                 key="c"
@@ -312,7 +318,7 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
           : []),
         <Share key="share" api={api} y={y} crowned={crowned} />,
       ]}
-      hold={choices.length ? 2 : 1}
+      hold={choices.length > 1 ? 2 : 1}
       onClose={onClose}
     />
   );

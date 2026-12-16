@@ -205,9 +205,15 @@ export function authorOfYear(books: Book[]): { author: string; books: Book[] } |
   return top && top.books.length >= 2 ? { author: top.key, books: top.books } : null;
 }
 
+/** Erstes Erscheinungsjahr: Open Library kennt die Erstausgabe, Google oft nur die gelesene Neuauflage. Das frühere zählt. */
+export function firstYear(b: Book): number {
+  const years = [b.firstYear, Number(b.published?.slice(0, 4))].filter((y): y is number => !!y);
+  return years.length ? Math.min(...years) : 0;
+}
+
 /** Ältestes und neuestes Buch nach Erscheinungsjahr und der Schnitt. Erst ab 3 Büchern mit Jahr. */
 export function timeTravel(books: Book[]): { oldest: Book; newest: Book; avg: number } | null {
-  const year = (b: Book) => Number(b.published?.slice(0, 4));
+  const year = firstYear;
   const dated = liked(books)
     .filter((b) => year(b) > 0)
     .sort((a, b) => year(a) - year(b));
@@ -225,8 +231,14 @@ export function bestMonth(books: Book[]): { month: string; books: Book[] } | nul
   return top.books.length >= 2 ? { month: MONTHS[Number(top.key) - 1], books: top.books } : null;
 }
 
-/** Wahl fürs Buch des Jahres: Lieblinge, ohne Lieblinge die mit zwei Herzen. */
+/** Wahl fürs Buch des Jahres: Lieblinge, ohne Lieblinge die mit zwei Herzen. Bei nur einem Kandidaten gibt es nichts zu wählen. */
 export function crownChoices(books: Book[]): Book[] {
   const three = books.filter((b) => b.rating === 3);
   return three.length ? three : books.filter((b) => b.rating === 2);
+}
+
+/** Buch des Jahres: gekrönt, sonst der einzige Kandidat. */
+export function yearKing(books: Book[]): Book | undefined {
+  const choices = crownChoices(books);
+  return books.find((b) => b.crown) ?? (choices.length === 1 ? choices[0] : undefined);
 }
