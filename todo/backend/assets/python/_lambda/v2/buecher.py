@@ -26,6 +26,7 @@ OPENLIBRARY = "https://openlibrary.org/search.json"
 DNB = "https://services.dnb.de/sru/dnb"
 STATUS = ("merk", "lese", "gelesen")
 COVER_V = 3  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
+KIND_V = 2  # Version der Roman/Sachbuch-Erkennung, ältere automatische Erkennungen laufen neu
 SEED_SK = "BOOK_SEED#v1"
 # Marker -> (Datei, Id-Präfix); jeder Import läuft genau einmal
 SEEDS = {SEED_SK: ("buecher_seed.json", "sheet"), "BOOK_SEED#v2": ("buecher_nachtrag.json", "nachtrag")}
@@ -170,9 +171,9 @@ def dnb_sachbuch(title, author):
     """Sachbuch laut Deutscher Nationalbibliothek: True, False oder None (unbekannt).
 
     Artikel stehen dort zwischen &#152; und &#156; (nicht sortieren), die fallen vor dem Vergleich weg.
-    Sachgruppe (MARC 082, Quelle sdnb) B = Belletristik. Hat auch nur eine passende Ausgabe B, ist es ein Roman
-    (Memoiren stehen mal hier, mal dort). Comics (741.5) und Kinderbücher (K) zählen als Roman,
-    jede andere Sachgruppe als Sachbuch.
+    MARC 082: Sachgruppe (Quelle sdnb, B = Belletristik), sonst bei älteren Titeln die DDC-Nummer (8.. = Literatur).
+    Hat auch nur eine passende Ausgabe B oder 8.., ist es ein Roman (Memoiren stehen mal hier, mal dort).
+    Comics (741.5) und Kinderbücher (K) bleiben unbekannt, jede andere Nummer heißt Sachbuch.
     """
     words = re.findall(r"\w+", re.split(r"[:(\u2013]", title)[0])[:4]
     surname = (author or "").split(",")[0].split()[-1:] if author else []
@@ -188,17 +189,17 @@ def dnb_sachbuch(title, author):
     )
     with urllib.request.urlopen(f"{DNB}?{params}", timeout=6) as response:  # noqa: S310 - feste https-URL
         xml = response.read().decode()
-    groups = set()
+    sdnb, ddc = set(), set()
     for record in re.findall(r"<record xmlns.*?</record>", xml, re.S):
         got = re.search(r'tag="245".*?code="a">([^<]*)', record, re.S)
         if not got or not norm(html.unescape(re.sub(r"&#15[26];", "", got.group(1)))).startswith(norm(title)):
             continue  # die Suche liefert auch fremde Titel
         for field in re.findall(r'<datafield tag="082"[^>]*>(.*?)</datafield>', record, re.S):
-            if "sdnb" in field:
-                groups.update(re.findall(r'code="a">([^<]*)', field))
-    if "B" in groups:
+            (sdnb if "sdnb" in field else ddc).update(re.findall(r'code="a">([^<]*)', field))
+    groups = sdnb or ddc  # DDC-Nummer nur, wenn keine Ausgabe eine Sachgruppe hat
+    if any(g == "B" or g.startswith("8") for g in groups):
         return False
-    return bool(groups - {"K", "741.5"}) or None
+    return any(g != "K" and not g.startswith("741.5") for g in groups) or None
 
 
 def first_year(title, author):
@@ -273,7 +274,7 @@ def update(user_id, book_id, body):
             item[field] = moment(body[field])
     if isinstance(body.get("sachbuch"), bool):
         item["sachbuch"] = body["sachbuch"]
-        item["kind_v"] = 1  # selbst gewählt, nicht mehr automatisch erkennen
+        item["kind_manual"] = True  # selbst gewählt, nie automatisch ändern
     if "crown" in body:
         crown(user_id, item, bool(body["crown"]))
     if status == "gelesen":
@@ -314,47 +315,65 @@ def lookup_genre(title, author):
     return None
 
 
-def fill_genres(items):
-    """Genre für den Rückblick einmal je Buch bei Google nachschlagen, höchstens 12 je Aufruf (Kontingent)."""
-    for i in [i for i in items if i.get("status") == "gelesen" and not i.get("genre_v")][:12]:
+def look(items, find, label):
+    """Für alle Bücher gleichzeitig nachschlagen (Titel, Autor). Fehler (etwa Google-Limit) fallen weg,
+    die Bücher kommen beim nächsten Aufruf wieder dran. Geschrieben wird danach nacheinander,
+    die DynamoDB-Resource ist nicht threadsicher."""
+
+    def one(i):
         try:
-            genre = lookup_genre(i["title"], i.get("author") or "")
+            return i, find(i["title"], i.get("author") or "")
         except Exception as e:
-            print(f"Genre {i['SK']}: {e}")
-            return  # Google-Limit: beim nächsten Aufruf weiter
+            print(f"{label} {i['SK']}: {e}")
+            return i, ERROR
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return [(i, hit) for i, hit in pool.map(one, items) if hit is not ERROR]
+
+
+ERROR = object()
+
+
+def save(item):
+    table.put_item(Item={k: v for k, v in item.items() if v is not None})
+
+
+def fill_genres(items):
+    """Genre für den Rückblick einmal je gelesenem Buch bei Google nachschlagen."""
+    for i, genre in look(
+        [i for i in items if i.get("status") == "gelesen" and not i.get("genre_v")], lookup_genre, "Genre"
+    ):
         i["genre_v"] = 1
         if genre:
             i["genre"] = genre
-        table.put_item(Item={k: v for k, v in i.items() if v is not None})
+        save(i)
 
 
 def fill_kinds(items):
-    """Roman oder Sachbuch einmal je Buch erkennen: DNB, sonst Googles Genre. Höchstens 12 je Aufruf."""
-    for i in [i for i in items if not i.get("kind_v")][:12]:
-        try:
-            sach = dnb_sachbuch(i["title"], i.get("author") or "")
-        except Exception as e:
-            print(f"DNB {i['SK']}: {e}")
-            return  # beim nächsten Aufruf weiter
+    """Roman oder Sachbuch einmal je Buch erkennen: DNB, sonst Googles Genre. Selbst gewählt und Judiths Import
+    (von David bestätigt) bleiben, ältere Erkennungen laufen mit KIND_V neu."""
+    todo = [
+        i
+        for i in items
+        if i.get("kind_v") != KIND_V and not i.get("kind_manual") and not i["SK"].startswith("BOOK#judith-")
+    ]
+    for i, sach in look(todo, dnb_sachbuch, "DNB"):
         if sach is None and not i.get("genre_v"):
             continue  # Google-Genre fehlt noch, später entscheiden
-        i["kind_v"] = 1
+        i["kind_v"] = KIND_V
         i["sachbuch"] = sach if sach is not None else i.get("genre") in SACH_GENRES
-        table.put_item(Item={k: v for k, v in i.items() if v is not None})
+        save(i)
 
 
 def fill_first_years(items):
-    """Erstausgabe-Jahr für die Zeitreise einmal je gelesenem Buch bei Open Library nachschlagen, max. 12 je Aufruf."""
-    for i in [i for i in items if i.get("status") == "gelesen" and not i.get("first_v")][:12]:
-        try:
-            year = first_year(i["title"], i.get("author") or "")
-        except Exception as e:
-            print(f"Erstausgabe {i['SK']}: {e}")
-            return  # beim nächsten Aufruf weiter
+    """Erstausgabe-Jahr für die Zeitreise einmal je gelesenem Buch bei Open Library nachschlagen."""
+    for i, year in look(
+        [i for i in items if i.get("status") == "gelesen" and not i.get("first_v")], first_year, "Erstausgabe"
+    ):
         i["first_v"] = 1
         if year:
             i["first_year"] = year
-        table.put_item(Item={k: v for k, v in i.items() if v is not None})
+        save(i)
 
 
 def fill_covers(user_id, items):
@@ -365,28 +384,13 @@ def fill_covers(user_id, items):
         if i["SK"].startswith("BOOK#sheet-") and i.get("cover_v") != COVER_V and not i.get("cover_manual"):
             i.pop("cover", None)
             i.pop("cover_lookup", None)
-    todo = [i for i in items if not i.get("cover") and i.get("cover_lookup") != now][:12]
-
-    def one(i):
-        try:
-            return i, lookup(i["title"], i.get("author") or "")
-        except Exception as e:
-            # Bei Fehlern (etwa Google-Limit) beim nächsten Aufruf erneut versuchen
-            print(f"Cover {i['SK']}: {e}")
-            return i, False
-
-    # Nur die Abfragen parallel, geschrieben wird nacheinander (die DynamoDB-Resource ist nicht threadsicher)
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        found = list(pool.map(one, todo))
-    for i, hit in found:
-        if hit is False:
-            continue
+    for i, hit in look([i for i in items if not i.get("cover") and i.get("cover_lookup") != now], lookup, "Cover"):
         i["cover_lookup"] = now
         i["cover_v"] = COVER_V
         if hit:
             i["cover"] = hit["cover"]
             i["published"] = i.get("published") or hit["published"]
-        table.put_item(Item={k: v for k, v in i.items() if v is not None})
+        save(i)
 
 
 def seed(user_id, marker=SEED_SK, seeds=SEEDS):
@@ -409,7 +413,7 @@ def seed(user_id, marker=SEED_SK, seeds=SEEDS):
             "started": started,
             "finished": finished,
             "sachbuch": sachbuch,
-            "kind_v": 1 if sachbuch is not None else None,
+            "kind_manual": True if sachbuch is not None else None,
             "added": today(),
         }
         table.put_item(Item={k: v for k, v in item.items() if v is not None})
@@ -430,6 +434,14 @@ def list_books(user_id, seeds=None):
     fill_kinds(books)
     fill_first_years(books)
     return [to_dto(i) for i in books]
+
+
+def background(profiles):
+    """Alle 15 Minuten aus push.py: Judiths Import und alles Nachschlagen (Cover, Genre, Sachbuch, Erstausgabe),
+    damit beim Öffnen schon alles da ist. Bereits erledigte Bücher kosten nur die Abfrage."""
+    for p in profiles:
+        seeds = JUDITH_SEEDS if str(p.get("name", "")).lower() == "judith" else None
+        list_books(p["PK"].removeprefix("USER#"), seeds)
 
 
 # ---------- Jahresrückblick und Erscheinungstag ----------
