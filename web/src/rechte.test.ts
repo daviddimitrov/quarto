@@ -38,7 +38,7 @@ describe("Navigation je Rolle", () => {
     expect(parseArea("#/todo/kino", [])).toBe("freizeit");
     expect(viewHash("kino", [])).toBe("#/freizeit/kino");
     expect(viewHash("konto", [])).toBe("#/todo/konto");
-    expect(todoView("#/freizeit", [])).toBe("kino");
+    expect(todoView("#/freizeit", [])).toBe("buecher");
   });
 
   it("Familie: Einkauf zuerst und als Start, kein Finanzen", () => {

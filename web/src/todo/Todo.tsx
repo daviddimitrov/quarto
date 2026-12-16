@@ -38,8 +38,8 @@ type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } |
 const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "heute", label: "Heute", icon: "bi-sun" },
   { view: "alle", label: "Alle", icon: "bi-list-ul" },
-  { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "buecher", label: "Bücher", icon: "bi-book" },
+  { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
 ];
