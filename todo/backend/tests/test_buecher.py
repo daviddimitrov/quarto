@@ -44,6 +44,7 @@ def test_suche_liefert_https_cover():
         "author": "Blake Crouch",
         "published": "2016",
         "cover": "https://books.google.com/c?id=x1",
+        "genre": None,
     }
 
 
@@ -206,3 +207,37 @@ def test_push_am_erscheinungstag(profile, no_network):
     media.scheduled_handler({}, None)
     assert [m["title"] for m in no_network] == ["Heute erscheint „Sonnenaufgang“"]
     assert no_network[0]["body"] == "Steht auf deiner Merkliste."
+
+
+def test_genre_deutsch_und_genaueste_stufe():
+    assert buecher.genre_of(["Fiction / Science Fiction / General"]) == "Science-Fiction"
+    assert buecher.genre_of(["Fiction"]) == "Roman"
+    assert buecher.genre_of(["Kochen"]) == "Kochen"
+    assert buecher.genre_of([]) is None
+
+
+def test_genre_wird_einmal_nachgeschlagen(monkeypatch):
+    def google(**params):
+        info = {"title": "Dark Matter", "authors": ["Blake Crouch"], "categories": ["Fiction / Thrillers / General"]}
+        return [{"id": "d", "volumeInfo": info}]
+
+    monkeypatch.setattr(buecher, "google", google)
+    buecher.add(USER, {"googleId": "d1", "title": "Dark Matter", "author": "Blake Crouch", "status": "lese"})
+    buecher.update(USER, "d1", {"status": "gelesen", "rating": 2})
+    buecher.table.update_item(Key=buecher.key(USER, "d1"), UpdateExpression="REMOVE genre_v")
+    assert [b["genre"] for b in buecher.list_books(USER)] == ["Thriller"]
+    monkeypatch.setattr(buecher, "google", lambda **p: pytest.fail("schon nachgeschlagen"))
+    buecher.list_books(USER)
+
+
+def test_krone_nur_ein_buch_je_jahr():
+    for i in ("a", "b"):
+        buecher.add(USER, {"googleId": i, "title": i, "status": "lese"})
+        buecher.update(USER, i, {"status": "gelesen", "rating": 3, "finished": "2026-05-01T20:00"})
+    buecher.update(USER, "a", {"crown": True})
+    buecher.update(USER, "b", {"crown": True})
+    assert {b["id"]: b["crown"] for b in buecher.list_books(USER)} == {"a": False, "b": True}
+    buecher.add(USER, {"googleId": "m", "title": "m", "status": "merk"})
+    with pytest.raises(ValueError, match="Krone"):
+        buecher.update(USER, "m", {"crown": True})
+    assert buecher.update(USER, "b", {"crown": False})["crown"] is False

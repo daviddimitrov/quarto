@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ShareImageButton } from "../finanzen/ui";
 import type { TodoApi } from "./api";
-import { bothRead, extremes, shareFan, timeline, type BookYear } from "./buecher";
+import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, shareFan, timeTravel, timeline, topGenre, type BookYear } from "./buecher";
 import type { Book } from "./types";
 
 const FAN_MAX = 6;
@@ -53,8 +53,8 @@ const STEPS: Step[] = [
 ];
 
 /** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen, nach der letzten schließt sie.
- * hold: die letzte Seite läuft nicht ab (dort wird geteilt). */
-export function Rueckblick({ label, intro, entries, steps, extra = [], hold = false, onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; extra?: ReactNode[]; hold?: boolean; onClose: () => void }) {
+ * hold: so viele letzte Seiten laufen nicht ab (dort wird gewählt und geteilt). */
+export function Rueckblick({ label, intro, entries, steps, extra = [], hold = 0, onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; extra?: ReactNode[]; hold?: number; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const slides = [
     intro,
@@ -77,8 +77,8 @@ export function Rueckblick({ label, intro, entries, steps, extra = [], hold = fa
       <button type="button" className="br-story" aria-label={`${label}, weiter`} onClick={next}>
         <div className="br-bars">
           {slides.map((_, i) => (
-            <span key={i} className={i < slide || (hold && i === slide && i === slides.length - 1) ? "on" : ""}>
-              {i === slide && !(hold && i === slides.length - 1) && <span key={slide} className="br-bar-run" onAnimationEnd={next} />}
+            <span key={i} className={i < slide || (i === slide && i >= slides.length - hold) ? "on" : ""}>
+              {i === slide && i < slides.length - hold && <span key={slide} className="br-bar-run" onAnimationEnd={next} />}
             </span>
           ))}
         </div>
@@ -124,6 +124,46 @@ function Timeline({ t }: { t: NonNullable<ReturnType<typeof timeline>> }) {
         ))}
       </div>
       {t.pauseWeeks >= 2 && <div className="br-s-label">Längste Pause: {t.pauseWeeks} Wochen</div>}
+    </>
+  );
+}
+
+/** Eine Rückblick-Seite mit Überschrift, großem Wert, Zusatz und Cover-Fächer. */
+function Feature({ eyebrow, value, label, books }: { eyebrow: string; value: string; label: string; books: Entry[] }) {
+  return (
+    <>
+      <div className="br-s-eyebrow">{eyebrow}</div>
+      <div className="br-s-value">{value}</div>
+      <div className="br-s-label">{label}</div>
+      <Fan books={books} />
+    </>
+  );
+}
+
+/** Buch des Jahres antippen: Krone drauf, eine je Jahr. */
+function Crown({ books, crowned, onCrown }: { books: Book[]; crowned: string | null; onCrown: (b: Book) => void }) {
+  return (
+    <>
+      <div className="br-s-eyebrow">Dein Buch des Jahres</div>
+      <div className="br-s-label">Tipp eins an</div>
+      <div className="br-crown-pick">
+        {books.map((b) => (
+          <span
+            key={b.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`${b.title} zum Buch des Jahres machen`}
+            className={b.id === crowned ? "on" : ""}
+            onClick={(e) => {
+              e.stopPropagation();
+              onCrown(b);
+            }}
+          >
+            {b.id === crowned && <i className="bi bi-award-fill br-crown" />}
+            <Cover src={b.cover} />
+          </span>
+        ))}
+      </div>
     </>
   );
 }
@@ -177,9 +217,11 @@ function Together({ mine, p }: { mine: Book[]; p: Partner }) {
 }
 
 /** Letzte Seite: Fächer der Lieblinge und die Zahlen als Bild zum Teilen. Cover als data-URL, sonst bleibt das Bild leer. */
-function Share({ api, y }: { api: TodoApi; y: BookYear }) {
-  // Bestes Buch in die Mitte, die nächsten abwechselnd links und rechts daneben
-  const fan = [3, 1, 0, 2, 4].map((i) => shareFan(y.books)[i]).filter(Boolean);
+function Share({ api, y, crowned }: { api: TodoApi; y: BookYear; crowned: string | null }) {
+  // Buch des Jahres (sonst das beste) in die Mitte, die nächsten abwechselnd links und rechts daneben
+  const king = y.books.find((b) => b.id === crowned);
+  const best = king ? [king, ...shareFan(y.books.filter((b) => b !== king)).slice(0, 4)] : shareFan(y.books);
+  const fan = [3, 1, 0, 2, 4].map((i) => best[i]).filter(Boolean);
   const [data, setData] = useState<Record<string, string>>({});
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -187,7 +229,7 @@ function Share({ api, y }: { api: TodoApi; y: BookYear }) {
       setData(Object.fromEntries(pairs.filter(([, d]) => d))),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, y.year]);
+  }, [api, y.year, crowned]);
   return (
     <>
       <div ref={ref} className="br-share">
@@ -195,9 +237,17 @@ function Share({ api, y }: { api: TodoApi; y: BookYear }) {
         <div className="br-share-year">{y.year}</div>
         <div className="br-share-fan">
           {fan.map((b, i) => (
-            <img key={b.id} src={data[b.id] || b.cover || ""} alt="" style={{ transform: `rotate(${(i - (fan.length - 1) / 2) * 9}deg)`, zIndex: Math.round(10 - 2 * Math.abs(i - (fan.length - 1) / 2)) }} />
+            <span key={b.id} className={`br-share-book${b === king ? " king" : ""}`} style={{ transform: `rotate(${(i - (fan.length - 1) / 2) * 9}deg)`, zIndex: Math.round(10 - 2 * Math.abs(i - (fan.length - 1) / 2)) }}>
+              {b === king && <i className="bi bi-award-fill br-crown" />}
+              <img src={data[b.id] || b.cover || ""} alt="" />
+            </span>
           ))}
         </div>
+        {king && (
+          <div className="br-share-king">
+            Buch des Jahres: <b>{king.title}</b>
+          </div>
+        )}
         <div className="br-share-stats">
           <div><b>{y.read}</b>gelesen</div>
           <div><b>{y.highlights.length}</b>Lieblinge</div>
@@ -212,9 +262,15 @@ function Share({ api, y }: { api: TodoApi; y: BookYear }) {
   );
 }
 
-export function BuecherRueckblick({ api, y, onClose }: { api: TodoApi; y: BookYear; onClose: () => void }) {
+export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; y: BookYear; onCrown: (b: Book) => void; onClose: () => void }) {
   const x = extremes(y.books);
   const t = timeline(y.books, y.year);
+  const month = bestMonth(y.books);
+  const genre = topGenre(y.books);
+  const author = authorOfYear(y.books);
+  const time = timeTravel(y.books);
+  const choices = crownChoices(y.books);
+  const [crowned, setCrowned] = useState<string | null>(y.books.find((b) => b.crown)?.id ?? null);
   const [partners, setPartners] = useState<Partner[]>([]);
   useEffect(() => {
     api.booksTogether(y.year).then(setPartners, () => undefined);
@@ -234,10 +290,29 @@ export function BuecherRueckblick({ api, y, onClose }: { api: TodoApi; y: BookYe
       extra={[
         ...(x ? [<Duration key="l" title="Längste Lektüre" books={x.longest} text={x.long} />, <Duration key="s" title="Kürzeste Lektüre" books={x.shortest} text={x.short} />] : []),
         ...(t ? [<Timeline key="t" t={t} />] : []),
+        ...(month ? [<Feature key="m" eyebrow="Stärkster Lesemonat" value={month.month} label={`${month.books.length} Bücher fertig gelesen`} books={month.books} />] : []),
+        ...(genre ? [<Feature key="g" eyebrow="Lieblingsgenre" value={genre.genre} label={`${genre.books.length} Bücher`} books={genre.books} />] : []),
+        ...(author ? [<Feature key="a" eyebrow="Autor:in des Jahres" value={author.author} label={`${author.books.length} Bücher`} books={author.books} />] : []),
+        ...(time
+          ? [<Feature key="z" eyebrow="Zeitreise" value={`${time.oldest.published?.slice(0, 4)} – ${time.newest.published?.slice(0, 4)}`} label={`Im Schnitt erschienen ${time.avg}`} books={[time.oldest, time.newest]} />]
+          : []),
         ...partners.map((p) => <Together key={`p-${p.name}`} mine={y.books} p={p} />),
-        <Share key="share" api={api} y={y} />,
+        ...(choices.length
+          ? [
+              <Crown
+                key="c"
+                books={choices}
+                crowned={crowned}
+                onCrown={(b) => {
+                  setCrowned(b.id);
+                  onCrown(b);
+                }}
+              />,
+            ]
+          : []),
+        <Share key="share" api={api} y={y} crowned={crowned} />,
       ]}
-      hold
+      hold={choices.length ? 2 : 1}
       onClose={onClose}
     />
   );

@@ -119,6 +119,7 @@ export interface BookHit {
   author: string;
   published?: string | null;
   cover?: string | null;
+  genre?: string | null;
 }
 
 export interface Book {
@@ -132,6 +133,9 @@ export interface Book {
   year?: number | null;
   started?: string | null;
   finished?: string | null;
+  genre?: string | null;
+  /** Buch des Jahres, höchstens eins je Lesejahr */
+  crown?: boolean;
 }
 
 export interface MediaSearchResult {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bothRead, countdown, durationText, extremes, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, yearReview } from "./buecher";
+import { authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -94,5 +94,28 @@ describe("Bücher", () => {
   it("Teilen-Fächer: Lieblinge zuerst, ohne Abgebrochene, höchstens 5", () => {
     const fan = shareFan([book("a", 1), book("b", 3), book("c", 0), book("d", 2), book("e", 1), book("f", 1), book("g", 2)]);
     expect(fan.map((b) => b.id)).toEqual(["b", "d", "g", "a", "e"]);
+  });
+
+  it("Genre, Autor:in, Zeitreise und Monat erst mit genug Daten", () => {
+    const b = (id: string, rating: number, extra: Partial<Book>) => ({ ...book(id, rating, 2026), ...extra });
+    const books = [
+      b("a", 3, { genre: "Thriller", author: "Kessler", published: "2019-01-01", finished: "2026-03-02T20:00" }),
+      b("b", 2, { genre: "Thriller", author: "Kessler", published: "2024", finished: "2026-03-20T20:00" }),
+      b("c", 1, { genre: "Roman", author: "Weir", published: "2011-05", finished: "2026-07-01T20:00" }),
+      b("d", 0, { genre: "Roman", author: "Weir", published: "1990", finished: "2026-07-02T20:00" }),
+    ];
+    expect(topGenre(books)?.genre).toBe("Thriller");
+    expect(authorOfYear(books)?.author).toBe("Kessler");
+    const t = timeTravel(books);
+    expect([t?.oldest.id, t?.newest.id, t?.avg]).toEqual(["c", "b", 2018]);
+    expect(bestMonth(books)?.month).toBe("März");
+    const few = books.slice(0, 2);
+    expect([topGenre(few), timeTravel(few), bestMonth(few), authorOfYear([books[0], books[2]])]).toEqual([null, null, null, null]);
+    expect(bestMonth([...few, b("x", 2, { finished: "2026-01-01" })])).toBeNull();
+  });
+
+  it("Buch des Jahres aus Lieblingen, sonst aus zwei Herzen", () => {
+    expect(crownChoices([book("a", 3), book("b", 2)]).map((b) => b.id)).toEqual(["a"]);
+    expect(crownChoices([book("b", 2), book("c", 1)]).map((b) => b.id)).toEqual(["b"]);
   });
 });

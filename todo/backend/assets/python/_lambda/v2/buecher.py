@@ -57,6 +57,46 @@ def norm(title):
     return re.sub(r"\W+", "", re.split(r"[:(\u2013]", title or "")[0].lower())
 
 
+# Googles Kategorien (meist englisch) auf deutsche Genres, alles andere bleibt wie geliefert
+GENRES = {
+    "fiction": "Roman",
+    "literary": "Roman",
+    "general": None,
+    "science fiction": "Science-Fiction",
+    "fantasy": "Fantasy",
+    "thrillers": "Thriller",
+    "suspense": "Thriller",
+    "mystery & detective": "Krimi",
+    "crime": "Krimi",
+    "romance": "Liebesroman",
+    "contemporary": "Gegenwartsroman",
+    "dystopian": "Dystopie",
+    "horror": "Horror",
+    "humor": "Humor",
+    "biography & autobiography": "Biografie",
+    "juvenile fiction": "Jugendbuch",
+    "young adult fiction": "Jugendbuch",
+    "family life": "Familie",
+    "history": "Geschichte",
+    "historical": "Historischer Roman",
+    "psychology": "Psychologie",
+    "self-help": "Ratgeber",
+    "social science": "Sachbuch",
+    "political science": "Politik",
+}
+
+
+def genre_of(categories):
+    """Genaueste Stufe der ersten Kategorie, z. B. „Fiction / Science Fiction / General“ → Science-Fiction."""
+    for c in categories or []:
+        parts = [x.strip() for x in str(c).split("/") if x.strip()]
+        for part in reversed(parts):
+            name = GENRES.get(part.lower(), part)
+            if name:
+                return name[:40]
+    return None
+
+
 def volume(v):
     info = v.get("volumeInfo") or {}
     links = info.get("imageLinks") or {}
@@ -67,6 +107,7 @@ def volume(v):
         "author": ", ".join(info.get("authors") or []),
         "published": info.get("publishedDate"),
         "cover": cover.replace("http://", "https://").replace("&edge=curl", "") if cover else None,
+        "genre": genre_of(info.get("categories")),
     }
 
 
@@ -133,6 +174,8 @@ def to_dto(item):
         "started": item.get("started"),
         "finished": item.get("finished"),
         "added": item.get("added"),
+        "genre": item.get("genre"),
+        "crown": bool(item.get("crown")),
     }
 
 
@@ -147,6 +190,8 @@ def add(user_id, body):
         "author": str(body.get("author") or "")[:200],
         "published": str(body.get("published") or "")[:10] or None,
         "cover": cover if isinstance(cover, str) and cover.startswith("https://") else None,
+        "genre": str(body["genre"])[:40] if body.get("genre") else None,
+        "genre_v": 1,
         "status": body["status"],
         "started": now() if body["status"] == "lese" else None,
         "added": today(),
@@ -171,6 +216,8 @@ def update(user_id, book_id, body):
     for field in ("started", "finished"):
         if moment(body.get(field)):
             item[field] = moment(body[field])
+    if "crown" in body:
+        crown(user_id, item, bool(body["crown"]))
     if status == "gelesen":
         item["rating"] = rating
         if not item.get("finished") and item.get("started"):
@@ -181,10 +228,46 @@ def update(user_id, book_id, body):
         item.pop("rating", None)
         item.pop("year", None)
         item.pop("finished", None)
+        item.pop("crown", None)
     if status == "lese" and not item.get("started"):
         item["started"] = now()
     table.put_item(Item=item)
     return to_dto(item)
+
+
+def crown(user_id, item, on):
+    """Buch des Jahres: höchstens eins je Lesejahr, die Krone wandert vom alten zum neuen."""
+    if not on:
+        item.pop("crown", None)
+        return
+    if item.get("status") != "gelesen" or item.get("year") is None:
+        raise ValueError("Nur gelesene Bücher bekommen die Krone")
+    for other in query_all(f"USER#{user_id}"):
+        same_year = other.get("crown") and other.get("year") == item["year"]
+        if other["SK"].startswith("BOOK#") and same_year and other["SK"] != item["SK"]:
+            table.update_item(Key={"PK": other["PK"], "SK": other["SK"]}, UpdateExpression="REMOVE crown")
+    item["crown"] = True
+
+
+def lookup_genre(title, author):
+    for hit in [volume(v) for v in google(q=f'intitle:"{title}" inauthor:"{author}"', maxResults=10)]:
+        if hit["genre"] and matches(hit, title, author):
+            return hit["genre"]
+    return None
+
+
+def fill_genres(items):
+    """Genre für den Rückblick einmal je Buch bei Google nachschlagen, höchstens 12 je Aufruf (Kontingent)."""
+    for i in [i for i in items if i.get("status") == "gelesen" and not i.get("genre_v")][:12]:
+        try:
+            genre = lookup_genre(i["title"], i.get("author") or "")
+        except Exception as e:
+            print(f"Genre {i['SK']}: {e}")
+            return  # Google-Limit: beim nächsten Aufruf weiter
+        i["genre_v"] = 1
+        if genre:
+            i["genre"] = genre
+        table.put_item(Item={k: v for k, v in i.items() if v is not None})
 
 
 def fill_covers(user_id, items):
@@ -248,6 +331,7 @@ def list_books(user_id, seed_owner=False):
         items = query_all(f"USER#{user_id}")
     books = [i for i in items if i["SK"].startswith("BOOK#")]
     fill_covers(user_id, books)
+    fill_genres(books)
     return [to_dto(i) for i in books]
 
 

@@ -180,3 +180,53 @@ export function shareFan(books: Book[]): Book[] {
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
     .slice(0, 5);
 }
+
+const liked = (books: Book[]) => books.filter((b) => (b.rating ?? 0) > 0);
+
+/** Gruppen nach Schlüssel, größte zuerst. */
+function groups(books: Book[], by: (b: Book) => string): { key: string; books: Book[] }[] {
+  const map = new Map<string, Book[]>();
+  for (const b of books) map.set(by(b), [...(map.get(by(b)) ?? []), b]);
+  return [...map].map(([key, list]) => ({ key, books: list })).sort((a, b) => b.books.length - a.books.length);
+}
+
+/** Häufigstes Genre der gelesenen Bücher. Erst ab 3 Büchern mit Genre und 2 im selben. */
+export function topGenre(books: Book[]): { genre: string; books: Book[] } | null {
+  const withGenre = liked(books).filter((b) => b.genre);
+  if (withGenre.length < 3) return null;
+  const top = groups(withGenre, (b) => b.genre as string)[0];
+  return top.books.length >= 2 ? { genre: top.key, books: top.books } : null;
+}
+
+/** Autor:in mit den meisten gelesenen Büchern (mindestens 2), bei Gleichstand mehr Herzen. */
+export function authorOfYear(books: Book[]): { author: string; books: Book[] } | null {
+  const hearts = (list: Book[]) => list.reduce((n, b) => n + (b.rating ?? 0), 0);
+  const top = groups(liked(books).filter((b) => b.author), (b) => b.author).sort((a, b) => b.books.length - a.books.length || hearts(b.books) - hearts(a.books))[0];
+  return top && top.books.length >= 2 ? { author: top.key, books: top.books } : null;
+}
+
+/** Ältestes und neuestes Buch nach Erscheinungsjahr und der Schnitt. Erst ab 3 Büchern mit Jahr. */
+export function timeTravel(books: Book[]): { oldest: Book; newest: Book; avg: number } | null {
+  const year = (b: Book) => Number(b.published?.slice(0, 4));
+  const dated = liked(books)
+    .filter((b) => year(b) > 0)
+    .sort((a, b) => year(a) - year(b));
+  if (dated.length < 3) return null;
+  return { oldest: dated[0], newest: dated[dated.length - 1], avg: Math.round(dated.reduce((n, b) => n + year(b), 0) / dated.length) };
+}
+
+export const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+/** Monat mit den meisten fertigen Büchern. Braucht echte Enddaten: ab 3 solchen Büchern und 2 im besten Monat. */
+export function bestMonth(books: Book[]): { month: string; books: Book[] } | null {
+  const done = liked(books).filter((b) => b.finished && b.finished.length > 10);
+  if (done.length < 3) return null;
+  const top = groups(done, (b) => (b.finished as string).slice(5, 7))[0];
+  return top.books.length >= 2 ? { month: MONTHS[Number(top.key) - 1], books: top.books } : null;
+}
+
+/** Wahl fürs Buch des Jahres: Lieblinge, ohne Lieblinge die mit zwei Herzen. */
+export function crownChoices(books: Book[]): Book[] {
+  const three = books.filter((b) => b.rating === 3);
+  return three.length ? three : books.filter((b) => b.rating === 2);
+}
