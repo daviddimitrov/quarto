@@ -138,6 +138,10 @@ def test_profil_lesen_und_schreiben(profile):
     assert call("PUT /user/{userId}/profile", {**ok, "vacationTo": iso(-5)})[0] == 400
     assert call("PUT /user/{userId}/profile", {**ok, "vacationTo": "kaputt"})[0] == 400
     assert call("PUT /user/{userId}/profile", {"dailyLimit": 20, "maxLimit": 40})[1]["vacationFrom"] is None
+    assert call("GET /user/{userId}/profile")[1]["abendAb"] == "18:00"
+    assert call("PUT /user/{userId}/profile", {**ok, "abendAb": "17:30"})[1]["abendAb"] == "17:30"
+    assert call("PUT /user/{userId}/profile", {**ok, "abendAb": "17:10"})[0] == 400
+    assert call("PUT /user/{userId}/profile", {**ok, "abendAb": "01:00"})[0] == 400
 
 
 def test_benachrichtigungen_speichern(profile):

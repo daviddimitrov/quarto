@@ -217,7 +217,7 @@ export class TodoApi {
 
   // ---------- Konto ----------
 
-  async putProfile(body: { dailyLimit: number; maxLimit: number; vacationFrom: string | null; vacationTo: string | null }): Promise<Profile> {
+  async putProfile(body: { dailyLimit: number; maxLimit: number; vacationFrom: string | null; vacationTo: string | null; abendAb?: string }): Promise<Profile> {
     return this.request<Profile>("PUT", await this.userPath("/profile"), body);
   }
 

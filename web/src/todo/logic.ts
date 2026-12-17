@@ -57,6 +57,13 @@ export function isThisWeek(t: Task, now: number = Date.now()): boolean {
   return !!t.woche || (!!due && daysUntil(due, now) <= 7);
 }
 
+/** Abend-To-dos warten bis zur eingestellten Uhrzeit (Standard 18 Uhr), ASAP nie. Ab 2 Uhr ist neuer Tag. */
+export function waitsForEvening(t: Task, now: Date = new Date(), from = "18:00"): boolean {
+  const [h, m] = from.split(":").map(Number);
+  const mins = now.getHours() * 60 + now.getMinutes();
+  return t.tageszeit === "abends" && t.priorityLevel?.id !== 1 && mins >= 120 && mins < h * 60 + m;
+}
+
 /** Ab 20 Uhr (bis zur Tagesgrenze um 2 Uhr) zeigt Heute, was morgen fällig wird. */
 export function eveningPreview(now: Date = new Date()): boolean {
   return now.getHours() >= 20 || now.getHours() < 2;

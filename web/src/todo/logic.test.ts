@@ -10,6 +10,7 @@ import {
   slotOrdnung,
   sortByOrdnung,
   sortToday,
+  waitsForEvening,
   subProgress,
   toDoneItem,
   todayMeta,
@@ -110,5 +111,22 @@ describe("sortToday", () => {
   ];
   it("ordnet immer morgens, irgendwann, abends", () => {
     expect(sortToday(items).map((t) => t.id)).toEqual(["m1", "m2", "j", "t", "a"]);
+  });
+});
+
+describe("waitsForEvening", () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 17, h, m);
+  const abends = task({ tageszeit: "abends" });
+  it("wartet bis zur Abend-Uhrzeit", () => {
+    expect(waitsForEvening(abends, at(14))).toBe(true);
+    expect(waitsForEvening(abends, at(17, 59))).toBe(true);
+    expect(waitsForEvening(abends, at(18))).toBe(false);
+    expect(waitsForEvening(abends, at(1))).toBe(false);
+    expect(waitsForEvening(abends, at(17), "16:30")).toBe(false);
+  });
+  it("ASAP und andere Tageszeiten nie", () => {
+    expect(waitsForEvening(task({ tageszeit: "abends", priorityLevel: { id: 1 } }), at(14))).toBe(false);
+    expect(waitsForEvening(task({ tageszeit: "morgens" }), at(14))).toBe(false);
+    expect(waitsForEvening(task(), at(14))).toBe(false);
   });
 });

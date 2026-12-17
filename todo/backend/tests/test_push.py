@@ -178,3 +178,44 @@ def test_buecher_im_hintergrund_halten_mitteilungen_nicht_auf(profile, db, no_ne
 
     monkeypatch.setattr(push.buecher, "background", kaputt)
     assert isinstance(push.lambda_handler({}, None), dict)
+
+
+class Monday1400(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 30, 14, 0, tzinfo=tz)
+
+
+class Monday1800(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 30, 18, 0, tzinfo=tz)
+
+
+def test_abend_todos_zaehlen_erst_ab_abend(profile, db, monkeypatch):
+    items = [
+        add_task(db, "t", name="Wäsche", today=1, duration=10),
+        add_task(db, "a", name="Küche", today=1, duration=5, tageszeit="abends"),
+        add_task(db, "x", name="Ofen", today=1, priority=1, tageszeit="abends"),
+    ]
+    monkeypatch.setattr(push, "datetime", Monday1400)
+    assert push.open_today_count(items) == 2
+    assert "Küche" not in push.open_message(items)["body"]
+    assert push.effort_message(items)["title"] == "Heute 10 min"
+    monkeypatch.setattr(push, "datetime", Monday1800)
+    assert push.open_today_count(items) == 3
+    assert push.evening_message(items)["title"] == "Abends: 2 Aufgaben · 5 min"
+    # Eigene Uhrzeit aus dem Profil
+    monkeypatch.setattr(push, "datetime", Monday1400)
+    assert push.open_today_count([*items, {"SK": "PROFILE", "abend_ab": "13:00"}]) == 3
+
+
+def test_lambda_handler_abendmitteilung(profile, db, no_network, monkeypatch):
+    monkeypatch.setattr(push, "datetime", Monday1800)
+    push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
+    push.lambda_handler({}, None)
+    assert not no_network
+    add_task(db, "a", name="Küche", today=1, tageszeit="abends")
+    push.lambda_handler({}, None)
+    assert no_network[-1]["title"] == "Abends: 1 Aufgabe"
+    assert no_network[-1]["badge"] == 1

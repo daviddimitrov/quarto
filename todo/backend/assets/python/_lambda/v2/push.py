@@ -137,21 +137,42 @@ def device_id(endpoint):
     return hashlib.sha256(endpoint.encode()).hexdigest()[:32]
 
 
+ABEND_AB = "18:00"
+
+
+def abend_ab(items):
+    """Ab wann Abend-To-dos zählen, aus dem Profil unter den items. Standard 18 Uhr."""
+    return next((i.get("abend_ab") for i in items if i["SK"] == "PROFILE"), None) or ABEND_AB
+
+
+def waits_for_evening(task, now, start):
+    """Abend-To-do vor der eingestellten Uhrzeit (deutsche Ortszeit), ASAP nie. Ab 2 Uhr ist neuer Tag."""
+    hhmm = f"{now.hour:02d}:{now.minute:02d}"
+    return task.get("tageszeit") == "abends" and int(task.get("priority") or 0) != 1 and "02:00" <= hhmm < start
+
+
+def visible_today(items):
+    """Aufgaben auf Heute ohne die Abend-To-dos, die noch warten."""
+    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    start = abend_ab(items)
+    return [
+        i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1 and not waits_for_evening(i, now, start)
+    ]
+
+
 def open_today_count(items):
-    """Zahl am App-Icon: wie Heute, also Privates immer und Arbeit nur werktags."""
+    """Zahl am App-Icon: wie Heute, also Privates immer und Arbeit nur werktags, wartende Abend-To-dos nicht."""
     weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday() < 5
-    return sum(
-        1
-        for i in items
-        if i["SK"].startswith("TASK#") and i.get("today") == 1 and (i.get("kontext", "privat") == "privat" or weekday)
-    )
+    return sum(1 for i in visible_today(items) if i.get("kontext", "privat") == "privat" or weekday)
 
 
 def notify_status(user_id, exclude_device=None):
     """Nach einer Änderung von außen (Mac, Siri): Stand von Heute als Mitteilung, damit die Zahl am Icon stimmt.
     Das Gerät, von dem die Änderung kam, bekommt nichts, dort ist die App ja offen."""
     items = query_all(f"USER#{user_id}")
-    message = open_message(items) or {"title": "Heute alles erledigt", "body": "", "url": APP_URL}
+    waiting = sum(1 for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1) > len(visible_today(items))
+    done = "Für jetzt alles erledigt" if waiting else "Heute alles erledigt"
+    message = open_message(items) or {"title": done, "body": "", "url": APP_URL}
     return send_to_user(
         user_id, {**message, "tag": "quarto-status"}, items, exclude_device=exclude_device, urgency="high"
     )
@@ -219,11 +240,7 @@ def notifications_of(profile):
 def open_message(items):
     """Offene private Aufgaben von heute. None, wenn alles erledigt ist."""
     open_tasks = sorted(
-        [
-            i
-            for i in items
-            if i["SK"].startswith("TASK#") and i.get("today") == 1 and i.get("kontext", "privat") == "privat"
-        ],
+        [i for i in visible_today(items) if i.get("kontext", "privat") == "privat"],
         key=lambda t: (int(t.get("priority") or 99), t.get("ordnung", 0)),
     )
     if not open_tasks:
@@ -236,15 +253,30 @@ def open_message(items):
 
 def effort_message(items):
     """Nur die Minuten der offenen privaten Aufgaben von heute. None, wenn nichts offen ist."""
-    open_tasks = [
-        i
-        for i in items
-        if i["SK"].startswith("TASK#") and i.get("today") == 1 and i.get("kontext", "privat") == "privat"
-    ]
+    open_tasks = [i for i in visible_today(items) if i.get("kontext", "privat") == "privat"]
     if not open_tasks:
         return None
     minutes = sum(int(t.get("duration") or 0) for t in open_tasks)
     return {"title": f"Heute {minutes} min", "body": "", "url": APP_URL}
+
+
+def evening_message(items):
+    """Zur Abend-Uhrzeit: die Abend-To-dos von Heute. None, wenn es keine gibt."""
+    weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday() < 5
+    tasks = [
+        i
+        for i in items
+        if i["SK"].startswith("TASK#")
+        and i.get("today") == 1
+        and i.get("tageszeit") == "abends"
+        and (i.get("kontext", "privat") == "privat" or weekday)
+    ]
+    if not tasks:
+        return None
+    minutes = sum(int(t.get("duration") or 0) for t in tasks)
+    count = "1 Aufgabe" if len(tasks) == 1 else f"{len(tasks)} Aufgaben"
+    title = f"Abends: {count}" + (f" · {minutes} min" if minutes else "")
+    return {"title": title, "body": ", ".join(t["name"] for t in tasks), "url": APP_URL}
 
 
 def build_message(kind, items, today):
@@ -270,7 +302,8 @@ def lambda_handler(event, context):
             for n in notifications_of(profile)
             if n.get("time") == slot and now.weekday() in DAYS.get(n.get("days"), ())
         ]
-        if not due:
+        evening = slot == (profile.get("abend_ab") or ABEND_AB)
+        if not due and not evening:
             continue
         if (
             profile.get("vacation_from")
@@ -284,6 +317,9 @@ def lambda_handler(event, context):
         for n in due:
             message = build_message(n.get("kind"), items, today)
             sent.append(send_to_user(user_id, message, items) if message else "nichts")
+        if evening:
+            message = evening_message(items)
+            sent.append(send_to_user(user_id, message, items) if message else "kein Abend")
         results[user_id] = sent
     print(json.dumps({"slot": slot, **results}))
     try:
