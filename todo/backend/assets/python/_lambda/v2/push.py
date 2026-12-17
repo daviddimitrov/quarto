@@ -319,7 +319,10 @@ def lambda_handler(event, context):
         for n in due:
             message = build_message(n.get("kind"), items, today)
             sent.append(send_to_user(user_id, message, items) if message else "nichts")
-        if evening:
+        # Eigene Mitteilung zur selben Zeit zeigt die Abend-To-dos schon mit, sonst kämen zwei fast gleiche
+        if evening and any(s != "nichts" for s in sent):
+            sent.append("Abend in eigener Mitteilung")
+        elif evening:
             message = evening_message(items)
             sent.append(send_to_user(user_id, message, items) if message else "kein Abend")
         results[user_id] = sent
