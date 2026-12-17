@@ -10,6 +10,7 @@ import { TodoApi } from "./todo/api";
 import { TodoStore } from "./todo/store";
 import "./styles.css";
 import "./neon.css";
+import { viewportStuck } from "./viewport";
 
 /** Damit die App auch ohne Netz startet (sw.js hält Seite und Bundles vor). Im Dev-Server stört er nur. */
 function registerServiceWorker() {
@@ -41,9 +42,36 @@ function fixViewportAfterKeyboard() {
   window.visualViewport?.addEventListener("resize", realign);
 }
 
+/**
+ * iOS-Web-App startet oder kommt zurück mit ca. 59 px kürzerer Ansicht (dunkler Rand unten, Tab-Leiste zu hoch).
+ * Kurz display:none auf #root zwingt WebKit, die Höhe neu zu messen.
+ * shortcut: Umgehung für einen Apple-Fehler, entfernen sobald iOS ihn behebt.
+ */
+function healViewport() {
+  const heal = () =>
+    setTimeout(() => {
+      const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+      const long = Math.max(screen.width, screen.height);
+      const short = Math.min(screen.width, screen.height);
+      if (document.activeElement?.matches("input, textarea") || !viewportStuck(standalone, window.innerHeight, long, short, matchMedia("(orientation: portrait)").matches)) return;
+      const root = document.getElementById("root");
+      if (!root) return;
+      const y = window.scrollY;
+      root.style.display = "none";
+      void root.offsetHeight;
+      root.style.display = "";
+      window.scrollTo(0, y);
+    }, 150);
+  heal();
+  document.addEventListener("focusout", heal);
+  window.addEventListener("pageshow", heal);
+  document.addEventListener("visibilitychange", () => !document.hidden && heal());
+}
+
 async function start() {
   registerServiceWorker();
   fixViewportAfterKeyboard();
+  healViewport();
   const root = createRoot(document.getElementById("root") as HTMLElement);
   try {
     // Ohne Cache: nach einem Deploy kann sich die Client-ID ändern

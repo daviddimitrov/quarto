@@ -221,3 +221,17 @@ def test_lambda_handler_abendmitteilung(profile, db, no_network, monkeypatch):
     push.lambda_handler({}, None)
     assert no_network[-1]["title"] == "Abends: 1 Aufgabe"
     assert no_network[-1]["badge"] == 1
+
+
+def test_abend_und_eigene_mitteilung_zur_selben_zeit_nur_eine(profile, db, no_network, monkeypatch):
+    monkeypatch.setattr(push, "datetime", Monday1800)
+    db.update_item(
+        Key={"PK": profile["PK"], "SK": "PROFILE"},
+        UpdateExpression="SET notifications = :n",
+        ExpressionAttributeValues={":n": [{"time": "18:00", "days": "taeglich", "kind": "offen"}]},
+    )
+    push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
+    add_task(db, "a", name="Küche", today=1, tageszeit="abends")
+    result = push.lambda_handler({}, None)
+    assert len(no_network) == 1
+    assert result[USER][-1] == "Abend in eigener Mitteilung"
