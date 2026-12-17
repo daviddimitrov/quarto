@@ -395,8 +395,9 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
   const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
   const doneCount = state.done.length;
-  const dayTotal = doneCount + allToday.length;
+  // Hilfe steht direkt unter dem Feld, in dem man auf „i“ tippt (Planen oder Hinzufügen-Blatt)
   const quickForm = (ref?: React.RefObject<HTMLInputElement>) => (
+    <>
     <form
       className="quick dashed"
       autoComplete="off"
@@ -424,6 +425,12 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
         <i className="bi bi-info-circle" />
       </button>
     </form>
+    {info && (
+      <button type="button" className="pop-inline" onClick={() => setInfo(false)}>
+        {QUICK_INFO}
+      </button>
+    )}
+    </>
   );
 
   return (
@@ -480,14 +487,6 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
               {formatDay(startOfToday())}
               {heute && state.today !== null && ` · ${tasks.length} offen · ${doneCount} erledigt`}
             </span>
-            {heute && dayTotal > 0 && (
-              <span className="day-ring" role="img" aria-label={`${doneCount} von ${dayTotal} erledigt`} style={{ "--p": doneCount / dayTotal } as React.CSSProperties}>
-                <span>
-                  {doneCount}
-                  <small>/ {dayTotal}</small>
-                </span>
-              </span>
-            )}
           </div>
 
           {heute && vacation && (
@@ -590,11 +589,6 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
 
             <section className="col-long">
               {quickForm(quickRef)}
-              {info && (
-                <button type="button" className="pop-inline" onClick={() => setInfo(false)}>
-                  {QUICK_INFO}
-                </button>
-              )}
               <button type="button" className={`section-head${weekOpen ? "" : " folded"}`} aria-expanded={weekOpen} onClick={() => setWeekOpen(!weekOpen)}>
                 <span>Diese Woche</span>
                 <span className="mono muted">{week.length || ""}</span>
