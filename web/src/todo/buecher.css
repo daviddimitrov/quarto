@@ -207,3 +207,14 @@
 .br-stack-bar { animation: br-grow 1s linear .3s both; }
 @keyframes br-grow { from { height: 0; } }
 @media (prefers-reduced-motion: reduce) { .br-s-icon.beat > *, .br-stack-bar { animation: none !important; } }
+/* Abgebrochen: Herz schlägt, bricht und wackelt; beim Gehirn zieht sich der Riss */
+.br-s-icon.break { display: inline-grid; }
+.br-s-icon.break > i { grid-area: 1 / 1; background: none; color: inherit; filter: none; display: inline-block; }
+.br-s-icon.break > .bi-heart-fill { animation: br-whole 1.1s ease-in both .3s; }
+.br-s-icon.break > .bi-heartbreak-fill { animation: br-shake .6s ease-out both 1.25s; }
+@keyframes br-whole { 30% { transform: scale(1.3); } 60% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }
+@keyframes br-shake { 25% { transform: rotate(-12deg) scale(1.15); } 50% { transform: rotate(9deg); } 75% { transform: rotate(-4deg); } }
+.br-s-icon.beat .brain.broken .crack { stroke-dasharray: 20; stroke-dashoffset: 20; animation: br-draw .5s ease-out forwards .5s; }
+.br-s-icon.beat > .brain.broken { animation: br-shake .6s ease-out .9s; }
+@keyframes br-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .br-s-icon.break > i, .br-s-icon.beat .brain.broken .crack { animation: none !important; } .br-s-icon.break > .bi-heart-fill { opacity: 0; } .br-s-icon.beat .brain.broken .crack { stroke-dashoffset: 0; } }

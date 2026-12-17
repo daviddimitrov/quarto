@@ -100,7 +100,16 @@ function Icon({ rating, brain = false, beat = false }: { rating: number; brain?:
         {rating === 0 ? <Brain broken /> : [1, 2, 3].map((n) => <Brain key={n} on={n <= rating} />)}
       </span>
     );
-  if (rating === 0) return <i className="bi bi-heartbreak-fill br-s-icon broken" />;
+  if (rating === 0)
+    return beat ? (
+      // ganzes Herz liegt über dem gebrochenen und verschwindet: das Herz bricht
+      <span className="br-s-icon broken break">
+        <i className="bi bi-heartbreak-fill" />
+        <i className="bi bi-heart-fill" />
+      </span>
+    ) : (
+      <i className="bi bi-heartbreak-fill br-s-icon broken" />
+    );
   return (
     <span className={`br-s-icon${beat ? " beat" : ""}`}>
       {[1, 2, 3].map((n) => (
