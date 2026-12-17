@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { heightText, pageStats, stackCm, ratedBy, sameBook, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
+import { heightText, pageStats, stackCm, stackOf, ratedBy, sameBook, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -175,5 +175,12 @@ describe("Seiten im Rückblick", () => {
     expect(stackCm(10, 0)).toBe(1);
     expect(heightText(31)).toBe("31 cm");
     expect(heightText(245)).toBe("2,45 m");
+  });
+});
+
+describe("Stapel im Vergleich", () => {
+  it("zählt nur gelesene mit Seitenzahl", () => {
+    expect(stackOf([{ rating: 2, pages: 3875 }, { rating: 0, pages: 900 }, { rating: 1, pages: null }])).toBe(stackCm(3875, 1));
+    expect(stackOf([{ rating: 0, pages: 900 }])).toBe(0);
   });
 });

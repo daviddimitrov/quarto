@@ -180,7 +180,7 @@ def test_gemeinsamer_rueckblick_zeigt_nur_andere_mit_buechern(profile, db, monke
     buecher.add("u2", {"googleId": "m3", "title": "Merkbuch", "status": "merk"})
     status, body = call("GET /user/{userId}/books/together", query={"year": "2025"})
     assert status == 200
-    momo = {"id": "m1", "title": "Momo", "author": "", "cover": None, "rating": 3, "sachbuch": False}
+    momo = {"id": "m1", "title": "Momo", "author": "", "cover": None, "rating": 3, "sachbuch": False, "pages": None}
     assert body == [{"name": "Judith", "books": [momo]}]
     assert call("GET /user/{userId}/books/together", query={"year": "x"})[0] == 400
 

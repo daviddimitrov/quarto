@@ -686,13 +686,16 @@ def feed_seen(user_id, uid, at):
 def together(user_id, year):
     """Gelesenes der anderen Konten mit Bücher-Recht in einem Lesejahr, für die Seite „Ihr zwei“ im Rückblick.
 
-    Nur Konten, die überhaupt Bücher haben. Gezeigt werden Titel, Cover und Herzen, sonst nichts.
+    Nur Konten, die überhaupt Bücher haben. Gezeigt werden Titel, Cover, Herzen und Seiten (Stapel), sonst nichts.
     """
     out = []
     for p, items in partners(user_id):
         # Jede Lesung im Jahr zählt, auch ein noch mal gelesenes Buch
         books = [
-            {**{k: to_dto(i)[k] for k in ("id", "title", "author", "cover", "sachbuch")}, "rating": int(i["rating"])}
+            {
+                **{k: to_dto(i)[k] for k in ("id", "title", "author", "cover", "sachbuch", "pages")},
+                "rating": int(i["rating"]),
+            }
             for i in items
             for r in lesungen(i)
             if r.get("year") == year and i.get("rating") is not None

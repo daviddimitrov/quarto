@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode 
 
 import { ShareImageButton } from "../finanzen/ui";
 import type { TodoApi } from "./api";
-import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, firstYear, heightText, pageStats, stackCm, shareFan, timeTravel, timeline, topGenre, yearKing, type BookYear } from "./buecher";
+import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, firstYear, heightText, pageStats, stackCm, stackOf, shareFan, timeTravel, timeline, topGenre, yearKing, type BookYear } from "./buecher";
 import type { Book } from "./types";
 
 const FAN_MAX = 6;
@@ -262,6 +262,33 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
   ];
 }
 
+/** Du und die andere Person: zwei Bücherstapel nebeneinander, Höhe im Verhältnis. */
+function StackDuel({ me, name, them }: { me: number; name: string; them: number }) {
+  const max = Math.max(me, them);
+  const diff = Math.abs(me - them);
+  const text = diff === 0 ? "Eure Stapel sind gleich hoch" : `${me > them ? "Dein" : `${name}s`} Stapel ist ${heightText(diff)} höher`;
+  return (
+    <>
+      <div className="br-s-eyebrow">Du &amp; {name}</div>
+      <div className="br-stacks">
+        {(
+          [
+            ["Du", me],
+            [name, them],
+          ] as const
+        ).map(([who, cm]) => (
+          <div key={who} className={`br-stack${cm === max ? " win" : ""}`}>
+            <b>{heightText(cm)}</b>
+            <span className="br-stack-bar" style={{ height: `${Math.max(4, Math.round((240 * cm) / max))}px` }} />
+            <span>{who}</span>
+          </div>
+        ))}
+      </div>
+      <div className="br-s-label">{text}</div>
+    </>
+  );
+}
+
 type Partner = Awaited<ReturnType<TodoApi["booksTogether"]>>[number];
 
 /** Ihr zwei: wer wie viel gelesen hat, was ihr beide gelesen habt, wo ihr euch am wenigsten einig seid. */
@@ -386,7 +413,14 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
           <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
         </>
       }
-      lead={pages ? pageSlides(pages, cm, compare) : []}
+      lead={
+        pages
+          ? [
+              ...pageSlides(pages, cm, compare),
+              ...partners.filter((p) => stackOf(p.books) > 0).map((p) => <StackDuel key={`st-${p.name}`} me={cm} name={p.name} them={stackOf(p.books)} />),
+            ]
+          : []
+      }
       entries={y.books}
       steps={STEPS}
       extra={[

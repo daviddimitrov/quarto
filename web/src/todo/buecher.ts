@@ -76,6 +76,12 @@ export function stackCm(pages: number, books: number): number {
   return Math.max(1, Math.round(pages * 0.007 + books * 0.3));
 }
 
+/** Stapelhöhe in cm aus gelesenen Büchern (ohne abgebrochene), 0 ohne Seitenzahlen. */
+export function stackOf(books: Pick<Book, "rating" | "pages">[]): number {
+  const known = books.filter((b) => (b.rating ?? 0) > 0 && b.pages);
+  return known.length ? stackCm(known.reduce((s, b) => s + (b.pages as number), 0), known.length) : 0;
+}
+
 export function heightText(cm: number): string {
   return cm < 100 ? `${cm} cm` : `${(cm / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 })} m`;
 }

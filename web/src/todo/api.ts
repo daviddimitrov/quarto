@@ -325,7 +325,7 @@ export class TodoApi {
   }
 
   /** Gelesenes der anderen Konten im Lesejahr, für „Ihr zwei“ im Rückblick. */
-  async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating">[] }[]> {
+  async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating" | "pages">[] }[]> {
     return this.request("GET", await this.userPath(`/books/together?year=${year}`));
   }
 
