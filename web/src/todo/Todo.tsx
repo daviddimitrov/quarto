@@ -271,9 +271,8 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
   const [doneOpen, setDoneOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const [noDateOpen, setNoDateOpen] = useState(true);
-  // Handy: Heute und Planen als Reiter, Hinzufügen als Blatt von unten. Am Mac stehen beide Spalten nebeneinander.
+  // Handy: Heute und Planen als Reiter, Evergreens unten in Planen. Am Mac stehen beide Spalten nebeneinander.
   const [tab, setTab] = useState<"heute" | "planen">("heute");
-  const [sheet, setSheet] = useState(false);
   const [confetti, setConfetti] = useState(false);
   const endConfetti = useCallback(() => setConfetti(false), []);
   const [quick, setQuick] = useState("");
@@ -319,7 +318,6 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
       if (e.key === "Escape") {
         setInfo(false);
         setNavOpen(false);
-        setSheet(false);
         if (typing) target.blur();
         return;
       }
@@ -395,7 +393,7 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
   const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
   const doneCount = state.done.length;
-  // Hilfe steht direkt unter dem Feld, in dem man auf „i“ tippt (Planen oder Hinzufügen-Blatt)
+  // Hilfe steht direkt unter dem Feld
   const quickForm = (ref?: React.RefObject<HTMLInputElement>) => (
     <>
     <form
@@ -405,7 +403,6 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
         e.preventDefault();
         store.quickAdd(quick);
         setQuick("");
-        setSheet(false);
         // Ohne Termin landet es in Ohne Datum, also aufklappen, damit man es sieht
         setNoDateOpen(true);
       }}
@@ -630,17 +627,9 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
             </section>
           </div>
 
-          {/* Handy: Plus-Knopf öffnet ein Blatt mit Eingabe und Evergreens. Am Mac stehen die Evergreens wie bisher unten. */}
-          <button type="button" className="fab" aria-label="Hinzufügen" onClick={() => setSheet(true)}>
-            <i className="bi bi-plus-lg" />
-          </button>
-          {sheet && <button type="button" className="sheet-backdrop" aria-label="Schließen" onClick={() => setSheet(false)} />}
-          {(chips.length > 0 || sheet) && (
-            <section className={`evergreen-bar${sheet ? " open" : ""}`}>
-              <div className="sheet-only">
-                <div className="sheet-title">Hinzufügen</div>
-                {quickForm()}
-              </div>
+          {/* Handy: Evergreens nur im Reiter Planen, am Mac wie bisher unten */}
+          {chips.length > 0 && (
+            <section className="evergreen-bar">
               <div className="section-head static">
                 <span>Evergreens</span>
                 <span className="rule" />
