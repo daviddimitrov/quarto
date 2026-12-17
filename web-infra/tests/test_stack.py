@@ -90,3 +90,13 @@ def test_site_sends_permissions_policy(template):
     # Kochansicht und Finanz-Schnappschuss brauchen diese
     assert "screen-wake-lock=(self)" in policy and "web-share=(self)" in policy
     assert headers["Cross-Origin-Opener-Policy"] == "same-origin"
+
+
+def test_nook_deploy_role_only_for_nook_main(template):
+    role = template.find_resources("AWS::IAM::Role", {"Properties": {"RoleName": "nook-github-deploy"}})
+    props = next(iter(role.values()))["Properties"]
+    cond = props["AssumeRolePolicyDocument"]["Statement"][0]["Condition"]["StringEquals"]
+    subjects = cond["token.actions.githubusercontent.com:sub"]
+    assert all(s.endswith(":ref:refs/heads/main") and "/nook" in s for s in subjects)
+    actions = props["Policies"][0]["PolicyDocument"]["Statement"]
+    assert [a["Action"] for a in actions] == ["sts:AssumeRole"]
