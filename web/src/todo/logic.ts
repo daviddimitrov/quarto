@@ -51,6 +51,9 @@ export function sortLong(items: Task[]): Task[] {
 /** Termin einer Einmalig-Zeile wie in sortLong: Deadline, bei verschobenen Evergreen-Kopien der Zieltag. */
 const longDue = (t: Task) => t.deadline || (t.spontan && t.dueDate) || null;
 
+/** Einmalig mit Termin (Deadline oder Zieltag), sonst steht es unter „Ohne Datum“. */
+export const hasDue = (t: Task) => !!longDue(t);
+
 /** Einmalig „Diese Woche“: von Hand dorthin gezogen oder Termin in den nächsten 7 Tagen (auch überfällig). */
 export function isThisWeek(t: Task, now: number = Date.now()): boolean {
   const due = longDue(t);

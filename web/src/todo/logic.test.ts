@@ -11,6 +11,7 @@ import {
   sortByOrdnung,
   sortToday,
   waitsForEvening,
+  hasDue,
   subProgress,
   toDoneItem,
   todayMeta,
@@ -128,5 +129,14 @@ describe("waitsForEvening", () => {
     expect(waitsForEvening(task({ tageszeit: "abends", priorityLevel: { id: 1 } }), at(14))).toBe(true);
     expect(waitsForEvening(task({ tageszeit: "morgens" }), at(14))).toBe(false);
     expect(waitsForEvening(task(), at(14))).toBe(false);
+  });
+});
+
+describe("hasDue", () => {
+  it("Termin aus Deadline oder Zieltag einer verschobenen Kopie", () => {
+    expect(hasDue(task({ deadline: "2027-01-10" }))).toBe(true);
+    expect(hasDue(task({ spontan: true, dueDate: "2027-01-10" }))).toBe(true);
+    expect(hasDue(task({ dueDate: "2027-01-10" }))).toBe(false);
+    expect(hasDue(task())).toBe(false);
   });
 });

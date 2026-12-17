@@ -92,14 +92,11 @@ body.dragging .done-section { display: none; }
 .todo .section-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
 .todo .section-head .chevron { font-size: 11px; transition: transform .15s; }
 .todo .section-head.static { cursor: default; }
-.col-long.collapsed .chevron { transform: rotate(-90deg); }
-.col-long.collapsed .list, .col-long.collapsed .quick, .col-long.collapsed .drag-hint, .col-long.collapsed .pop-inline { display: none; }
 /* Einmalig: „Irgendwann“ eingeklappt, beim Ziehen aber als Ablage sichtbar */
 .later-head { margin-top: 10px !important; }
-.later-head.folded .chevron { transform: rotate(-90deg); }
+.col-long .section-head.folded .chevron { transform: rotate(-90deg); }
 .list.folded { display: none; }
 body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed var(--border); border-radius: 8px; }
-.col-long.collapsed .later-head { display: none; }
 
 /* Morgen-Vorschau ab 20 Uhr */
 .tomorrow { margin-top: 12px; }
@@ -303,10 +300,8 @@ body.dragging .tomorrow { display: none; }
   /* Einmalig auf dem Mac immer offen */
   .col-long .section-head { cursor: default; }
   .col-long .section-head .chevron { display: none; }
-  .col-long.collapsed .list { display: flex; }
-  .col-long.collapsed .quick { display: flex; }
-  .col-long .list.folded, .col-long.collapsed .later-head { display: flex; }
-  .drag-hint, .col-long.collapsed .drag-hint { display: block; }
+  .col-long .list.folded { display: flex; }
+  .drag-hint { display: block; }
   .todo .quick input { font-size: 14px; }
   .dialog .field textarea { font-size: 14px; }
   .todo .meta { min-height: 40px; }
