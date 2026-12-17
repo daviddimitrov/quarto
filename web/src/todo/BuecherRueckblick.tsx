@@ -100,7 +100,16 @@ function Icon({ rating, brain = false, beat = false }: { rating: number; brain?:
         {rating === 0 ? <Brain broken /> : [1, 2, 3].map((n) => <Brain key={n} on={n <= rating} />)}
       </span>
     );
-  if (rating === 0) return <i className="bi bi-heartbreak-fill br-s-icon broken" />;
+  if (rating === 0)
+    return beat ? (
+      // ganzes Herz liegt über dem gebrochenen und verschwindet: das Herz bricht
+      <span className="br-s-icon broken break">
+        <i className="bi bi-heartbreak-fill" />
+        <i className="bi bi-heart-fill" />
+      </span>
+    ) : (
+      <i className="bi bi-heartbreak-fill br-s-icon broken" />
+    );
   return (
     <span className={`br-s-icon${beat ? " beat" : ""}`}>
       {[1, 2, 3].map((n) => (
@@ -137,7 +146,9 @@ export function Rueckblick({ label, intro, lead = [], entries, steps, extra = []
       return [
         <>
           <Icon rating={s.rating} brain={s.brain} beat />
-          <div className="br-s-num">{books.length}</div>
+          <div className="br-s-num">
+            <Digits text={books.length} />
+          </div>
           <div className="br-s-label">{books.length === 1 ? s.one : s.many}</div>
           <Fan books={books} />
         </>,
@@ -178,7 +189,9 @@ function Duration({ title, books, text }: { title: string; books: Entry[]; text:
           <Cover key={b.id} src={b.cover} title={b.title} />
         ))}
       </div>
-      <div className="br-s-num br-s-dur">{text}</div>
+      <div className="br-s-num br-s-dur">
+        <Digits text={text} />
+      </div>
     </>
   );
 }
@@ -194,10 +207,14 @@ function Timeline({ t }: { t: NonNullable<ReturnType<typeof timeline>> }) {
             {m}
           </span>
         ))}
-        {t.bars.map((b) => (
+        {t.bars.map((b, i) => (
           <div key={b.book.id} className="br-tl-row">
-            <span className="br-tl-bar" style={{ left: `${b.from * 100}%`, width: `max(${(b.to - b.from) * 100}%, 6px)` }} />
-            <span className={`br-tl-title${b.from > 0.55 ? " left" : ""}`} style={b.from > 0.55 ? { right: `${(1 - b.from) * 100}%` } : { left: `${b.to * 100}%` }}>
+            {/* Balken ziehen sich nacheinander von links, der Titel erscheint danach */}
+            <span className="br-tl-bar" style={{ left: `${b.from * 100}%`, width: `max(${(b.to - b.from) * 100}%, 6px)`, animationDelay: `${0.3 + i * 0.25}s` }} />
+            <span
+              className={`br-tl-title${b.from > 0.55 ? " left" : ""}`}
+              style={{ ...(b.from > 0.55 ? { right: `${(1 - b.from) * 100}%` } : { left: `${b.to * 100}%` }), animationDelay: `${0.6 + i * 0.25}s` }}
+            >
               {b.book.title}
             </span>
           </div>
@@ -213,7 +230,9 @@ function Feature({ eyebrow, value, label, books }: { eyebrow: string; value: str
   return (
     <>
       <div className="br-s-eyebrow">{eyebrow}</div>
-      <div className="br-s-value">{value}</div>
+      <div className="br-s-value">
+        <Digits text={value} />
+      </div>
       <div className="br-s-label">{label}</div>
       <Fan books={books} />
     </>
@@ -227,7 +246,9 @@ function Again({ books }: { books: Book[] }) {
       <div className="br-s-eyebrow">
         <i className="bi bi-arrow-repeat" /> Erneut gelesen
       </div>
-      <div className="br-s-num">{books.length}</div>
+      <div className="br-s-num">
+        <Digits text={books.length} />
+      </div>
       <div className="br-s-label">{books.length === 1 ? "Buch noch mal gelesen" : "Bücher noch mal gelesen"}</div>
       <Fan books={books} />
     </>
@@ -291,16 +312,21 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
             ["Dickstes", p.thickest[0]],
             ["Dünnstes", p.thinnest[0]],
           ] as const
-        ).map(([label, b]) => (
-          // Höhe der Cover im Verhältnis der Seitenzahlen
-          <div key={label} className="br-tt-col">
-            <div className="br-tt-cover" style={{ height: `${Math.max(44, Math.round((190 * (b.pages as number)) / big))}px` }}>
-              <Cover src={b.cover} title={b.title} />
+        ).map(([label, b]) => {
+          // Höhe der Cover im Verhältnis der Seitenzahlen; Dauer proportional, damit beide gleich schnell wachsen
+          const h = Math.max(44, Math.round((190 * (b.pages as number)) / big));
+          return (
+            <div key={label} className="br-tt-col">
+              <div className="br-tt-cover" style={{ height: `${h}px`, animationDuration: `${h / 100}s` }}>
+                <Cover src={b.cover} title={b.title} />
+              </div>
+              <b>
+                <Digits text={fmt(b.pages as number)} />
+              </b>
+              <span>{label}</span>
             </div>
-            <b>{fmt(b.pages as number)}</b>
-            <span>{label}</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </Fragment>,
   ];
