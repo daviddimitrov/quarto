@@ -20,33 +20,28 @@ function useCount(end: number, ms: number) {
   return Math.min(n, end);
 }
 
-/** Stand nach step Schritten: rechte Ziffer zählt zuerst hoch, dann die nächste („00“ → „09“ → „19“); Punkte, Kommas, Einheiten bleiben. */
-export function digitsAt(text: string, step: number): string {
-  let left = step;
-  return [...text]
-    .reverse()
-    .map((c) => {
-      if (!/\d/.test(c)) return c;
-      const d = Math.min(+c, left);
-      left -= d;
-      return d;
-    })
-    .reverse()
-    .join("");
+/** Dauer des Hochzählens in ms: kleine Zahlen gemächlich (10 ≈ 1 s), große kaum länger (4.000 ≈ 2,2 s). */
+export function countMs(end: number): number {
+  return Math.round(Math.min(2200, 450 + 550 * Math.log10(Math.max(1, end))));
 }
 
-function Digits({ text }: { text: string | number }) {
-  const s = String(text);
-  return <>{digitsAt(s, useCount([...s].reduce((sum, c) => sum + (/\d/.test(c) ? +c : 0), 0), 150))}</>;
+/** Zählt von 0 bis to, schnell anfangend und weich auslaufend, damit große Zahlen nicht ewig dauern. */
+function Count({ to, format = String }: { to: number; format?: (n: number) => string }) {
+  const [v, setV] = useState(() => (reducedMotion() ? to : 0));
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const t0 = performance.now() + 400; // kurze Pause, damit man den Start sieht
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / countMs(to)));
+      setV(Math.round(to * (1 - (1 - p) ** 3)));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{format(v)}</>;
 }
-
-/** Zählt einfach von 0 hoch, standardmäßig alle gleich schnell: die kleinere Zahl ist eher fertig. */
-function CountUp({ to, ms = 70, format = String }: { to: number; ms?: number; format?: (n: number) => string }) {
-  return <>{format(useCount(to, ms))}</>;
-}
-
-/** Schrittdauer, damit das Hochzählen etwa 2 s dauert, bei kleinen Zahlen höchstens 150 ms je Schritt. */
-const twoSeconds = (n: number) => Math.min(150, 2000 / Math.max(1, n));
 
 /** Cover oder, wenn keins gefunden wurde, eine Fläche im Bereichsverlauf mit dem Titel. */
 export function Cover({ src, title, className = "book-cover", eager = false }: { src?: string | null; title?: string; className?: string; eager?: boolean }) {
@@ -150,9 +145,7 @@ export function Rueckblick({ label, intro, lead = [], entries, steps, extra = []
       return [
         <>
           <Icon rating={s.rating} brain={s.brain} beat />
-          <div className="br-s-num">
-            <Digits text={books.length} />
-          </div>
+          <div className="br-s-num">{books.length}</div>
           <div className="br-s-label">{books.length === 1 ? s.one : s.many}</div>
           <Fan books={books} />
         </>,
@@ -194,7 +187,7 @@ function Duration({ title, books, text }: { title: string; books: Entry[]; text:
         ))}
       </div>
       <div className="br-s-num br-s-dur">
-        <Digits text={text} />
+        <Count to={parseInt(text, 10)} format={(n) => text.replace(/\d+/, String(n))} />
       </div>
     </>
   );
@@ -234,9 +227,7 @@ function Feature({ eyebrow, value, label, books }: { eyebrow: string; value: str
   return (
     <>
       <div className="br-s-eyebrow">{eyebrow}</div>
-      <div className="br-s-value">
-        <Digits text={value} />
-      </div>
+      <div className="br-s-value">{value}</div>
       <div className="br-s-label">{label}</div>
       <Fan books={books} />
     </>
@@ -251,7 +242,7 @@ function Again({ books }: { books: Book[] }) {
         <i className="bi bi-arrow-repeat" /> Erneut gelesen
       </div>
       <div className="br-s-num">
-        <Digits text={books.length} />
+        <Count to={books.length} />
       </div>
       <div className="br-s-label">{books.length === 1 ? "Buch noch mal gelesen" : "Bücher noch mal gelesen"}</div>
       <Fan books={books} />
@@ -296,7 +287,7 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
     <Fragment key="pg">
       <div className="br-s-eyebrow">Seiten gelesen</div>
       <div className="br-s-num br-s-pg">
-        <Digits text={fmt(p.total)} />
+        <Count to={p.total} format={fmt} />
       </div>
       <div className="br-s-label">in {p.books.length} Büchern</div>
       <Fan books={p.books} />
@@ -304,7 +295,7 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
     <Fragment key="hoch">
       <div className="br-s-eyebrow">Übereinander gestapelt</div>
       <div className="br-s-num br-s-pg">
-        <CountUp to={cm} ms={twoSeconds(cm)} format={heightText} />
+        <Count to={cm} format={heightText} />
       </div>
       {compare && <div className="br-s-label">so hoch wie {compare}</div>}
     </Fragment>,
@@ -317,15 +308,15 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
             ["Dünnstes", p.thinnest[0]],
           ] as const
         ).map(([label, b]) => {
-          // Höhe der Cover im Verhältnis der Seitenzahlen; Dauer proportional, damit beide gleich schnell wachsen
+          // Höhe der Cover im Verhältnis der Seitenzahlen
           const h = Math.max(44, Math.round((190 * (b.pages as number)) / big));
           return (
             <div key={label} className="br-tt-col">
-              <div className="br-tt-cover" style={{ height: `${h}px`, animationDuration: `${h / 100}s` }}>
+              <div className="br-tt-cover" style={{ height: `${h}px` }}>
                 <Cover src={b.cover} title={b.title} />
               </div>
               <b>
-                <Digits text={fmt(b.pages as number)} />
+                <Count to={b.pages as number} format={fmt} />
               </b>
               <span>{label}</span>
             </div>
@@ -364,7 +355,7 @@ function StackDuel({ me, name, them }: { me: number; name: string; them: number 
           );
         })}
       </div>
-      <div className="br-s-label">{text}</div>
+      <div className={`br-s-label br-later${grown ? " on" : ""}`}>{text}</div>
     </>
   );
 }
@@ -377,21 +368,22 @@ function Together({ mine, p }: { mine: Book[]; p: Partner }) {
   const me = count(mine);
   const them = count(p.books);
   const { both, apart } = bothRead(mine, p.books);
+  // gleich schnell zählen: die kleinere Zahl ist eher fertig; Pokal und Leuchten erst, wenn beide fertig sind
+  const shown = [useCount(me, 70), useCount(them, 70)];
+  const done = shown[0] === me && shown[1] === them;
   return (
     <>
       <div className="br-s-eyebrow">Du &amp; {p.name}</div>
       <div className="br-duel">
         {[
-          ["Du", me, me > them],
-          [p.name, them, them > me],
-        ].map(([name, n, win]) => (
-          <div key={String(name)} className={`br-duel-card${win ? " win" : ""}`}>
+          ["Du", me, me > them, shown[0]],
+          [p.name, them, them > me, shown[1]],
+        ].map(([name, n, win, now]) => (
+          <div key={String(name)} className={`br-duel-card${done && win ? " win" : ""}`}>
             <span>
-              {name} {win && <i className="bi bi-trophy-fill" />}
+              {name} {done && win && <i className="bi bi-trophy-fill" />}
             </span>
-            <b>
-              <CountUp to={Number(n)} />
-            </b>
+            <b>{now}</b>
             <span>{n === 1 ? "Buch" : "Bücher"}</span>
           </div>
         ))}
@@ -493,7 +485,7 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
         <>
           <div className="br-s-eyebrow">Dein Lesejahr {y.year}</div>
           <div className="br-s-num">
-            <CountUp to={y.read} ms={twoSeconds(y.read)} />
+            <Count to={y.read} />
           </div>
           <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
         </>
