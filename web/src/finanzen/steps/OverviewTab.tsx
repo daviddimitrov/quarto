@@ -76,13 +76,13 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
         <Tile
           label="Plus / Monat"
           value={eur(view.plus_per_month, true)}
-          tone={view.plus_per_month < 0 ? "neg" : undefined}
+          tone={view.plus_per_month < 0 ? "neg" : "pos"}
           sub="nach Fixkosten & Budgets"
         />
         <Tile
           label="Außenstände"
           value={signed(view.debts.net)}
-          tone={view.debts.net < 0 ? "neg" : undefined}
+          tone={view.debts.net === 0 ? "pos" : "neg"}
           sub={`+${eur(view.debts.owed_to_us, true)} / −${eur(view.debts.we_owe, true)}`}
         />
       </div>
