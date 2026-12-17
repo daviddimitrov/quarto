@@ -153,9 +153,23 @@ export function TaskRow({
       <span className="grip">
         <i className="bi bi-grip-vertical" />
       </span>
-      <button type="button" className={`check${task.spontan ? " spontan" : ""}`} aria-label="Erledigt" disabled={tmp} onClick={() => h.onCheck(task)}>
-        <i className="bi bi-check" />
-      </button>
+      {kind === "today" ? (
+        <button type="button" className={`check${task.spontan ? " spontan" : ""}`} aria-label="Erledigt" disabled={tmp} onClick={() => h.onCheck(task)}>
+          <i className="bi bi-check" />
+        </button>
+      ) : (
+        // Planen und Alle: kein Abhaken, der Kreis setzt auf Heute (gefüllt = steht auf Heute, Tipp nimmt es wieder runter)
+        <button
+          type="button"
+          className={`plan-btn${task.today === 1 ? " on" : ""}`}
+          aria-label={task.today === 1 ? "Nicht heute" : "Auf heute"}
+          aria-pressed={task.today === 1}
+          disabled={tmp}
+          onClick={() => h.onSwipeToday(id)}
+        >
+          <i className="bi bi-plus-lg" />
+        </button>
+      )}
       <div className="row-main">
         <button type="button" className="row-line" onClick={onName}>
           {/* In Alle zeigt der Umschalter den Kontext, dort keine Farbe */}

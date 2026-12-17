@@ -330,6 +330,12 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
+              {/* Leeres Feld schließt auch die Vorschläge */}
+              {query && (
+                <button type="button" className="info-btn search-clear" aria-label="Suche löschen" onClick={() => setQuery("")}>
+                  <i className="bi bi-x-circle-fill" />
+                </button>
+              )}
             </div>
             {results && (
               <div className="media-results">

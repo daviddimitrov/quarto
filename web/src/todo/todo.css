@@ -364,3 +364,5 @@ body.dragging .tomorrow { display: none; }
 .gifts .field textarea:focus { border-color: #4A4D55; }
 .gifts .field .gift-check input { flex: none; width: 18px; height: 18px; padding: 0; }
 @media (min-width: 900px) { .gifts .field textarea { font-size: 14px; } }
+.search-clear { font-size: 18px; }
+.media-search input::-webkit-search-cancel-button { display: none; }
