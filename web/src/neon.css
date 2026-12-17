@@ -125,13 +125,15 @@ input, select, textarea { border-radius: 12px !important; }
 .swipe-buttons { gap: 48px !important; margin-top: 30px; }
 .swipe-btn { width: 78px !important; height: 78px !important; font-size: 32px !important; background: #1B0B30 !important; border: 2px solid currentColor !important; box-shadow: 0 0 24px -4px currentColor; }
 
-/* Kochen: Zutaten als Chips */
+/* Kochen: gleich breite, schlanke Zeilen ohne Rand, Menge rechts in Bereichsfarbe */
 .cook-title { font-size: 34px; font-weight: 800; line-height: 1.1; }
-.cook .list { display: flex !important; flex-flow: row wrap !important; gap: 10px; align-items: center; }
-.cook-row { width: auto !important; min-height: 0 !important; margin: 0 !important; border-radius: 999px !important; padding: 6px 16px 6px 8px !important; align-items: center !important; }
-.cook-row .check { margin-top: 0 !important; width: 24px; height: 24px; }
+.cook .list { display: flex; flex-direction: column; gap: 8px; }
+.cook .cook-row { width: 100%; margin: 0; min-height: 58px; border-radius: 16px; padding: 12px 16px 12px 12px; align-items: center; background: rgba(255,255,255,.05); border: 0 !important; box-shadow: none; }
+.cook-row .check { margin-top: 0 !important; box-shadow: 0 0 12px -2px var(--glow); }
+.cook-row .row-main, .cook-row .row-line { flex: 1; width: 100%; }
 .cook-row .row-line { min-height: 32px; gap: 10px; }
-.cook-row .name { flex: none; font-size: 15px; }
+.cook-row .name { flex: 1 1 auto; min-width: 0; text-align: left; font-size: 17px; }
+.cook .cook-row .qty { margin-left: auto; background: none; border: 0; padding: 0; color: var(--glow) !important; font-weight: 700; }
 
 /* Rezept: Formular in Neon-Gruppen */
 .recipe-form .field, .recipe-form .ing-list { background: linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box; border: 1.5px solid transparent; border-radius: 20px; padding: 12px; margin-bottom: 12px; display: block; }

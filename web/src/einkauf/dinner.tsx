@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
@@ -522,12 +522,37 @@ function useWakeLock() {
   }, []);
 }
 
+/** Abgehakte Zutaten gleiten an ihren neuen Platz (FLIP): Position vor und nach dem Umsortieren vergleichen. */
+function useSlide() {
+  const ref = useRef<HTMLDivElement>(null);
+  const rects = useRef(new Map<string, DOMRect>());
+  useLayoutEffect(() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current?.querySelectorAll<HTMLElement>("[data-key]").forEach((el) => {
+      const key = el.dataset.key ?? "";
+      const old = rects.current.get(key);
+      const now = el.getBoundingClientRect();
+      rects.current.set(key, now);
+      if (still || !old || (old.top === now.top && old.left === now.left)) return;
+      el.animate([{ transform: `translate(${old.left - now.left}px, ${old.top - now.top}px)` }, { transform: "none" }], {
+        duration: 500,
+        easing: "cubic-bezier(.2, .8, .2, 1)",
+      });
+    });
+  });
+  return ref;
+}
+
 /** Kochansicht: alle Zutaten groß zum Abhaken. Häkchen gelten nur für diesen Kochvorgang. */
 export function CookView({ id, state, run, api }: { id: string; state: State; run: Run; api: EinkaufApi }) {
   const recipe = state.recipes.find((r) => r.id === id);
   const [checks, setChecks] = useState<string[]>(() => readChecks(id));
+  const listRef = useSlide();
   useWakeLock();
   if (!recipe) return <div className="empty">Essen nicht gefunden</div>;
+  // Offene oben in Rezept-Reihenfolge, abgehakte darunter
+  const items = recipe.ingredients.map((ing, i) => ({ ing, key: `${i}:${ing.name}` }));
+  const sorted = [...items.filter((x) => !checks.includes(x.key)), ...items.filter((x) => checks.includes(x.key))];
 
   const meal = state.meals.find((m) => m.recipe === id && m.bought) ?? state.meals.find((m) => m.recipe === id);
   const toggle = (key: string) => {
@@ -560,14 +585,13 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           {urlHost(recipe.url) && <span className="muted">{urlHost(recipe.url)}</span>}
         </a>
       )}
-      <div className="list">
+      <div className="list" ref={listRef}>
         {recipe.ingredients.length === 0 && <div className="empty">Keine Zutaten eingetragen</div>}
-        {recipe.ingredients.map((ing, i) => {
-          const key = `${i}:${ing.name}`;
+        {sorted.map(({ ing, key }) => {
           const done = checks.includes(key);
           const qty = formatQty(ing.qty, ing.unit);
           return (
-            <button key={key} type="button" className={`row item-row cook-row${done ? " checked" : ""}`} onClick={() => toggle(key)}>
+            <button key={key} data-key={key} type="button" className={`row item-row cook-row${done ? " checked" : ""}`} onClick={() => toggle(key)}>
               <span className="check">
                 <i className="bi bi-check" />
               </span>
