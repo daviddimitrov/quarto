@@ -91,7 +91,7 @@ def test_nachtrag_mit_jahr_und_tagen():
     assert (b["year"], b["days"], b["finished"]) == (2023, 5, None)
     b = buecher.update(USER, "n1", {"days": None, "year": 3000})  # Jahr in der Zukunft gilt nicht
     assert (b["year"], b["days"]) == (2023, None)
-    b = buecher.update(USER, "n1", {"days": 3})
+    buecher.update(USER, "n1", {"days": 3})
     assert buecher.update(USER, "n1", {"again": True})["reads"][0]["days"] == 3
 
 
