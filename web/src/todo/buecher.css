@@ -197,3 +197,13 @@
 .br-stack-bar { width: 74px; border-radius: 6px; opacity: .55; background: repeating-linear-gradient(0deg, var(--glow) 0 9px, transparent 9px 12px); }
 .br-stack.win .br-stack-bar { opacity: 1; filter: drop-shadow(0 0 14px var(--glow)); }
 .br-stack.win b { background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Rückblick-Animationen: Ziffern ohne Springen, Herzen schlagen nacheinander, Stapel wachsen von unten */
+.br-s-num, .br-duel-card b { font-variant-numeric: tabular-nums; }
+.br-s-icon.beat > * { display: inline-block; }
+.br-s-icon.beat > .bi-heart-fill, .br-s-icon.beat > .brain:not(.off):not(.broken) { animation: br-beat .5s ease-in-out both; animation-delay: .4s; }
+.br-s-icon.beat > :nth-child(2) { animation-delay: .9s; }
+.br-s-icon.beat > :nth-child(3) { animation-delay: 1.4s; }
+@keyframes br-beat { 30% { transform: scale(1.35); } 55% { transform: scale(.95); } 75% { transform: scale(1.15); } }
+.br-stack-bar { animation: br-grow 1s linear .3s both; }
+@keyframes br-grow { from { height: 0; } }
+@media (prefers-reduced-motion: reduce) { .br-s-icon.beat > *, .br-stack-bar { animation: none !important; } }
