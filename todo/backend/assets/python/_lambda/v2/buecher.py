@@ -387,7 +387,8 @@ def update(user_id, book_id, body):
         late = body.get("year") if "crown" not in body else None  # Nachtrag: Lesejahr selbst gewählt
         if not (isinstance(late, int) and 1900 < late <= int(today()[:4])):
             late = None
-        item["year"] = int(item["finished"][:4]) if item.get("finished") else late or item.get("year") or int(today()[:4])
+        fallback = late or item.get("year") or int(today()[:4])
+        item["year"] = int(item["finished"][:4]) if item.get("finished") else fallback
     else:
         if not item.get("reads"):  # noch mal lesen: die eine Bewertung bleibt bis zum Korrigieren
             item.pop("rating", None)
