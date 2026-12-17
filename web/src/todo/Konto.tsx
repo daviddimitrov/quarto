@@ -254,7 +254,10 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         </label>
         <label className="field">
           <span>Abend-To-dos ab</span>
-          <input type="time" step="900" {...field("abendAb")} />
+          <div className="with-unit">
+            <input type="time" step="900" {...field("abendAb")} />
+            <span className="mono muted">Uhr</span>
+          </div>
         </label>
         <p className="muted small">Vorher stehen sie eingeklappt unter „Abends“ und zählen nicht am App-Icon. Um diese Uhrzeit kommt eine Mitteilung. Nur volle Viertelstunden.</p>
         <div className="grid2">
