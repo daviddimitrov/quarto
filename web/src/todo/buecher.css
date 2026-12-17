@@ -244,3 +244,7 @@
 .br-later { opacity: 0; translate: 0 8px; transition: opacity .7s ease, translate .7s ease; }
 .br-later.on { opacity: 1; translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { .br-duel-card.win, .br-duel-card.win i { animation: none !important; } }
+/* Satz erscheint nach einer Animation weich (Verzögerung inline) */
+.br-after { animation: br-rise .7s ease both; }
+@keyframes br-rise { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .br-after { animation: none !important; } }
