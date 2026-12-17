@@ -7,7 +7,7 @@ import { Aufbruch } from "./Aufbruch";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, eveningPreview, evergreenChips, isThisWeek, isWork, openStepsQuestion, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningPreview, evergreenChips, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Buecher } from "./Buecher";
@@ -288,8 +288,12 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
   useSync(store, busy);
   useSortable(store, todayRef, weekRef, laterRef, view);
 
-  const tasks = store.openToday();
-  // Zahl am App-Icon: offene Aufgaben von heute, erst wenn Heute geladen ist
+  const allToday = store.openToday();
+  const abendAb = state.profile?.abendAb ?? "18:00";
+  const evening = allToday.filter((t) => waitsForEvening(t, new Date(), abendAb));
+  const tasks = allToday.filter((t) => !waitsForEvening(t, new Date(), abendAb));
+  const [eveningOpen, setEveningOpen] = useState(false);
+  // Zahl am App-Icon: offene Aufgaben von heute ohne wartende Abend-To-dos, erst wenn Heute geladen ist
   const badge = state.today === null ? null : tasks.length;
   useEffect(() => updateBadge(badge), [badge]);
   // Gerätekennung beim Start auffrischen, falls das Abo inzwischen anders ist
@@ -347,7 +351,7 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
       if (question && !window.confirm(question)) return;
       setChecking(String(task.id));
       // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
-      const rest = store.openToday();
+      const rest = store.openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
       if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
       // Kurz warten, damit man das Aufspringen des Häkchens sieht
       setTimeout(() => {
@@ -471,7 +475,9 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
               <div className="list" ref={todayRef}>
                 {state.today === null && <Skeleton rows={6} />}
                 {state.today !== null && tasks.length === 0 &&
-                  (state.done.length > 0 ? (
+                  (evening.length > 0 ? (
+                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Für jetzt alles erledigt" text={`Abends ${evening.length === 1 ? "kommt noch ein To-do" : `kommen noch ${evening.length} To-dos`}.`} />
+                  ) : state.done.length > 0 ? (
                     <EmptyState icon="bi-check2-circle" tone="celebrate" title="Heute alles erledigt" text="Der Rest des Tages gehört dir." />
                   ) : (
                     <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
@@ -480,6 +486,27 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
                   <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
+              {/* Abend-To-dos warten eingeklappt bis zur eingestellten Uhrzeit */}
+              {evening.length > 0 && (
+                <div className={`done-section evening-section${eveningOpen ? "" : " collapsed"}`}>
+                  <button type="button" className="section-head" aria-expanded={eveningOpen} onClick={() => setEveningOpen(!eveningOpen)}>
+                    <i className="bi bi-moon-stars" />
+                    <span>Abends · ab {abendAb.replace(/^0/, "").replace(":00", "")} Uhr</span>
+                    <span className="mono muted">
+                      {evening.length} · {evening.reduce((s, t) => s + (t.duration ?? 0), 0)} min
+                    </span>
+                    <span className="rule" />
+                    <i className="bi bi-chevron-down chevron" />
+                  </button>
+                  {eveningOpen && (
+                    <div className="list">
+                      {evening.map((t) => (
+                        <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               {/* Erledigtes ist eingeklappt, bis man es aufklappt */}
               {state.done.length > 0 && (
                 <div className={`done-section${doneOpen ? "" : " collapsed"}`}>

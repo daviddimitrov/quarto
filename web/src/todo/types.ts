@@ -52,6 +52,8 @@ export interface Notification {
 export interface Profile {
   vacationFrom?: string | null;
   vacationTo?: string | null;
+  /** Ab wann Abend-To-dos auf Heute groß stehen, "HH:MM". */
+  abendAb?: string;
   doneToday?: number;
   dailyLimit?: number;
   maxLimit?: number;

@@ -763,6 +763,7 @@ def get_profile_route(p, body):
         "doneToday": int(prof.get("done_minutes", 0)) if prof.get("done_date") == today().isoformat() else 0,
         "vacationFrom": prof.get("vacation_from"),
         "vacationTo": prof.get("vacation_to"),
+        "abendAb": prof.get("abend_ab") or push.ABEND_AB,
         "notifications": push.notifications_of(prof),
         "plantaConnected": planta.is_connected(p["userId"]),
     }
@@ -793,6 +794,13 @@ def put_profile_route(p, body):
     else:
         expr = "SET default_duration = :d, max_duration = :m REMOVE vacation_from, vacation_to"
         values = {":d": daily, ":m": maximum}
+    # Abend-Uhrzeit: volle Viertelstunde, weil die Mitteilungen im 15-Minuten-Takt laufen
+    abend = body.get("abendAb")
+    if abend is not None:
+        if not (isinstance(abend, str) and re.fullmatch(r"(0[2-9]|1\d|2[0-3]):(00|15|30|45)", abend)):
+            return 400, {"message": "Abend-Uhrzeit als volle Viertelstunde zwischen 02:00 und 23:45"}
+        expr = expr.replace("SET ", "SET abend_ab = :ab, ", 1)
+        values[":ab"] = abend
     table.update_item(
         Key={"PK": f"USER#{p['userId']}", "SK": "PROFILE"},
         UpdateExpression=expr,

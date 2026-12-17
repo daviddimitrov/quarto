@@ -111,7 +111,7 @@ function PushDevice({ api }: { api: TodoApi }) {
 
 /** Konto: Zeitlimits, Urlaub, Bedarf, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
 export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
-  const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "" });
+  const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "", abendAb: "18:00" });
   const [budget, setBudget] = useState<number | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<Msg>(null);
@@ -139,6 +139,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           maxLimit: String(p.maxLimit ?? ""),
           vacationFrom: p.vacationFrom ?? "",
           vacationTo: p.vacationTo ?? "",
+          abendAb: p.abendAb ?? "18:00",
         });
         setBudget(p.budgetToday ?? null);
         setNotifs((p.notifications ?? []).map(cleanNotification));
@@ -157,6 +158,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         maxLimit: Number.parseInt(f.maxLimit, 10),
         vacationFrom: f.vacationFrom || null,
         vacationTo: f.vacationTo || null,
+        abendAb: f.abendAb,
       })
       .then((p) => {
         setBudget(p.budgetToday ?? null);
@@ -250,6 +252,11 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
             <span className="mono muted">min</span>
           </div>
         </label>
+        <label className="field">
+          <span>Abend-To-dos ab</span>
+          <input type="time" step="900" {...field("abendAb")} />
+        </label>
+        <p className="muted small">Vorher stehen sie eingeklappt unter „Abends“ und zählen nicht am App-Icon. Um diese Uhrzeit kommt eine Mitteilung. Nur volle Viertelstunden.</p>
         <div className="grid2">
           <label className="field">
             <span>Urlaub von</span>
