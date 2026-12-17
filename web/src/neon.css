@@ -331,3 +331,44 @@ input, select, textarea { border-radius: 12px !important; }
 .toast .undo-btn { order: 9; flex-basis: 100%; justify-content: center; background: #fff !important; color: var(--glow) !important; border-color: #fff !important; font-weight: 700 !important; }
 :root[data-area="einkauf"] .toast .undo-x { color: #1B0B30; background: rgba(27,11,48,.14); }
 :root[data-area="einkauf"] .toast .undo-btn { color: #1B0B30 !important; border-color: #fff !important; }
+
+/* Heute neu (Variante A): Ring, Reiter Heute | Planen, Plus-Kreis, Abends-Stapel, Hinzufügen-Blatt */
+.day-ring { --p: 0; margin-left: auto; align-self: center; width: 58px; height: 58px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: conic-gradient(#B37BFF calc(var(--p) * 100%), rgba(255,255,255,.1) 0); box-shadow: 0 0 18px -6px var(--glow); }
+.day-ring > span { width: 48px; height: 48px; border-radius: 50%; background: #1D0A33; display: grid; place-content: center; text-align: center; font-weight: 700; font-size: 14px; line-height: 1.05; }
+.day-ring small { display: block; font-size: 9px; font-weight: 500; color: var(--muted); }
+.plan-btn { flex: none; align-self: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; position: relative;
+  border: 1.5px solid #7B8CFF; color: #A9B6FF; box-shadow: 0 0 10px -2px color-mix(in srgb, #7B8CFF 70%, transparent); }
+.plan-btn::after { content: ""; position: absolute; inset: -10px; }
+.plan-btn i { font-size: 17px; line-height: 1; }
+.plan-btn.on { background: linear-gradient(120deg,#5B8CFF,#7B6CF6,#B37BFF); border-color: transparent; color: #fff; box-shadow: 0 0 14px -2px #9D8CFF; }
+.plan-btn:disabled { opacity: .35; }
+.evening-section.collapsed { position: relative; margin-bottom: 18px; }
+.evening-section.collapsed .section-head { position: relative; z-index: 1; min-height: 66px; padding: 12px 16px; border-radius: 24px; 
+  border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg,#EC4FA8,#7B6CF6) border-box; }
+.evening-section.collapsed::before, .evening-section.collapsed::after { content: ""; position: absolute; left: 0; right: 0; height: 66px; border-radius: 24px;
+  border: 1.5px solid #C45BDB; background: var(--card); }
+.evening-section.collapsed::before { top: 14px; transform: scale(.9); opacity: .35; }
+.evening-section.collapsed::after { top: 7px; transform: scale(.95); opacity: .6; }
+.evening-section.collapsed .section-head .rule { display: none; }
+.evening-section .section-head > .bi-moon-stars { color: #EC8BD0; font-size: 20px; }
+.eve-text { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+.eve-names { font-size: 13px; color: var(--faint); font-weight: 400; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.fab, .sheet-only, .sheet-backdrop { display: none; }
+@media (max-width: 899px) {
+  .todo .heute-tabs { margin: 0 0 16px; }
+  .todo .columns.tab-heute .col-long, .todo .columns.tab-planen .col-today { display: none; }
+  .todo .columns.tab-planen ~ .fab { display: none; }
+  .drag-hint { display: none; }
+  .fab { display: grid; place-items: center; position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 100px); z-index: 20; width: 56px; height: 56px; border-radius: 50%;
+    background: var(--gr); color: #fff; font-size: 24px; box-shadow: 0 0 24px -4px var(--glow); border: 0; }
+  .todo .evergreen-bar { display: none; }
+  .todo .evergreen-bar.open { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; margin: 0; max-height: 75vh; overflow-y: auto;
+    padding: 10px 18px calc(env(safe-area-inset-bottom) + 24px); border-radius: 26px 26px 0 0; background: #1D0A33; border-top: 1.5px solid color-mix(in srgb, var(--glow) 50%, transparent); }
+  .evergreen-bar.open .sheet-only { display: block; margin-bottom: 18px; }
+  .sheet-title { font-size: 20px; font-weight: 700; margin: 8px 0 14px; }
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(8,2,18,.6); border: 0; }
+}
+@media (min-width: 900px) { .heute-tabs { display: none !important; } }
+.page-head:has(.day-ring) { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: end; }
+.page-head:has(.day-ring) > .day-ring { grid-row: 1 / 3; grid-column: 2; margin: 0; }

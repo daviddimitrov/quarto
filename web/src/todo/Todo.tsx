@@ -7,7 +7,7 @@ import { Aufbruch } from "./Aufbruch";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, eveningPreview, evergreenChips, hasDue, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningPreview, eveningText, evergreenChips, hasDue, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Buecher } from "./Buecher";
@@ -271,6 +271,9 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
   const [doneOpen, setDoneOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const [noDateOpen, setNoDateOpen] = useState(true);
+  // Handy: Heute und Planen als Reiter, Hinzufügen als Blatt von unten. Am Mac stehen beide Spalten nebeneinander.
+  const [tab, setTab] = useState<"heute" | "planen">("heute");
+  const [sheet, setSheet] = useState(false);
   const [confetti, setConfetti] = useState(false);
   const endConfetti = useCallback(() => setConfetti(false), []);
   const [quick, setQuick] = useState("");
@@ -316,6 +319,7 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
       if (e.key === "Escape") {
         setInfo(false);
         setNavOpen(false);
+        setSheet(false);
         if (typing) target.blur();
         return;
       }
@@ -365,7 +369,8 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
     onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),
     onMenu: (next) => setMenu((m) => (m?.id === next.id ? null : next)),
-    onSwipeToday: (id) => store.run("to-today", [id]),
+    // In Alle schaltet der Kreis um, in Planen holt er auf Heute
+    onSwipeToday: (id) => store.run(view === "alle" && store.find(id)?.today === 1 ? "not-today" : "to-today", [id]),
   };
 
   const pick = (action: MenuAction, id: string) => {
@@ -389,6 +394,37 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
   const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
   const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
+  const doneCount = state.done.length;
+  const dayTotal = doneCount + allToday.length;
+  const quickForm = (ref?: React.RefObject<HTMLInputElement>) => (
+    <form
+      className="quick dashed"
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault();
+        store.quickAdd(quick);
+        setQuick("");
+        setSheet(false);
+        // Ohne Termin landet es in Ohne Datum, also aufklappen, damit man es sieht
+        setNoDateOpen(true);
+      }}
+    >
+      <i className="bi bi-plus-lg" />
+      <input
+        ref={ref}
+        type="text"
+        aria-label="Neue einmalige Aufgabe"
+        placeholder="Einmalig: Steuer bis 31.7."
+        enterKeyHint="done"
+        value={quick}
+        onChange={(e) => setQuick(e.target.value)}
+      />
+      <kbd className="key-hint">N</kbd>
+      <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setInfo(!info)}>
+        <i className="bi bi-info-circle" />
+      </button>
+    </form>
+  );
 
   return (
     <div className="app todo">
@@ -440,7 +476,18 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
 
           <div className="page-head">
             <h1>{TITLES[view]}</h1>
-            <span className="mono muted">{formatDay(startOfToday())}</span>
+            <span className="mono muted">
+              {formatDay(startOfToday())}
+              {heute && state.today !== null && ` · ${tasks.length} offen · ${doneCount} erledigt`}
+            </span>
+            {heute && dayTotal > 0 && (
+              <span className="day-ring" role="img" aria-label={`${doneCount} von ${dayTotal} erledigt`} style={{ "--p": doneCount / dayTotal } as React.CSSProperties}>
+                <span>
+                  {doneCount}
+                  <small>/ {dayTotal}</small>
+                </span>
+              </span>
+            )}
           </div>
 
           {heute && vacation && (
@@ -473,7 +520,16 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
             <>
           <AufbruchStrip store={store} />
 
-          <div className="columns">
+          <div className="seg seg-small heute-tabs" role="tablist" aria-label="Heute oder Planen">
+            <button type="button" role="tab" aria-selected={tab === "heute"} className={tab === "heute" ? "active" : ""} onClick={() => setTab("heute")}>
+              Heute · {tasks.length}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "planen"} className={tab === "planen" ? "active" : ""} onClick={() => setTab("planen")}>
+              Planen · {long.length}
+            </button>
+          </div>
+
+          <div className={`columns tab-${tab}`}>
             <section className="col-today">
               <div className="list" ref={todayRef}>
                 {state.today === null && <Skeleton rows={6} />}
@@ -494,10 +550,11 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
                 <div className={`done-section evening-section${eveningOpen ? "" : " collapsed"}`}>
                   <button type="button" className="section-head" aria-expanded={eveningOpen} onClick={() => setEveningOpen(!eveningOpen)}>
                     <i className="bi bi-moon-stars" />
-                    <span>Abends · ab {abendAb.replace(/^0/, "").replace(":00", "")} Uhr</span>
-                    <span className="mono muted">
-                      {evening.length} · {evening.reduce((s, t) => s + (t.duration ?? 0), 0)} min
+                    <span className="eve-text">
+                      <span>Abends · ab {abendAb.replace(/^0/, "").replace(":00", "")} Uhr</span>
+                      {!eveningOpen && <span className="eve-names">{evening.map((t) => t.name).join(", ")}</span>}
                     </span>
+                    <span className="mono muted">{eveningText(evening)}</span>
                     <span className="rule" />
                     <i className="bi bi-chevron-down chevron" />
                   </button>
@@ -532,6 +589,12 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
             </section>
 
             <section className="col-long">
+              {quickForm(quickRef)}
+              {info && (
+                <button type="button" className="pop-inline" onClick={() => setInfo(false)}>
+                  {QUICK_INFO}
+                </button>
+              )}
               <button type="button" className={`section-head${weekOpen ? "" : " folded"}`} aria-expanded={weekOpen} onClick={() => setWeekOpen(!weekOpen)}>
                 <span>Diese Woche</span>
                 <span className="mono muted">{week.length || ""}</span>
@@ -569,43 +632,21 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
                   <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
-              <form
-                className="quick dashed"
-                autoComplete="off"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  store.quickAdd(quick);
-                  setQuick("");
-                  // Ohne Termin landet es in Ohne Datum, also aufklappen, damit man es sieht
-                  setNoDateOpen(true);
-                }}
-              >
-                <i className="bi bi-plus-lg" />
-                <input
-                  ref={quickRef}
-                  type="text"
-                  aria-label="Neue einmalige Aufgabe"
-                  placeholder="Einmalig: Steuer bis 31.7."
-                  enterKeyHint="done"
-                  value={quick}
-                  onChange={(e) => setQuick(e.target.value)}
-                />
-                <kbd className="key-hint">N</kbd>
-                <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setInfo(!info)}>
-                  <i className="bi bi-info-circle" />
-                </button>
-              </form>
-              {info && (
-                <button type="button" className="pop-inline" onClick={() => setInfo(false)}>
-                  {QUICK_INFO}
-                </button>
-              )}
               <div className="drag-hint">nach links ziehen = heute</div>
             </section>
           </div>
 
-          {chips.length > 0 && (
-            <section className="evergreen-bar">
+          {/* Handy: Plus-Knopf öffnet ein Blatt mit Eingabe und Evergreens. Am Mac stehen die Evergreens wie bisher unten. */}
+          <button type="button" className="fab" aria-label="Hinzufügen" onClick={() => setSheet(true)}>
+            <i className="bi bi-plus-lg" />
+          </button>
+          {sheet && <button type="button" className="sheet-backdrop" aria-label="Schließen" onClick={() => setSheet(false)} />}
+          {(chips.length > 0 || sheet) && (
+            <section className={`evergreen-bar${sheet ? " open" : ""}`}>
+              <div className="sheet-only">
+                <div className="sheet-title">Hinzufügen</div>
+                {quickForm()}
+              </div>
               <div className="section-head static">
                 <span>Evergreens</span>
                 <span className="rule" />

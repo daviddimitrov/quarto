@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { addDays, daysUntil, formatDay, isoDate, parseIso, shortDays, startOfToday } from "./dates";
 import {
+  eveningText,
   hasDetail,
   isWork,
   linkParts,
@@ -138,5 +139,12 @@ describe("hasDue", () => {
     expect(hasDue(task({ spontan: true, dueDate: "2027-01-10" }))).toBe(true);
     expect(hasDue(task({ dueDate: "2027-01-10" }))).toBe(false);
     expect(hasDue(task())).toBe(false);
+  });
+});
+
+describe("eveningText", () => {
+  it("zeigt Minuten nur, wenn es welche gibt", () => {
+    expect(eveningText([{ name: "a", duration: 10 }, { name: "b" }] as Task[])).toBe("2 · 10 min");
+    expect(eveningText([{ name: "a" }] as Task[])).toBe("1");
   });
 });

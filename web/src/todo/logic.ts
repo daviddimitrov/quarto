@@ -51,6 +51,12 @@ export function sortLong(items: Task[]): Task[] {
 /** Termin einer Einmalig-Zeile wie in sortLong: Deadline, bei verschobenen Evergreen-Kopien der Zieltag. */
 const longDue = (t: Task) => t.deadline || (t.spontan && t.dueDate) || null;
 
+/** Zähler im Abends-Kopf: Anzahl, Minuten nur wenn es welche gibt. */
+export function eveningText(tasks: Task[]): string {
+  const minutes = tasks.reduce((s, t) => s + (t.duration ?? 0), 0);
+  return minutes ? `${tasks.length} · ${minutes} min` : String(tasks.length);
+}
+
 /** Einmalig mit Termin (Deadline oder Zieltag), sonst steht es unter „Ohne Datum“. */
 export const hasDue = (t: Task) => !!longDue(t);
 
