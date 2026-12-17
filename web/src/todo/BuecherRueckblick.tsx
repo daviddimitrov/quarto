@@ -78,11 +78,11 @@ const STEPS: Step[] = [
   { rating: 0, one: "Buch abgebrochen", many: "Bücher abgebrochen" },
   { rating: 1, one: "Buch mit einem Herz", many: "Bücher mit einem Herz" },
   { rating: 2, one: "Buch mit zwei Herzen", many: "Bücher mit zwei Herzen" },
-  { rating: 3, one: "Highlight mit drei Herzen", many: "Highlights mit drei Herzen" },
   { rating: 0, one: "Sachbuch abgebrochen", many: "Sachbücher abgebrochen", brain: true },
   { rating: 1, one: "Sachbuch mit einem Gehirn", many: "Sachbücher mit einem Gehirn", brain: true },
   { rating: 2, one: "Sachbuch mit zwei Gehirnen", many: "Sachbücher mit zwei Gehirnen", brain: true },
   { rating: 3, one: "Highlight mit drei Gehirnen", many: "Highlights mit drei Gehirnen", brain: true },
+  { rating: 3, one: "Highlight mit drei Herzen", many: "Highlights mit drei Herzen" },
 ];
 
 /** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen (linkes Drittel zurück), nach der letzten schließt sie.
@@ -414,27 +414,26 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
           <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
         </>
       }
-      lead={
-        pages
-          ? [
-              ...pageSlides(pages, cm, compare),
-              ...partners.filter((p) => stackOf(p.books) > 0).map((p) => <StackDuel key={`st-${p.name}`} me={cm} name={p.name} them={stackOf(p.books)} />),
-            ]
-          : []
-      }
-      entries={y.books}
-      steps={STEPS}
-      extra={[
-        ...(again.length ? [<Again key="again" books={again} />] : []),
-        ...(x ? [<Duration key="l" title="Längste Lektüre" books={x.longest} text={x.long} />, <Duration key="s" title="Kürzeste Lektüre" books={x.shortest} text={x.short} />] : []),
+      // Spannungsbogen: Mengen, wie das Jahr lief, Geschmack, dann die Bewertungen bis zu den Highlights, ihr zwei, Buch des Jahres
+      lead={[
+        ...(pages ? pageSlides(pages, cm, compare) : []),
         ...(t ? [<Timeline key="t" t={t} />] : []),
         ...(month ? [<Feature key="m" eyebrow="Stärkster Lesemonat" value={month.month} label={`${month.books.length} Bücher fertig gelesen`} books={month.books} />] : []),
+        ...(x ? [<Duration key="l" title="Längste Lektüre" books={x.longest} text={x.long} />, <Duration key="s" title="Kürzeste Lektüre" books={x.shortest} text={x.short} />] : []),
         ...(genre ? [<Feature key="g" eyebrow="Lieblingsgenre" value={genre.genre} label={`${genre.books.length} Bücher`} books={genre.books} />] : []),
         ...(author ? [<Feature key="a" eyebrow="Autor:in des Jahres" value={author.author} label={`${author.books.length} Bücher`} books={author.books} />] : []),
         ...(time
           ? [<Feature key="z" eyebrow="Zeitreise" value={`${firstYear(time.oldest)} – ${firstYear(time.newest)}`} label={`Im Schnitt erschienen ${time.avg}`} books={[time.oldest, time.newest]} />]
           : []),
-        ...partners.map((p) => <Together key={`p-${p.name}`} mine={y.books} p={p} />),
+        ...(again.length ? [<Again key="again" books={again} />] : []),
+      ]}
+      entries={y.books}
+      steps={STEPS}
+      extra={[
+        ...partners.flatMap((p) => [
+          <Together key={`p-${p.name}`} mine={y.books} p={p} />,
+          ...(pages && stackOf(p.books) > 0 ? [<StackDuel key={`st-${p.name}`} me={cm} name={p.name} them={stackOf(p.books)} />] : []),
+        ]),
         ...(choices.length > 1
           ? [
               <Crown
