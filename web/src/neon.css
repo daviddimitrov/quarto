@@ -344,7 +344,7 @@ input, select, textarea { border-radius: 12px !important; }
 .plan-btn.on { background: linear-gradient(120deg,#5B8CFF,#7B6CF6,#B37BFF); border-color: transparent; color: #fff; box-shadow: 0 0 14px -2px #9D8CFF; }
 .plan-btn:disabled { opacity: .35; }
 .evening-section.collapsed { position: relative; margin-bottom: 18px; }
-.evening-section.collapsed .section-head { position: relative; z-index: 1; min-height: 66px; padding: 12px 16px; border-radius: 24px; background: var(--card);
+.evening-section.collapsed .section-head { position: relative; z-index: 1; min-height: 66px; padding: 12px 16px; border-radius: 24px; 
   border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg,#EC4FA8,#7B6CF6) border-box; }
 .evening-section.collapsed::before, .evening-section.collapsed::after { content: ""; position: absolute; left: 0; right: 0; height: 66px; border-radius: 24px;
   border: 1.5px solid #C45BDB; background: var(--card); }
