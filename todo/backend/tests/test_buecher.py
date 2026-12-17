@@ -472,6 +472,8 @@ def test_seitenzahl_dnb_dann_google_dann_open_library(monkeypatch):
         )
     )
     assert PAGE_COUNT("Yellowface", "Rebecca F. Kuang") == 382  # Mitte aus 100, 382, 390
+    xml["v"] = page_marc("Eltern werden", "207 S.") + page_marc("Eltern werden", "50 S.")
+    assert PAGE_COUNT("Eltern werden", "") == 207  # bei zwei Ausgaben die größere
     xml["v"] = ""
     monkeypatch.setattr(
         buecher,
@@ -496,6 +498,11 @@ def test_seiten_nachschlagen_und_aendern(monkeypatch):
     monkeypatch.setattr(buecher, "page_count", lambda t, a: pytest.fail("schon nachgeschlagen"))
     assert buecher.update(USER, "a", {"pages": 221})["pages"] == 221
     assert buecher.list_books(USER)[0]["pages"] == 221
+    buecher.PAGES_V += 1  # neue Suche lässt selbst eingetragene in Ruhe
+    try:
+        assert buecher.list_books(USER)[0]["pages"] == 221
+    finally:
+        buecher.PAGES_V -= 1
     for bad in (0, "12", True, 10000):
         with pytest.raises(ValueError, match="pages"):
             buecher.update(USER, "a", {"pages": bad})

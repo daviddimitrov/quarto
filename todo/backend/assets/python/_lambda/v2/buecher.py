@@ -27,6 +27,7 @@ DNB = "https://services.dnb.de/sru/dnb"
 STATUS = ("merk", "lese", "gelesen")
 COVER_V = 3  # Version der Cover-Suche, ältere importierte Cover werden neu geprüft
 KIND_V = 2  # Version der Roman/Sachbuch-Erkennung, ältere automatische Erkennungen laufen neu
+PAGES_V = 2  # Version der Seiten-Suche, ältere automatische Seitenzahlen laufen neu
 SEED_SK = "BOOK_SEED#v1"
 # Marker -> (Datei, Id-Präfix); jeder Import läuft genau einmal
 SEEDS = {SEED_SK: ("buecher_seed.json", "sheet"), "BOOK_SEED#v2": ("buecher_nachtrag.json", "nachtrag")}
@@ -214,14 +215,15 @@ def dnb_sachbuch(title, author):
 
 def dnb_pages(title, author):
     """Seitenzahl laut DNB (MARC 300, „382 Seiten“): mittlere der gedruckten Ausgaben, sonst None.
-    E-Books, Hörbücher und „circa“-Angaben zählen nicht; der Median übergeht Ausreißer wie Lektürehilfen."""
+    E-Books, Hörbücher und „circa“-Angaben zählen nicht; der Median übergeht Ausreißer wie Lektürehilfen.
+    Bei gerader Anzahl die größere Mitte: zwei Ausgaben mit 50 und 207 Seiten sind meist Heft und Buch."""
     pages = []
     for record in dnb_records(title, author):
         field = re.search(r'<datafield tag="300"[^>]*>.*?code="a">([^<]*)', record, re.S)
         found = field and re.fullmatch(r"(?:[IVXLC]+, )?(\d+) (?:Seiten|S\.)", html.unescape(field.group(1)).strip())
         if found:
             pages.append(int(found.group(1)))
-    return sorted(pages)[(len(pages) - 1) // 2] if pages else None
+    return sorted(pages)[len(pages) // 2] if pages else None
 
 
 def page_count(title, author):
@@ -357,6 +359,7 @@ def update(user_id, book_id, body):
         if not (isinstance(pages, int) and not isinstance(pages, bool) and 0 < pages < 10000):
             raise ValueError("pages: ganze Zahl von 1 bis 9999")
         item["pages"] = pages
+        item["pages_manual"] = True  # selbst eingetragen, nie automatisch ersetzen
     if isinstance(body.get("sachbuch"), bool):
         item["sachbuch"] = body["sachbuch"]
         item["kind_manual"] = True  # selbst gewählt, nie automatisch ändern
@@ -482,13 +485,17 @@ def fill_first_years(items):
 
 
 def fill_pages(items):
-    """Seitenzahl für den Rückblick einmal je gelesenem Buch nachschlagen; selbst eingetragene bleiben."""
+    """Seitenzahl für den Rückblick je gelesenem Buch nachschlagen (neu mit PAGES_V); selbst eingetragene bleiben."""
     for i, pages in look(
-        [i for i in items if i.get("status") == "gelesen" and not i.get("pages_v") and not i.get("pages")],
+        [
+            i
+            for i in items
+            if i.get("status") == "gelesen" and i.get("pages_v") != PAGES_V and not i.get("pages_manual")
+        ],
         page_count,
         "Seiten",
     ):
-        i["pages_v"] = 1
+        i["pages_v"] = PAGES_V
         if pages:
             i["pages"] = pages
         save(i)

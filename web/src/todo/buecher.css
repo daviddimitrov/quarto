@@ -7,7 +7,9 @@
 .hearts.broken i { background: none; color: #EC4FA8; filter: drop-shadow(0 0 6px #EC4FA8); }
 .hearts.big { font-size: 26px; gap: 6px; }
 .book-cover { display: block; object-fit: cover; }
-.book-cover.empty { display: flex; align-items: center; justify-content: center; background: var(--gr); color: #fff; opacity: .7; font-size: 22px; }
+/* Ohne Cover: Fläche im Bereichsverlauf mit dem Titel, Schrift wächst mit der Breite */
+.book-cover.empty { display: flex; align-items: center; justify-content: center; background: var(--gr); color: #fff; container-type: inline-size; overflow: hidden; text-align: center; padding: 9%; box-sizing: border-box; }
+.book-cover.empty span { font-size: clamp(6px, 13cqw, 17px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .book-line { display: flex !important; align-items: center; gap: 12px; padding: 8px 10px 8px 12px !important; margin-bottom: 14px; }
 .book-line .book-cover { width: 40px; height: 60px; border-radius: 6px; flex: none; }
 .book-line-main { flex: 1; min-width: 0; }
@@ -116,8 +118,8 @@
 .br-crown-pick .book-cover { width: 86px; aspect-ratio: 2/3; border-radius: 12px; border: 2px solid transparent; opacity: .75; }
 .br-crown-pick .on .book-cover { opacity: 1; border-color: var(--glow); box-shadow: 0 0 24px -2px var(--glow); }
 .br-share-book { position: relative; margin: 0 -14px; }
-.br-share-book img { width: 74px; aspect-ratio: 2/3; object-fit: cover; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.35); box-shadow: 0 12px 26px -8px #000; display: block; }
-.br-share-book.king img { width: 92px; border-color: var(--glow); }
+.br-share-book img, .br-share-book .book-cover { width: 74px; aspect-ratio: 2/3; object-fit: cover; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.35); box-shadow: 0 12px 26px -8px #000; display: block; }
+.br-share-book.king img, .br-share-book.king .book-cover { width: 92px; border-color: var(--glow); }
 .br-share-king { font-size: 13px; margin-bottom: 8px; }
 .br-share-king b { color: var(--glow); }
 .books .br-king { display: flex !important; align-items: center; gap: 14px; width: 100%; padding: 12px 14px !important; margin-bottom: 16px; text-align: left; color: var(--text); }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
 import { countdown, sameBook, durationText, publishedText, ratedBy, readHours, readings, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
-import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
+import { Brain, BuecherRueckblick, Cover } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookFeed, BookHit, OtherBook } from "./types";
 
@@ -35,16 +35,6 @@ import "./buecher.css";
 
 const BOOKS = "books";
 const RATING_NAMES = ["abgebrochen", "Okay", "Gut", "Liebling"];
-
-function Cover({ src, className = "book-cover", eager = false }: { src?: string | null; className?: string; eager?: boolean }) {
-  return src ? (
-    <img className={className} src={src} alt="" loading={eager ? "eager" : "lazy"} />
-  ) : (
-    <div className={`${className} empty`}>
-      <i className="bi bi-book" />
-    </div>
-  );
-}
 
 /** 1 bis 3 Herzen, 0 = gebrochenes Herz (abgebrochen). brain: Gehirne fürs Sachbuch. */
 export function Hearts({ rating, big = false, brain = false }: { rating: number; big?: boolean; brain?: boolean }) {
@@ -240,7 +230,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
           {list.map((b) => (
             <div key={b.id} className={`book-mini${isSoon ? " soon" : ""}`}>
               <button type="button" className="book-mini-cover" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
-                <Cover src={b.cover} eager />
+                <Cover src={b.cover} title={b.title} eager />
                 {isSoon && <span className="soon-pill">{countdown(b.published)}</span>}
               </button>
             </div>
@@ -271,7 +261,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             .filter((b) => b !== undefined)
             .map((b) => (
               <button key={b.id} type="button" className="row br-king" onClick={() => open(b)}>
-                <Cover src={b.cover} />
+                <Cover src={b.cover} title={b.title} />
                 <span>
                   <span className="br-king-label">
                     <i className="bi bi-award-fill" /> Buch des Jahres
@@ -303,7 +293,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                       {s.books.map((b) => (
                         <button key={b.id} type="button" className="shelf-book" onClick={() => open(b)}>
                           <span className="again-wrap">
-                            <Cover src={b.cover} />
+                            <Cover src={b.cover} title={b.title} />
                             <Again n={b.n} />
                           </span>
                           <span className="shelf-title">{b.title}</span>
@@ -346,7 +336,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                     const old = readBefore(r);
                     return (
                       <div key={r.googleId} className="media-result">
-                        <Cover src={r.cover} className="media-poster" />
+                        <Cover src={r.cover} title={r.title} className="media-poster" />
                         <span className="media-result-title">
                           {r.title}
                           <br />
@@ -430,7 +420,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                           setPeek({ ...b, name: shownFeed.name });
                         }}
                       >
-                        <Cover src={b.cover} eager />
+                        <Cover src={b.cover} title={b.title} eager />
                         <span>
                           {b.title}
                           <small>
@@ -450,7 +440,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                             if (shownFeed.last) setPeek({ ...shownFeed.last, name: shownFeed.name });
                           }}
                         >
-                          <Cover src={shownFeed.last.cover} eager />
+                          <Cover src={shownFeed.last.cover} title={shownFeed.last.title} eager />
                           <span>
                             {shownFeed.last.title}
                             <small>{shownFeed.last.rating === 0 ? "abgebrochen" : shownFeed.last.again ? "noch mal gelesen" : "gelesen"}</small>
@@ -470,7 +460,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
               {reading.map((b) => (
                 <div key={b.id} className="read-slide">
                   <button type="button" className="read-cover again-wrap" aria-label={`${b.title} öffnen`} onClick={() => setRate(b)}>
-                    <Cover src={b.cover} eager />
+                    <Cover src={b.cover} title={b.title} eager />
                     <Again n={(b.reads?.length ?? 0) + 1} />
                   </button>
                   {b.started && (
@@ -538,7 +528,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setPeek(null)}>
               <i className="bi bi-x-lg" />
             </button>
-            <Cover src={peek.cover} className="book-cover rate-cover" />
+            <Cover src={peek.cover} title={peek.title} className="book-cover rate-cover" />
             <div className="hl-who">
               {peek.rating === undefined ? (
                 `${peek.name} liest gerade${peek.again ? " noch mal" : ""}`
@@ -573,7 +563,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setRate(null)}>
               <i className="bi bi-x-lg" />
             </button>
-            <Cover src={rate.cover} className="book-cover rate-cover" />
+            <Cover src={rate.cover} title={rate.title} className="book-cover rate-cover" />
             <div className="rate-title">{rate.title}</div>
             <div className="media-where mono">{rate.status === "merk" ? [rate.author, publishedText(rate.published)].filter(Boolean).join(" · ") : rate.author}</div>
             <RatedBy list={ratedBy(feed, rate)} />
@@ -705,7 +695,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 {Array.isArray(covers) &&
                   covers.map((h) => (
                     <button key={h.googleId} type="button" aria-label={`Cover von ${h.title}`} onClick={() => change(rate, { cover: h.cover })}>
-                      <Cover src={h.cover} />
+                      <Cover src={h.cover} title={h.title} />
                     </button>
                   ))}
               </div>
