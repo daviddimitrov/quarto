@@ -40,10 +40,13 @@ function Digits({ text }: { text: string | number }) {
   return <>{digitsAt(s, useCount([...s].reduce((sum, c) => sum + (/\d/.test(c) ? +c : 0), 0), 150))}</>;
 }
 
-/** Zählt einfach von 0 hoch, alle gleich schnell: die kleinere Zahl ist eher fertig. */
-function CountUp({ to }: { to: number }) {
-  return <>{useCount(to, 70)}</>;
+/** Zählt einfach von 0 hoch, standardmäßig alle gleich schnell: die kleinere Zahl ist eher fertig. */
+function CountUp({ to, ms = 70, format = String }: { to: number; ms?: number; format?: (n: number) => string }) {
+  return <>{format(useCount(to, ms))}</>;
 }
+
+/** Schrittdauer, damit das Hochzählen etwa 2 s dauert, bei kleinen Zahlen höchstens 150 ms je Schritt. */
+const twoSeconds = (n: number) => Math.min(150, 2000 / Math.max(1, n));
 
 /** Cover oder, wenn keins gefunden wurde, eine Fläche im Bereichsverlauf mit dem Titel. */
 export function Cover({ src, title, className = "book-cover", eager = false }: { src?: string | null; title?: string; className?: string; eager?: boolean }) {
@@ -301,7 +304,7 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
     <Fragment key="hoch">
       <div className="br-s-eyebrow">Übereinander gestapelt</div>
       <div className="br-s-num br-s-pg">
-        <Digits text={heightText(cm)} />
+        <CountUp to={cm} ms={twoSeconds(cm)} format={heightText} />
       </div>
       {compare && <div className="br-s-label">so hoch wie {compare}</div>}
     </Fragment>,
@@ -338,6 +341,8 @@ function StackDuel({ me, name, them }: { me: number; name: string; them: number 
   const max = Math.max(me, them);
   const diff = Math.abs(me - them);
   const text = diff === 0 ? "Eure Stapel sind gleich hoch" : `${me > them ? "Dein" : `${name}s`} Stapel ist ${heightText(diff)} höher`;
+  // erst wenn der größere Stapel fertig gewachsen ist, leuchtet er auf
+  const [grown, setGrown] = useState(reducedMotion);
   return (
     <>
       <div className="br-s-eyebrow">Du &amp; {name}</div>
@@ -350,10 +355,10 @@ function StackDuel({ me, name, them }: { me: number; name: string; them: number 
         ).map(([who, cm]) => {
           const h = Math.max(4, Math.round((240 * cm) / max));
           return (
-            <div key={who} className={`br-stack${cm === max ? " win" : ""}`}>
+            <div key={who} className={`br-stack${grown && cm === max ? " win" : ""}`}>
               <b>{heightText(cm)}</b>
               {/* Dauer proportional zur Höhe (100 px/s): beide wachsen gleich schnell, der kleinere ist eher fertig */}
-              <span className="br-stack-bar" style={{ height: `${h}px`, animationDuration: `${h / 100}s` }} />
+              <span className="br-stack-bar" style={{ height: `${h}px`, animationDuration: `${h / 100}s` }} onAnimationEnd={() => cm === max && setGrown(true)} />
               <span>{who}</span>
             </div>
           );
@@ -488,7 +493,7 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
         <>
           <div className="br-s-eyebrow">Dein Lesejahr {y.year}</div>
           <div className="br-s-num">
-            <Digits text={y.read} />
+            <CountUp to={y.read} ms={twoSeconds(y.read)} />
           </div>
           <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
         </>
