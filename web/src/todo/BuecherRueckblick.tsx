@@ -7,12 +7,13 @@ import type { Book } from "./types";
 
 const FAN_MAX = 6;
 
-function Cover({ src }: { src?: string | null }) {
+/** Cover oder, wenn keins gefunden wurde, eine Fläche im Bereichsverlauf mit dem Titel. */
+export function Cover({ src, title, className = "book-cover", eager = false }: { src?: string | null; title?: string; className?: string; eager?: boolean }) {
   return src ? (
-    <img className="book-cover" src={src} alt="" loading="lazy" />
+    <img className={className} src={src} alt="" loading={eager ? "eager" : "lazy"} />
   ) : (
-    <div className="book-cover empty">
-      <i className="bi bi-book" />
+    <div className={`${className} empty`}>
+      <span>{title}</span>
     </div>
   );
 }
@@ -33,7 +34,7 @@ export function Brain({ on = true, broken = false }: { on?: boolean; broken?: bo
 }
 
 /** Was im Rückblick vorkommt: Bücher oder Filme und Staffeln. */
-export type Entry = { id: string; cover?: string | null; rating?: number | null; sachbuch?: boolean; n?: number };
+export type Entry = { id: string; title?: string; cover?: string | null; rating?: number | null; sachbuch?: boolean; n?: number };
 
 /** Kleine Cover als Fächer. */
 function Fan({ books }: { books: Entry[] }) {
@@ -41,7 +42,7 @@ function Fan({ books }: { books: Entry[] }) {
     <div className="br-s-hl">
       {books.slice(0, FAN_MAX).map((b) => (
         <span key={b.id} className="br-fan-item">
-          <Cover src={b.cover} />
+          <Cover src={b.cover} title={b.title} />
           {(b.n ?? 1) > 1 && (
             <span className="again-pill" aria-label="noch mal gelesen">
               <i className="bi bi-arrow-repeat" />
@@ -135,7 +136,7 @@ function Duration({ title, books, text }: { title: string; books: Entry[]; text:
       <div className="br-s-eyebrow">{title}</div>
       <div className="br-s-hl br-s-big">
         {books.slice(0, FAN_MAX).map((b) => (
-          <Cover key={b.id} src={b.cover} />
+          <Cover key={b.id} src={b.cover} title={b.title} />
         ))}
       </div>
       <div className="br-s-num br-s-dur">{text}</div>
@@ -214,7 +215,7 @@ function Crown({ books, crowned, onCrown }: { books: Book[]; crowned: string | n
             }}
           >
             {b.id === crowned && <i className="bi bi-award-fill br-crown" />}
-            <Cover src={b.cover} />
+            <Cover src={b.cover} title={b.title} />
           </span>
         ))}
       </div>
@@ -250,8 +251,8 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
         ).map(([label, b]) => (
           // Höhe der Cover im Verhältnis der Seitenzahlen
           <div key={label} className="br-tt-col">
-            <div className="br-tt-cover" style={{ height: `${Math.round((190 * (b.pages as number)) / big)}px` }}>
-              <Cover src={b.cover} />
+            <div className="br-tt-cover" style={{ height: `${Math.max(44, Math.round((190 * (b.pages as number)) / big))}px` }}>
+              <Cover src={b.cover} title={b.title} />
             </div>
             <b>{fmt(b.pages as number)}</b>
             <span>{label}</span>
@@ -320,7 +321,7 @@ function Together({ mine, p }: { mine: Book[]; p: Partner }) {
           <div className="br-both">
             {both.slice(0, 3).map((b) => (
               <div key={b.title}>
-                <Cover src={b.cover} />
+                <Cover src={b.cover} title={b.title} />
                 <div>Du <Icon rating={b.mine} brain={b.sachbuch} /></div>
                 <div>{p.name.slice(0, 1)} <Icon rating={b.theirs} brain={b.sachbuch} /></div>
               </div>
@@ -361,7 +362,7 @@ function Share({ api, y, crowned }: { api: TodoApi; y: BookYear; crowned: string
           {fan.map((b, i) => (
             <span key={b.id} className={`br-share-book${b === king ? " king" : ""}`} style={{ transform: `rotate(${(i - (fan.length - 1) / 2) * 9}deg)`, zIndex: Math.round(10 - 2 * Math.abs(i - (fan.length - 1) / 2)) }}>
               {b === king && <i className="bi bi-award-fill br-crown" />}
-              <img src={data[b.id] || b.cover || ""} alt="" />
+              {data[b.id] || b.cover ? <img src={data[b.id] || b.cover || ""} alt="" /> : <Cover title={b.title} />}
             </span>
           ))}
         </div>
