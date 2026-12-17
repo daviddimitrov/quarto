@@ -6,7 +6,7 @@ import { Brain, BuecherRueckblick, Cover } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookFeed, BookHit, OtherBook } from "./types";
 
-type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch" | "pages">>;
+type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch" | "pages" | "year" | "days">>;
 
 /** Bewertung der anderen (und im fremden Fenster die eigene): nur wer das Buch gelesen hat. */
 function RatedBy({ list }: { list: ReturnType<typeof ratedBy> }) {
@@ -67,10 +67,13 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [rate, setRateBook] = useState<Book | null>(null);
   const [covers, setCovers] = useState<BookHit[] | "loading" | "error" | null>(null);
   const [edit, setEdit] = useState<"rate" | "dur" | "pages" | null>(null);
+  // Gelesenes nachtragen: Lesejahr und Tage wählen, bevor die Herzen es speichern
+  const [late, setLate] = useState<{ year: number; days: string } | null>(null);
   const setRate = (b: Book | null) => {
     setRateBook(b);
     setCovers(null);
     setEdit(null);
+    setLate(null);
   };
   // Andere Ausgaben desselben Buchs zur Auswahl, falls das automatische Cover falsch ist
   const findCovers = (b: Book) => {
@@ -162,6 +165,22 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       .catch((e: unknown) => setMessage(errorText(e, "Hinzufügen hat nicht geklappt.")));
   };
 
+  // Aus der Suche als gelesen nachtragen: erst merken, dann gleich bewerten, Cover zur Auswahl
+  const addRead = (hit: BookHit) => {
+    setQuery("");
+    setResults(null);
+    api
+      .addBook(hit, "merk")
+      .then((b) => {
+        keep([...(items ?? []).filter((x) => x.id !== b.id), b]);
+        setRate(b);
+        setEdit("rate");
+        setLate({ year: new Date().getFullYear(), days: "" });
+        findCovers(b);
+      })
+      .catch((e: unknown) => setMessage(errorText(e, "Hinzufügen hat nicht geklappt.")));
+  };
+
   // stay: Dialog bleibt offen (Start/Ende bearbeiten)
   const change = (b: Book, patch: BookPatch, stay = false) => {
     if (stay) setRateBook({ ...b, ...patch });
@@ -238,6 +257,20 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
         </div>
       </>
     );
+  // Beim Nachtrag oben (Cover zuerst wählen), sonst ganz unten
+  const coverPick = rate && covers && (
+      <div className="cover-pick">
+        {covers === "loading" && <div className="empty">Cover werden gesucht …</div>}
+        {covers === "error" && <div className="empty">Suche nicht erreichbar</div>}
+        {Array.isArray(covers) && covers.length === 0 && <div className="empty">Keine Cover gefunden</div>}
+        {Array.isArray(covers) &&
+          covers.map((h) => (
+            <button key={h.googleId} type="button" aria-label={`Cover von ${h.title}`} onClick={() => change(rate, { cover: h.cover }, late !== null)}>
+              <Cover src={h.cover} title={h.title} />
+            </button>
+          ))}
+      </div>
+  );
   const years = yearReview(allReads);
   const shown = years.find((y) => y.year === year);
   const januar = years.find((y) => y.year === reviewYear());
@@ -366,6 +399,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                             </button>
                             <button type="button" className="chip-btn" onClick={() => add(r, "lese")}>
                               Lese ich
+                            </button>
+                            <button type="button" className="chip-btn" onClick={() => addRead(r)}>
+                              Gelesen
                             </button>
                           </>
                         )}
@@ -578,6 +614,25 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 Bisher <Hearts rating={rate.rating} brain={rate.sachbuch} />. Stimmt das noch?
               </div>
             ) : null}
+            {late && coverPick}
+            {late && edit === "rate" && (
+              <div className="rate-dates">
+                <label className="field">
+                  <span>Gelesen</span>
+                  <select value={late.year} onChange={(e) => setLate({ ...late, year: Number(e.target.value) })}>
+                    {Array.from({ length: 40 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Dauer in Tagen</span>
+                  <input type="number" inputMode="numeric" min={1} max={3649} placeholder="optional" value={late.days} onChange={(e) => setLate({ ...late, days: e.target.value })} />
+                </label>
+              </div>
+            )}
             {edit === "rate" && (
               <div className="seg seg-small rate-kind">
                 {[false, true].map((sach) => (
@@ -592,7 +647,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 {[3, 2, 1, 0].map((r) => (
                   <button key={r} type="button" className={`rate-btn${rate.rating === r ? " active" : ""}`} onClick={() => {
                       setEdit(null);
-                      change(rate, { status: "gelesen", rating: r }, rate.status === "gelesen");
+                      const days = Number(late?.days);
+                      const extra = late ? { year: late.year, ...(Number.isInteger(days) && days > 0 && days < 3650 ? { days } : {}) } : {};
+                      change(rate, { status: "gelesen", rating: r, ...extra }, rate.status === "gelesen");
                     }}>
                     <Hearts rating={r} big brain={rate.sachbuch} />
                     <span>{RATING_NAMES[r]}</span>
@@ -687,19 +744,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 )}
               </div>
             )}
-            {covers && (
-              <div className="cover-pick">
-                {covers === "loading" && <div className="empty">Cover werden gesucht …</div>}
-                {covers === "error" && <div className="empty">Suche nicht erreichbar</div>}
-                {Array.isArray(covers) && covers.length === 0 && <div className="empty">Keine Cover gefunden</div>}
-                {Array.isArray(covers) &&
-                  covers.map((h) => (
-                    <button key={h.googleId} type="button" aria-label={`Cover von ${h.title}`} onClick={() => change(rate, { cover: h.cover })}>
-                      <Cover src={h.cover} title={h.title} />
-                    </button>
-                  ))}
-              </div>
-            )}
+            {!late && coverPick}
             <div className="rate-links">
               {!covers && (
                 <button type="button" onClick={() => findCovers(rate)}>

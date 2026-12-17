@@ -1,6 +1,10 @@
 /* Bücher: Regal nach Herzen (Entwurf 3), baut auf den Kino-Klassen auf */
 .books .media-msg:empty { display: none; }
 .books .media-result .chip-btn { margin-left: 0; flex: none; }
+/* Knöpfe in eigener Zeile unter dem Titel, drei passen sonst nicht neben ihn */
+.books .media-result { flex-wrap: wrap; }
+.books .media-result-title { flex-basis: calc(100% - 44px); }
+.books .media-result .chip-btn:nth-child(3) { margin-left: 44px; }
 .hearts { display: inline-flex; gap: 3px; align-items: center; font-size: 13px; }
 .hearts i { background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px var(--glow)); }
 .hearts i.bi-heart { opacity: .35; filter: none; }

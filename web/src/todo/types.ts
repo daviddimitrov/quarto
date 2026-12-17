@@ -157,6 +157,8 @@ export interface Book {
   year?: number | null;
   started?: string | null;
   finished?: string | null;
+  /** Nachtrag ohne Start/Ende: Lesedauer in Tagen */
+  days?: number | null;
   /** Jahr der Erstausgabe (Open Library) */
   firstYear?: number | null;
   genre?: string | null;
@@ -176,6 +178,7 @@ export interface BookRead {
   year: number | null;
   started?: string | null;
   finished?: string | null;
+  days?: number | null;
   crown?: boolean;
 }
 

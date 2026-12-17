@@ -41,6 +41,7 @@ describe("Bücher", () => {
     expect(readHours(timed("a", "2026-12-16T08:00", "2026-12-16T08:59"))).toBeNull();
     expect(readHours(timed("b", null, "2026-12-16T08:00"))).toBeNull();
     expect(readHours(timed("c", "2026-12-16", "2026-12-16T05:00"))).toBe(5);
+    expect(readHours({ ...timed("d", null, null), days: 4 })).toBe(96); // Nachtrag in Tagen
     expect([durationText(5.4), durationText(30), durationText(80)]).toEqual(["5 Std.", "1 Tag", "3 Tage"]);
   });
 
@@ -104,7 +105,7 @@ describe("Bücher", () => {
 
   it("Zeitleiste erst ab 3 Büchern mit Start und Ende, mit längster Pause", () => {
     const books = [timed("a", "2026-01-01T00:00", "2026-01-15T00:00"), timed("b", "2026-01-10T00:00", "2026-02-01T00:00"), timed("c", "2026-04-01T00:00", "2026-04-10T00:00")];
-    const t = timeline([...books, timed("alt", null, null)], 2026);
+    const t = timeline([...books, timed("alt", null, null), { ...timed("nach", null, null), days: 3 }], 2026);
     expect(t?.bars.map((b) => b.book.id)).toEqual(["a", "b", "c"]);
     expect(t?.bars[0].from).toBe(0);
     expect(t?.pauseWeeks).toBe(8);

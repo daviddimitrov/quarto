@@ -270,6 +270,7 @@ def to_dto(item):
         "year": int(item["year"]) if item.get("year") is not None else None,
         "started": item.get("started"),
         "finished": item.get("finished"),
+        "days": int(item["days"]) if item.get("days") else None,
         "added": item.get("added"),
         "genre": item.get("genre"),
         "firstYear": int(item["first_year"]) if item.get("first_year") else None,
@@ -282,6 +283,7 @@ def to_dto(item):
                 "year": int(r["year"]) if r.get("year") is not None else None,
                 "started": r.get("started"),
                 "finished": r.get("finished"),
+                "days": int(r["days"]) if r.get("days") else None,
                 "crown": bool(r.get("crown")),
             }
             for r in item.get("reads", [])
@@ -289,7 +291,7 @@ def to_dto(item):
     }
 
 
-READ_FIELDS = ("year", "started", "finished", "crown")
+READ_FIELDS = ("year", "started", "finished", "days", "crown")
 
 
 def again(item):
@@ -363,6 +365,15 @@ def update(user_id, book_id, body):
     if isinstance(body.get("sachbuch"), bool):
         item["sachbuch"] = body["sachbuch"]
         item["kind_manual"] = True  # selbst gewählt, nie automatisch ändern
+    if "days" in body:
+        # Nachtrag ohne Start/Ende: Lesedauer in ganzen Tagen, None löscht sie
+        days = body["days"]
+        if days is not None and not (isinstance(days, int) and not isinstance(days, bool) and 0 < days < 3650):
+            raise ValueError("days: ganze Zahl von 1 bis 3649")
+        if days is None:
+            item.pop("days", None)
+        else:
+            item["days"] = days
     if "crown" in body:
         crown(user_id, item, bool(body["crown"]), body.get("year"))
     if status == "gelesen":
@@ -373,12 +384,17 @@ def update(user_id, book_id, body):
         if not item.get("finished") and item.get("started"):
             item["finished"] = now()
         # Lesejahr folgt dem Ende; ohne Ende (Nachtrag) bleibt es wie bisher
-        item["year"] = int(item["finished"][:4]) if item.get("finished") else item.get("year") or int(today()[:4])
+        late = body.get("year") if "crown" not in body else None  # Nachtrag: Lesejahr selbst gewählt
+        if not (isinstance(late, int) and 1900 < late <= int(today()[:4])):
+            late = None
+        fallback = late or item.get("year") or int(today()[:4])
+        item["year"] = int(item["finished"][:4]) if item.get("finished") else fallback
     else:
         if not item.get("reads"):  # noch mal lesen: die eine Bewertung bleibt bis zum Korrigieren
             item.pop("rating", None)
         item.pop("year", None)
         item.pop("finished", None)
+        item.pop("days", None)
         item.pop("crown", None)
         item.pop("rated_at", None)
     if status == "lese" and not item.get("started"):

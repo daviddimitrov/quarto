@@ -83,6 +83,18 @@ def test_lesedauer_bearbeiten():
     assert (b["finished"], b["started"]) == (None, "2025-12-30T20:00")  # Pause: Start bleibt
 
 
+def test_nachtrag_mit_jahr_und_tagen():
+    buecher.add(USER, {"googleId": "n1", "title": "Eva", "status": "merk"})
+    with pytest.raises(ValueError, match="days"):
+        buecher.update(USER, "n1", {"status": "gelesen", "rating": 2, "days": 0})
+    b = buecher.update(USER, "n1", {"status": "gelesen", "rating": 2, "year": 2023, "days": 5})
+    assert (b["year"], b["days"], b["finished"]) == (2023, 5, None)
+    b = buecher.update(USER, "n1", {"days": None, "year": 3000})  # Jahr in der Zukunft gilt nicht
+    assert (b["year"], b["days"]) == (2023, None)
+    buecher.update(USER, "n1", {"days": 3})
+    assert buecher.update(USER, "n1", {"again": True})["reads"][0]["days"] == 3
+
+
 def test_import_einmalig_mit_covern(monkeypatch):
     books = buecher.list_books(USER, seeds=buecher.SEEDS)
     assert len(books) == 60  # 26 aus dem Sheet + 34 nachgetragen
