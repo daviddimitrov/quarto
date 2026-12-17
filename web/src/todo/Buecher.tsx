@@ -68,7 +68,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [covers, setCovers] = useState<BookHit[] | "loading" | "error" | null>(null);
   const [edit, setEdit] = useState<"rate" | "dur" | "pages" | null>(null);
   // Gelesenes nachtragen: Lesejahr und Tage wählen, bevor die Herzen es speichern
-  const [late, setLate] = useState<{ year: number; days: string } | null>(null);
+  const [late, setLate] = useState<{ year: number; days: string; fresh: boolean } | null>(null);
   const setRate = (b: Book | null) => {
     setRateBook(b);
     setCovers(null);
@@ -172,13 +172,23 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
     api
       .addBook(hit, "merk")
       .then((b) => {
+        const fresh = !(items ?? []).some((x) => x.id === b.id);
         keep([...(items ?? []).filter((x) => x.id !== b.id), b]);
         setRate(b);
         setEdit("rate");
-        setLate({ year: new Date().getFullYear(), days: "" });
+        setLate({ year: new Date().getFullYear(), days: "", fresh });
         findCovers(b);
       })
       .catch((e: unknown) => setMessage(errorText(e, "Hinzufügen hat nicht geklappt.")));
+  };
+
+  // Nachtrag ohne Herzen geschlossen: neu angelegtes Buch wieder weg, nicht auf die Merkliste
+  const close = () => {
+    if (late?.fresh && rate) {
+      keep((items ?? []).filter((x) => x.id !== rate.id));
+      api.deleteBook(rate.id).catch(load);
+    }
+    setRate(null);
   };
 
   // stay: Dialog bleibt offen (Start/Ende bearbeiten)
@@ -594,9 +604,9 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
       {story && <BuecherRueckblick api={api} y={story} onCrown={crown} onClose={() => setStory(null)} />}
 
       {rate && (
-        <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && setRate(null)}>
+        <div className="rate-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
           <div className="rate-sheet" role="dialog" aria-label={rate.title}>
-            <button type="button" className="rate-x" aria-label="Schließen" onClick={() => setRate(null)}>
+            <button type="button" className="rate-x" aria-label="Schließen" onClick={close}>
               <i className="bi bi-x-lg" />
             </button>
             <Cover src={rate.cover} title={rate.title} className="book-cover rate-cover" />
