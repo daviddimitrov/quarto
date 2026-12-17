@@ -232,3 +232,6 @@
 .br-crown-pick .br-crown { animation: br-crown-drop .55s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes br-crown-drop { from { opacity: 0; translate: 0 -50px; } }
 @media (prefers-reduced-motion: reduce) { .br-tt-cover, .br-tl-bar, .br-tl-title, .br-s-hl > *, .br-crown-pick .br-crown { animation: none !important; } }
+/* Stapel-Duell: der größere leuchtet erst nach dem Wachsen auf */
+.br-stack.win .br-stack-bar { animation: br-shine .9s ease-out; }
+@keyframes br-shine { 0% { opacity: .55; filter: none; } 40% { opacity: 1; filter: brightness(1.8) drop-shadow(0 0 26px var(--glow)); } }
