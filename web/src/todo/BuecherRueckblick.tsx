@@ -13,7 +13,8 @@ function useCount(end: number, ms: number) {
   const [n, setN] = useState(() => (reducedMotion() ? end : 0));
   useEffect(() => {
     if (n >= end) return;
-    const t = setTimeout(() => setN(n + 1), ms);
+    // kurze Pause vor dem ersten Schritt, damit man das Hochzählen sieht, sobald die Seite da ist
+    const t = setTimeout(() => setN(n + 1), n === 0 ? ms + 400 : ms);
     return () => clearTimeout(t);
   }, [n, end, ms]);
   return Math.min(n, end);
@@ -36,7 +37,7 @@ export function digitsAt(text: string, step: number): string {
 
 function Digits({ text }: { text: string | number }) {
   const s = String(text);
-  return <>{digitsAt(s, useCount([...s].reduce((sum, c) => sum + (/\d/.test(c) ? +c : 0), 0), 90))}</>;
+  return <>{digitsAt(s, useCount([...s].reduce((sum, c) => sum + (/\d/.test(c) ? +c : 0), 0), 150))}</>;
 }
 
 /** Zählt einfach von 0 hoch, alle gleich schnell: die kleinere Zahl ist eher fertig. */
