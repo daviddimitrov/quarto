@@ -219,8 +219,6 @@
 @keyframes br-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .br-s-icon.break > i, .br-s-icon.beat .brain.broken .crack { animation: none !important; } .br-s-icon.break > .bi-heart-fill { opacity: 0; } .br-s-icon.beat .brain.broken .crack { stroke-dashoffset: 0; } }
 /* Dick & dünn wachsen von unten, Zeitleiste zieht sich, Cover fächern sich auf, Krone fällt */
-.br-tt-cover { animation: br-reveal 1s linear .3s both; }
-@keyframes br-reveal { from { clip-path: inset(100% -30px -30px -30px); } to { clip-path: inset(-30px); } }
 .br-tl-bar { animation: br-draw-x .5s ease-out both; }
 @keyframes br-draw-x { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
 .br-tl-title { animation: br-fade .4s ease-out both; }
@@ -231,7 +229,14 @@
 @keyframes br-fan { from { opacity: 0; translate: 0 24px; scale: .6; } }
 .br-crown-pick .br-crown { animation: br-crown-drop .55s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes br-crown-drop { from { opacity: 0; translate: 0 -50px; } }
-@media (prefers-reduced-motion: reduce) { .br-tt-cover, .br-tl-bar, .br-tl-title, .br-s-hl > *, .br-crown-pick .br-crown { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .br-tl-bar, .br-tl-title, .br-s-hl > *, .br-crown-pick .br-crown { animation: none !important; } }
 /* Stapel-Duell: der größere leuchtet erst nach dem Wachsen auf */
 .br-stack.win .br-stack-bar { animation: br-shine .9s ease-out; }
 @keyframes br-shine { 0% { opacity: .55; filter: none; } 40% { opacity: 1; filter: brightness(1.8) drop-shadow(0 0 26px var(--glow)); } }
+/* Duell: Pokal und Leuchten erst am Ende, Satz unter den Stapeln blendet danach weich ein */
+.br-duel-card { transition: border-color .6s, box-shadow .6s; }
+.br-duel-card.win { animation: br-shine .9s ease-out; }
+.br-duel-card.win i { animation: br-fan .5s ease-out both; }
+.br-later { opacity: 0; translate: 0 8px; transition: opacity .7s ease, translate .7s ease; }
+.br-later.on { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) { .br-duel-card.win, .br-duel-card.win i { animation: none !important; } }
