@@ -118,6 +118,7 @@ def volume(v):
         "published": info.get("publishedDate"),
         "cover": cover.replace("http://", "https://").replace("&edge=curl", "") if cover else None,
         "genre": genre_of(info.get("categories")),
+        "pages": info.get("pageCount") or None,
     }
 
 
@@ -167,13 +168,10 @@ def openlibrary(title, author):
     return f"https://covers.openlibrary.org/b/id/{int(docs[0]['cover_i'])}-M.jpg" if docs else None
 
 
-def dnb_sachbuch(title, author):
-    """Sachbuch laut Deutscher Nationalbibliothek: True, False oder None (unbekannt).
+def dnb_records(title, author):
+    """MARC-Datensätze der DNB zum Buch (alle Ausgaben), nur mit passendem Titel.
 
     Artikel stehen dort zwischen &#152; und &#156; (nicht sortieren), die fallen vor dem Vergleich weg.
-    MARC 082: Sachgruppe (Quelle sdnb, B = Belletristik), sonst bei älteren Titeln die DDC-Nummer (8.. = Literatur).
-    Hat auch nur eine passende Ausgabe B oder 8.., ist es ein Roman (Memoiren stehen mal hier, mal dort).
-    Comics (741.5) und Kinderbücher (K) bleiben unbekannt, jede andere Nummer heißt Sachbuch.
     """
     words = re.findall(r"\w+", re.split(r"[:(\u2013]", title)[0])[:4]
     surname = (author or "").split(",")[0].split()[-1:] if author else []
@@ -183,23 +181,66 @@ def dnb_sachbuch(title, author):
             "version": "1.1",
             "operation": "searchRetrieve",
             "recordSchema": "MARC21-xml",
-            "maximumRecords": 10,
+            "maximumRecords": 20,
             "query": query,
         }
     )
     with urllib.request.urlopen(f"{DNB}?{params}", timeout=6) as response:  # noqa: S310 - feste https-URL
         xml = response.read().decode()
-    sdnb, ddc = set(), set()
+    out = []
     for record in re.findall(r"<record xmlns.*?</record>", xml, re.S):
         got = re.search(r'tag="245".*?code="a">([^<]*)', record, re.S)
-        if not got or not norm(html.unescape(re.sub(r"&#15[26];", "", got.group(1)))).startswith(norm(title)):
-            continue  # die Suche liefert auch fremde Titel
+        if got and norm(html.unescape(re.sub(r"&#15[26];", "", got.group(1)))).startswith(norm(title)):
+            out.append(record)  # die Suche liefert auch fremde Titel
+    return out
+
+
+def dnb_sachbuch(title, author):
+    """Sachbuch laut Deutscher Nationalbibliothek: True, False oder None (unbekannt).
+
+    MARC 082: Sachgruppe (Quelle sdnb, B = Belletristik), sonst bei älteren Titeln die DDC-Nummer (8.. = Literatur).
+    Hat auch nur eine passende Ausgabe B oder 8.., ist es ein Roman (Memoiren stehen mal hier, mal dort).
+    Comics (741.5) und Kinderbücher (K) bleiben unbekannt, jede andere Nummer heißt Sachbuch.
+    """
+    sdnb, ddc = set(), set()
+    for record in dnb_records(title, author):
         for field in re.findall(r'<datafield tag="082"[^>]*>(.*?)</datafield>', record, re.S):
             (sdnb if "sdnb" in field else ddc).update(re.findall(r'code="a">([^<]*)', field))
     groups = sdnb or ddc  # DDC-Nummer nur, wenn keine Ausgabe eine Sachgruppe hat
     if any(g == "B" or g.startswith("8") for g in groups):
         return False
     return any(g != "K" and not g.startswith("741.5") for g in groups) or None
+
+
+def dnb_pages(title, author):
+    """Seitenzahl laut DNB (MARC 300, „382 Seiten“): mittlere der gedruckten Ausgaben, sonst None.
+    E-Books, Hörbücher und „circa“-Angaben zählen nicht; der Median übergeht Ausreißer wie Lektürehilfen."""
+    pages = []
+    for record in dnb_records(title, author):
+        field = re.search(r'<datafield tag="300"[^>]*>.*?code="a">([^<]*)', record, re.S)
+        found = field and re.fullmatch(r"(?:[IVXLC]+, )?(\d+) (?:Seiten|S\.)", html.unescape(field.group(1)).strip())
+        if found:
+            pages.append(int(found.group(1)))
+    return sorted(pages)[(len(pages) - 1) // 2] if pages else None
+
+
+def page_count(title, author):
+    """Seitenzahl: DNB (deutsche Ausgaben, am verlässlichsten), sonst Google, sonst Open Library (oft englisch)."""
+    pages = dnb_pages(title, author)
+    if pages:
+        return pages
+    hit = next(
+        (
+            h
+            for h in map(volume, google(q=f'intitle:"{title}" inauthor:"{author}"', maxResults=10))
+            if h["pages"] and matches(h, title, author)
+        ),
+        None,
+    )
+    if hit:
+        return hit["pages"]
+    docs = openlibrary_docs(title, author, "number_of_pages_median")
+    return int(docs[0]["number_of_pages_median"]) if docs else None
 
 
 def first_year(title, author):
@@ -232,6 +273,7 @@ def to_dto(item):
         "firstYear": int(item["first_year"]) if item.get("first_year") else None,
         "crown": bool(item.get("crown")),
         "sachbuch": bool(item.get("sachbuch")),
+        "pages": int(item["pages"]) if item.get("pages") else None,
         # Frühere Lesungen, älteste zuerst, ohne eigene Bewertung (eine je Buch); die aktuelle steht oben
         "reads": [
             {
@@ -290,7 +332,7 @@ def add(user_id, body):
 
 
 def update(user_id, book_id, body):
-    """Status wechseln (Merkliste, Lese ich gerade, Gelesen), bewerten oder Cover ändern."""
+    """Status wechseln (Merkliste, Lese ich gerade, Gelesen), bewerten, Cover oder Seitenzahl ändern."""
     item = table.get_item(Key=key(user_id, book_id)).get("Item")
     if item is None:
         return None
@@ -310,6 +352,11 @@ def update(user_id, book_id, body):
     for field in ("started", "finished"):
         if moment(body.get(field)):
             item[field] = moment(body[field])
+    if "pages" in body:
+        pages = body["pages"]
+        if not (isinstance(pages, int) and not isinstance(pages, bool) and 0 < pages < 10000):
+            raise ValueError("pages: ganze Zahl von 1 bis 9999")
+        item["pages"] = pages
     if isinstance(body.get("sachbuch"), bool):
         item["sachbuch"] = body["sachbuch"]
         item["kind_manual"] = True  # selbst gewählt, nie automatisch ändern
@@ -434,6 +481,19 @@ def fill_first_years(items):
         save(i)
 
 
+def fill_pages(items):
+    """Seitenzahl für den Rückblick einmal je gelesenem Buch nachschlagen; selbst eingetragene bleiben."""
+    for i, pages in look(
+        [i for i in items if i.get("status") == "gelesen" and not i.get("pages_v") and not i.get("pages")],
+        page_count,
+        "Seiten",
+    ):
+        i["pages_v"] = 1
+        if pages:
+            i["pages"] = pages
+        save(i)
+
+
 def fill_covers(user_id, items):
     """Fehlende Cover (etwa nach dem Import) bei Google oder Open Library nachschlagen, je Buch einmal am Tag."""
     now = today()
@@ -491,11 +551,12 @@ def list_books(user_id, seeds=None):
     fill_genres(books)
     fill_kinds(books)
     fill_first_years(books)
+    fill_pages(books)
     return [to_dto(i) for i in books]
 
 
 def background(profiles):
-    """Alle 15 Minuten aus push.py: Judiths Import und alles Nachschlagen (Cover, Genre, Sachbuch, Erstausgabe),
+    """Alle 15 Minuten aus push.py: Judiths Import und alles Nachschlagen (Cover, Genre, Sachbuch, Erstausgabe, Seiten),
     damit beim Öffnen schon alles da ist. Bereits erledigte Bücher kosten nur die Abfrage."""
     for p in profiles:
         seeds = JUDITH_SEEDS if str(p.get("name", "")).lower() == "judith" else None
@@ -517,6 +578,35 @@ def cover_data(url):
     if not kind.startswith("image/"):
         return None
     return f"data:{kind};base64,{base64.b64encode(data).decode()}"
+
+
+def assistent(payload):
+    """Direkter Aufruf des KI-Assistenten (Lambda quarto-assistent, Claude Haiku mit Monatsdeckel)."""
+    import boto3  # noqa: PLC0415 - nur laden, wenn wirklich gefragt wird
+    from botocore.config import Config  # noqa: PLC0415
+
+    client = boto3.client("lambda", config=Config(connect_timeout=2, read_timeout=15, retries={"max_attempts": 1}))
+    res = client.invoke(
+        FunctionName=os.environ.get("ASSISTENT_FUNCTION", "quarto-assistent"), Payload=json.dumps(payload).encode()
+    )
+    return {} if res.get("FunctionError") else json.loads(res["Payload"].read() or b"{}")
+
+
+def height_comparison(cm):
+    """„eine Giraffe“ o. Ä. für einen Bücherstapel von cm Zentimetern, je Höhe nur einmal gefragt (gilt für alle).
+    None, wenn der Assistent nicht antwortet; dann zeigt der Rückblick nur die Höhe."""
+    cache = {"PK": "BOOK_HEIGHT", "SK": str(cm)}
+    item = table.get_item(Key=cache).get("Item")
+    if item:
+        return item["text"]
+    try:
+        text = assistent({"aktion": "hoehe", "cm": cm}).get("vergleich")
+    except Exception as e:  # Höhe ohne Vergleich ist auch gut
+        print(f"Höhenvergleich: {type(e).__name__}: {e}")
+        return None
+    if text:
+        table.put_item(Item={**cache, "text": text})
+    return text or None
 
 
 def partners(user_id):

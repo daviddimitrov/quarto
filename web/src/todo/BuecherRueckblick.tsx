@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ShareImageButton } from "../finanzen/ui";
 import type { TodoApi } from "./api";
-import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, firstYear, shareFan, timeTravel, timeline, topGenre, yearKing, type BookYear } from "./buecher";
+import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, firstYear, heightText, pageStats, stackCm, shareFan, timeTravel, timeline, topGenre, yearKing, type BookYear } from "./buecher";
 import type { Book } from "./types";
 
 const FAN_MAX = 6;
@@ -86,11 +86,12 @@ const STEPS: Step[] = [
 ];
 
 /** Jahresrückblick als Story über der Seite: je Seite 9 s oder Antippen (linkes Drittel zurück), nach der letzten schließt sie.
- * Leere Herz-Seiten fallen weg. hold: so viele letzte Seiten laufen nicht ab (dort wird gewählt und geteilt). */
-export function Rueckblick({ label, intro, entries, steps, extra = [], hold = 0, onClose }: { label: string; intro: ReactNode; entries: Entry[]; steps: Step[]; extra?: ReactNode[]; hold?: number; onClose: () => void }) {
+ * Leere Herz-Seiten fallen weg. lead: Seiten direkt nach dem Intro. hold: so viele letzte Seiten laufen nicht ab (dort wird gewählt und geteilt). */
+export function Rueckblick({ label, intro, lead = [], entries, steps, extra = [], hold = 0, onClose }: { label: string; intro: ReactNode; lead?: ReactNode[]; entries: Entry[]; steps: Step[]; extra?: ReactNode[]; hold?: number; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const slides = [
     intro,
+    ...lead,
     ...steps.flatMap((s) => {
       const books = entries.filter((b) => b.rating === s.rating && !!b.sachbuch === !!s.brain);
       if (!books.length) return [];
@@ -221,6 +222,46 @@ function Crown({ books, crowned, onCrown }: { books: Book[]; crowned: string | n
   );
 }
 
+const fmt = (n: number) => n.toLocaleString("de-DE");
+
+/** Seiten gesamt, Stapelhöhe (Vergleich von Claude Haiku, sonst nur die Höhe), dickstes und dünnstes Buch. */
+function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, compare: string | null) {
+  const big = p.thickest[0].pages as number;
+  return [
+    <Fragment key="pg">
+      <div className="br-s-eyebrow">Seiten gelesen</div>
+      <div className="br-s-num br-s-pg">{fmt(p.total)}</div>
+      <div className="br-s-label">in {p.books.length} Büchern</div>
+      <Fan books={p.books} />
+    </Fragment>,
+    <Fragment key="hoch">
+      <div className="br-s-eyebrow">Übereinander gestapelt</div>
+      <div className="br-s-num br-s-pg">{heightText(cm)}</div>
+      {compare && <div className="br-s-label">so hoch wie {compare}</div>}
+    </Fragment>,
+    <Fragment key="tt">
+      <div className="br-s-eyebrow">Dick &amp; dünn</div>
+      <div className="br-tt">
+        {(
+          [
+            ["Dickstes", p.thickest[0]],
+            ["Dünnstes", p.thinnest[0]],
+          ] as const
+        ).map(([label, b]) => (
+          // Höhe der Cover im Verhältnis der Seitenzahlen
+          <div key={label} className="br-tt-col">
+            <div className="br-tt-cover" style={{ height: `${Math.round((190 * (b.pages as number)) / big)}px` }}>
+              <Cover src={b.cover} />
+            </div>
+            <b>{fmt(b.pages as number)}</b>
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+    </Fragment>,
+  ];
+}
+
 type Partner = Awaited<ReturnType<TodoApi["booksTogether"]>>[number];
 
 /** Ihr zwei: wer wie viel gelesen hat, was ihr beide gelesen habt, wo ihr euch am wenigsten einig seid. */
@@ -317,6 +358,12 @@ function Share({ api, y, crowned }: { api: TodoApi; y: BookYear; crowned: string
 
 export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; y: BookYear; onCrown: (b: Book) => void; onClose: () => void }) {
   const x = extremes(y.books);
+  const pages = pageStats(y.books);
+  const cm = pages ? stackCm(pages.total, pages.books.length) : 0;
+  const [compare, setCompare] = useState<string | null>(null);
+  useEffect(() => {
+    if (cm) api.bookHeight(cm).then(setCompare, () => undefined);
+  }, [api, cm]);
   const t = timeline(y.books, y.year);
   const month = bestMonth(y.books);
   const genre = topGenre(y.books);
@@ -339,6 +386,7 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
           <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
         </>
       }
+      lead={pages ? pageSlides(pages, cm, compare) : []}
       entries={y.books}
       steps={STEPS}
       extra={[

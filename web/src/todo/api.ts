@@ -344,6 +344,11 @@ export class TodoApi {
     return (await this.request<{ data: string }>("GET", `/books/cover?url=${encodeURIComponent(url)}`)).data;
   }
 
+  /** Bücherstapel im Rückblick: „ein Bowlingkegel“ o. Ä. (Claude Haiku), null wenn keine Antwort. */
+  async bookHeight(cm: number): Promise<string | null> {
+    return (await this.request<{ vergleich: string | null }>("GET", `/books/height?cm=${cm}`)).vergleich;
+  }
+
   async deleteBook(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/books/${safeId(id)}`));
   }

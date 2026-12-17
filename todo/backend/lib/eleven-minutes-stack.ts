@@ -141,6 +141,14 @@ export class ElevenMinutesStack extends cdk.Stack {
     });
 
     table.grantReadWriteData(apiFn);
+    // Bücher-Rückblick: Höhenvergleich des Bücherstapels über den KI-Assistenten (Claude Haiku, eigener Stack)
+    apiFn.addEnvironment('ASSISTENT_FUNCTION', 'quarto-assistent');
+    apiFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [cdk.Stack.of(this).formatArn({ service: 'lambda', resource: 'function', resourceName: 'quarto-assistent', arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
+      }),
+    );
     table.grantReadWriteData(collectFn);
     table.grantReadWriteData(pushFn);
 
@@ -410,6 +418,7 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/media/{mediaId}/watched', [M.PATCH]],
       ['/books/search', [M.GET]],
       ['/books/cover', [M.GET]],
+      ['/books/height', [M.GET]],
       ['/user/{userId}/books/together', [M.GET]],
       ['/user/{userId}/books/feed', [M.GET, M.POST]],
       ['/user/{userId}/books', [M.GET, M.POST]],

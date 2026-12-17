@@ -9,6 +9,7 @@ from conftest import USER, call
 OPENLIBRARY = buecher.openlibrary  # echte Funktion, die Fixture ersetzt sie sonst
 FIRST_YEAR = buecher.first_year
 DNB_SACHBUCH = buecher.dnb_sachbuch
+PAGE_COUNT = buecher.page_count
 
 
 def vol(i, title, author="Blake Crouch", published="2019-06-11", cover=True):
@@ -37,6 +38,7 @@ def fake_google(monkeypatch):
     monkeypatch.setattr(buecher, "openlibrary", lambda title, author: None)
     monkeypatch.setattr(buecher, "first_year", lambda title, author: None)
     monkeypatch.setattr(buecher, "dnb_sachbuch", lambda title, author: None)
+    monkeypatch.setattr(buecher, "page_count", lambda title, author: None)
     return calls
 
 
@@ -49,6 +51,7 @@ def test_suche_liefert_https_cover():
         "published": "2016",
         "cover": "https://books.google.com/c?id=x1",
         "genre": None,
+        "pages": None,
     }
 
 
@@ -446,3 +449,70 @@ def test_feed_und_rueckblick_kennen_neu_lesen(profile, db, monkeypatch):
     [j] = buecher.together(USER, 2026)
     assert [b["rating"] for b in j["books"]] == [3, 3]  # beide Lesungen, eine Bewertung
     assert buecher.feed(USER)[0]["rated"] == [{"id": "e", "title": "Eva", "author": "", "rating": 3, "sachbuch": False}]
+
+
+def page_marc(title, umfang):
+    head = f'<datafield tag="245"><subfield code="a">{title}</subfield></datafield>'
+    return f'<record xmlns="x">{head}<datafield tag="300"><subfield code="a">{umfang}</subfield></datafield></record>'
+
+
+def test_seitenzahl_dnb_dann_google_dann_open_library(monkeypatch):
+    xml = {"v": ""}
+    monkeypatch.setattr(buecher.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(xml["v"].encode()))
+    xml["v"] = "".join(
+        page_marc(t, u)
+        for t, u in (
+            ("Yellowface", "382 Seiten"),
+            ("Yellowface", "Online-Ressource, 383 Seiten"),
+            ("Yellowface", "circa 240 Seiten"),
+            ("Yellowface", "1 CD"),
+            ("Yellowface", "XII, 390 S."),
+            ("Yellowface", "100 Seiten"),
+            ("Ganz anders", "999 Seiten"),
+        )
+    )
+    assert PAGE_COUNT("Yellowface", "Rebecca F. Kuang") == 382  # Mitte aus 100, 382, 390
+    xml["v"] = ""
+    monkeypatch.setattr(
+        buecher,
+        "google",
+        lambda **p: [
+            {"id": "g", "volumeInfo": {"title": "Kuckuckskind", "authors": ["Eva Lohmann"], "pageCount": 240}}
+        ],
+    )
+    assert PAGE_COUNT("Kuckuckskind", "Eva Lohmann") == 240
+    monkeypatch.setattr(buecher, "google", lambda **p: [])
+    monkeypatch.setattr(buecher, "openlibrary_docs", lambda t, a, f: [{"number_of_pages_median": 300}])
+    assert PAGE_COUNT("Kuckuckskind", "Eva Lohmann") == 300
+    monkeypatch.setattr(buecher, "openlibrary_docs", lambda t, a, f: [])
+    assert PAGE_COUNT("Kuckuckskind", "Eva Lohmann") is None
+
+
+def test_seiten_nachschlagen_und_aendern(monkeypatch):
+    buecher.add(USER, {"googleId": "a", "title": "Eva", "status": "lese"})
+    buecher.update(USER, "a", {"status": "gelesen", "rating": 2})
+    monkeypatch.setattr(buecher, "page_count", lambda t, a: 199)
+    assert buecher.list_books(USER)[0]["pages"] == 199
+    monkeypatch.setattr(buecher, "page_count", lambda t, a: pytest.fail("schon nachgeschlagen"))
+    assert buecher.update(USER, "a", {"pages": 221})["pages"] == 221
+    assert buecher.list_books(USER)[0]["pages"] == 221
+    for bad in (0, "12", True, 10000):
+        with pytest.raises(ValueError, match="pages"):
+            buecher.update(USER, "a", {"pages": bad})
+
+
+def test_hoehenvergleich_einmal_je_hoehe(monkeypatch, profile):
+    asked = []
+    monkeypatch.setattr(buecher, "assistent", lambda p: asked.append(p) or {"vergleich": "ein Bowlingkegel"})
+    assert buecher.height_comparison(26) == "ein Bowlingkegel"
+    assert buecher.height_comparison(26) == "ein Bowlingkegel"
+    assert asked == [{"aktion": "hoehe", "cm": 26}]
+
+    def kaputt(p):
+        raise TimeoutError
+
+    monkeypatch.setattr(buecher, "assistent", kaputt)
+    assert buecher.height_comparison(27) is None
+    status, body = call("GET /books/height", query={"cm": "26"})
+    assert (status, body) == (200, {"vergleich": "ein Bowlingkegel"})
+    assert call("GET /books/height", query={"cm": "x"})[0] == 400

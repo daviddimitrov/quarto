@@ -179,3 +179,11 @@
 .read-list-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 14px; font-weight: 600; }
 .other-rating { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--muted, #C9B6E8); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
 .other-rating .bi-person-heart { color: var(--glow); }
+/* Rückblick: dickstes und dünnstes Buch, Cover im Verhältnis der Seitenzahlen */
+.br-tt { display: flex; gap: 28px; align-items: flex-end; justify-content: center; margin-top: 18px; }
+.br-tt-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.br-tt-col b { font-size: 34px; font-weight: 800; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.br-tt-col span { font-size: 14px; font-weight: 700; opacity: .8; }
+.br-tt-cover { aspect-ratio: 2 / 3; display: flex; }
+.br-tt-cover .book-cover { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; box-shadow: 0 0 22px var(--glow); }
+.br-s-pg { font-size: 84px; }
