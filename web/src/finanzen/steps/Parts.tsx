@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { accountLabel, type Goal } from "../api";
 import { eur, percent, signed } from "../format";
-import { Banner, Bar, Dot } from "../ui";
+import { Banner, Dot } from "../ui";
 
 /** Kompakte Kachel: Überschrift, großer Wert, kleine Zeile darunter. */
 export function Tile(props: { label: string; value: ReactNode; sub?: ReactNode; tone?: "pos" | "neg"; dot?: boolean; children?: ReactNode }) {
@@ -27,7 +27,8 @@ export interface RestLine {
   ok: boolean;
 }
 
-/** LIFE / FUN / Total als drei Kacheln nebeneinander. monthShare zeichnet den Monatsstrich in den Balken. */
+/** LIFE / FUN / Total als Kacheln. Zahl grün = im Plan, sonst Warnfarbe. */
+/** monthShare (Anteil Monat übrig): Balken zeigt verbraucht gegen vergangene Monatstage. */
 /** bigLast: die letzte Kachel groß über die ganze Breite statt der ersten. */
 export function RestTiles({ lines, monthShare, bigLast }: { lines: RestLine[]; monthShare?: number; bigLast?: boolean }) {
   return (
@@ -38,20 +39,39 @@ export function RestTiles({ lines, monthShare, bigLast }: { lines: RestLine[]; m
           <Tile
             key={l.name}
             label={l.name}
-            dot={l.ok}
             value={eur(l.rest, true)}
-            tone={l.rest < 0 ? "neg" : undefined}
+            tone={l.ok ? "pos" : "neg"}
             sub={
               <>
-                {percent(share)} von {eur(l.budget, true)}
+                {percent(share)} {monthShare !== undefined && "übrig "}von {eur(l.budget, true)}
                 {l.perDay !== undefined && <div>{eur(l.perDay, true)} / Tag</div>}
               </>
             }
           >
-            {monthShare !== undefined && <Bar value={share} marker={monthShare} over={!l.ok} />}
+            {monthShare !== undefined && <PaceBar spent={1 - share} elapsed={1 - monthShare} budget={l.budget} />}
           </Tile>
         );
       })}
+    </div>
+  );
+}
+
+/** Verbrauchtes Budget gegen vergangenen Monat: Füllung rechts vom Heute-Strich = zu schnell. */
+function PaceBar({ spent, elapsed, budget }: { spent: number; elapsed: number; budget: number }) {
+  const ahead = spent > elapsed;
+  const clamp = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
+  const diff = Math.round(Math.abs(spent - elapsed) * budget);
+  return (
+    <div className={`pace ${ahead ? "neg" : "pos"}`}>
+      <div className="pace-bar">
+        <div className="pace-fill" style={{ width: clamp(spent) }} />
+        <div className="pace-today" style={{ left: clamp(elapsed) }} />
+      </div>
+      <div className="pace-text">
+        <span>{percent(spent)} verbraucht</span>
+        <span>Monat {percent(elapsed)} um</span>
+      </div>
+      <div className="pace-pill">{eur(diff, true)} {ahead ? "über Plan" : "unter Plan"}</div>
     </div>
   );
 }
@@ -69,8 +89,7 @@ export function DeltaList({ deltas, balances = {} }: { deltas: Record<string, nu
         return (
           <div key={a} className="delta-row">
             <span>{accountLabel(a)}</span>
-            <span className={`mono ${value < 0 ? "neg" : ""}`}>{signed(value)}</span>
-            <Dot ok={value >= 0} />
+            <span className={`mono ${value < 0 ? "neg" : "pos"}`}>{signed(value)}</span>
           </div>
         );
       })}
