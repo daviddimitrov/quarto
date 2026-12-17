@@ -343,6 +343,7 @@ function Share({ api, y, crowned }: { api: TodoApi; y: BookYear; crowned: string
   const king = y.books.find((b) => b.id === crowned) ?? yearKing(y.books);
   const best = king ? [king, ...shareFan(y.books.filter((b) => b !== king)).slice(0, 4)] : shareFan(y.books);
   const fan = [3, 1, 0, 2, 4].map((i) => best[i]).filter(Boolean);
+  const pages = pageStats(y.books);
   const [data, setData] = useState<Record<string, string>>({});
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -372,7 +373,7 @@ function Share({ api, y, crowned }: { api: TodoApi; y: BookYear; crowned: string
         <div className="br-share-stats">
           <div><b>{y.read}</b>gelesen</div>
           <div><b>{y.highlights.length}</b>Lieblinge</div>
-          <div><b>{y.aborted}</b>abgebrochen</div>
+          {pages && <div><b>{fmt(pages.total)}</b>Seiten</div>}
         </div>
         <div className="br-share-brand">QUARTO</div>
       </div>
