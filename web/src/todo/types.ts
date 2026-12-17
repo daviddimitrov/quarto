@@ -164,6 +164,8 @@ export interface Book {
   crown?: boolean;
   /** Sachbuch: Gehirne statt Herzen (DNB erkennt es, im Bewerten umschaltbar) */
   sachbuch?: boolean;
+  /** Seitenzahl (DNB, sonst Google, sonst Open Library; im Buch-Menü änderbar) */
+  pages?: number | null;
   /** Frühere Lesungen, älteste zuerst, ohne eigene Bewertung (eine je Buch); die aktuelle steht in den Feldern oben */
   reads?: BookRead[];
   /** Nur im Regal und Rückblick (readings): wievielte Lesung */

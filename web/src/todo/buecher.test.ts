@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ratedBy, sameBook, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
+import { heightText, pageStats, stackCm, stackOf, ratedBy, sameBook, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -158,5 +158,29 @@ describe("Bücher", () => {
     expect(firstYear({ ...book("o", 3), published: "2021-05-01", firstYear: 1949 })).toBe(1949);
     expect(firstYear({ ...book("o", 3), published: "2021" })).toBe(2021);
     expect(firstYear(book("o", 3))).toBe(0);
+  });
+});
+
+describe("Seiten im Rückblick", () => {
+  const b = (id: string, pages: number | null, rating = 2) => ({ id, title: id, author: "", status: "gelesen" as const, rating, year: 2026, pages });
+  it("zählt nur gelesene mit Seitenzahl, dickstes und dünnstes bei Gleichstand alle", () => {
+    const p = pageStats([b("a", 554), b("b", 169), b("c", 169), b("d", 900, 0), b("e", null)]);
+    expect(p?.total).toBe(892);
+    expect(p?.thickest.map((x) => x.id)).toEqual(["a"]);
+    expect(p?.thinnest.map((x) => x.id)).toEqual(["b", "c"]);
+    expect(pageStats([b("a", 554), b("e", null)])).toBeNull();
+  });
+  it("rechnet die Stapelhöhe und schreibt sie lesbar", () => {
+    expect(stackCm(3875, 12)).toBe(31);
+    expect(stackCm(10, 0)).toBe(1);
+    expect(heightText(31)).toBe("31 cm");
+    expect(heightText(245)).toBe("2,45 m");
+  });
+});
+
+describe("Stapel im Vergleich", () => {
+  it("zählt nur gelesene mit Seitenzahl", () => {
+    expect(stackOf([{ rating: 2, pages: 3875 }, { rating: 0, pages: 900 }, { rating: 1, pages: null }])).toBe(stackCm(3875, 1));
+    expect(stackOf([{ rating: 0, pages: 900 }])).toBe(0);
   });
 });

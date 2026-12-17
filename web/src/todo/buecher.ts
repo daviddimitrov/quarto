@@ -62,6 +62,30 @@ export function extremes(books: Book[]): { longest: Book[]; shortest: Book[]; lo
   return { longest: timed.filter((b) => text(b) === long), shortest: timed.filter((b) => text(b) === short), long, short };
 }
 
+/** Seiten im Jahr: Summe der gelesenen Bücher (ohne abgebrochene) und dickstes/dünnstes, ab 2 Büchern mit Seitenzahl. */
+export function pageStats(books: Book[]): { total: number; books: Book[]; thickest: Book[]; thinnest: Book[] } | null {
+  const known = books.filter((b) => (b.rating ?? 0) > 0 && b.pages).sort((a, b) => (b.pages as number) - (a.pages as number));
+  if (known.length < 2) return null;
+  const max = known[0].pages;
+  const min = known[known.length - 1].pages;
+  return { total: known.reduce((s, b) => s + (b.pages as number), 0), books: known, thickest: known.filter((b) => b.pages === max), thinnest: known.filter((b) => b.pages === min) };
+}
+
+/** Höhe des Stapels in cm: je Seite 0,07 mm Papier, je Buch 3 mm Einband. */
+export function stackCm(pages: number, books: number): number {
+  return Math.max(1, Math.round(pages * 0.007 + books * 0.3));
+}
+
+/** Stapelhöhe in cm aus gelesenen Büchern (ohne abgebrochene), 0 ohne Seitenzahlen. */
+export function stackOf(books: Pick<Book, "rating" | "pages">[]): number {
+  const known = books.filter((b) => (b.rating ?? 0) > 0 && b.pages);
+  return known.length ? stackCm(known.reduce((s, b) => s + (b.pages as number), 0), known.length) : 0;
+}
+
+export function heightText(cm: number): string {
+  return cm < 100 ? `${cm} cm` : `${(cm / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 })} m`;
+}
+
 export interface BookYear {
   year: number;
   read: number;

@@ -6,7 +6,7 @@ import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookFeed, BookHit, OtherBook } from "./types";
 
-type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch">>;
+type BookPatch = Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch" | "pages">>;
 
 /** Bewertung der anderen (und im fremden Fenster die eigene): nur wer das Buch gelesen hat. */
 function RatedBy({ list }: { list: ReturnType<typeof ratedBy> }) {
@@ -76,7 +76,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [results, setResults] = useState<BookHit[] | "error" | null>(null);
   const [rate, setRateBook] = useState<Book | null>(null);
   const [covers, setCovers] = useState<BookHit[] | "loading" | "error" | null>(null);
-  const [edit, setEdit] = useState<"rate" | "dur" | null>(null);
+  const [edit, setEdit] = useState<"rate" | "dur" | "pages" | null>(null);
   const setRate = (b: Book | null) => {
     setRateBook(b);
     setCovers(null);
@@ -623,6 +623,29 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                 )}{" "}
                 <i className="bi bi-pencil" />
               </button>
+            )}
+            {rate.status === "gelesen" && (
+              <button type="button" className={`read-since rate-pill${edit === "pages" ? " on" : ""}`} aria-expanded={edit === "pages"} onClick={() => setEdit(edit === "pages" ? null : "pages")}>
+                {rate.pages ? `${rate.pages.toLocaleString("de-DE")} Seiten` : "Seiten eintragen"} <i className="bi bi-pencil" />
+              </button>
+            )}
+            {edit === "pages" && (
+              <div className="rate-dates">
+                <label className="field">
+                  <span>Seiten</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={9999}
+                    defaultValue={rate.pages ?? ""}
+                    onBlur={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isInteger(n) && n > 0 && n < 10000 && n !== rate.pages) change(rate, { pages: n }, true);
+                    }}
+                  />
+                </label>
+              </div>
             )}
             {edit === "dur" && (
               <div className="rate-dates">

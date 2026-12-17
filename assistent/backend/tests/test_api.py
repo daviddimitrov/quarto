@@ -197,3 +197,16 @@ def test_mengen():
     assert rezept._menge(-1) is None
     assert rezept._menge(0.3333) == 0.333
     assert rezept.ergebnis(None, UNITS, [], False) is None
+
+
+def test_hoehe(budget):
+    deps = deps_with(budget, data={"vergleich": " „ein  Bowlingkegel“ "})
+    assert api.handler({"aktion": "hoehe", "cm": 26}, deps=deps) == {"vergleich": "ein Bowlingkegel"}
+    assert deps.claude.calls[0]["user"] == "Höhe des Stapels: 0,26 m"
+    assert budget.spent() == Decimal("0.002")
+    assert api.handler({"aktion": "hoehe", "cm": "26"}, deps=deps_with(budget)) == {"vergleich": None}
+    assert api.handler({"aktion": "hoehe", "cm": 26}, deps=deps_with(budget, error=Failed())) == {"vergleich": None}
+    budget.add(Decimal("5"))
+    assert api.handler({"aktion": "hoehe", "cm": 26}, deps=deps_with(budget, data={"vergleich": "x"})) == {
+        "vergleich": None
+    }

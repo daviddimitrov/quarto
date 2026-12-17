@@ -1061,6 +1061,13 @@ def books_cover(p, body):
     return (200, {"data": data}) if data else (400, {"message": "Nur Cover von Google Books oder Open Library"})
 
 
+def books_height(p, body):
+    cm = str(p.get("cm") or "")
+    if not cm.isdigit() or not 0 < int(cm) < 100000:
+        return 400, {"message": "cm nötig"}
+    return 200, {"vergleich": buecher.height_comparison(int(cm))}
+
+
 def books_together(p, body):
     year = str(p.get("year") or "")
     if not year.isdigit():
@@ -1233,6 +1240,7 @@ ROUTES = {
     "DELETE /user/{userId}/media/{mediaId}": media_delete,
     "GET /books/search": books_search,
     "GET /books/cover": books_cover,
+    "GET /books/height": books_height,
     "GET /user/{userId}/books/together": books_together,
     "GET /user/{userId}/books/feed": books_feed,
     "POST /user/{userId}/books/feed": books_feed_seen,

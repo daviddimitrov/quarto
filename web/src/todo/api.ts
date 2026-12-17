@@ -325,7 +325,7 @@ export class TodoApi {
   }
 
   /** Gelesenes der anderen Konten im Lesejahr, für „Ihr zwei“ im Rückblick. */
-  async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating">[] }[]> {
+  async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating" | "pages">[] }[]> {
     return this.request("GET", await this.userPath(`/books/together?year=${year}`));
   }
 
@@ -342,6 +342,11 @@ export class TodoApi {
   /** Cover als data-URL: Google erlaubt das Abmalen fürs Teilen-Bild sonst nicht. */
   async bookCover(url: string): Promise<string> {
     return (await this.request<{ data: string }>("GET", `/books/cover?url=${encodeURIComponent(url)}`)).data;
+  }
+
+  /** Bücherstapel im Rückblick: „ein Bowlingkegel“ o. Ä. (Claude Haiku), null wenn keine Antwort. */
+  async bookHeight(cm: number): Promise<string | null> {
+    return (await this.request<{ vergleich: string | null }>("GET", `/books/height?cm=${cm}`)).vergleich;
   }
 
   async deleteBook(id: string): Promise<void> {
