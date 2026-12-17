@@ -36,9 +36,9 @@ export function publishedText(published: string | null | undefined, now: number 
   return `erschienen ${published.slice(0, 4)}`;
 }
 
-/** Stunden vom Start bis zum Ende. Unter 1 Stunde oder ohne Start/Ende null: dann war es ein Nachtrag. */
+/** Stunden vom Start bis zum Ende, beim Nachtrag aus den Tagen. Unter 1 Stunde oder ganz ohne Dauer null. */
 export function readHours(b: Book): number | null {
-  if (!b.started || !b.finished) return null;
+  if (!b.started || !b.finished) return b.days ? b.days * 24 : null;
   // Alte Starts sind nur ein Tag: dann ab 0 Uhr
   const at = (s: string) => new Date(s.length === 10 ? `${s}T00:00` : s).getTime();
   const h = (at(b.finished) - at(b.started)) / 36e5;
@@ -175,7 +175,7 @@ export function timeline(books: Book[], year: number): { bars: Bar[]; pauseWeeks
   const at = (s: string) => new Date(s.length === 10 ? `${s}T00:00` : s).getTime();
   const pos = (s: string) => Math.min(1, Math.max(0, (at(s) - start) / span));
   const bars = books
-    .filter((b) => b.year === year && readHours(b) != null)
+    .filter((b) => b.year === year && b.started && b.finished && readHours(b) != null)
     .map((b) => ({ book: b, from: pos(b.started as string), to: pos(b.finished as string) }))
     .sort((a, b) => a.from - b.from);
   if (bars.length < 3) return null;
