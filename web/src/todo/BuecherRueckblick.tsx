@@ -1,11 +1,48 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ShareImageButton } from "../finanzen/ui";
+import { reducedMotion } from "../motion";
 import type { TodoApi } from "./api";
 import { authorOfYear, bestMonth, bothRead, crownChoices, extremes, firstYear, heightText, pageStats, stackCm, stackOf, shareFan, timeTravel, timeline, topGenre, yearKing, type BookYear } from "./buecher";
 import type { Book } from "./types";
 
 const FAN_MAX = 6;
+
+/** Zählt alle ms Millisekunden um eins hoch bis end (bei „Bewegung reduzieren“ sofort end). */
+function useCount(end: number, ms: number) {
+  const [n, setN] = useState(() => (reducedMotion() ? end : 0));
+  useEffect(() => {
+    if (n >= end) return;
+    const t = setTimeout(() => setN(n + 1), ms);
+    return () => clearTimeout(t);
+  }, [n, end, ms]);
+  return Math.min(n, end);
+}
+
+/** Stand nach step Schritten: rechte Ziffer zählt zuerst hoch, dann die nächste („00“ → „09“ → „19“); Punkte, Kommas, Einheiten bleiben. */
+export function digitsAt(text: string, step: number): string {
+  let left = step;
+  return [...text]
+    .reverse()
+    .map((c) => {
+      if (!/\d/.test(c)) return c;
+      const d = Math.min(+c, left);
+      left -= d;
+      return d;
+    })
+    .reverse()
+    .join("");
+}
+
+function Digits({ text }: { text: string | number }) {
+  const s = String(text);
+  return <>{digitsAt(s, useCount([...s].reduce((sum, c) => sum + (/\d/.test(c) ? +c : 0), 0), 90))}</>;
+}
+
+/** Zählt einfach von 0 hoch, alle gleich schnell: die kleinere Zahl ist eher fertig. */
+function CountUp({ to }: { to: number }) {
+  return <>{useCount(to, 70)}</>;
+}
 
 /** Cover oder, wenn keins gefunden wurde, eine Fläche im Bereichsverlauf mit dem Titel. */
 export function Cover({ src, title, className = "book-cover", eager = false }: { src?: string | null; title?: string; className?: string; eager?: boolean }) {
@@ -55,16 +92,17 @@ function Fan({ books }: { books: Entry[] }) {
   );
 }
 
-function Icon({ rating, brain = false }: { rating: number; brain?: boolean }) {
+/** beat: volle Herzen/Gehirne schlagen nacheinander von links kurz. */
+function Icon({ rating, brain = false, beat = false }: { rating: number; brain?: boolean; beat?: boolean }) {
   if (brain)
     return (
-      <span className="br-s-icon brains">
+      <span className={`br-s-icon brains${beat ? " beat" : ""}`}>
         {rating === 0 ? <Brain broken /> : [1, 2, 3].map((n) => <Brain key={n} on={n <= rating} />)}
       </span>
     );
   if (rating === 0) return <i className="bi bi-heartbreak-fill br-s-icon broken" />;
   return (
-    <span className="br-s-icon">
+    <span className={`br-s-icon${beat ? " beat" : ""}`}>
       {[1, 2, 3].map((n) => (
         <i key={n} className={`bi ${n <= rating ? "bi-heart-fill" : "bi-heart"}`} />
       ))}
@@ -98,7 +136,7 @@ export function Rueckblick({ label, intro, lead = [], entries, steps, extra = []
       if (!books.length) return [];
       return [
         <>
-          <Icon rating={s.rating} brain={s.brain} />
+          <Icon rating={s.rating} brain={s.brain} beat />
           <div className="br-s-num">{books.length}</div>
           <div className="br-s-label">{books.length === 1 ? s.one : s.many}</div>
           <Fan books={books} />
@@ -123,7 +161,8 @@ export function Rueckblick({ label, intro, lead = [], entries, steps, extra = []
             </span>
           ))}
         </div>
-        {slides[slide]}
+        {/* key: jede Seite neu einhängen, damit Zähler und Animationen von vorn laufen */}
+        <Fragment key={slide}>{slides[slide]}</Fragment>
       </button>
     </div>
   );
@@ -231,13 +270,17 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
   return [
     <Fragment key="pg">
       <div className="br-s-eyebrow">Seiten gelesen</div>
-      <div className="br-s-num br-s-pg">{fmt(p.total)}</div>
+      <div className="br-s-num br-s-pg">
+        <Digits text={fmt(p.total)} />
+      </div>
       <div className="br-s-label">in {p.books.length} Büchern</div>
       <Fan books={p.books} />
     </Fragment>,
     <Fragment key="hoch">
       <div className="br-s-eyebrow">Übereinander gestapelt</div>
-      <div className="br-s-num br-s-pg">{heightText(cm)}</div>
+      <div className="br-s-num br-s-pg">
+        <Digits text={heightText(cm)} />
+      </div>
       {compare && <div className="br-s-label">so hoch wie {compare}</div>}
     </Fragment>,
     <Fragment key="tt">
@@ -277,13 +320,17 @@ function StackDuel({ me, name, them }: { me: number; name: string; them: number 
             ["Du", me],
             [name, them],
           ] as const
-        ).map(([who, cm]) => (
-          <div key={who} className={`br-stack${cm === max ? " win" : ""}`}>
-            <b>{heightText(cm)}</b>
-            <span className="br-stack-bar" style={{ height: `${Math.max(4, Math.round((240 * cm) / max))}px` }} />
-            <span>{who}</span>
-          </div>
-        ))}
+        ).map(([who, cm]) => {
+          const h = Math.max(4, Math.round((240 * cm) / max));
+          return (
+            <div key={who} className={`br-stack${cm === max ? " win" : ""}`}>
+              <b>{heightText(cm)}</b>
+              {/* Dauer proportional zur Höhe (100 px/s): beide wachsen gleich schnell, der kleinere ist eher fertig */}
+              <span className="br-stack-bar" style={{ height: `${h}px`, animationDuration: `${h / 100}s` }} />
+              <span>{who}</span>
+            </div>
+          );
+        })}
       </div>
       <div className="br-s-label">{text}</div>
     </>
@@ -310,7 +357,9 @@ function Together({ mine, p }: { mine: Book[]; p: Partner }) {
             <span>
               {name} {win && <i className="bi bi-trophy-fill" />}
             </span>
-            <b>{n}</b>
+            <b>
+              <CountUp to={Number(n)} />
+            </b>
             <span>{n === 1 ? "Buch" : "Bücher"}</span>
           </div>
         ))}
@@ -411,7 +460,9 @@ export function BuecherRueckblick({ api, y, onCrown, onClose }: { api: TodoApi; 
       intro={
         <>
           <div className="br-s-eyebrow">Dein Lesejahr {y.year}</div>
-          <div className="br-s-num">{y.read}</div>
+          <div className="br-s-num">
+            <Digits text={y.read} />
+          </div>
           <div className="br-s-label">{y.read === 1 ? "Buch gelesen" : "Bücher gelesen"}</div>
         </>
       }
