@@ -199,12 +199,14 @@ def test_abend_todos_zaehlen_erst_ab_abend(profile, db, monkeypatch):
         add_task(db, "x", name="Ofen", today=1, priority=1, tageszeit="abends"),
     ]
     monkeypatch.setattr(push, "datetime", Monday1400)
-    assert push.open_today_count(items) == 2
+    assert push.open_today_count(items) == 1
     assert "Küche" not in push.open_message(items)["body"]
+    assert push.morning_message(items, "2026-11-30") is None
     assert push.effort_message(items)["title"] == "Heute 10 min"
     monkeypatch.setattr(push, "datetime", Monday1800)
     assert push.open_today_count(items) == 3
     assert push.evening_message(items)["title"] == "Abends: 2 Aufgaben · 5 min"
+    assert push.morning_message(items, "2026-11-30")["title"] == "ASAP: Ofen"
     # Eigene Uhrzeit aus dem Profil
     monkeypatch.setattr(push, "datetime", Monday1400)
     assert push.open_today_count([*items, {"SK": "PROFILE", "abend_ab": "13:00"}]) == 3

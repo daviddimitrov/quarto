@@ -281,7 +281,9 @@ a { color: var(--accent); text-decoration: none; }
 .amount-row { display: flex; gap: 8px; }
 .amount-row input { flex: 1; min-width: 0; }
 .field input[aria-invalid="true"] { border-color: var(--danger); }
-.field input[type="date"], .field input[type="datetime-local"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 42px; display: block; }
+/* iOS zentriert Uhrzeiten, links wie die anderen Felder */
+.field input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+.field input[type="date"], .field input[type="datetime-local"], .field input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 42px; display: block; }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
