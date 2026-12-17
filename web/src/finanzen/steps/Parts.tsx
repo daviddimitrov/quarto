@@ -48,7 +48,7 @@ export function RestTiles({ lines, monthShare, bigLast }: { lines: RestLine[]; m
               </>
             }
           >
-            {monthShare !== undefined && <PaceBar spent={1 - share} elapsed={1 - monthShare} budget={l.budget} />}
+            {monthShare !== undefined && <PaceBar spent={1 - share} elapsed={1 - monthShare} />}
           </Tile>
         );
       })}
@@ -57,10 +57,9 @@ export function RestTiles({ lines, monthShare, bigLast }: { lines: RestLine[]; m
 }
 
 /** Verbrauchtes Budget gegen vergangenen Monat: Füllung rechts vom Heute-Strich = zu schnell. */
-function PaceBar({ spent, elapsed, budget }: { spent: number; elapsed: number; budget: number }) {
+function PaceBar({ spent, elapsed }: { spent: number; elapsed: number }) {
   const ahead = spent > elapsed;
   const clamp = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
-  const diff = Math.round(Math.abs(spent - elapsed) * budget);
   return (
     <div className={`pace ${ahead ? "neg" : "pos"}`}>
       <div className="pace-bar">
@@ -71,7 +70,6 @@ function PaceBar({ spent, elapsed, budget }: { spent: number; elapsed: number; b
         <span>{percent(spent)} verbraucht</span>
         <span>Monat {percent(elapsed)} um</span>
       </div>
-      <div className="pace-pill">{eur(diff, true)} {ahead ? "über Plan" : "unter Plan"}</div>
     </div>
   );
 }
