@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ratedBy, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
+import { ratedBy, sameBook, readings, authorOfYear, bestMonth, bothRead, countdown, crownChoices, durationText, extremes, firstYear, publishedText, readHours, recommendPrompt, reviewYear, shareFan, shelves, sinceText, timeline, timeTravel, topGenre, yearKing, yearReview } from "./buecher";
 import type { Book } from "./types";
 
 const book = (id: string, rating: number | null, year = 2025, status: Book["status"] = "gelesen"): Book => ({ id, title: id, author: "", status, rating, year });
@@ -24,8 +24,18 @@ describe("Bücher", () => {
       { name: "Judith", rated: [{ title: "Der Astronaut: Roman", rating: 2 }, { title: "Eva", rating: 3, sachbuch: true }] },
       { name: "Du", rated: [book("Eva", null, 2026, "merk")] },
     ];
-    expect(ratedBy(people, "Der  Astronaut")).toEqual([{ name: "Judith", rating: 2, sachbuch: undefined }]);
-    expect(ratedBy(people, "eva")).toEqual([{ name: "Judith", rating: 3, sachbuch: true }]);
+    expect(ratedBy(people, { title: "Der  Astronaut" })).toEqual([{ name: "Judith", rating: 2, sachbuch: undefined }]);
+    expect(ratedBy(people, { title: "eva" })).toEqual([{ name: "Judith", rating: 3, sachbuch: true }]);
+  });
+  it("gleicher Titel, anderer Autor ist ein anderes Buch", () => {
+    const bolz = { title: "Nullerjahre", author: "Hendrik Bolz" };
+    expect(sameBook(bolz, { title: "Nullerjahre: Jugend", author: "Anna Muster, Hendrik Bolz" })).toBe(true);
+    expect(sameBook(bolz, { title: "Nullerjahre (TB)", author: "Hendrik Bolz" })).toBe(true);
+    expect(sameBook(bolz, { title: "Nullerjahre", author: "Franz Walter" })).toBe(false);
+    expect(sameBook(bolz, { title: "Nullerjahre", author: "Mecklenburgisches Staatstheater" })).toBe(false);
+    expect(sameBook({ ...bolz, id: "x" }, { title: "Anders", googleId: "x" })).toBe(true);
+    expect(sameBook({ title: "Nullerjahre", author: "" }, bolz)).toBe(true);
+    expect(ratedBy([{ name: "Judith", rated: [{ ...bolz, rating: 2 }] }], { title: "Nullerjahre", author: "Franz Walter" })).toEqual([]);
   });
   it("Lesedauer erst ab 1 Stunde, alter Start ohne Uhrzeit zählt ab 0 Uhr", () => {
     expect(readHours(timed("a", "2026-12-16T08:00", "2026-12-16T08:59"))).toBeNull();
