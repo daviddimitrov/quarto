@@ -11,6 +11,7 @@ from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cloudfront as cf
 from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_route53 as route53
@@ -31,6 +32,12 @@ FINANZEN_API_PARAM = "/quarto/finanzen/api-host"
 # Aus dem Stack QuartoEinkauf
 EINKAUF_API_PARAM = "/quarto/einkauf/api-host"
 CLIENT_PARAM = "/quarto/cognito/web-client-id"
+
+# Nook (Bücher-App, eigenes Repo) deployt mit eigener Rolle. Neue Repos schicken den sub-Claim teils mit IDs.
+NOOK_SUBJECTS = [
+    "repo:daviddimitrov/nook:ref:refs/heads/main",
+    "repo:daviddimitrov@28340387/nook@1501264195:ref:refs/heads/main",
+]
 
 # Die To-Do-API kennt ihre Routen ohne Präfix (/user/…), also wird /api/todo vorne abgeschnitten
 STRIP_TODO_PREFIX = """
@@ -283,6 +290,35 @@ class QuartoWebStack(Stack):
             ],
             distribution=distribution,
             distribution_paths=["/*"],
+        )
+
+        # Nook-Deploy: nur aus main von daviddimitrov/nook, darf nur die CDK-Bootstrap-Rollen übernehmen
+        github = iam.OpenIdConnectProvider.from_open_id_connect_provider_arn(
+            self, "GitHubOidc", f"arn:aws:iam::{self.account}:oidc-provider/token.actions.githubusercontent.com"
+        )
+        iam.Role(
+            self,
+            "NookDeployRole",
+            role_name="nook-github-deploy",
+            max_session_duration=Duration.hours(1),
+            assumed_by=iam.OpenIdConnectPrincipal(
+                github,
+                conditions={
+                    "StringEquals": {
+                        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                        "token.actions.githubusercontent.com:sub": NOOK_SUBJECTS,
+                    }
+                },
+            ),
+            inline_policies={
+                "cdk-deploy": iam.PolicyDocument(
+                    statements=[
+                        iam.PolicyStatement(
+                            actions=["sts:AssumeRole"], resources=[f"arn:aws:iam::{self.account}:role/cdk-*"]
+                        )
+                    ]
+                )
+            },
         )
 
         CfnOutput(self, "SiteUrl", value=f"https://{DOMAIN}")
