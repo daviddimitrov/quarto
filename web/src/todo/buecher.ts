@@ -185,10 +185,22 @@ export interface Rated {
 // Gleiches Buch in anderer Ausgabe: Untertitel zählt nicht
 const base = (t: string) => same(t.split(/[:(\u2013]/)[0]);
 
-/** Wer den Titel gelesen hat und wie bewertet (gleicher Titel, egal welche Ausgabe). Ohne Bewertung: nicht dabei. */
-export function ratedBy(people: { name: string; rated?: { title: string; rating?: number | null; sachbuch?: boolean }[] }[], title: string): Rated[] {
+type Ident = { title: string; author?: string | null; id?: string; googleId?: string };
+const surnames = (a?: string | null) => (a ?? "").split(",").map((n) => same(n.trim().split(/\s+/).pop() ?? "")).filter(Boolean);
+
+/** Gleiches Buch: gleiche Google-ID, sonst gleicher Titel (ohne Untertitel) und ein gemeinsamer Autoren-Nachname. Fehlt ein Autor, reicht der Titel. */
+export function sameBook(a: Ident, b: Ident): boolean {
+  const ia = a.id ?? a.googleId, ib = b.id ?? b.googleId;
+  if (ia && ia === ib) return true;
+  if (base(a.title) !== base(b.title)) return false;
+  const sa = surnames(a.author), sb = surnames(b.author);
+  return !sa.length || !sb.length || sa.some((n) => sb.includes(n));
+}
+
+/** Wer das Buch gelesen hat und wie bewertet (egal welche Ausgabe, siehe sameBook). Ohne Bewertung: nicht dabei. */
+export function ratedBy(people: { name: string; rated?: (Ident & { rating?: number | null; sachbuch?: boolean })[] }[], book: Ident): Rated[] {
   return people.flatMap((p) => {
-    const r = (p.rated ?? []).find((x) => x.rating != null && base(x.title) === base(title));
+    const r = (p.rated ?? []).find((x) => x.rating != null && sameBook(x, book));
     return r ? [{ name: p.name, rating: r.rating as number, sachbuch: r.sachbuch }] : [];
   });
 }

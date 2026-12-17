@@ -445,4 +445,4 @@ def test_feed_und_rueckblick_kennen_neu_lesen(profile, db, monkeypatch):
     assert buecher.feed(USER)[0]["last"]["again"] is True
     [j] = buecher.together(USER, 2026)
     assert [b["rating"] for b in j["books"]] == [3, 3]  # beide Lesungen, eine Bewertung
-    assert buecher.feed(USER)[0]["rated"] == [{"title": "Eva", "rating": 3, "sachbuch": False}]
+    assert buecher.feed(USER)[0]["rated"] == [{"id": "e", "title": "Eva", "author": "", "rating": 3, "sachbuch": False}]

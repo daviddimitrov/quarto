@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { countdown, durationText, publishedText, ratedBy, readHours, readings, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
+import { countdown, sameBook, durationText, publishedText, ratedBy, readHours, readings, recommendPrompt, reviewYear, shelves, sinceText, yearKing, yearReview, type BookYear } from "./buecher";
 import { Brain, BuecherRueckblick } from "./BuecherRueckblick";
 import type { TodoStore } from "./store";
 import type { Book, BookFeed, BookHit, OtherBook } from "./types";
@@ -136,9 +136,8 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   const shownFeed = feed.find((f) => f.id === chip);
   const fresh = (b: OtherBook) => shownFeed !== undefined && (b.at ?? "") > (tint[shownFeed.id] ?? shownFeed.seen);
   const onMyList = (title: string) => (items ?? []).some((b) => b.title.toLowerCase() === title.toLowerCase());
-  // Schon gelesen (auch andere Ausgabe mit gleichem Titel): Suche bietet „Noch mal lesen“ an
-  const readBefore = (hit: BookHit) =>
-    (items ?? []).find((b) => b.status === "gelesen" && (b.id === hit.googleId || b.title.toLowerCase() === hit.title.toLowerCase()));
+  // Schon gelesen (auch andere Ausgabe, gleicher Titel + Autor): Suche bietet „Noch mal lesen“ an
+  const readBefore = (hit: BookHit) => (items ?? []).find((b) => b.status === "gelesen" && sameBook(b, hit));
 
   // Suche mit kurzer Pause nach dem Tippen; ältere Antworten werden verworfen
   useEffect(() => {
@@ -349,7 +348,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
                             {r.author}
                             {r.published ? ` · ${r.published.slice(0, 4)}` : ""}
                           </span>
-                          {ratedBy(feed, r.title).map((o) => (
+                          {ratedBy(feed, r).map((o) => (
                             <span key={o.name} className="read-before">
                               <i className="bi bi-person-heart" /> {o.name} <Hearts rating={o.rating} brain={o.sachbuch} />
                             </span>
@@ -545,7 +544,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             </div>
             <div className="rate-title">{peek.title}</div>
             <div className="media-where mono">{peek.author}</div>
-            <RatedBy list={ratedBy([{ name: "Du", rated: items ?? [] }], peek.title)} />
+            <RatedBy list={ratedBy([{ name: "Du", rated: items ?? [] }], peek)} />
             <div className="rate-actions">
               <button type="button" className="btn" onClick={() => closePeek(peek, false)}>
                 Schließen
@@ -571,7 +570,7 @@ export function Buecher({ api, store }: { api: TodoApi; store: TodoStore }) {
             <Cover src={rate.cover} className="book-cover rate-cover" />
             <div className="rate-title">{rate.title}</div>
             <div className="media-where mono">{rate.status === "merk" ? [rate.author, publishedText(rate.published)].filter(Boolean).join(" · ") : rate.author}</div>
-            <RatedBy list={ratedBy(feed, rate.title)} />
+            <RatedBy list={ratedBy(feed, rate)} />
             {rate.status === "gelesen" && (
               <button type="button" className="rate-now" aria-expanded={edit === "rate"} onClick={() => setEdit(edit === "rate" ? null : "rate")}>
                 <Hearts rating={rate.rating ?? 0} big brain={rate.sachbuch} />

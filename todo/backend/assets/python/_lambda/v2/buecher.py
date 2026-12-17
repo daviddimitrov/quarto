@@ -568,7 +568,13 @@ def feed(user_id):
                 "last": last,
                 # Bewertung je gelesenem Titel, fürs Buch-Menü und die Suche
                 "rated": [
-                    {"title": i["title"], "rating": int(i["rating"]), "sachbuch": bool(i.get("sachbuch"))}
+                    {
+                        "id": i["SK"].removeprefix("BOOK#"),
+                        "title": i["title"],
+                        "author": i.get("author") or "",
+                        "rating": int(i["rating"]),
+                        "sachbuch": bool(i.get("sachbuch")),
+                    }
                     for i in items
                     if i.get("rating") is not None
                 ],
