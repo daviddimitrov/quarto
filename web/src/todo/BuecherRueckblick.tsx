@@ -297,7 +297,12 @@ function pageSlides(p: NonNullable<ReturnType<typeof pageStats>>, cm: number, co
       <div className="br-s-num br-s-pg">
         <Count to={cm} format={heightText} />
       </div>
-      {compare && <div className="br-s-label">so hoch wie {compare}</div>}
+      {compare && (
+        // erscheint erst, wenn die Höhe fertig hochgezählt ist (400 ms Pause + Zähldauer)
+        <div className="br-s-label br-after" style={{ animationDelay: `${400 + countMs(cm)}ms` }}>
+          so hoch wie {compare}
+        </div>
+      )}
     </Fragment>,
     <Fragment key="tt">
       <div className="br-s-eyebrow">Dick &amp; dünn</div>
