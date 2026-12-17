@@ -146,9 +146,9 @@ def abend_ab(items):
 
 
 def waits_for_evening(task, now, start):
-    """Abend-To-do vor der eingestellten Uhrzeit (deutsche Ortszeit), ASAP nie. Ab 2 Uhr ist neuer Tag."""
+    """Abend-To-do vor der eingestellten Uhrzeit (deutsche Ortszeit), auch ASAP. Ab 2 Uhr ist neuer Tag."""
     hhmm = f"{now.hour:02d}:{now.minute:02d}"
-    return task.get("tageszeit") == "abends" and int(task.get("priority") or 0) != 1 and "02:00" <= hhmm < start
+    return task.get("tageszeit") == "abends" and "02:00" <= hhmm < start
 
 
 def visible_today(items):
@@ -200,7 +200,9 @@ def send_to_user(user_id, message, items=None, exclude_device=None, urgency="hig
 
 def morning_message(items, today):
     """ASAP-Aufgaben auf heute und Deadlines bis heute. None, wenn nichts ansteht."""
-    tasks = [i for i in items if i["SK"].startswith("TASK#")]
+    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    start = abend_ab(items)
+    tasks = [i for i in items if i["SK"].startswith("TASK#") and not waits_for_evening(i, now, start)]
     asap = [
         t["name"]
         for t in tasks

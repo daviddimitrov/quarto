@@ -124,8 +124,8 @@ describe("waitsForEvening", () => {
     expect(waitsForEvening(abends, at(1))).toBe(false);
     expect(waitsForEvening(abends, at(17), "16:30")).toBe(false);
   });
-  it("ASAP und andere Tageszeiten nie", () => {
-    expect(waitsForEvening(task({ tageszeit: "abends", priorityLevel: { id: 1 } }), at(14))).toBe(false);
+  it("ASAP wartet auch, andere Tageszeiten nie", () => {
+    expect(waitsForEvening(task({ tageszeit: "abends", priorityLevel: { id: 1 } }), at(14))).toBe(true);
     expect(waitsForEvening(task({ tageszeit: "morgens" }), at(14))).toBe(false);
     expect(waitsForEvening(task(), at(14))).toBe(false);
   });
