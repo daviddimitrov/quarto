@@ -7,7 +7,7 @@ import { Aufbruch } from "./Aufbruch";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, eveningPreview, evergreenChips, hasDue, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningPreview, eveningText, evergreenChips, hasDue, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Buecher } from "./Buecher";
@@ -495,9 +495,7 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
                   <button type="button" className="section-head" aria-expanded={eveningOpen} onClick={() => setEveningOpen(!eveningOpen)}>
                     <i className="bi bi-moon-stars" />
                     <span>Abends · ab {abendAb.replace(/^0/, "").replace(":00", "")} Uhr</span>
-                    <span className="mono muted">
-                      {evening.length} · {evening.reduce((s, t) => s + (t.duration ?? 0), 0)} min
-                    </span>
+                    <span className="mono muted">{eveningText(evening)}</span>
                     <span className="rule" />
                     <i className="bi bi-chevron-down chevron" />
                   </button>
