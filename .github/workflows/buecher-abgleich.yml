@@ -25,6 +25,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::035192536335:role/cdk-hnb659fds-lookup-role-035192536335-eu-central-1
           role-chaining: true
+          role-skip-session-tagging: true
           aws-region: eu-central-1
       - run: pip install boto3
       - run: python .github/scripts/buecher_abgleich.py
