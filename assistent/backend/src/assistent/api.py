@@ -1,16 +1,15 @@
-"""Lambda-Handler: Ladenkategorien und Rezept-Import für Einkauf, Monatsrückblick für Finanzen,
-Höhenvergleich für den Bücher-Rückblick.
+"""Lambda-Handler: Ladenkategorien und Rezept-Import für Einkauf, Monatsrückblick für Finanzen.
 
 Aufgerufen wird sie nur direkt von anderen Lambdas: Einkauf mit {"aktion": "kategorie", …} (kategorie.py) oder
-{"aktion": "rezept", …} (rezept.py), Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py),
-To-Do mit {"aktion": "hoehe", …} (hoehe.py, Bücherstapel im Rückblick). Es gibt kein HTTP API.
+{"aktion": "rezept", …} (rezept.py), Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py).
+Es gibt kein HTTP API.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from assistent import hoehe, kategorie, rezept, rueckblick
+from assistent import kategorie, rezept, rueckblick
 from assistent.budget import Budget
 from assistent.claude import Claude, Failed, NoAccess
 
@@ -80,18 +79,6 @@ def import_recipe(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     return {"rezept": result, "usd": float(answer.cost)}
 
 
-def height(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
-    cm = hoehe.cm(event.get("cm"))
-    if cm is None or deps.budget.exhausted():
-        return {"vergleich": None}
-    try:
-        answer = deps.claude.ask(hoehe.SYSTEM, hoehe.prompt(cm), hoehe.schema(), max_tokens=200)
-    except (NoAccess, Failed):
-        return {"vergleich": None}
-    deps.budget.add(answer.cost)
-    return {"vergleich": hoehe.result(answer.data)}
-
-
 _deps: Deps | None = None
 
 
@@ -104,8 +91,6 @@ def handler(event: dict[str, Any], context: Any = None, deps: Deps | None = None
         return categorize(event, deps)
     if event.get("aktion") == "rueckblick":
         return review(event, deps)
-    if event.get("aktion") == "hoehe":
-        return height(event, deps)
     if event.get("aktion") == "rezept":
         return import_recipe(event, deps)
     return {"error": "unbekannte Aktion"}

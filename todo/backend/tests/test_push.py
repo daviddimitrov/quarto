@@ -172,14 +172,6 @@ def test_kostenwarnung_ohne_empfaenger_schickt_nichts(profile, db, no_network, m
     assert no_network == []
 
 
-def test_buecher_im_hintergrund_halten_mitteilungen_nicht_auf(profile, db, no_network, monkeypatch):
-    def kaputt(profiles):
-        raise TimeoutError
-
-    monkeypatch.setattr(push.buecher, "background", kaputt)
-    assert isinstance(push.lambda_handler({}, None), dict)
-
-
 class Monday1400(datetime):
     @classmethod
     def now(cls, tz=None):

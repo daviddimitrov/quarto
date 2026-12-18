@@ -164,12 +164,6 @@ describe("TodoApi", () => {
     expect(JSON.parse(String(fetch.mock.calls[5][1]?.body))).toEqual({ user_id: "7", name: "Keller", longTerm: true });
   });
 
-  it("asks for the height comparison of the book stack", async () => {
-    const fetch = mockFetch({ status: 200, body: { vergleich: "ein Bowlingkegel" } });
-    expect(await new TodoApi(config, () => "david").bookHeight(31)).toBe("ein Bowlingkegel");
-    expect(calls(fetch)).toEqual([["/api/todo/books/height?cm=31", "GET"]]);
-  });
-
   it("reports a missing connection as offline, also when the token cannot be refreshed", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Load failed"))));
     store.setItem("quarto.todo.user", JSON.stringify({ name: "david", id: "7" }));

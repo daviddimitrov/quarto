@@ -95,7 +95,7 @@ export function mediaYears(items: Media[]): MediaYear[] {
   });
 }
 
-/** Regal nach Herzen wie bei Bücher, dazu „Noch ohne Herzen“. Leere Regale fallen weg. */
+/** Regal nach Herzen, dazu „Noch ohne Herzen“. Leere Regale fallen weg. */
 export function mediaShelves(items: Media[]): { name: string; rating: number | null; items: Media[] }[] {
   const shelves: { name: string; rating: number | null }[] = [
     { name: "Lieblinge", rating: 3 },
@@ -111,4 +111,10 @@ export function mediaShelves(items: Media[]): { name: string; rating: number | n
 export function nextSeason(seasons: Season[], now: number = Date.now()): number | null {
   const next = seasons.find((s) => !s.airDate || daysUntil(s.airDate, now) > 0) ?? seasons.at(-1);
   return next?.season ?? null;
+}
+
+/** Im Januar das Vorjahr, sonst null: dann zeigt die Startseite den Rückblick. */
+export function reviewYear(now: number = Date.now()): number | null {
+  const d = new Date(now);
+  return d.getMonth() === 0 ? d.getFullYear() - 1 : null;
 }

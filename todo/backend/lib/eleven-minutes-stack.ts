@@ -103,8 +103,6 @@ export class ElevenMinutesStack extends cdk.Stack {
         TMDB_PARAM: '/quarto/tmdb',
         // Kommt beim Deploy aus dem GitHub-Secret TMDB_TOKEN, lokal per export TMDB_TOKEN=...
         TMDB_TOKEN: process.env.TMDB_TOKEN ?? '',
-        // Google Books (Bücher), aus dem GitHub-Secret GOOGLE_BOOKS_KEY
-        GOOGLE_BOOKS_KEY: process.env.GOOGLE_BOOKS_KEY ?? '',
       },
       layers: [cryptoLayer],
       // Die Log-Gruppen gibt es schon, logRetention setzt die Aufbewahrung nachträglich (ohne Neuanlage)
@@ -141,14 +139,6 @@ export class ElevenMinutesStack extends cdk.Stack {
     });
 
     table.grantReadWriteData(apiFn);
-    // Bücher-Rückblick: Höhenvergleich des Bücherstapels über den KI-Assistenten (Claude Haiku, eigener Stack)
-    apiFn.addEnvironment('ASSISTENT_FUNCTION', 'quarto-assistent');
-    apiFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        actions: ['lambda:InvokeFunction'],
-        resources: [cdk.Stack.of(this).formatArn({ service: 'lambda', resource: 'function', resourceName: 'quarto-assistent', arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
-      }),
-    );
     table.grantReadWriteData(collectFn);
     table.grantReadWriteData(pushFn);
 
@@ -416,13 +406,6 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/media', [M.GET, M.POST]],
       ['/user/{userId}/media/{mediaId}', [M.PUT, M.DELETE]],
       ['/user/{userId}/media/{mediaId}/watched', [M.PATCH]],
-      ['/books/search', [M.GET]],
-      ['/books/cover', [M.GET]],
-      ['/books/height', [M.GET]],
-      ['/user/{userId}/books/together', [M.GET]],
-      ['/user/{userId}/books/feed', [M.GET, M.POST]],
-      ['/user/{userId}/books', [M.GET, M.POST]],
-      ['/user/{userId}/books/{bookId}', [M.PUT, M.DELETE]],
       ['/user/{userId}/tasks', [M.GET]],
       ['/user/{userId}/tasks/today', [M.GET, M.PATCH]],
       ['/user/{userId}/tasks/long', [M.GET]],

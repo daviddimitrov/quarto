@@ -3,7 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import { storedDevice } from "./push";
-import type { AufbruchData, Book, BookFeed, BookHit, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -304,53 +304,6 @@ export class TodoApi {
 
   async deleteIdea(personId: string, id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen/${safeId(id)}`));
-  }
-
-  // ---------- Bücher ----------
-
-  async books(): Promise<Book[]> {
-    return this.request<Book[]>("GET", await this.userPath("/books"));
-  }
-
-  async searchBooks(q: string): Promise<BookHit[]> {
-    return this.request<BookHit[]>("GET", `/books/search?q=${encodeURIComponent(q)}`);
-  }
-
-  async addBook(hit: BookHit, status: "merk" | "lese"): Promise<Book> {
-    return this.request<Book>("POST", await this.userPath("/books"), { ...hit, status });
-  }
-
-  async updateBook(id: string, patch: Partial<Pick<Book, "status" | "rating" | "cover" | "started" | "finished" | "crown" | "sachbuch" | "year" | "days">> & { again?: boolean }): Promise<Book> {
-    return this.request<Book>("PUT", await this.userPath(`/books/${safeId(id)}`), patch);
-  }
-
-  /** Gelesenes der anderen Konten im Lesejahr, für „Ihr zwei“ im Rückblick. */
-  async booksTogether(year: number): Promise<{ name: string; books: Pick<Book, "id" | "title" | "author" | "cover" | "rating" | "pages">[] }[]> {
-    return this.request("GET", await this.userPath(`/books/together?year=${year}`));
-  }
-
-  /** Was die anderen gerade lesen und zuletzt beendet haben. */
-  async booksFeed(): Promise<BookFeed[]> {
-    return this.request("GET", await this.userPath("/books/feed"));
-  }
-
-  /** Chip geöffnet: alles bis at gesehen. */
-  async seenFeed(id: string, at: string): Promise<void> {
-    await this.request("POST", await this.userPath("/books/feed"), { id, at });
-  }
-
-  /** Cover als data-URL: Google erlaubt das Abmalen fürs Teilen-Bild sonst nicht. */
-  async bookCover(url: string): Promise<string> {
-    return (await this.request<{ data: string }>("GET", `/books/cover?url=${encodeURIComponent(url)}`)).data;
-  }
-
-  /** Bücherstapel im Rückblick: „ein Bowlingkegel“ o. Ä. (Claude Haiku), null wenn keine Antwort. */
-  async bookHeight(cm: number): Promise<string | null> {
-    return (await this.request<{ vergleich: string | null }>("GET", `/books/height?cm=${cm}`)).vergleich;
-  }
-
-  async deleteBook(id: string): Promise<void> {
-    await this.request("DELETE", await this.userPath(`/books/${safeId(id)}`));
   }
 
   // ---------- Kino & TV ----------

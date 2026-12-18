@@ -19,7 +19,7 @@ const CONTENTS: Record<Area, Bereich[]> = {
   todo: ["todo", "aufbruch"],
   einkauf: ["einkauf", "dinner", "vorrat"],
   finanzen: ["finanzen"],
-  freizeit: ["kino", "buecher", "geschenke"],
+  freizeit: ["kino", "geschenke"],
 };
 
 /** Bereiche für dieses Konto, in fester Reihenfolge. */
@@ -32,7 +32,7 @@ export function defaultArea(groups: string[] = userGroups()): Area {
 }
 
 /** Ansichten, die seit Dezember 2026 im Bereich Freizeit stehen. Alte Links wie `#/todo/kino` landen dort. */
-export const FREIZEIT_VIEWS = ["kino", "buecher", "geschenke"];
+export const FREIZEIT_VIEWS = ["kino", "geschenke"];
 
 export function parseArea(hash: string, groups: string[] = userGroups()): Area {
   const [first, second] = hash.replace(/^#\/?/, "").split("/");

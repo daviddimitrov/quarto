@@ -13,12 +13,11 @@ describe("Rollen", () => {
     expect(eingeschraenkt([])).toBe(false);
   });
 
-  it("Familie: Kino, Bücher, Geschenke, Einkauf, Dinner, Vorrat", () => {
+  it("Familie: Kino, Geschenke, Einkauf, Dinner, Vorrat", () => {
     expect(darf("kino", FAMILIE)).toBe(true);
     expect(darf("dinner", FAMILIE)).toBe(true);
     expect(darf("todo", FAMILIE)).toBe(false);
     expect(darf("vorrat", FAMILIE)).toBe(true);
-    expect(darf("buecher", FAMILIE)).toBe(true);
     expect(darf("finanzen", FAMILIE)).toBe(false);
     expect(eingeschraenkt(FAMILIE)).toBe(true);
   });
@@ -38,7 +37,7 @@ describe("Navigation je Rolle", () => {
     expect(parseArea("#/todo/kino", [])).toBe("freizeit");
     expect(viewHash("kino", [])).toBe("#/freizeit/kino");
     expect(viewHash("konto", [])).toBe("#/todo/konto");
-    expect(todoView("#/freizeit", [])).toBe("buecher");
+    expect(todoView("#/freizeit", [])).toBe("kino");
   });
 
   it("Familie: Einkauf zuerst und als Start, kein Finanzen", () => {
@@ -51,9 +50,9 @@ describe("Navigation je Rolle", () => {
     expect(parseArea("#/todo", FAMILIE)).toBe("einkauf");
   });
 
-  it("Familie: in Freizeit Kino & TV, Bücher, Geschenke und Einstellungen", () => {
+  it("Familie: in Freizeit Kino & TV, Geschenke und Einstellungen", () => {
     expect(viewHash("konto", FAMILIE)).toBe("#/freizeit/konto");
-    expect(allowedViews(FAMILIE)).toEqual(["kino", "buecher", "geschenke", "konto"]);
+    expect(allowedViews(FAMILIE)).toEqual(["kino", "geschenke", "konto"]);
     expect(todoView("#/todo", FAMILIE)).toBe("kino");
     expect(todoView("#/todo/aufbruch", FAMILIE)).toBe("kino");
     expect(todoView("#/todo/konto", FAMILIE)).toBe("konto");

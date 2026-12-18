@@ -10,7 +10,6 @@ import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialo
 import { altsText, aufbruchNext, eveningPreview, eveningText, evergreenChips, hasDue, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
-import { Buecher } from "./Buecher";
 import { Kino } from "./Kino";
 import { Konto, KontoEinfach } from "./Konto";
 import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
@@ -38,7 +37,6 @@ type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } |
 const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "heute", label: "Heute", icon: "bi-sun" },
   { view: "alle", label: "Alle", icon: "bi-list-ul" },
-  { view: "buecher", label: "Bücher", icon: "bi-book" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
@@ -46,7 +44,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", buecher: "Bücher", geschenke: "Geschenke", aufbruch: "Aufbruch", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -505,7 +503,6 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
             </button>
           )}
           {view === "kino" && <Kino api={api} store={store} />}
-          {view === "buecher" && <Buecher api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
           {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}

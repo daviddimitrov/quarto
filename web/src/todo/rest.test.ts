@@ -18,7 +18,7 @@ import {
 } from "./aufbruch";
 import { todoView, viewHash } from "./alle";
 import { backlog, cleanNotification, demand, formatMinutes, intervalDays, plantaText, redistributeText } from "./konto";
-import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, toRate, toggledWatched } from "./media";
+import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, reviewYear, toRate, toggledWatched } from "./media";
 import type { AufbruchData, AufbruchPlan, Media, Task } from "./types";
 
 // Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
@@ -167,6 +167,11 @@ describe("Aufbruch", () => {
 });
 
 describe("Kino & TV", () => {
+  it("Rückblick-Jahr nur im Januar", () => {
+    expect(reviewYear(new Date(2027, 0, 15).getTime())).toBe(2026);
+    expect(reviewYear(new Date(2026, 11, 14).getTime())).toBeNull();
+  });
+
   const m = (extra: Partial<Media>): Media => ({ id: "movie-1", type: "movie", title: "Film", ...extra });
 
   it("tells where and when", () => {

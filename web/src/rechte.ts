@@ -6,7 +6,7 @@ import rollenJson from "../../rollen.json";
 
 import { userGroups } from "./auth";
 
-export type Bereich = "todo" | "aufbruch" | "kino" | "buecher" | "geschenke" | "einkauf" | "dinner" | "vorrat" | "finanzen";
+export type Bereich = "todo" | "aufbruch" | "kino" | "geschenke" | "einkauf" | "dinner" | "vorrat" | "finanzen";
 
 type Rollen = { rollen: Record<string, { bereiche: string[] }> };
 
