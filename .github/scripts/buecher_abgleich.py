@@ -36,9 +36,9 @@ names = {p["PK"]: str(p.get("name", "?")) for p in scan(quarto, FilterExpression
 alle = list(scan(quarto, FilterExpression=Attr("SK").begins_with("BOOK") | Attr("PK").eq("BOOK_HEIGHT")))
 books = [i for i in alle if i["SK"].startswith("BOOK#")]
 print(f"Bücher-Einträge in Quarto gesamt: {len(alle)}, davon Bücher: {len(books)}")
-for sk in sorted({i["SK"] for i in alle if not i["SK"].startswith("BOOK#")} | {"BOOK_HEIGHT"}):
-    n = sum(1 for i in alle if i["SK"] == sk or (sk == "BOOK_HEIGHT" and i["PK"] == sk))
-    print(f"  weitere: {sk}: {n}")
+for sk in sorted({i["SK"] for i in alle if i["PK"] != "BOOK_HEIGHT" and not i["SK"].startswith("BOOK#")}):
+    print(f"  weitere: {sk}: {sum(1 for i in alle if i['SK'] == sk)}")
+print(f"  weitere: BOOK_HEIGHT (Cache Höhenvergleich): {sum(1 for i in alle if i['PK'] == 'BOOK_HEIGHT')}")
 
 # Nook-Konto je Quarto-Konto über den Umzugs-Marker
 umzug = {m["from"]: m["PK"] for m in scan(nook, FilterExpression=Attr("SK").eq("IMPORT#quarto"))}
@@ -53,3 +53,12 @@ for pk in sorted({i["PK"] for i in books}):
     fehlt = [sk for sk in mine if sk not in there]
     anders = [sk for sk in mine if sk in there and {**there[sk], "PK": pk} != mine[sk]]
     print(f"{name}: Quarto {len(mine)}, Nook {len(there)}, fehlen in Nook {len(fehlt)}, unterschiedlich {len(anders)}")
+    # Nur Feldnamen und Status, keine Titel: Welche Seite hat was?
+    for sk in fehlt:
+        print(f"  fehlt in Nook: Status {mine[sk].get('status')}, Lesejahr {mine[sk].get('year')}")
+    for sk in anders:
+        q, n = mine[sk], there[sk]
+        nur_q = sorted(k for k in q if k not in n)
+        nur_n = sorted(k for k in n if k not in q)
+        beide = sorted(k for k in q if k in n and k != "PK" and q[k] != n[k])
+        print(f"  anders: nur Quarto {nur_q}, nur Nook {nur_n}, verschieden {beide}")
