@@ -4,7 +4,6 @@ import json
 import os
 import re
 import secrets
-import urllib.error
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -13,7 +12,6 @@ from zoneinfo import ZoneInfo
 from boto3.dynamodb.conditions import Attr
 
 import aufbruch
-import buecher
 import geschenke
 import media
 import planta
@@ -870,8 +868,6 @@ def route_area(route_key):
         return "todo"
     if "/geschenke" in path:
         return "geschenke"
-    if "/books" in path:
-        return "buecher"
     return "todo"
 
 
@@ -1031,81 +1027,6 @@ def media_delete(p, body):
     return 204, {}
 
 
-# ---------- Bücher ----------
-
-
-def books_search(p, body):
-    q = (p.get("q") or "").strip()
-    try:
-        return 200, buecher.search(q) if len(q) >= 2 else []
-    except urllib.error.HTTPError as e:
-        # Fehlercode zeigen (Schlüssel fehlt, gesperrt, Kontingent), sonst sieht man nur „nicht erreichbar“
-        print(f"Google Books Suche: {e.code} {e.read()[:500]!r}")
-        return 502, {"message": f"Google Books antwortet mit Fehler {e.code}"}
-
-
-def books_list(p, body):
-    seeds = {
-        user_id_for(os.environ.get("HAUSHALT_USER", "")): buecher.SEEDS,
-        user_id_for("judith"): buecher.JUDITH_SEEDS,
-    }.get(p["userId"])
-    return 200, buecher.list_books(p["userId"], seeds=seeds)
-
-
-def books_cover(p, body):
-    try:
-        data = buecher.cover_data(p.get("url"))
-    except (urllib.error.URLError, TimeoutError) as e:
-        print(f"Cover laden: {e}")
-        return 502, {"message": "Cover nicht erreichbar"}
-    return (200, {"data": data}) if data else (400, {"message": "Nur Cover von Google Books oder Open Library"})
-
-
-def books_height(p, body):
-    cm = str(p.get("cm") or "")
-    if not cm.isdigit() or not 0 < int(cm) < 100000:
-        return 400, {"message": "cm nötig"}
-    return 200, {"vergleich": buecher.height_comparison(int(cm))}
-
-
-def books_together(p, body):
-    year = str(p.get("year") or "")
-    if not year.isdigit():
-        return 400, {"message": "year nötig"}
-    return 200, buecher.together(p["userId"], int(year))
-
-
-def books_feed(p, body):
-    return 200, buecher.feed(p["userId"])
-
-
-def books_feed_seen(p, body):
-    if not isinstance(body.get("id"), str) or not isinstance(body.get("at"), str):
-        return 400, {"message": "id und at nötig"}
-    buecher.feed_seen(p["userId"], body["id"], body["at"])
-    return 204, {}
-
-
-def books_add(p, body):
-    book = buecher.add(p["userId"], body)
-    if book is None:
-        return 400, {"message": "googleId und status merk oder lese nötig"}
-    return 201, book
-
-
-def books_update(p, body):
-    try:
-        book = buecher.update(p["userId"], p["bookId"], body)
-    except ValueError as e:
-        return 400, {"message": str(e)}
-    return (200, book) if book else (404, {"message": "Nicht gefunden"})
-
-
-def books_delete(p, body):
-    table.delete_item(Key=buecher.key(p["userId"], p["bookId"]))
-    return 204, {}
-
-
 def aufbruch_get(p, body):
     vorlage = aufbruch.suggestions(aufbruch.get_vorlage(p["userId"]))
     return 200, {"plan": aufbruch.get_plan(p["userId"], today().isoformat()), **vorlage}
@@ -1238,16 +1159,6 @@ ROUTES = {
     "PATCH /user/{userId}/media/{mediaId}/watched": media_watched,
     "PUT /user/{userId}/media/{mediaId}": media_update,
     "DELETE /user/{userId}/media/{mediaId}": media_delete,
-    "GET /books/search": books_search,
-    "GET /books/cover": books_cover,
-    "GET /books/height": books_height,
-    "GET /user/{userId}/books/together": books_together,
-    "GET /user/{userId}/books/feed": books_feed,
-    "POST /user/{userId}/books/feed": books_feed_seen,
-    "GET /user/{userId}/books": books_list,
-    "POST /user/{userId}/books": books_add,
-    "PUT /user/{userId}/books/{bookId}": books_update,
-    "DELETE /user/{userId}/books/{bookId}": books_delete,
     "GET /user/{userId}/tasks": list_tasks,
     "GET /user/{userId}/tasks/today": lambda p, b: list_tasks(p, b, mode="today"),
     "GET /user/{userId}/tasks/long": lambda p, b: list_tasks(p, b, mode="long"),

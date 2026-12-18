@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Hearts } from "./Buecher";
-import { Rueckblick, type Step } from "./BuecherRueckblick";
-import { reviewYear } from "./buecher";
 import { errorText, type TodoApi } from "./api";
-import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, toRate, toggledWatched, type MediaYear } from "./media";
+import { Hearts, Rueckblick, type Step } from "./Rueckblick";
+import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, reviewYear, toRate, toggledWatched, type MediaYear } from "./media";
 import type { TodoStore } from "./store";
 import type { Media, MediaSearchResult, Season } from "./types";
-import "./buecher.css";
 import "./kino.css";
 
 const MEDIA = "media";
