@@ -260,6 +260,18 @@ export function nextSwipe<T extends { id: string; noSwipe?: boolean }>(recipes: 
   return left.length ? left[Math.floor(rand() * left.length)] : null;
 }
 
+/** „zuletzt gekocht“ für die Swipe-Karte aus dem Datum (JJJJ-MM-TT). */
+export function cookedAgo(date: string | undefined, now = new Date()): string {
+  if (!date) return "noch nie gekocht";
+  const days = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.parse(date)) / 864e5);
+  const n = (v: number, one: string, many: string) => `vor ${v} ${v === 1 ? one : many}`;
+  if (days <= 0) return "heute gekocht";
+  if (days === 1) return "gestern gekocht";
+  if (days < 14) return `${n(days, "Tag", "Tagen")} gekocht`;
+  if (days < 60) return `${n(Math.floor(days / 7), "Woche", "Wochen")} gekocht`;
+  return `${n(Math.floor(days / 30), "Monat", "Monaten")} gekocht`;
+}
+
 /** Rezepte nach Kategorie in deren Reihenfolge, leere fallen weg. Ohne oder mit gelöschter Kategorie unter „Sonstiges“ (zuletzt). */
 export function groupRecipes<T extends { group?: string }>(recipes: T[], groups: { id: string; name: string }[]): { id: string; name: string; recipes: T[] }[] {
   const known = new Set(groups.map((g) => g.id));

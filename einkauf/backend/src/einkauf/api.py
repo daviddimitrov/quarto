@@ -359,9 +359,21 @@ def add_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any
 @route("PUT", "/recipes/{id}", "dinner")
 def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     recipe_id = check_id(params["id"])
-    if repo.get(RECIPE, recipe_id) is None:
+    old = repo.get(RECIPE, recipe_id)
+    if old is None:
         raise HttpError(404, "not found")
-    repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event))})
+    kept = {"cooked": old["cooked"]} if old.get("cooked") else {}
+    repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event)), **kept})
+    return quick_view(repo)
+
+
+@route("POST", "/recipes/{id}/cooked", "dinner")
+def recipe_cooked(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Merkt das Datum des letzten „Gekocht“ (für die Karte im Essen-Swipe)."""
+    recipe = repo.get(RECIPE, check_id(params["id"]))
+    if recipe is None:
+        raise HttpError(404, "not found")
+    repo.put(RECIPE, {**recipe, "cooked": datetime.now(UTC).date().isoformat()})
     return quick_view(repo)
 
 

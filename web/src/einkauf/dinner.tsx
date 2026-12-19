@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
 import { newId } from "./offline";
-import { byName, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
+import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -187,7 +187,16 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
           >
             {group && <span className="swipe-group">{group}</span>}
             <h2>{next.name}</h2>
-            <p className="muted">{next.ingredients.map((i) => i.name).join(", ") || "Keine Zutaten"}</p>
+            <div className="swipe-chips">
+              {next.ingredients.map((i, n) => (
+                <span key={n} className={i.pantry ? "dim" : ""}>
+                  {i.name}
+                </span>
+              ))}
+            </div>
+            <p className="swipe-last">
+              <i className="bi bi-arrow-repeat" /> {cookedAgo(next.cooked)}
+            </p>
           </div>
         </>
       ) : (
@@ -573,7 +582,7 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
   const allDone = items.length > 0 && items.every((x) => checks.includes(x.key));
   const cooked = () => {
     writeChecks(id, []);
-    if (meal) void run(() => api.deactivateMeal(meal.id)).then(() => go(routeHash({ view: "dinner" })));
+    if (meal) void run(() => api.recipeCooked(id)).then(() => run(() => api.deactivateMeal(meal.id))).then(() => go(routeHash({ view: "dinner" })));
     else go(routeHash({ view: "dinner" }));
   };
 

@@ -14,6 +14,7 @@ import {
   stepQty,
   largeUnit,
   parseQuick,
+  cookedAgo,
   nextSwipe,
   plannedCount,
   recipeFromForm,
@@ -263,5 +264,17 @@ describe("stepQty", () => {
     expect(largeUnit("g")).toBe("kg");
     expect(largeUnit("ml")).toBe("l");
     expect(largeUnit("EL")).toBe("EL");
+  });
+});
+
+describe("cookedAgo", () => {
+  const now = new Date(2026, 11, 20);
+  it("formuliert Abstand", () => {
+    expect(cookedAgo(undefined, now)).toBe("noch nie gekocht");
+    expect(cookedAgo("2026-12-20", now)).toBe("heute gekocht");
+    expect(cookedAgo("2026-12-19", now)).toBe("gestern gekocht");
+    expect(cookedAgo("2026-12-15", now)).toBe("vor 5 Tagen gekocht");
+    expect(cookedAgo("2026-11-29", now)).toBe("vor 3 Wochen gekocht");
+    expect(cookedAgo("2026-07-01", now)).toBe("vor 5 Monaten gekocht");
   });
 });
