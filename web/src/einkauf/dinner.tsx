@@ -560,6 +560,7 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
     setChecks(next);
     writeChecks(id, next);
   };
+  const allDone = items.length > 0 && items.every((x) => checks.includes(x.key));
   const cooked = () => {
     writeChecks(id, []);
     if (meal) void run(() => api.deactivateMeal(meal.id)).then(() => go(routeHash({ view: "dinner" })));
@@ -631,6 +632,14 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           Bearbeiten
         </a>
       </div>
+      {allDone && (
+        <div className="cook-done" role="status">
+          <b>Alle Zutaten abgehakt</b>
+          <button type="button" className="btn primary" onClick={cooked}>
+            {meal ? "Gekocht" : "Fertig"}
+          </button>
+        </div>
+      )}
       {meal && <p className="hint">„Gekocht“ nimmt das Essen aus der Planung. Noch nicht gekaufte Zutaten verschwinden von der Einkaufsliste.</p>}
     </div>
   );
