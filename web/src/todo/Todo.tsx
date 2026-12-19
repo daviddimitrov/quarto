@@ -4,6 +4,7 @@ import Sortable from "sortablejs";
 import { AllView } from "./AllView";
 import type { TodoApi } from "./api";
 import { Aufbruch } from "./Aufbruch";
+import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
@@ -40,11 +41,13 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
+  { view: "tickets", label: "Tickets", icon: "bi-kanban" },
+  { view: "changelog", label: "Changelog", icon: "bi-journal-check" },
 ];
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", tickets: "Tickets", changelog: "Changelog", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -505,6 +508,7 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
           {view === "kino" && <Kino api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
+          {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
           {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}
           {alle && (
             <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
