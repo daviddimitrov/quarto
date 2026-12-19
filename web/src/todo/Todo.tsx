@@ -41,13 +41,12 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
-  { view: "tickets", label: "Tickets", icon: "bi-kanban" },
-  { view: "changelog", label: "Changelog", icon: "bi-journal-check" },
+  { view: "tickets", label: "Backlog", icon: "bi-kanban" },
 ];
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", tickets: "Tickets", changelog: "Changelog", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {

@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { backlog, changelog, claudeText, labels, projects, type Ticket } from "./tickets";
 
 const t = (id: string, f: Partial<Ticket> = {}): Ticket => ({
-  id, projekt: "Quarto", titel: id, beschreibung: "", prio: "Mittel", labels: [], offen: true, erledigt: null, archiviert: false, erstellt: `2026-12-0${id.length}`, ...f,
+  id, projekt: "Quarto", titel: id, beschreibung: "", labels: [], offen: true, erledigt: null, archiviert: false, erstellt: `2026-12-0${id.length}`, ...f,
 });
 
 describe("tickets", () => {
-  it("Backlog nach Priorität, ohne Geschlossene, Archivierte und andere Projekte", () => {
-    const list = [t("a"), t("bb", { prio: "Kritisch" }), t("c", { offen: false }), t("d", { archiviert: true }), t("e", { projekt: "Purl" })];
-    expect(backlog(list, "Quarto").map((x) => x.id)).toEqual(["bb", "a"]);
+  it("Backlog älteste zuerst, ohne Geschlossene, Archivierte und andere Projekte", () => {
+    const list = [t("bb"), t("a"), t("c", { offen: false }), t("d", { archiviert: true }), t("e", { projekt: "Purl" })];
+    expect(backlog(list, "Quarto").map((x) => x.id)).toEqual(["a", "bb"]);
   });
 
   it("Changelog neueste oben, archivierte bleiben drin", () => {
@@ -25,8 +25,8 @@ describe("tickets", () => {
   });
 
   it("Text für Claude im festen Format", () => {
-    const text = claudeText(t("a", { titel: "Push doppelt", prio: "Hoch", labels: ["Bug", "Design"], beschreibung: "Zeile 1\nZeile 2" }));
-    expect(text.startsWith("Projekt: Quarto\nTitel: Push doppelt\nStatus: Offen\nPriorität: Hoch\nLabel: Bug, Design\n\nBeschreibung:\nZeile 1\nZeile 2\n\n---\nAnweisung:\nSetze dieses Ticket um.")).toBe(true);
+    const text = claudeText(t("a", { titel: "Push doppelt", labels: ["Bug", "Design"], beschreibung: "Zeile 1\nZeile 2" }));
+    expect(text.startsWith("Projekt: Quarto\nTitel: Push doppelt\nStatus: Offen\nLabel: Bug, Design\n\nBeschreibung:\nZeile 1\nZeile 2\n\n---\nAnweisung:\nSetze dieses Ticket um.")).toBe(true);
     expect(text.endsWith("schicke mir vorher 3 Entwürfe.")).toBe(true);
   });
 });

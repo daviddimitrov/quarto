@@ -279,6 +279,10 @@ export class TodoApi {
     return this.request<Ticket>("PUT", await this.userPath(`/tickets/${safeId(id)}`), fields);
   }
 
+  async deleteTicket(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/tickets/${safeId(id)}`));
+  }
+
   // ---------- Geschenke ----------
 
   async gifts(): Promise<GiftData> {
