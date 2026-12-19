@@ -326,30 +326,7 @@ def lambda_handler(event, context):
             sent.append(send_to_user(user_id, message, items) if message else "kein Abend")
         results[user_id] = sent
     print(json.dumps({"slot": slot, **results}))
-    remove_books()
     return results
-
-
-def remove_books():
-    """Einmalig (Dezember 2026): Bücher liegen jetzt in Nook, alle Bücher-Einträge in Quarto löschen.
-    Danach nur noch ein leerer Scan; wird wieder entfernt, sobald es gelaufen ist."""
-    kwargs = {
-        "FilterExpression": Attr("SK").begins_with("BOOK") | Attr("PK").eq("BOOK_HEIGHT"),
-        "ProjectionExpression": "PK, SK",
-    }
-    keys = []
-    while True:
-        resp = table.scan(**kwargs)
-        keys += resp["Items"]
-        if "LastEvaluatedKey" not in resp:
-            break
-        kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
-    with table.batch_writer() as batch:
-        for key in keys:
-            batch.delete_item(Key={"PK": key["PK"], "SK": key["SK"]})
-    if keys:
-        print(f"Bücher gelöscht: {len(keys)} Einträge")
-    return len(keys)
 
 
 # ---------- Kostenwarnung ----------

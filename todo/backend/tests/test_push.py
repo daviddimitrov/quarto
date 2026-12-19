@@ -227,14 +227,3 @@ def test_abend_und_eigene_mitteilung_zur_selben_zeit_nur_eine(profile, db, no_ne
     result = push.lambda_handler({}, None)
     assert len(no_network) == 1
     assert result[USER][-1] == "Abend in eigener Mitteilung"
-
-
-def test_buecher_werden_einmalig_geloescht(profile, db, no_network):
-    push.table.put_item(Item={"PK": USER, "SK": "BOOK#abc", "title": "X"})
-    push.table.put_item(Item={"PK": USER, "SK": "BOOK_SEED#v1"})
-    push.table.put_item(Item={"PK": "BOOK_HEIGHT", "SK": "31"})
-    push.lambda_handler({}, None)
-    rest = push.table.scan()["Items"]
-    assert not [i for i in rest if i["SK"].startswith("BOOK") or i["PK"] == "BOOK_HEIGHT"]
-    assert any(i["SK"] == "PROFILE" for i in rest)
-    assert push.remove_books() == 0
