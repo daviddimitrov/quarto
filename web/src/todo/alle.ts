@@ -7,12 +7,12 @@ import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
 import { FREIZEIT_VIEWS } from "../area";
 
-export type TodoView = "heute" | "alle" | "kino" | "geschenke" | "aufbruch" | "konto";
+export type TodoView = "heute" | "alle" | "kino" | "geschenke" | "aufbruch" | "tickets" | "changelog" | "konto";
 
-const VIEW_KEYS: TodoView[] = ["alle", "kino", "geschenke", "aufbruch", "konto"];
+const VIEW_KEYS: TodoView[] = ["alle", "kino", "geschenke", "aufbruch", "tickets", "changelog", "konto"];
 
 /** Bereich aus rollen.json je Ansicht. Einstellungen (Sicherheit, Abmelden) hat jedes Konto. */
-const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", geschenke: "geschenke", aufbruch: "aufbruch", konto: null };
+const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", geschenke: "geschenke", aufbruch: "aufbruch", tickets: "todo", changelog: "todo", konto: null };
 
 export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));

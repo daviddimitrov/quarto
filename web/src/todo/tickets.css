@@ -1,0 +1,31 @@
+/* Tickets und Changelog im Neon-Design */
+.tk-projects { display: flex; gap: 6px; overflow-x: auto; margin: -8px -8px 4px; padding: 8px; scrollbar-width: none; }
+.tk-projects button { flex: none; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--glow) 40%, transparent); background: rgba(27,11,48,.7); color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tk-projects button.on { background: var(--gr); border-color: transparent; color: #fff; box-shadow: 0 0 16px -4px var(--glow); }
+.tickets > .quick { margin: 0 0 12px; }
+.tk-row { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; margin-bottom: 8px; border-radius: 18px; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; }
+.tk-row .check { flex: none; margin-top: 0; background: none; cursor: pointer; }
+.tk-row.archived { opacity: .6; }
+.tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.tk-title { font-size: 15.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.tk-meta { display: flex; flex-wrap: wrap; gap: 5px; }
+.tk-chip, .tk-prio { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; color: var(--muted); border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent); }
+.tk-prio.p-Kritisch { background: var(--gr); border-color: transparent; color: #fff; font-weight: 700; box-shadow: 0 0 10px -2px var(--glow); }
+.tk-prio.p-Hoch { border: 1.5px solid var(--glow); color: var(--text); font-weight: 700; }
+.tk-prio.p-Niedrig { opacity: .6; border-style: dashed; }
+.tk-copy { flex: none; display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--glow); background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.tk-copy-big { width: 100%; justify-content: center; gap: 8px; margin: 6px 0 14px; }
+.tk-archive-link { display: block; margin: 18px auto; color: var(--faint); }
+.tk-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tk-seg button, .tk-labels button { padding: 9px 4px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.tk-seg button.on { background: var(--gr); border-color: transparent; color: #fff; }
+.tk-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.tk-labels button { padding: 6px 12px; border-radius: 999px; }
+.tk-labels button.on { border-color: var(--glow); color: #fff; box-shadow: 0 0 10px -2px var(--glow); }
+.tk-log { margin-bottom: 6px; border-radius: 14px; background: rgba(27,11,48,.6); border: 1px solid var(--border-soft); }
+.tk-log.archived { opacity: .55; }
+.tk-log-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding: 11px 12px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tk-log-head > .bi-check-circle-fill { color: var(--glow); }
+.tk-log-head .tk-title { flex: 1; font-size: 14.5px; font-weight: 500; }
+.tk-log-body { padding: 0 12px 12px 36px; }
+.tk-log-body p { margin: 0 0 8px; white-space: pre-wrap; color: var(--muted); font-size: 13.5px; line-height: 1.45; }

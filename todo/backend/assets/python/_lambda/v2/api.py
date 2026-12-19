@@ -17,6 +17,7 @@ import media
 import planta
 import push
 import rechte
+import tickets
 from collect_today import NO_VALUE, collect_for_user, interval_days, query_all, table
 from ordering import group, slot
 
@@ -1049,6 +1050,27 @@ def aufbruch_steps(p, body):
     return 200, {"steps": aufbruch.save_steps(p["userId"], body.get("steps"))}
 
 
+def tickets_get(p, body):
+    return 200, {"tickets": tickets.load(p["userId"])}
+
+
+def tickets_add(p, body):
+    try:
+        return 201, tickets.create(p["userId"], body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+
+
+def tickets_put(p, body):
+    old = tickets.find(p["userId"], p["ticketId"])
+    if old is None:
+        return 404, {"message": "Nicht gefunden"}
+    try:
+        return 200, tickets.update(p["userId"], old, body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+
+
 def geschenke_get(p, body):
     result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
@@ -1132,6 +1154,9 @@ ROUTES = {
     "PUT /user/{userId}/aufbruch": aufbruch_put,
     "DELETE /user/{userId}/aufbruch": aufbruch_delete,
     "PUT /user/{userId}/aufbruch/steps": aufbruch_steps,
+    "GET /user/{userId}/tickets": tickets_get,
+    "POST /user/{userId}/tickets": tickets_add,
+    "PUT /user/{userId}/tickets/{ticketId}": tickets_put,
     "GET /user/{userId}/geschenke": geschenke_get,
     "POST /user/{userId}/geschenke/personen": person_add,
     "PUT /user/{userId}/geschenke/personen/{personId}": person_put,
