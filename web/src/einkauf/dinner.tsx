@@ -549,6 +549,16 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
   const [checks, setChecks] = useState<string[]>(() => readChecks(id));
   const listRef = useSlide();
   useWakeLock();
+  // Gekocht-Pille nur zeigen, solange der untere Gekocht-Knopf nicht im Bild ist
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsVisible, setActionsVisible] = useState(false);
+  useEffect(() => {
+    const el = actionsRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setActionsVisible(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [recipe?.id]);
   if (!recipe) return <div className="empty">Essen nicht gefunden</div>;
   // Offene oben in Rezept-Reihenfolge, abgehakte darunter
   const items = recipe.ingredients.map((ing, i) => ({ ing, key: `${i}:${ing.name}` }));
@@ -622,7 +632,7 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           </ol>
         </>
       )}
-      <div className="actions start cook-actions">
+      <div className="actions start cook-actions" ref={actionsRef}>
         <button type="button" className="btn primary" onClick={cooked}>
           <i className="bi bi-check2-circle" />
           {meal ? "Gekocht" : "Fertig"}
@@ -632,7 +642,7 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           Bearbeiten
         </a>
       </div>
-      {allDone && (
+      {allDone && !actionsVisible && (
         <div className="cook-done" role="status">
           <b>Alle Zutaten abgehakt</b>
           <button type="button" className="btn primary" onClick={cooked}>
