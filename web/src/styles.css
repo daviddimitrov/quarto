@@ -64,7 +64,7 @@ a { color: var(--accent); text-decoration: none; }
 
 /* ---------- Gerüst ---------- */
 
-.app { display: flex; }
+.app { display: flex; min-height: 100vh; min-height: 100dvh; }
 .sidebar { display: none; }
 
 .main {
