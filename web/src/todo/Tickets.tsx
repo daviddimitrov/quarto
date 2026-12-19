@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { errorText, type TodoApi } from "./api";
 import { Dialog } from "./dialogs";
-import { archived, backlog, changelog, claudeText, labels, PRIOS, projects, upsert, type Ticket } from "./tickets";
+import { viewHash } from "./alle";
+import { archived, backlog, changelog, claudeText, labels, projects, upsert, type Ticket } from "./tickets";
 import type { TodoStore } from "./store";
 import { EmptyState, Skeleton } from "../ui";
 import "./tickets.css";
 
 const CACHE = "tickets";
+const V = localStorage.getItem("tkV") ?? "A";
 const PROJECT = "quarto.ticketProjekt";
 
 /** Tickets je Projekt: Backlog mit Schließen-Knopf, oder (log) der Changelog der geschlossenen. Nie gelöscht, nur archiviert. */
@@ -59,6 +61,15 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
       .then((t) => keep(upsert(all ?? [], t)))
       .catch((err) => setMessage(errorText(err, "Ticket konnte nicht angelegt werden.")));
   };
+  const remove = (t: Ticket) => {
+    if (!window.confirm(`„${t.titel}“ endgültig löschen?`)) return;
+    setMessage("");
+    keep((all ?? []).filter((x) => x.id !== t.id));
+    api.deleteTicket(t.id).catch((e) => {
+      setMessage(errorText(e, "Konnte nicht gelöscht werden."));
+      load();
+    });
+  };
   const newProject = () => {
     const n = window.prompt("Neues Projekt")?.trim();
     if (!n) return;
@@ -85,6 +96,11 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
       </div>
       {message && <p className="error">{message}</p>}
       {all === null && <Skeleton rows={4} />}
+      {V === "A" && all !== null && !log && (
+        <a className="tk-log-link tk-log-link-a" href={viewHash("changelog")}>
+          <i className="bi bi-journal-check" /> Changelog
+        </a>
+      )}
 
       {all !== null && !log && (
         <>
@@ -92,6 +108,14 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
             <i className="bi bi-plus-lg" />
             <input aria-label="Neues Ticket" placeholder={`Neues Ticket für ${projekt}`} autoComplete="off" enterKeyHint="done" value={titel} onChange={(e) => setTitel(e.target.value)} />
           </form>
+          {V === "B" && (
+            <a className="tk-log-card" href={viewHash("changelog")}>
+              <i className="bi bi-journal-check" />
+              <span>Changelog</span>
+              <span className="muted">{days.reduce((n, d) => n + d.tickets.length, 0)} erledigt</span>
+              <i className="bi bi-chevron-right" />
+            </a>
+          )}
           {open.length === 0 && <EmptyState icon="bi-check2-circle" title="Backlog leer" text="Neue Tickets oben eintippen." />}
           {open.map((t) => (
             <div key={t.id} className="tk-row">
@@ -106,11 +130,18 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
               </button>
             </div>
           ))}
-          {archiv.length > 0 && (
-            <button type="button" className="link-btn tk-archive-link" onClick={() => setShowArchive(!showArchive)}>
-              <i className="bi bi-archive" /> Archiv ({archiv.length})
-            </button>
-          )}
+          <div className="tk-bottom-links">
+            {V === "C" && (
+              <a className="link-btn" href={viewHash("changelog")}>
+                <i className="bi bi-journal-check" /> Changelog
+              </a>
+            )}
+            {archiv.length > 0 && (
+              <button type="button" className="link-btn" onClick={() => setShowArchive(!showArchive)}>
+                <i className="bi bi-archive" /> Archiv ({archiv.length})
+              </button>
+            )}
+          </div>
           {showArchive &&
             archiv.map((t) => (
               <div key={t.id} className="tk-row archived">
@@ -121,6 +152,9 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
                 <button type="button" className="link-btn" onClick={() => save(t, { archiviert: false })}>
                   Wiederherstellen
                 </button>
+                <button type="button" className="more" aria-label={`${t.titel} endgültig löschen`} onClick={() => remove(t)}>
+                  <i className="bi bi-trash" />
+                </button>
               </div>
             ))}
         </>
@@ -128,6 +162,9 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
 
       {all !== null && log && (
         <>
+          <a className="link-btn tk-back" href={viewHash("tickets")}>
+            <i className="bi bi-chevron-left" /> Backlog
+          </a>
           {days.length === 0 && <EmptyState icon="bi-journal-check" title="Noch nichts geschlossen" text={`Geschlossene Tickets von ${projekt} erscheinen hier.`} />}
           {days.map((d) => (
             <div key={d.day}>
@@ -136,7 +173,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
                 <span className="rule" />
               </div>
               {d.tickets.map((t) => (
-                <LogRow key={t.id} t={t} onReopen={() => save(t, { offen: true })} />
+                <LogRow key={t.id} t={t} onReopen={() => save(t, { offen: true })} onDelete={() => remove(t)} />
               ))}
             </div>
           ))}
@@ -158,10 +195,9 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
   );
 }
 
-function TicketMeta({ t, noPrio }: { t: Ticket; noPrio?: boolean }) {
+function TicketMeta({ t }: { t: Ticket }) {
   return (
     <span className="tk-meta">
-      {!noPrio && <span className={`tk-prio p-${t.prio}`}>{t.prio}</span>}
       {t.labels.map((l) => (
         <span key={l} className="tk-chip">
           {l}
@@ -190,7 +226,7 @@ function CopyButton({ t, big }: { t: Ticket; big?: boolean }) {
   );
 }
 
-function LogRow({ t, onReopen }: { t: Ticket; onReopen: () => void }) {
+function LogRow({ t, onReopen, onDelete }: { t: Ticket; onReopen: () => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`tk-log${t.archiviert ? " archived" : ""}`}>
@@ -198,14 +234,19 @@ function LogRow({ t, onReopen }: { t: Ticket; onReopen: () => void }) {
         <i className="bi bi-check-circle-fill" />
         <span className="tk-title">{t.titel}</span>
         {t.archiviert && <i className="bi bi-archive muted" aria-label="Archiviert" />}
-        <TicketMeta t={t} noPrio />
+        <TicketMeta t={t} />
       </button>
       {open && (
         <div className="tk-log-body">
           {t.beschreibung && <p>{t.beschreibung}</p>}
-          <button type="button" className="link-btn" onClick={onReopen}>
-            Wieder öffnen
-          </button>
+          <div className="tk-log-actions">
+            <button type="button" className="link-btn" onClick={onReopen}>
+              Wieder öffnen
+            </button>
+            <button type="button" className="link-btn tk-delete" onClick={onDelete}>
+              <i className="bi bi-trash" /> Löschen
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -213,7 +254,7 @@ function LogRow({ t, onReopen }: { t: Ticket; onReopen: () => void }) {
 }
 
 function TicketDialog({ t, labelOptions, onSave, onClose }: { t: Ticket; labelOptions: string[]; onSave: (fields: Partial<Ticket>) => void; onClose: () => void }) {
-  const [form, setForm] = useState({ titel: t.titel, beschreibung: t.beschreibung, prio: t.prio, labels: t.labels });
+  const [form, setForm] = useState({ titel: t.titel, beschreibung: t.beschreibung, labels: t.labels });
   const [options, setOptions] = useState(labelOptions);
   const toggle = (l: string) => setForm({ ...form, labels: form.labels.includes(l) ? form.labels.filter((x) => x !== l) : [...form.labels, l] });
   const newLabel = () => {
@@ -238,16 +279,6 @@ function TicketDialog({ t, labelOptions, onSave, onClose }: { t: Ticket; labelOp
           <span>Beschreibung</span>
           <textarea rows={6} value={form.beschreibung} onChange={(e) => setForm({ ...form, beschreibung: e.target.value })} />
         </label>
-        <div className="field">
-          <span>Priorität</span>
-          <div className="tk-seg" role="radiogroup" aria-label="Priorität">
-            {PRIOS.map((p) => (
-              <button key={p} type="button" role="radio" aria-checked={form.prio === p} className={form.prio === p ? "on" : ""} onClick={() => setForm({ ...form, prio: p })}>
-                {p}
-              </button>
-            ))}
-          </div>
-        </div>
         <div className="field">
           <span>Labels</span>
           <div className="tk-labels">

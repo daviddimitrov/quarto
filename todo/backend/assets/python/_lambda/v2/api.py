@@ -1071,6 +1071,11 @@ def tickets_put(p, body):
         return 400, {"message": str(e)}
 
 
+def tickets_delete(p, body):
+    tickets.delete(p["userId"], p["ticketId"])
+    return 200, {"message": "Gelöscht"}
+
+
 def geschenke_get(p, body):
     result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
@@ -1157,6 +1162,7 @@ ROUTES = {
     "GET /user/{userId}/tickets": tickets_get,
     "POST /user/{userId}/tickets": tickets_add,
     "PUT /user/{userId}/tickets/{ticketId}": tickets_put,
+    "DELETE /user/{userId}/tickets/{ticketId}": tickets_delete,
     "GET /user/{userId}/geschenke": geschenke_get,
     "POST /user/{userId}/geschenke/personen": person_add,
     "PUT /user/{userId}/geschenke/personen/{personId}": person_put,

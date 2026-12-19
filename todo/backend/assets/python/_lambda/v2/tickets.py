@@ -1,6 +1,6 @@
 """Tickets: schlanke Projekt-Tickets, offen oder geschlossen. Geschlossene bilden den Changelog.
 
-Ein Ticket pro Eintrag (TICKET#id) unter dem Nutzer. Nie gelöscht, nur archiviert.
+Ein Ticket pro Eintrag (TICKET#id) unter dem Nutzer. Backlog archiviert nur, endgültig löschen geht im Changelog und im Archiv.
 """
 
 import uuid
@@ -87,3 +87,7 @@ def update(user_id, old, body):
     item = {**old, **clean(body, old)}
     table.put_item(Item=item)
     return to_dto(item)
+
+
+def delete(user_id, ticket_id):
+    table.delete_item(Key={"PK": pk(user_id), "SK": PREFIX + ticket_id})
