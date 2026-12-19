@@ -560,9 +560,7 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
     setChecks(next);
     writeChecks(id, next);
   };
-  // Vorrat-Zutaten (Salz …) zählen nicht: Hinweis, sobald alles Einzukaufende abgehakt ist
-  const needed = items.filter((x) => !x.ing.pantry);
-  const allDone = needed.length > 0 && needed.every((x) => checks.includes(x.key));
+  const allDone = items.length > 0 && items.every((x) => checks.includes(x.key));
   const cooked = () => {
     writeChecks(id, []);
     if (meal) void run(() => api.deactivateMeal(meal.id)).then(() => go(routeHash({ view: "dinner" })));
