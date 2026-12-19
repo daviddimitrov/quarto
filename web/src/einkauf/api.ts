@@ -54,6 +54,8 @@ export interface Recipe {
   group?: string;
   /** true = nicht im Essen-Swipe „Was essen wir?“ (z. B. Plätzchen) */
   noSwipe?: boolean;
+  /** Datum (JJJJ-MM-TT) des letzten „Gekocht“, fehlt bei nie gekochten */
+  cooked?: string;
 }
 
 /** Rezept-Kategorie in Family Dinner, vom Haushalt selbst angelegt. */
@@ -210,5 +212,6 @@ export class EinkaufApi {
   /** Immer die ganze Liste in der gewünschten Reihenfolge, neue Kategorien ohne `id`. */
   saveDinnerGroups = (groups: { id?: string; name: string }[]) => this.request("PUT", "/dinner-groups", { groups });
   activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
+  recipeCooked = (id: string) => this.request("POST", `/recipes/${id}/cooked`);
   deactivateMeal = (id: string) => this.request("DELETE", `/meals/${id}`);
 }

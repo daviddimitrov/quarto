@@ -384,3 +384,10 @@ input, select, textarea { border-radius: 12px !important; }
 .cook-done { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 96px); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 8px 8px 20px; border-radius: 999px; background: rgba(27,11,48,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(236,79,168,.5); box-shadow: 0 8px 30px -6px rgba(236,79,168,.6); }
 .cook-done b { font-size: 16px; }
 @media (min-width: 900px) { .cook-done { bottom: 16px; } }
+/* Was essen wir?: Zutaten als Chips (Vorrat gedimmt), zuletzt gekocht */
+.swipe-card { overflow: hidden; }
+.swipe-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.swipe-chips span { padding: 6px 13px; border-radius: 99px; font-size: 15px; font-weight: 600; color: #FFE3B8; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 55%, transparent); }
+.swipe-chips span.dim { background: none; border-color: rgba(255,255,255,.18); color: rgba(255,255,255,.5); font-weight: 500; }
+.swipe-last { margin: 10px 0 0; font-size: 14px; opacity: .75; }
+.swipe-group { align-self: flex-start; padding: 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #FFD36B; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 55%, transparent); }

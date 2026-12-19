@@ -352,6 +352,16 @@ def test_recipe_no_swipe(repo):
     call(repo, "PUT", f"/recipes/{keks}", {**LASAGNE, "noSwipe": "ja"}, status=400)
 
 
+def test_recipe_cooked_survives_edit(repo):
+    rid = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    assert "cooked" not in call(repo, "GET", "/state")["recipes"][0]
+    state = call(repo, "POST", f"/recipes/{rid}/cooked")
+    assert len(state["recipes"][0]["cooked"]) == 10
+    state = call(repo, "PUT", f"/recipes/{rid}", {**LASAGNE, "name": "Neu"})
+    assert state["recipes"][0]["cooked"]
+    call(repo, "POST", "/recipes/zzz/cooked", status=404)
+
+
 def test_meal_bought_after_finish(repo):
     lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
     nur_salz = {"name": "Nur Salz", "ingredients": [{"name": "Salz", "pantry": True}]}
