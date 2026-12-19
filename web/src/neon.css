@@ -379,3 +379,8 @@ input, select, textarea { border-radius: 12px !important; }
 .pace-text span:first-child { color: #fff; font-weight: 600; }
 .tiles > .tile:not(:first-child) .pace-text { flex-direction: column; gap: 2px; }
 
+
+/* Gekocht-Hinweis: schwebende Glas-Pille, sobald alle Zutaten abgehakt sind */
+.cook-done { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 96px); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 8px 8px 20px; border-radius: 999px; background: rgba(27,11,48,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(236,79,168,.5); box-shadow: 0 8px 30px -6px rgba(236,79,168,.6); }
+.cook-done b { font-size: 16px; }
+@media (min-width: 900px) { .cook-done { bottom: 16px; } }
