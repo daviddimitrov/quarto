@@ -31,14 +31,21 @@ async function signedIn(config: AppConfig): Promise<boolean> {
  * shortcut: Umgehung für einen Apple-Fehler, entfernen sobald iOS ihn behebt.
  */
 function fixViewportAfterKeyboard() {
-  const realign = () =>
-    setTimeout(() => {
-      const y = window.scrollY;
-      window.scrollTo(0, y + 1);
-      window.scrollTo(0, y);
-    }, 100);
-  document.addEventListener("focusout", realign);
-  window.visualViewport?.addEventListener("resize", realign);
+  const typing = () => document.activeElement?.matches("input, textarea, select, [contenteditable]");
+  const realign = () => {
+    if (typing()) return;
+    const y = window.scrollY;
+    window.scrollTo(0, y + 1);
+    window.scrollTo(0, y);
+  };
+  // Die Tastatur fährt ca. 300 ms lang ein/aus; ein einzelner Scroll nach 100 ms kommt zu früh und greift nicht.
+  const later = () => [100, 400, 800].forEach((ms) => setTimeout(realign, ms));
+  document.addEventListener("focusout", later);
+  window.visualViewport?.addEventListener("resize", later);
+  // Bleibt die Ansicht verschoben (offsetTop > 0) obwohl keine Tastatur offen ist, springt die feste Tab-Leiste mit.
+  window.visualViewport?.addEventListener("scroll", () => {
+    if (!typing() && (window.visualViewport?.offsetTop ?? 0) > 0 && window.scrollY === 0) later();
+  });
 }
 
 async function start() {
