@@ -29,3 +29,12 @@
 .tk-log-actions { display: flex; gap: 22px; }
 .tk-delete { color: var(--faint); }
 .tk-back { display: inline-flex; gap: 4px; margin: 0 0 10px; color: var(--muted); text-decoration: none; }
+
+/* Schließen: Haken springt auf, Karte gleitet nach rechts raus, Lücke schließt sich */
+.tk-row.closing { overflow: hidden; pointer-events: none; animation: tk-out .6s ease-in forwards; }
+.tk-row.closing .check { background: var(--gr); border-color: transparent; animation: check-pop .3s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes tk-out {
+  0%, 50% { transform: none; opacity: 1; max-height: 140px; }
+  80% { transform: translateX(48px); opacity: 0; max-height: 140px; margin-bottom: 8px; padding-top: 10px; padding-bottom: 10px; }
+  100% { transform: translateX(48px); opacity: 0; max-height: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+}

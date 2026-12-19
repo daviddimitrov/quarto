@@ -6,6 +6,7 @@ import { viewHash } from "./alle";
 import { archived, backlog, changelog, claudeText, labels, projects, upsert, type Ticket } from "./tickets";
 import type { TodoStore } from "./store";
 import { EmptyState, Skeleton } from "../ui";
+import { reducedMotion } from "../motion";
 import "./tickets.css";
 
 const CACHE = "tickets";
@@ -20,6 +21,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
   const [edit, setEdit] = useState<Ticket | null>(null);
   const [showArchive, setShowArchive] = useState(false);
   const [message, setMessage] = useState("");
+  const [closing, setClosing] = useState<string[]>([]);
 
   const keep = (next: Ticket[]) => {
     setAll(next);
@@ -48,6 +50,16 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
         setMessage(errorText(e, "Konnte nicht gespeichert werden."));
         load();
       });
+  };
+  // Haken springt auf, Karte gleitet raus (tickets.css, 600 ms); erst danach wird gespeichert.
+  const close = (t: Ticket) => {
+    if (reducedMotion()) return save(t, { offen: false });
+    if (closing.includes(t.id)) return;
+    setClosing((c) => [...c, t.id]);
+    setTimeout(() => {
+      setClosing((c) => c.filter((x) => x !== t.id));
+      save(t, { offen: false });
+    }, 600);
   };
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -104,8 +116,10 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
           </form>
           {open.length === 0 && <EmptyState icon="bi-check2-circle" title="Backlog leer" text="Neue Tickets oben eintippen." />}
           {open.map((t) => (
-            <div key={t.id} className="tk-row">
-              <button type="button" className="check" aria-label={`${t.titel} schließen`} onClick={() => save(t, { offen: false })} />
+            <div key={t.id} className={`tk-row${closing.includes(t.id) ? " closing" : ""}`}>
+              <button type="button" className="check" aria-label={`${t.titel} schließen`} onClick={() => close(t)}>
+                {closing.includes(t.id) && <i className="bi bi-check-lg" />}
+              </button>
               <button type="button" className="tk-main" onClick={() => setEdit(t)}>
                 <span className="tk-title">{t.titel}</span>
                 <TicketMeta t={t} />
