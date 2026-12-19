@@ -9,7 +9,6 @@ import { EmptyState, Skeleton } from "../ui";
 import "./tickets.css";
 
 const CACHE = "tickets";
-const V = localStorage.getItem("tkV") ?? "A";
 const PROJECT = "quarto.ticketProjekt";
 
 /** Tickets je Projekt: Backlog mit Schließen-Knopf, oder (log) der Changelog der geschlossenen. Nie gelöscht, nur archiviert. */
@@ -96,11 +95,6 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
       </div>
       {message && <p className="error">{message}</p>}
       {all === null && <Skeleton rows={4} />}
-      {V === "A" && all !== null && !log && (
-        <a className="tk-log-link tk-log-link-a" href={viewHash("changelog")}>
-          <i className="bi bi-journal-check" /> Changelog
-        </a>
-      )}
 
       {all !== null && !log && (
         <>
@@ -108,14 +102,6 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
             <i className="bi bi-plus-lg" />
             <input aria-label="Neues Ticket" placeholder={`Neues Ticket für ${projekt}`} autoComplete="off" enterKeyHint="done" value={titel} onChange={(e) => setTitel(e.target.value)} />
           </form>
-          {V === "B" && (
-            <a className="tk-log-card" href={viewHash("changelog")}>
-              <i className="bi bi-journal-check" />
-              <span>Changelog</span>
-              <span className="muted">{days.reduce((n, d) => n + d.tickets.length, 0)} erledigt</span>
-              <i className="bi bi-chevron-right" />
-            </a>
-          )}
           {open.length === 0 && <EmptyState icon="bi-check2-circle" title="Backlog leer" text="Neue Tickets oben eintippen." />}
           {open.map((t) => (
             <div key={t.id} className="tk-row">
@@ -131,11 +117,9 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
             </div>
           ))}
           <div className="tk-bottom-links">
-            {V === "C" && (
-              <a className="link-btn" href={viewHash("changelog")}>
-                <i className="bi bi-journal-check" /> Changelog
-              </a>
-            )}
+            <a className="link-btn" href={viewHash("changelog")}>
+              <i className="bi bi-journal-check" /> Changelog
+            </a>
             {archiv.length > 0 && (
               <button type="button" className="link-btn" onClick={() => setShowArchive(!showArchive)}>
                 <i className="bi bi-archive" /> Archiv ({archiv.length})

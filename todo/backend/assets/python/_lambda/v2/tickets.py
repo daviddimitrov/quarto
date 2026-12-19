@@ -1,6 +1,7 @@
 """Tickets: schlanke Projekt-Tickets, offen oder geschlossen. Geschlossene bilden den Changelog.
 
-Ein Ticket pro Eintrag (TICKET#id) unter dem Nutzer. Backlog archiviert nur, endgültig löschen geht im Changelog und im Archiv.
+Ein Ticket pro Eintrag (TICKET#id) unter dem Nutzer. Backlog archiviert nur,
+endgültig löschen geht im Changelog und im Archiv.
 """
 
 import uuid
