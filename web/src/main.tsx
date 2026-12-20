@@ -41,6 +41,10 @@ function fixViewportAfterKeyboard() {
   // Die Tastatur fährt ca. 300 ms lang ein/aus; ein einzelner Scroll nach 100 ms kommt zu früh und greift nicht.
   const later = () => [100, 400, 800].forEach((ms) => setTimeout(realign, ms));
   document.addEventListener("focusout", later);
+  // Der Streifen unten tritt nur auf, wenn die Seite scrollbar ist: genau dann wirkt der Mini-Scroll. Daher auch beim Öffnen/Zurückkehren.
+  window.addEventListener("pageshow", later);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && later());
+  later();
   window.visualViewport?.addEventListener("resize", later);
   // Bleibt die Ansicht verschoben (offsetTop > 0) obwohl keine Tastatur offen ist, springt die feste Tab-Leiste mit.
   window.visualViewport?.addEventListener("scroll", () => {
