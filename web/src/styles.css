@@ -65,6 +65,9 @@ a { color: var(--accent); text-decoration: none; }
 /* ---------- Gerüst ---------- */
 
 .app { display: flex; min-height: 100vh; min-height: 100dvh; }
+/* iOS 26: Der Streifen unten tritt nur bei nicht scrollbarer Seite auf. 1 px Überhang macht jede Seite scrollbar.
+   shortcut: Umgehung für einen Apple-Fehler, entfernen sobald iOS ihn behebt. */
+@media (max-width: 899px) { .app { min-height: calc(100dvh + 1px); } }
 .sidebar { display: none; }
 
 .main {
