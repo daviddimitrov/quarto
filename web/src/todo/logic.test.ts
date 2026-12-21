@@ -114,6 +114,28 @@ describe("sortToday", () => {
   it("ordnet immer morgens, irgendwann, abends", () => {
     expect(sortToday(items).map((t) => t.id)).toEqual(["m1", "m2", "j", "t", "a"]);
   });
+  it("ordnet in der Tageszeit nach Prio, dann Dauer (ohne Dauer zuerst)", () => {
+    const list = [
+      task({ id: "lang", priorityLevel: { id: 2 }, duration: 30 }),
+      task({ id: "kurz", priorityLevel: { id: 2 }, duration: 5 }),
+      task({ id: "ohne", priorityLevel: { id: 2 } }),
+      task({ id: "low", duration: 1 }),
+      task({ id: "asap", priorityLevel: { id: 1 }, duration: 20 }),
+      task({ id: "arbeit", kontext: "arbeit", duration: 10 }),
+      task({ id: "spontan", spontan: true }),
+    ];
+    expect(sortToday(list).map((t) => t.id)).toEqual(["spontan", "arbeit", "asap", "ohne", "kurz", "lang", "low"]);
+  });
+  it("Gezogenes steht unter seinem Vorgänger, auch über Tageszeiten", () => {
+    const list = [
+      task({ id: "m", tageszeit: "morgens" }),
+      task({ id: "j" }),
+      task({ id: "a", tageszeit: "abends", nach: "oben" }),
+      task({ id: "m2", tageszeit: "morgens", nach: "j" }),
+      task({ id: "x", nach: "weg" }),
+    ];
+    expect(sortToday(list).map((t) => t.id)).toEqual(["a", "m", "j", "m2", "x"]);
+  });
 });
 
 describe("waitsForEvening", () => {

@@ -43,6 +43,12 @@ def test_nacht_sammelt_faelliges_und_behaelt_spontanes(profile, db):
     assert get(db, "pflanze")["today"] == 1
 
 
+def test_nacht_vergisst_gezogenes(profile, db):
+    add_task(db, "gezogen", spontan=True, today=1, nach="oben")
+    collect_today.collect_for_user(USER, nightly=True)
+    assert "nach" not in get(db, "gezogen")
+
+
 def test_urlaub_haelt_listen_leer_und_verschiebt_danach(profile, db):
     db.update_item(
         Key={"PK": f"USER#{USER}", "SK": "PROFILE"},

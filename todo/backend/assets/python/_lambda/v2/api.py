@@ -44,6 +44,8 @@ FIELDS = {
     "woche": "woche",
     # Tageszeit für die Reihenfolge und Farbe in Heute; fehlt = jederzeit
     "tageszeit": "tageszeit",
+    # Heute: von Hand unter diese Aufgabe gezogen („oben“ = ganz oben), nachts gelöscht
+    "nach": "nach",
 }
 
 # „mittags“ gibt es nicht mehr, alte Werte zählen als jederzeit
@@ -210,6 +212,7 @@ def to_dto(t, user_id, profile):
         "evergreen": bool(t.get("evergreen", False)),
         "woche": bool(t.get("woche", False)),
         "tageszeit": t.get("tageszeit") if t.get("tageszeit") in TAGESZEITEN else None,
+        "nach": t.get("nach"),
     }
 
 
