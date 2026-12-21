@@ -41,7 +41,8 @@ describe("route", () => {
     expect(routeHash({ view: "liste" })).toBe("#/einkauf");
     expect(routeHash({ view: "lebensmittel" })).toBe("#/einkauf/lebensmittel");
     expect(routeHash({ view: "rezept", id: "neu" })).toBe("#/einkauf/rezept/neu");
-    expect(einkaufRoute(routeHash({ view: "kochen", id: "a b" }))).toEqual({ view: "kochen", id: "a b" });
+    expect(einkaufRoute(routeHash({ view: "kochen", id: "a1b2" }))).toEqual({ view: "kochen", id: "a1b2" });
+    expect(einkaufRoute("#/einkauf/kochen/..%2F..%2Ffinanzen")).toEqual({ view: "dinner" });
   });
 });
 

@@ -17,7 +17,8 @@ export function einkaufRoute(hash: string): Route {
   const [, key, id] = hash.replace(/^#\/?/, "").split("/");
   const view = VIEW_KEYS.find((v) => v === key);
   if (!view) return { view: "liste" };
-  if (view === "kochen" || view === "rezept") return id ? { view, id: decodeURIComponent(id) } : { view: "dinner" };
+  // Nur echte IDs (uuid hex) aus der Adresszeile übernehmen, sonst landet z. B. "../" im API-Pfad
+  if (view === "kochen" || view === "rezept") return id && /^[\w-]+$/.test(id) ? { view, id } : { view: "dinner" };
   return { view };
 }
 
