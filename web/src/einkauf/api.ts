@@ -185,8 +185,8 @@ export class EinkaufApi {
   /** Mit eigener ID, damit ein wiederholter Versuch nichts doppelt anlegt. */
   addLine = (item: ItemInput, id?: string) => this.request("POST", "/lines", id ? { id, ...item } : item);
   checkLines = (ids: string[], done: boolean) => this.request("PATCH", "/lines", { ids, done });
-  editLine = (id: string, qty: number | null, unit: string) => this.request("PATCH", `/lines/${id}`, { qty, unit });
-  deleteLine = (id: string) => this.request("DELETE", `/lines/${id}`);
+  editLine = (id: string, qty: number | null, unit: string) => this.request("PATCH", `/lines/${encodeURIComponent(id)}`, { qty, unit });
+  deleteLine = (id: string) => this.request("DELETE", `/lines/${encodeURIComponent(id)}`);
   /**
    * Gesamtmenge einer (Sammel-)Zeile setzen, z. B. 450 g Quark aus zwei Rezepten auf 200 g. `qty` null entfernt alle Zeilen.
    * Zielzustand statt Differenz, damit ein wiederholter Versuch nichts doppelt abzieht.
@@ -196,22 +196,22 @@ export class EinkaufApi {
   finish = (ids?: string[]) => this.request("POST", "/finish", ids ? { ids } : undefined);
 
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
-  editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${id}`, { list, ...item });
-  deleteStaple = (id: string) => this.request("DELETE", `/staples/${id}`);
+  editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${encodeURIComponent(id)}`, { list, ...item });
+  deleteStaple = (id: string) => this.request("DELETE", `/staples/${encodeURIComponent(id)}`);
   /** Ohne Ziel umschalten, mit `open` genau diesen Zustand setzen. `line` ist die ID der neuen Zeile. */
   toggleStaple = (id: string, open?: boolean, line?: string) =>
-    this.request("POST", `/staples/${id}/toggle`, open === undefined ? undefined : { open, ...(line ? { line } : {}) });
+    this.request("POST", `/staples/${encodeURIComponent(id)}/toggle`, open === undefined ? undefined : { open, ...(line ? { line } : {}) });
 
   /** Mit eigener ID, damit ein doppelter Tipp auf Speichern nichts doppelt anlegt. */
   addRecipe = (recipe: RecipeInput, id?: string) => this.request<State & { created: string }>("POST", "/recipes", id ? { id, ...recipe } : recipe);
-  editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${id}`, recipe);
-  deleteRecipe = (id: string) => this.request("DELETE", `/recipes/${id}`);
+  editRecipe = (id: string, recipe: RecipeInput) => this.request("PUT", `/recipes/${encodeURIComponent(id)}`, recipe);
+  deleteRecipe = (id: string) => this.request("DELETE", `/recipes/${encodeURIComponent(id)}`);
   /** Rezept aus Link, eingefügtem Text oder Fotos lesen. Bei Text und Fotos kommt ein mitgeschickter Link ins Rezept. Speichert nichts, das Ergebnis ist eine Vorschau. */
   importRecipe = (source: { url: string } | { bilder: ImportImage[]; url?: string } | { text: string; url?: string }) =>
     this.request<ImportResult>("POST", "/recipes/import", source, IMPORT_TIMEOUT_MS);
   /** Immer die ganze Liste in der gewünschten Reihenfolge, neue Kategorien ohne `id`. */
   saveDinnerGroups = (groups: { id?: string; name: string }[]) => this.request("PUT", "/dinner-groups", { groups });
   activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
-  recipeCooked = (id: string) => this.request("POST", `/recipes/${id}/cooked`);
-  deactivateMeal = (id: string) => this.request("DELETE", `/meals/${id}`);
+  recipeCooked = (id: string) => this.request("POST", `/recipes/${encodeURIComponent(id)}/cooked`);
+  deactivateMeal = (id: string) => this.request("DELETE", `/meals/${encodeURIComponent(id)}`);
 }
