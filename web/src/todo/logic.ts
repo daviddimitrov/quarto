@@ -25,10 +25,34 @@ export function sortByOrdnung(items: Task[]): Task[] {
   return [...items].sort((a, b) => (a.ordnung ?? Infinity) - (b.ordnung ?? Infinity));
 }
 
-/** Heute immer fest: morgens, ohne Tageszeit, abends. */
+/**
+ * Heute: morgens, ohne Tageszeit, abends; darin Prio (Arbeit und Spontanes wie ASAP, ohne Prio wie Niedrig),
+ * dann Dauer aufsteigend (ohne Dauer zuerst). Von Hand Gezogenes steht unter seinem Vorgänger, auch über Tageszeiten.
+ */
 export function sortToday(items: Task[]): Task[] {
   const rank = (t: Task) => (t.tageszeit === "morgens" ? 0 : t.tageszeit === "abends" ? 2 : 1);
-  return sortByOrdnung(items).sort((a, b) => rank(a) - rank(b));
+  const prio = (t: Task) => (isWork(t) || t.spontan ? 1 : (t.priorityLevel?.id ?? 4));
+  const auto = sortByOrdnung(items).sort(
+    (a, b) => rank(a) - rank(b) || prio(a) - prio(b) || (a.duration ?? 0) - (b.duration ?? 0),
+  );
+  const ids = new Set(items.map((t) => String(t.id)));
+  // Vorgänger nicht mehr da (erledigt, verschoben): normaler Platz
+  const pinned = (t: Task) => t.nach === "oben" || (!!t.nach && ids.has(t.nach));
+  const out = auto.filter((t) => !pinned(t));
+  let rest = auto.filter(pinned);
+  // Gezogene einsetzen, bis keine mehr passt (Vorgänger kann selbst gezogen sein)
+  for (let placed = true; rest.length && placed; ) {
+    placed = false;
+    rest = rest.filter((t) => {
+      const at = t.nach === "oben" ? 0 : out.findIndex((o) => String(o.id) === t.nach) + 1;
+      if (!at && t.nach !== "oben") return true;
+      out.splice(at, 0, t);
+      placed = true;
+      return false;
+    });
+  }
+  // shortcut: Kreis (A unter B, B unter A) landet hinten, kommt beim Ziehen kaum vor
+  return [...out, ...rest];
 }
 
 /**

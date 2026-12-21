@@ -14,7 +14,7 @@ class MemoryStorage {
 const TODAY: Task[] = [
   { id: "b", name: "Bad", ordnung: 2000, duration: 10, subtasks: [{ id: "s1", name: "Spiegel", done: false }] },
   { id: "a", name: "Küche", ordnung: 1000, kontext: "arbeit" },
-  { id: "c", name: "Steuer", ordnung: 3000, longTerm: true, today: 1 },
+  { id: "c", name: "Steuer", ordnung: 3000, duration: 10, longTerm: true, today: 1 },
 ];
 const LONG: Task[] = [
   { id: "l1", name: "Keller", ordnung: 1000, longTerm: true },
@@ -371,15 +371,15 @@ describe("TodoStore", () => {
     expect(store.move("b", "today", 0)).toBe(true);
     expect(store.find("b")?.ordnung).toBe(0);
     expect(ids(store.openToday())).toEqual(["b", "a", "c"]);
-    expect(api.putTask).toHaveBeenLastCalledWith("b", { ordnung: 0, today: 1 });
+    expect(api.putTask).toHaveBeenLastCalledWith("b", { ordnung: 0, today: 1, nach: "oben" });
 
     expect(store.move("l2", "today", 1)).toBe(true);
-    expect(store.find("l2")).toMatchObject({ ordnung: 500, today: 1 });
+    expect(store.find("l2")).toMatchObject({ ordnung: 500, today: 1, nach: "b" });
     expect(ids(store.getState().long)).toEqual(["l1"]);
 
     expect(store.move("a", "long", 0)).toBe(false);
     expect(store.move("c", "long", 0)).toBe(true);
-    expect(store.find("c")).toMatchObject({ ordnung: 2000, today: 0 });
+    expect(store.find("c")).toMatchObject({ ordnung: 2000, today: 0, nach: null });
     expect(ids(store.getState().long)).toEqual(["l1", "c"]);
     expect(store.move("l1", "long", 1)).toBe(true);
     expect(store.move("l1", "long", 0, true)).toBe(true);

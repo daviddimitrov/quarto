@@ -248,7 +248,7 @@ export class TodoStore {
     void this.loadAll();
   }
 
-  /** Offene Aufgaben von Heute, nach Tageszeit, darin nach Ordnung. */
+  /** Offene Aufgaben von Heute, sortiert wie in sortToday. */
   openToday(): Task[] {
     return sortToday(this.state.today ?? []);
   }
@@ -579,11 +579,13 @@ export class TodoStore {
     const at = to === "long" ? target.length : Math.max(0, Math.min(index, target.length));
     const ordnung = neighborOrdnung(target[at - 1]?.ordnung, target[at]?.ordnung);
     const week = to === "long" && woche !== undefined ? { woche } : {};
-    const moved: Task = { ...task, ordnung, today: to === "today" ? 1 : 0, ...week };
+    // Heute sortiert sich selbst, Gezogenes merkt sich seinen Vorgänger bis zur Nacht
+    const nach = to === "today" ? String(target[at - 1]?.id ?? "oben") : null;
+    const moved: Task = { ...task, ordnung, today: to === "today" ? 1 : 0, nach, ...week };
     target.splice(at, 0, moved);
     const rest = (key: ListKey) => (this.state[key] ?? []).filter((t) => String(t.id) !== id);
     this.set(to === "today" ? { today: target, long: from === "long" ? rest("long") : this.state.long } : { long: target, today: from === "today" ? rest("today") : this.state.today });
-    this.save(id, { ordnung, today: moved.today, ...week }, "Verschieben konnte nicht gespeichert werden.");
+    this.save(id, { ordnung, today: moved.today, nach: nach ?? "", ...week }, "Verschieben konnte nicht gespeichert werden.");
     return true;
   }
 

@@ -87,6 +87,10 @@ def shift_after_vacation(pk, tasks, vac_from, vac_to):
 
 def renumber_today(pk):
     fresh = [i for i in query_all(pk) if i["SK"].startswith("TASK#")]
+    # Von Hand Gezogenes gilt nur für den Tag
+    for t in fresh:
+        if "nach" in t:
+            table.update_item(Key={"PK": pk, "SK": t["SK"]}, UpdateExpression="REMOVE nach")
     on_today = [t for t in fresh if t.get("today") == 1 and not t.get("evergreen")]
     for t, order in renumber(on_today):
         if t.get("ordnung") != order:

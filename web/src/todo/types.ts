@@ -28,6 +28,8 @@ export interface Task {
   woche?: boolean;
   /** Farbe und Reihenfolge in Heute; fehlt = jederzeit. */
   tageszeit?: Tageszeit | null;
+  /** Von Hand in Heute gezogen: steht unter dieser Aufgabe („oben“ = ganz oben). Gilt bis zur Nacht. */
+  nach?: string | null;
   notiz?: string | null;
   subtasks?: Subtask[];
   priorityLevel?: { id?: number | null; name?: string | null } | null;
