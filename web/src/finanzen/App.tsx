@@ -93,7 +93,7 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
       </aside>
 
       <main className="main">
-        {!locked.on && <header className="topbar">
+        <header className="topbar">
           <button
             type="button"
             className={`icon-btn ${menuOpen ? "active" : ""}`}
@@ -108,8 +108,8 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
             <i className={`bi ${current.icon}`} />
             {current.label}
           </div>}
-        </header>}
-        {menuOpen && !locked.on && (
+        </header>
+        {menuOpen && (
           <>
             <button type="button" className="menu-backdrop" aria-label="Menü schließen" onClick={() => setMenuOpen(false)} />
             <nav className="menu">
