@@ -103,10 +103,11 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
           >
             <i className={`bi ${menuOpen ? "bi-x-lg" : "bi-list"}`} />
           </button>
-          <div className="topbar-title">
-            {current && <i className={`bi ${current.icon}`} />}
-            {current?.label}
-          </div>
+          <div className="topbar-title"><img className="topbar-mark" src="/logo-64.png" alt="" /><span className="logo-text">QUARTO</span></div>
+          {current && <div className="page-pill">
+            <i className={`bi ${current.icon}`} />
+            {current.label}
+          </div>}
         </header>}
         {menuOpen && !locked.on && (
           <>

@@ -458,7 +458,8 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
             <button type="button" className={`icon-btn${navOpen ? " active" : ""}`} onClick={() => setNavOpen(!navOpen)} aria-label="Menü" aria-expanded={navOpen}>
               <i className={`bi ${navOpen ? "bi-x-lg" : "bi-list"}`} />
             </button>
-            <div className="topbar-title">
+            <div className="topbar-title"><img className="topbar-mark" src="/logo-64.png" alt="" /><span className="logo-text">QUARTO</span></div>
+            <div className="page-pill">
               <i className={`bi ${(view === SETTINGS.view ? SETTINGS : VIEWS.find((v) => v.view === view))?.icon}`} />
               {TITLES[view]}
             </div>

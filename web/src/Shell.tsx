@@ -68,6 +68,7 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
       {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" />} />}
       {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
       <TabBar area={area} />
+      <div className="statusbar-fill" aria-hidden="true" />
     </div>
   );
 }
