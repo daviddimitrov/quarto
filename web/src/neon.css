@@ -391,11 +391,9 @@ input, select, textarea { border-radius: 12px !important; }
 .swipe-chips span.dim { background: none; border-color: rgba(255,255,255,.18); color: rgba(255,255,255,.5); font-weight: 500; }
 .swipe-last { margin: 10px 0 0; font-size: 14px; opacity: .75; }
 .swipe-group { align-self: flex-start; padding: 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #FFD36B; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 55%, transparent); }
-/* Feste Kopfzeile wie Purl: Burger, Logo „QUARTO“ im Bereichsverlauf, Seite als Pille rechts */
+/* Feste Kopfzeile wie Purl: Burger, Logo „QUARTO“ im Bereichsverlauf */
 .topbar-mark { width: 20px; height: 20px; flex: none; }
 .topbar-title .logo-text { font-weight: 900; font-style: italic; letter-spacing: .04em; padding-right: .1em; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.page-pill { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); white-space: nowrap; }
-.topbar .page-pill i { color: var(--glow); }
 .topbar-title { flex: 0 1 auto; }
 @media (max-width: 899px) {
   .topbar { position: sticky; top: calc(env(safe-area-inset-top) + 12px); z-index: 30; pointer-events: none; }
