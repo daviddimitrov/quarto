@@ -193,6 +193,11 @@ export function TaskRow({
               </button>
             ))}
             {task.notiz && <Note text={task.notiz} />}
+            {subs.length > 0 && (
+              <button type="button" className="edit-pen" aria-label="Bearbeiten" disabled={tmp} onClick={() => h.onOpen(id)}>
+                <i className="bi bi-pencil" />
+              </button>
+            )}
           </div>
         )}
       </div>
