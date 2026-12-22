@@ -12,6 +12,7 @@
 .todo .check.spontan { border-style: dashed; }
 
 .todo .detail { padding: 0 0 12px; cursor: default; }
+.todo .edit-pen { display: grid; place-items: center; width: 36px; height: 36px; margin: 8px 0 0 auto; border: 0; border-radius: 50%; background: linear-gradient(135deg, #5B8CFF, #7B6CF6, #B37BFF); color: #fff; font-size: 15px; }
 .subtask { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 0; color: var(--text); font-size: 13px; }
 .subtask .box { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--control); border-radius: 3px; display: grid; place-items: center; }
 .subtask .box i { font-size: 12px; color: var(--bg); }
