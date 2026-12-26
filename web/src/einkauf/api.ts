@@ -13,6 +13,8 @@ export interface Group {
   ids: string[];
   /** Rezepte, „Haushalt“ oder „Lebensmittel“. Frei eingetragene Artikel haben keine Herkunft. */
   origins: string[];
+  /** Menge je Herkunft. Fehlt bei offline geänderten Zeilen, der nächste Stand vom Server bringt sie mit. */
+  parts?: { kind: "meal" | "staple" | "manual" | "extra"; label: string; qty: number | null; times: number }[];
   /** Einzelne, frei eingetragene Zeile. Die Menge lässt sich bei jeder Gruppe ändern (adjustLines), siehe Einkauf.tsx. */
   editable: boolean;
   /** Ladenkategorie, z. B. „obst-gemuese“. Fehlt bei einem Stand aus der Zeit vor den Kategorien. */

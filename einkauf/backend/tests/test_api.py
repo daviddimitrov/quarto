@@ -404,3 +404,26 @@ def test_news_fuer_den_anderen(repo, monkeypatch):
     call(repo, "POST", f"/recipes/{lasagne}/cooked")
     call(repo, "DELETE", f"/meals/{meal}")
     assert list(queue.items) == [f"cooked#{lasagne}"]
+
+
+def test_parts_per_source_and_extra(repo):
+    call(repo, "POST", "/recipes", LASAGNE)
+    rid = call(repo, "GET", "/state")["recipes"][0]["id"]
+    call(repo, "POST", "/meals", {"recipe": rid})
+    call(repo, "POST", "/meals", {"recipe": rid})
+    eier = group(call(repo, "GET", "/state"), "Eier")
+    assert eier["parts"] == [{"kind": "meal", "label": "Lasagne", "qty": 6, "times": 2}]
+
+    body = {"ids": eier["ids"], "qty": 8, "unit": "Stück"}
+    call(repo, "POST", "/lines/adjust", body)
+    eier = group(call(repo, "POST", "/lines/adjust", body), "Eier")  # wiederholt, z. B. nach Funkloch
+    assert eier["qty"] == 8
+    assert [(p["label"], p["qty"]) for p in eier["parts"]] == [("Lasagne", 6), ("Von Hand", 2)]
+
+    eier = group(call(repo, "POST", "/lines/adjust", {"ids": eier["ids"], "qty": 9, "unit": "Stück"}), "Eier")
+    assert [(p["label"], p["qty"]) for p in eier["parts"]] == [("Lasagne", 6), ("Von Hand", 3)]
+    eier = group(call(repo, "POST", "/lines/adjust", {"ids": eier["ids"], "qty": 4, "unit": "Stück"}), "Eier")
+    assert [(p["label"], p["qty"]) for p in eier["parts"]] == [("Lasagne", 4)]
+
+    state = call(repo, "POST", "/lines", {"name": "Mehl", "qty": 200, "unit": "g"})
+    assert group(state, "Mehl")["parts"] == [{"kind": "manual", "label": "Selbst hinzugefügt", "qty": 200, "times": 1}]
