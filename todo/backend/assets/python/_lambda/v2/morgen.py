@@ -39,7 +39,10 @@ def stand(items, tag=None):
     tasks = [
         i
         for i in items
-        if i["SK"].startswith("TASK#") and not i.get("planta_key") and (kontext(i) == "privat" or tag.weekday() < 5)
+        if i["SK"].startswith("TASK#")
+        and not i.get("planta_key")
+        and not i.get("inaktiv")
+        and (kontext(i) == "privat" or tag.weekday() < 5)
     ]
     evergreens = [t for t in tasks if t.get("evergreen")]
     kopien = {copy_id(e["id"], iso): e["id"] for e in evergreens}

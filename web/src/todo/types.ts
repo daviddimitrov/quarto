@@ -30,6 +30,8 @@ export interface Task {
   tageszeit?: Tageszeit | null;
   /** Von Hand in Heute gezogen: steht unter dieser Aufgabe („oben“ = ganz oben). Gilt bis zur Nacht. */
   nach?: string | null;
+  /** Serie ruht: nur in Alle unter „Inaktiv“, der Nachtlauf lässt sie aus. */
+  inaktiv?: boolean;
   notiz?: string | null;
   subtasks?: Subtask[];
   priorityLevel?: { id?: number | null; name?: string | null } | null;

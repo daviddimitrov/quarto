@@ -83,6 +83,15 @@ describe("Alle", () => {
   });
 });
 
+describe("allMeta bei inaktiven Serien", () => {
+  it("zeigt nur Rhythmus und Dauer", () => {
+    const t = { id: "a", name: "Adventskalender", inaktiv: true, dueDate: "2026-12-24", rhythm: 1, duration: 5, priorityLevel: { id: 1, name: "ASAP" } } as Task;
+    expect(allMeta(t)).toEqual({ date: null, rhythm: "täglich", duration: "5m", prio: null });
+    expect(allMeta({ ...t, rhythm: 14 }).rhythm).toBe("alle 14 Tage");
+    expect(allMeta({ ...t, rhythm: "do" }).rhythm).toBe("do");
+  });
+});
+
 describe("formProblem", () => {
   it("nimmt Zahl-Rhythmen der API als Text, sonst wirft Speichern", () => {
     const t = { id: "a", name: "Aufräumen", dueDate: "2026-12-10", rhythm: 1, duration: 6, priorityLevel: { id: 1 } } as Task;

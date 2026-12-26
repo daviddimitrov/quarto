@@ -62,6 +62,8 @@ describe("Hilfen", () => {
     expect(menuItems("long").map((m) => m[0])).toEqual(["to-today", "deadline", "details", "delete"]);
     expect(menuItems("all").map((m) => m[0])).toEqual(["to-today", "edit", "tomorrow", "next-week", "delete"]);
     expect(menuItems("all", true)[0]).toEqual(["not-today", "Nicht heute", "bi-x-lg"]);
+    expect(menuItems("all", false, true).map((m) => m[0])).toEqual(["to-today", "edit", "tomorrow", "next-week", "inaktiv", "delete"]);
+    expect(menuItems("inaktiv").map((m) => m[0])).toEqual(["aktiv", "edit", "delete"]);
     expect(menuItems("evergreen").map((m) => m[0])).toEqual(["ev-today", "edit", "delete"]);
   });
 

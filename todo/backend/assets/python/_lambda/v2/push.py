@@ -292,7 +292,11 @@ def morning_message(items, today):
     """ASAP-Aufgaben auf heute und Deadlines bis heute. None, wenn nichts ansteht."""
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     start = abend_ab(items)
-    tasks = [i for i in items if i["SK"].startswith("TASK#") and not waits_for_evening(i, now, start)]
+    tasks = [
+        i
+        for i in items
+        if i["SK"].startswith("TASK#") and not i.get("inaktiv") and not waits_for_evening(i, now, start)
+    ]
     asap = [
         t["name"]
         for t in tasks

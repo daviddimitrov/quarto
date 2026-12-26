@@ -284,6 +284,7 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `deadline` | String | Deadline einmaliger Aufgaben, ISO |
 | `notiz` | String | Freitext, Links werden im Frontend klickbar |
 | `subtasks` | Liste | `[{id, name, done}]` |
+| `inaktiv` | Bool | Serie ruht, kommt nicht auf Heute |
 | `evergreen` | Bool | Vorlage für immer wieder anfallende Kleinigkeiten |
 
 ### Kino & TV
@@ -498,7 +499,7 @@ Fällige Pflanzenaufgaben aus der Planta-App (`planta.py`, öffentliche API `pub
 
 ### Vier Arten von Aufgaben
 
-**Wiederkehrend:** der Normalfall im Haushalt. Hat Fälligkeit, Rhythmus, Dauer und Priorität. Der Collector holt sie auf die Heute-Liste, wenn sie fällig sind und ins Budget passen.
+**Wiederkehrend:** der Normalfall im Haushalt. Hat Fälligkeit, Rhythmus, Dauer und Priorität. Der Collector holt sie auf die Heute-Liste, wenn sie fällig sind und ins Budget passen. Saisonales wie der Adventskalender lässt sich in Alle über ⋯ inaktiv schalten (`inaktiv`): Dann fehlt es auf Heute, in „Morgen planen“, bei Ersatz-Vorschlägen, beim Neu-Verteilen und in Mitteilungen, bis man es im Abschnitt „Inaktiv“ wieder einschaltet. Ein abgelaufener Termin steht danach auf heute.
 
 **Spontan:** Entsteht nur noch per Tipp auf einen Evergreen-Chip, ein eigenes Eingabefeld gibt es nicht mehr. Steht sofort auf heute (`today = 1`), hat keine Dauer und keinen Rhythmus und bleibt auf heute, bis es erledigt ist. Der Nachtlauf löscht nichts mehr. Mit Morgen oder Nächste Woche lässt es sich verschieben: Es bekommt das Datum, verschwindet von Heute und steht dann in Alle. Bis dahin steht es mit unter Einmalig, rechts der Tag der Rückkehr („in 7d“). Am Zieltag holt der Nachtlauf es zurück auf heute (Arbeit nur werktags), abgehakte Unteraufgaben bleiben abgehakt. Hakt man eine Aufgabe ab, bei der noch Unteraufgaben offen sind, fragt die App vorher nach („Noch 1 Schritt offen (Concur). Trotzdem erledigt?“).
 

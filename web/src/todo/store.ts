@@ -8,6 +8,7 @@
  */
 
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
+import { isoDate, startOfToday } from "./dates";
 import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortToday, toDoneItem, type AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
@@ -528,6 +529,15 @@ export class TodoStore {
   setDeadline(id: string, value: string): void {
     if (!this.update(id, (t) => ({ ...t, deadline: value || null }))) return;
     this.save(id, { deadline: value || "" }, "Deadline konnte nicht gespeichert werden.");
+  }
+
+  /** Serie ruhen lassen oder wieder einschalten. Ein abgelaufener Termin zählt dann ab heute, wie im Backend. */
+  setInaktiv(id: string, inaktiv: boolean): void {
+    void this.commit();
+    const heute = isoDate(startOfToday());
+    if (!this.update(id, (t) => ({ ...t, inaktiv, ...(inaktiv ? { today: 0 } : { dueDate: t.dueDate && t.dueDate > heute ? t.dueDate : heute }) }))) return;
+    if (inaktiv) this.set({ today: this.state.today?.filter((t) => String(t.id) !== id) ?? null });
+    this.save(id, { inaktiv });
   }
 
   /** Löschen hat schon eine Rückfrage und geht sofort raus. */

@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore } from "react";
 import { evergreenChips } from "./logic";
 import { EvergreenRow, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import type { TodoStore } from "./store";
-import type { Kontext } from "./types";
+import type { Kontext, Task } from "./types";
 import { Skeleton } from "../ui";
 
 const EVERGREEN_INFO = (
@@ -27,7 +27,7 @@ const KONTEXTE: { key: Kontext; label: string }[] = [
 
 /**
  * Alle: wiederkehrende Aufgaben eines Kontexts in der Reihenfolge des Servers (Priorität, Fälligkeit),
- * darunter „Neue Aufgabe“ und die Evergreens mit eigenem Eingabefeld.
+ * darunter „Neue Aufgabe“, inaktive Serien und die Evergreens mit eigenem Eingabefeld.
  */
 export function AllView({
   store,
@@ -56,6 +56,19 @@ export function AllView({
   );
   const done = pending?.action === "done" ? pending.ids : [];
 
+  const inaktiv = tasks.filter((t) => t.inaktiv);
+  const row = (t: Task) => (
+    <TaskRow
+      key={t.id}
+      task={t}
+      kind="all"
+      open={open.has(String(t.id))}
+      checking={checking === String(t.id)}
+      pendingDone={done.includes(String(t.id))}
+      h={h}
+    />
+  );
+
   return (
     <>
       <div className="seg seg-small" role="tablist" aria-label="Kontext">
@@ -69,22 +82,23 @@ export function AllView({
       <section className="col-all">
         <div className="list">
           {all === null && <Skeleton rows={8} />}
-          {all !== null && tasks.length === 0 && <div className="empty">Keine Aufgaben</div>}
-          {tasks.map((t) => (
-            <TaskRow
-              key={t.id}
-              task={t}
-              kind="all"
-              open={open.has(String(t.id))}
-              checking={checking === String(t.id)}
-              pendingDone={done.includes(String(t.id))}
-              h={h}
-            />
-          ))}
+          {all !== null && tasks.length === inaktiv.length && <div className="empty">Keine Aufgaben</div>}
+          {tasks.filter((t) => !t.inaktiv).map(row)}
         </div>
         <button type="button" className="ghost-btn" onClick={onNew}>
           <i className="bi bi-plus-lg" /> Neue Aufgabe <kbd className="key-hint">N</kbd>
         </button>
+
+        {inaktiv.length > 0 && (
+          <section className="evergreens">
+            <div className="section-head static">
+              <span>Inaktiv</span>
+              <span className="mono muted">{inaktiv.length}</span>
+              <span className="rule" />
+            </div>
+            <div className="list">{inaktiv.map(row)}</div>
+          </section>
+        )}
 
         <section className="evergreens">
           <div className="section-head static">

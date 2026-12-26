@@ -206,13 +206,13 @@ export function evergreenChips(evergreens: Task[], today: Task[]): { task: Task;
     .map((task) => ({ task, used: names.has(task.name.trim().toLowerCase()) }));
 }
 
-export type MenuAction = "yesterday" | "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete" | "edit" | "ev-today";
+export type MenuAction = "yesterday" | "not-today" | "tomorrow" | "next-week" | "details" | "to-today" | "deadline" | "delete" | "edit" | "ev-today" | "inaktiv" | "aktiv";
 
-/** Woher eine Zeile stammt: Heute, Einmalig, Alle oder die Evergreens in Alle. */
-export type MenuKind = "today" | "long" | "all" | "evergreen";
+/** Woher eine Zeile stammt: Heute, Einmalig, Alle, die inaktiven Serien oder die Evergreens in Alle. */
+export type MenuKind = "today" | "long" | "all" | "inaktiv" | "evergreen";
 
-/** Menüeinträge je nach Liste. In Alle bietet das Menü „Nicht heute“ an, solange die Aufgabe auf heute steht. */
-export function menuItems(kind: MenuKind, onToday = false): [MenuAction, string, string][] {
+/** Menüeinträge je nach Liste. In Alle bietet das Menü „Nicht heute“ an, solange die Aufgabe auf heute steht, „Inaktiv schalten“ nur bei Serien. */
+export function menuItems(kind: MenuKind, onToday = false, serie = false): [MenuAction, string, string][] {
   switch (kind) {
     case "evergreen":
       return [
@@ -233,6 +233,13 @@ export function menuItems(kind: MenuKind, onToday = false): [MenuAction, string,
         ["edit", "Bearbeiten", "bi-pencil"],
         ["tomorrow", "Morgen", "bi-arrow-right"],
         ["next-week", "Nächste Woche", "bi-calendar-week"],
+        ...(serie ? ([["inaktiv", "Inaktiv schalten", "bi-pause-circle"]] as [MenuAction, string, string][]) : []),
+        ["delete", "Löschen", "bi-trash"],
+      ];
+    case "inaktiv":
+      return [
+        ["aktiv", "Einschalten", "bi-play-circle"],
+        ["edit", "Bearbeiten", "bi-pencil"],
         ["delete", "Löschen", "bi-trash"],
       ];
     default:
