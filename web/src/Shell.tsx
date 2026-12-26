@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { areaHash, availableAreas, parseArea, type Area } from "./area";
@@ -12,13 +12,13 @@ import { Todo } from "./todo/Todo";
 import { withTransition } from "./motion";
 
 /** Bereiche in der Seitenleiste (Mac). */
-export function AreaNav({ area }: { area: Area }) {
+export function AreaNav({ area, onHome }: { area: Area; onHome: (e: MouseEvent) => void }) {
   return (
     <>
-      <div className="brand">
+      <a className="brand" href={areaHash(area)} onClick={onHome} aria-label="Zur Startseite des Bereichs">
         <img src="/logo-64.png" alt="" width="18" height="18" />
-        Quarto
-      </div>
+        <span>Quarto</span>
+      </a>
       <nav className="area-nav">
         {availableAreas().map((a) => (
           <a key={a.key} href={areaHash(a.key)} className={`side-link ${area === a.key ? "active" : ""}`}>
@@ -62,11 +62,27 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
     document.documentElement.dataset.area = area;
   }, [area]);
 
+  // Logo/QUARTO: zurück auf die Startseite des Bereichs (wie Purl), neuer key schließt auch Menü, Dialoge und Aufgeklapptes
+  const [home, setHome] = useState(0);
+  const goHome = (e: MouseEvent) => {
+    e.preventDefault();
+    window.location.hash = areaHash(area); // vor dem Neuaufbau, sonst liest der Bereich noch die alte Ansicht
+    setHome((n) => n + 1);
+    window.scrollTo(0, 0);
+  };
+  const nav = <AreaNav area={area} onHome={goHome} />;
+  const brand = (
+    <a className="topbar-title" href={areaHash(area)} onClick={goHome} aria-label="Zur Startseite des Bereichs">
+      <img className="topbar-mark" src="/logo-64.png" alt="" />
+      <span className="logo-text">QUARTO</span>
+    </a>
+  );
+
   return (
     <div className="shell">
-      {(area === "todo" || area === "freizeit") && <Todo store={todo} api={todoApi} area={area} nav={<AreaNav area={area} />} />}
-      {area === "einkauf" && <Einkauf api={einkauf} nav={<AreaNav area="einkauf" />} />}
-      {area === "finanzen" && <Finanzen api={api} nav={<AreaNav area="finanzen" />} />}
+      {(area === "todo" || area === "freizeit") && <Todo key={home} store={todo} api={todoApi} area={area} nav={nav} brand={brand} />}
+      {area === "einkauf" && <Einkauf key={home} api={einkauf} nav={nav} brand={brand} />}
+      {area === "finanzen" && <Finanzen key={home} api={api} nav={nav} brand={brand} />}
       <TabBar area={area} />
       <div className="statusbar-fill" aria-hidden="true" />
     </div>

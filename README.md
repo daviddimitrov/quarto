@@ -646,6 +646,7 @@ Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do b
 
 - **Logo:** Diagonaler Verlauf durch die drei Bereichsfarben (blau-lila, pink, gold-orange), Stimmung wie GTA VI. Alle Icons, Favicon und Startbilder sind daraus erzeugt.
 - **Startbild:** `web/public/splash/` hat ein dunkles Startbild mit Logo pro iPhone-Größe (`apple-touch-startup-image`), `index.html` zeigt dasselbe Bild, bis React steht.
+- **Logo oben:** Tippen auf Logo oder „QUARTO“ (Kopfzeile am iPhone, Seitenleiste am Mac) führt immer zur Startseite des aktuellen Bereichs, schließt Offenes und scrollt nach oben (`goHome` in `web/src/Shell.tsx`).
 - **Übergänge:** Bereichswechsel blenden mit der View Transitions API über (`web/src/motion.ts`), Tab- und Seitenleiste bleiben stehen. Bei „Bewegung reduzieren“ ohne Animation.
 - **Laden und leer:** Platzhalter-Zeilen statt „Lädt …“ und leere Zustände mit Symbol und Hinweis (`web/src/ui.tsx`).
 

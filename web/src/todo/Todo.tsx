@@ -259,7 +259,7 @@ function AufbruchStrip({ store }: { store: TodoStore }) {
   );
 }
 
-export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api: TodoApi; nav?: ReactNode; area?: "todo" | "freizeit" }) {
+export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoStore; api: TodoApi; nav?: ReactNode; brand?: ReactNode; area?: "todo" | "freizeit" }) {
   const view = useView();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   useEffect(() => store.setView(view), [store, view]);
@@ -458,7 +458,7 @@ export function Todo({ store, api, nav, area = "todo" }: { store: TodoStore; api
             <button type="button" className={`icon-btn${navOpen ? " active" : ""}`} onClick={() => setNavOpen(!navOpen)} aria-label="Menü" aria-expanded={navOpen}>
               <i className={`bi ${navOpen ? "bi-x-lg" : "bi-list"}`} />
             </button>
-            <div className="topbar-title"><img className="topbar-mark" src="/logo-64.png" alt="" /><span className="logo-text">QUARTO</span></div>
+            {brand}
           </header>
           {navOpen && (
             <>

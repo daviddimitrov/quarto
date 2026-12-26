@@ -45,7 +45,7 @@ function useShortAmounts(): [boolean, (e: MouseEvent) => void] {
   return [on, toggle];
 }
 
-export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
+export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: ReactNode }) {
   const [view, setView] = useState<View>("start");
   const [month, setMonth] = useState(() => monthToClose(new Date()));
   const [progress, setProgress] = useState<[number, number] | null>(null);
@@ -102,7 +102,7 @@ export function App({ api, nav }: { api: Api; nav?: ReactNode }) {
           >
             <i className={`bi ${menuOpen ? "bi-x-lg" : "bi-list"}`} />
           </button>
-          <div className="topbar-title"><img className="topbar-mark" src="/logo-64.png" alt="" /><span className="logo-text">QUARTO</span></div>
+          {brand}
         </header>
         {menuOpen && (
           <>

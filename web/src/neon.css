@@ -411,7 +411,11 @@ input, select, textarea { border-radius: 12px !important; }
 /* Feste Kopfzeile wie Purl: Burger, Logo „QUARTO“ im Bereichsverlauf */
 .topbar-mark { width: 20px; height: 20px; flex: none; }
 .topbar-title .logo-text { font-weight: 900; font-style: italic; letter-spacing: .04em; padding-right: .1em; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.topbar-title { flex: 0 1 auto; }
+.topbar-title { flex: 0 1 auto; min-height: 44px; }
+/* Logo als Knopf zur Startseite des Bereichs: leuchtet beim Antippen und klingt weich aus (wie Purl) */
+a:is(.topbar-title, .brand) { text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent; }
+a:is(.topbar-title, .brand) > * { transition: filter .5s; }
+a:is(.topbar-title, .brand):active > * { transition: none; filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 3px #fff8); }
 @media (max-width: 899px) {
   .topbar { position: sticky; top: calc(env(safe-area-inset-top) + 12px); z-index: 30; pointer-events: none; }
   .topbar > * { pointer-events: auto; }
