@@ -54,6 +54,8 @@ def liste(profile, db, uhr):
     add_task(db, "steuer", long_term=True, deadline=MORGEN)
     add_task(db, "keller", long_term=True)
     add_task(db, "rest", spontan=True, today=1)
+    add_task(db, "liegengeblieben", spontan=True)
+    add_task(db, "naechste_woche", spontan=True, due_date="2027-01-04")
     add_task(db, "pflanze", planta_key="p:w", today=1)
     add_task(db, "waesche", evergreen=True, tageszeit="morgens", subtasks=[{"id": "s", "name": "Farbe", "done": True}])
 

@@ -43,17 +43,13 @@ def stand(items, tag=None):
     ]
     evergreens = [t for t in tasks if t.get("evergreen")]
     kopien = {copy_id(e["id"], iso): e["id"] for e in evergreens}
+    # Kopien von Evergreens nur, wenn sie morgen von selbst kämen, sonst stünden sie doppelt zum Evergreen da
     aufgaben = [
         t
         for t in tasks
         if not t.get("evergreen")
         and t["id"] not in kopien
-        and (
-            t.get("today") == 1
-            or t.get("long_term")
-            or (t.get("due_date") and t["due_date"] <= iso)
-            or t.get("spontan")
-        )
+        and (t.get("today") == 1 or t.get("long_term") or (t.get("due_date") and t["due_date"] <= iso))
     ]
     budget = tomorrow_budget(profile, tasks)
     chosen = auswahl(plan, tasks, tag, budget)[0]

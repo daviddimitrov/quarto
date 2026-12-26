@@ -1,6 +1,7 @@
 /* Morgen planen: Karte in Heute, Sternenhimmel mit Horizont, Tageskarte und Listen zum Dazuholen */
-.mp-card { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 10px; padding: 14px 16px; border-radius: 24px; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg, #EC4FA8, #7B6CF6) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -10px #EC4FA8; }
-.mp-moon { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(120deg, #EC4FA8, #7B6CF6); color: #fff; font-size: 21px; }
+.mp-card { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 66px; margin: 0 0 10px; padding: 10px 14px; border-radius: 24px; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg, #EC4FA8, #7B6CF6) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -10px #EC4FA8; }
+/* So groß wie die Haken in Heute */
+.mp-moon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(120deg, #EC4FA8, #7B6CF6); color: #fff; font-size: 17px; }
 .mp-text { flex: 1; min-width: 0; }
 .mp-text strong { display: block; font-size: 17px; }
 .mp-text small { font-size: 13.5px; color: var(--muted); }

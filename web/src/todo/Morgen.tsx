@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
 import { deadlineKind, isWork, parseQuick } from "./logic";
-import { chosen, countText, groups, minutesOf, planDay, planText, type Plan } from "./morgen";
+import { chosen, countText, evergreenIds, groups, minutesOf, planDay, planText, type Plan } from "./morgen";
 import type { TodoStore } from "./store";
 import type { Task } from "./types";
 import { daysUntil, shortDays } from "./dates";
@@ -106,9 +106,10 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
     height.current = null;
   }, [drin]);
 
-  const toggle = (id: string, below = true) => {
+  /** Mehrere IDs nur bei Evergreens: raus gehen alle, rein nur die erste. */
+  const toggle = (id: string, below = true, ids = [id]) => {
     if (below) height.current = card.current?.offsetHeight ?? null;
-    setOwn(drin.includes(id) ? drin.filter((d) => d !== id) : [...drin, id]);
+    setOwn(ids.some((i) => drin.includes(i)) ? drin.filter((d) => !ids.includes(d)) : [...drin, id]);
   };
 
   const attempt = async (run: () => Promise<void>) => {
@@ -192,8 +193,8 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
         <i className="bi bi-plus-lg" />
         <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
       </form>
-      <Group title="Von heute offen" tasks={rest.heute} onAdd={toggle} />
-      <Group title="Diese Woche" tasks={rest.woche} onAdd={toggle} />
+      <Group title="Von heute offen" tasks={rest.heute} onAdd={(id) => toggle(id)} />
+      <Group title="Diese Woche" tasks={rest.woche} onAdd={(id) => toggle(id)} />
       {plan.evergreens.length > 0 && (
         <section>
           <Head title="Evergreens" />
@@ -201,9 +202,10 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
             {[...plan.evergreens]
               .sort((a, b) => a.name.localeCompare(b.name, "de"))
               .map((t) => {
-                const on = drin.includes(String(t.id));
+                const ids = evergreenIds(plan, t);
+                const on = ids.some((id) => drin.includes(id));
                 return (
-                  <button key={t.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => toggle(String(t.id))}>
+                  <button key={t.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => toggle(ids[0], true, ids)}>
                     {on && <i className="bi bi-check-lg" />}
                     {t.name}
                   </button>
@@ -212,9 +214,9 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
           </div>
         </section>
       )}
-      <Group title="Ohne Datum" tasks={rest.ohneDatum} onAdd={toggle} />
-      <Group title="Irgendwann" tasks={rest.irgendwann} onAdd={toggle} />
-      <Group title="Fällig, passt nicht in die Zeit" tasks={rest.serien} onAdd={toggle} />
+      <Group title="Ohne Datum" tasks={rest.ohneDatum} onAdd={(id) => toggle(id)} />
+      <Group title="Irgendwann" tasks={rest.irgendwann} onAdd={(id) => toggle(id)} />
+      <Group title="Fällig, passt nicht in die Zeit" tasks={rest.serien} onAdd={(id) => toggle(id)} />
       <div className="mp-foot">
         {error && (
           <p className="gm-error" role="alert">

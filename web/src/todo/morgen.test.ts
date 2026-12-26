@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosen, groups, minutesOf, planDay, planDone, planFor, planTasks, planText, type Plan } from "./morgen";
+import { chosen, evergreenIds, groups, minutesOf, planDay, planDone, planFor, planTasks, planText, type Plan } from "./morgen";
 import type { Task } from "./types";
 
 // Montag, 28. Dezember 2026, 21 Uhr
@@ -50,6 +50,13 @@ describe("Morgen planen", () => {
     expect(planText(list)).toBe("4 To-dos · 15 min");
     expect(planText([task("x")])).toBe("1 To-do");
     expect(planDay(PLAN)).toBe("Dienstag");
+  });
+
+  it("zeigt Kopien von Evergreens nur beim Evergreen", () => {
+    const plan = { ...PLAN, aufgaben: [...PLAN.aufgaben, task("kopie", { name: "waesche", spontan: true, today: 1 })] };
+    expect(evergreenIds(plan, plan.evergreens[0])).toEqual(["kopie", "waesche"]);
+    expect(evergreenIds(plan, plan.evergreens[1])).toEqual(["muell"]);
+    expect(Object.values(groups(plan, [], NOW)).flatMap(ids)).not.toContain("kopie");
   });
 
   it("steckt jede nicht gewählte Aufgabe in genau eine Gruppe", () => {
