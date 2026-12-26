@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from einkauf import categories, ki, logic, quick, rechte, rezept_import
+from einkauf import categories, ki, logic, news, quick, rechte, rezept_import
 from einkauf.repo import CATEGORY, DINNER_GROUPS, LINE, MEAL, RECIPE, STAPLE, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -374,6 +374,7 @@ def recipe_cooked(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     if recipe is None:
         raise HttpError(404, "not found")
     repo.put(RECIPE, {**recipe, "cooked": datetime.now(UTC).date().isoformat()})
+    news.add(rechte.claims(event), "cooked", recipe["id"], recipe["name"])
     return quick_view(repo)
 
 
@@ -482,6 +483,8 @@ def delete_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     state = repo.state()
     meals = {m["id"] for m in state["meals"] if m["recipe"] == recipe_id}
     repo.delete_many([*meal_keys(state, meals), (RECIPE, recipe_id)])
+    for meal_id in meals:
+        news.remove("meal", meal_id)
     return fresh(repo)
 
 
@@ -501,13 +504,16 @@ def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
         if not i.get("pantry")
     ]
     repo.put_many([(MEAL, meal), *((LINE, x) for x in lines)])
+    news.add(rechte.claims(event), "meal", meal["id"], recipe["name"])
     return fresh(repo)
 
 
 @route("DELETE", "/meals/{id}", "dinner")
 def deactivate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     """Deaktivieren oder „Gekocht“: noch nicht gekaufte Zutaten verschwinden von der Liste."""
-    repo.delete_many(meal_keys(repo.state(), {check_id(params["id"])}))
+    meal_id = check_id(params["id"])
+    repo.delete_many(meal_keys(repo.state(), {meal_id}))
+    news.remove("meal", meal_id)
     return fresh(repo)
 
 

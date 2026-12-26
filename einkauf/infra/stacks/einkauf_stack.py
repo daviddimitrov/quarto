@@ -22,7 +22,7 @@ API_HOST_PARAM = "/quarto/einkauf/api-host"
 # Login über den User Pool von Quarto (Stack ElevenMinutesStack). Jeder Quarto-Nutzer im Haushalt darf rein.
 QUARTO_POOL_PARAM = "/quarto/cognito/user-pool-id"
 QUARTO_CLIENT_PARAM = "/quarto/cognito/web-client-id"
-# Tabelle des Stacks ElevenMinutesStack (To-Do), nur gelesen
+# Tabelle des Stacks ElevenMinutesStack (To-Do), gelesen (geschrieben nur PK NEWS)
 QUICK_KEY_TABLE = "quarto"
 # KI-Assistent (Stack QuartoAssistent) ordnet neue Artikel einer Ladenkategorie zu und liest importierte Rezepte.
 # Fehlt er, gilt die Stichwort-Schätzung.
@@ -71,6 +71,14 @@ class EinkaufStack(Stack):
         )
         table.grant_read_write_data(fn)
         ddb.Table.from_table_name(self, "QuartoTable", QUICK_KEY_TABLE).grant_read_data(fn)
+        # Schreiben nur in die Warteschlange der Sammelnachricht (PK NEWS), sonst bleibt die Tabelle nur lesbar
+        fn.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["dynamodb:PutItem", "dynamodb:DeleteItem"],
+                resources=[f"arn:aws:dynamodb:{self.region}:{self.account}:table/{QUICK_KEY_TABLE}"],
+                conditions={"ForAllValues:StringEquals": {"dynamodb:LeadingKeys": ["NEWS"]}},
+            )
+        )
         fn.add_to_role_policy(
             iam.PolicyStatement(
                 actions=["lambda:InvokeFunction"],

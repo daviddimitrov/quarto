@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+import rechte
 from collect_today import AWS_CONFIG, query_all, table
 
 VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
@@ -194,6 +195,89 @@ def send_to_user(user_id, message, items=None, exclude_device=None, urgency="hig
     return sent
 
 
+# ---------- Aktionen des anderen ----------
+
+# Warteschlange: PK NEWS, SK <kind>#<id>. Essen und Gekocht schreibt die Einkaufs-API (einkauf/news.py),
+# neue gemeinsame Filme die To-Do-API. Wird etwas vorher wieder entfernt, ist der Eintrag weg.
+NEWS = "NEWS"
+# Etwas unter 30 Minuten, damit der 15-Minuten-Takt nicht knapp verfehlt wird
+NEWS_WAIT = 29 * 60
+
+
+def add_news(login, kind, item_id, name):
+    """Merkt eine Aktion für die Sammelnachricht. Darf die Aktion selbst nie scheitern lassen."""
+    try:
+        table.put_item(
+            Item={
+                "PK": NEWS,
+                "SK": f"{kind}#{item_id}",
+                "by": login,
+                "kind": kind,
+                "name": name,
+                "at": int(time.time()),
+            }
+        )
+    except Exception as e:
+        print(f"Sammelnachricht nicht vorgemerkt: {e}")
+
+
+def remove_news(kind, item_id):
+    try:
+        table.delete_item(Key={"PK": NEWS, "SK": f"{kind}#{item_id}"})
+    except Exception as e:
+        print(f"Sammelnachricht nicht entfernt: {e}")
+
+
+def news_message(who, news):
+    """Eine Nachricht aus allem, was eine Person gesammelt hat."""
+    parts = []
+    for kind, one, many in (
+        ("meal", "Essen geplant", "{} Essen geplant"),
+        ("cooked", "Gekocht", "{} Essen gekocht"),
+        ("media", "Neuer Film", "{} neue Filme"),
+    ):
+        names = [n["name"] for n in sorted(news, key=lambda n: n["at"]) if n["kind"] == kind]
+        if not names:
+            continue
+        # Serien stehen mit in der Liste, dann passt „Film“ nicht
+        if kind == "media" and any(n["SK"].startswith("media#tv-") for n in news):
+            labels = ("Neu in Kino & TV", "{} neu in Kino & TV")
+        else:
+            labels = (one, many)
+        parts.append((labels[0] if len(names) == 1 else labels[1].format(len(names)), ", ".join(names)))
+    body = " · ".join([parts[0][1], *(f"{label}: {names}" for label, names in parts[1:])])
+    only_media = all(n["kind"] == "media" for n in news)
+    return {
+        "title": f"{who}: {parts[0][0]}",
+        "body": body,
+        "url": APP_URL + ("#/freizeit/kino" if only_media else "#/einkauf/dinner"),
+        "tag": "quarto-partner",
+    }
+
+
+def send_news(profiles):
+    """Schickt je Person, deren älteste Aktion 30 Minuten her ist, eine Nachricht an alle anderen."""
+    by_login = {}
+    for item in query_all(NEWS):
+        by_login.setdefault(item["by"], []).append(item)
+    results = {}
+    for login, news in by_login.items():
+        if min(n["at"] for n in news) > time.time() - NEWS_WAIT:
+            continue
+        for profile in profiles:
+            name = str(profile.get("name", ""))
+            if name.lower() == login or not profile.get("partner_push", True):
+                continue
+            erlaubt = rechte.bereiche({"cognito:groups": profile.get("rolle")})
+            visible = [n for n in news if rechte.darf(erlaubt, "kino" if n["kind"] == "media" else "dinner")]
+            if visible:
+                user_id = profile["PK"].removeprefix("USER#")
+                results[user_id] = send_to_user(user_id, news_message(login.capitalize(), visible))
+        for n in news:
+            table.delete_item(Key={"PK": NEWS, "SK": n["SK"]})
+    return results
+
+
 # ---------- Morgennachricht ----------
 
 
@@ -295,6 +379,9 @@ def lambda_handler(event, context):
     slot = f"{now.hour:02d}:{now.minute - now.minute % 15:02d}"
     today = now.date().isoformat()
     profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
+    news = send_news(profiles)
+    if news:
+        print(json.dumps({"partner": news}))
     results = {}
     for profile in profiles:
         user_id = profile["PK"].removeprefix("USER#")

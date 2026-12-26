@@ -134,6 +134,8 @@ export class ElevenMinutesStack extends cdk.Stack {
     const pushFn = new lambda.Function(this, 'PushFn', {
       ...common,
       handler: 'push.lambda_handler',
+      // Rechte der Rollen, für die Sammelnachricht über Aktionen des anderen
+      environment: { ...common.environment, ROLLEN: JSON.stringify(ROLLEN) },
       memorySize: 256,
       timeout: cdk.Duration.seconds(60),
     });
@@ -386,6 +388,7 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/push/key', [M.GET]],
       ['/user/{userId}/push', [M.POST, M.DELETE]],
       ['/user/{userId}/push/test', [M.POST]],
+      ['/user/{userId}/push/partner', [M.GET, M.PUT]],
       ['/user/{userId}/notifications', [M.PUT]],
       ['/user/{userId}/redistribute', [M.POST]],
       ['/user/{userId}/tasks/replacements', [M.GET]],

@@ -856,7 +856,16 @@ def user_from_token(event):
 
 # Bereich je Route (rollen.json). Was hier fehlt, zählt als To-Do: Neue Routen sind für Rollen erst einmal gesperrt.
 # None heißt: jedes angemeldete Konto.
-ROUTE_AREAS = {"GET /user": None}
+ROUTE_AREAS = {
+    "GET /user": None,
+    # Mitteilungen auf dem eigenen Gerät braucht jedes Konto
+    "GET /push/key": None,
+    "POST /user/{userId}/push": None,
+    "DELETE /user/{userId}/push": None,
+    "POST /user/{userId}/push/test": None,
+    "GET /user/{userId}/push/partner": None,
+    "PUT /user/{userId}/push/partner": None,
+}
 
 
 def route_area(route_key):
@@ -964,12 +973,32 @@ def put_notifications(p, body):
     return 200, {"notifications": clean}
 
 
+def partner_get(p, body):
+    prof = get_profile(p["userId"]) or {}
+    others = [n for uid, n in media.profile_names().items() if uid != p["userId"]]
+    name = " und ".join(n[:1].upper() + n[1:] for n in others)
+    return 200, {"on": bool(prof.get("partner_push", True)), "name": name}
+
+
+def partner_put(p, body):
+    if not isinstance(body.get("on"), bool):
+        return 400, {"message": "on muss true oder false sein"}
+    table.update_item(
+        Key={"PK": f"USER#{p['userId']}", "SK": "PROFILE"},
+        UpdateExpression="SET partner_push = :on",
+        ExpressionAttributeValues={":on": body["on"]},
+        ConditionExpression="attribute_exists(PK)",
+    )
+    return 200, {"on": body["on"]}
+
+
 def push_test(p, body):
     items = query_all(f"USER#{p['userId']}")
     today_iso = today().isoformat()
+    extra = "" if p.get("eingeschraenkt") else " Heute steht nichts mit ASAP oder Deadline an."
     message = push.morning_message(items, today_iso) or {
         "title": "Testnachricht",
-        "body": "Funktioniert. Heute steht nichts mit ASAP oder Deadline an.",
+        "body": "Funktioniert." + extra,
         "url": push.APP_URL,
     }
     return 200, {"sent": push.send_to_user(p["userId"], message, items)}
@@ -1003,7 +1032,10 @@ def media_add(p, body):
     if media.exists(p["userId"], kind, int(body["tmdbId"]), info.get("season")):
         return 409, {"message": "Steht schon auf einer Liste"}
     owner = media.SHARED if body.get("shared") else p["userId"]
-    return 201, media.to_dto(media.store(owner, kind, int(body["tmdbId"]), info), p["userId"])
+    item = media.store(owner, kind, int(body["tmdbId"]), info)
+    if owner == media.SHARED:
+        news_media(p, item)
+    return 201, media.to_dto(item, p["userId"])
 
 
 def media_watched(p, body):
@@ -1017,10 +1049,16 @@ def media_update(p, body):
     item = media.find(p["userId"], p["mediaId"])
     if item is None:
         return 404, {"message": "Nicht gefunden"}
+    before = item["PK"]
     try:
         item = media.update(p["userId"], item, body)
     except ValueError as e:
         return 400, {"message": str(e)}
+    if item["PK"] != before:
+        if item["PK"] == media.pk(media.SHARED):
+            news_media(p, item)
+        else:
+            push.remove_news("media", item["SK"].removeprefix("MEDIA#"))
     return 200, media.to_dto(item, p["userId"], media.profile_names())
 
 
@@ -1028,7 +1066,13 @@ def media_delete(p, body):
     item = media.find(p["userId"], p["mediaId"])
     if item:
         table.delete_item(Key={"PK": item["PK"], "SK": item["SK"]})
+        push.remove_news("media", item["SK"].removeprefix("MEDIA#"))
     return 204, {}
+
+
+def news_media(p, item):
+    name = media.label(item)
+    push.add_news(p["user_name"], "media", item["SK"].removeprefix("MEDIA#"), name)
 
 
 def aufbruch_get(p, body):
@@ -1184,6 +1228,8 @@ ROUTES = {
     "POST /user/{userId}/push": push_subscribe,
     "DELETE /user/{userId}/push": push_unsubscribe,
     "POST /user/{userId}/push/test": push_test,
+    "GET /user/{userId}/push/partner": partner_get,
+    "PUT /user/{userId}/push/partner": partner_put,
     "PUT /user/{userId}/notifications": put_notifications,
     "POST /user/{userId}/redistribute": redistribute,
     "GET /media/search": media_search,
