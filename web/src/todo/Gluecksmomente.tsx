@@ -1,51 +1,107 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { balls, kandidatLabel, monthMoments, monthName, wahlTitel, WAHL_NAMEN, weekday, weekdayShort, weekDays, years, type Glueck, type Moment, type Wahl } from "./gluecksmomente";
+import { kandidatLabel, monthName, sunday, wahlTitel, WAHL_NAMEN, weekday, weekdayShort, weekDays, wochen, wochenTitel, type Glueck, type Moment, type Wahl } from "./gluecksmomente";
+import { Himmel, naechste, type Szene } from "./sternbild";
 import type { TodoStore } from "./store";
 import "./gluecksmomente.css";
 import { Skeleton } from "../ui";
 
 const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
-/** So lange sieht man die Kugel fallen, bevor die Karte verschwindet. */
-const DROP_MS = 1900;
+/** So lange sieht man den Stern an seinen Platz fliegen, bevor die Karte verschwindet. */
+const FLUG_MS = 3000;
+/** Platz fürs Sternbild auf der Karte in Heute, wie .gm-frage > .gm-body in der CSS. */
+const HIMMEL_PX = 180;
 
-/** Glas mit einer Kugel je Moment, Gewähltes ist golden. drop: die letzte Kugel fällt hinein. */
-function Jar({ momente, width, big = false, drop = false }: { momente: Moment[]; width: number; big?: boolean; drop?: boolean }) {
-  const r = big ? 11.5 : 6.6;
-  const list = balls(momente.map((m) => m.stufe), r);
-  return (
-    <svg className="gm-jar" width={width} height={width * 1.3} viewBox="0 0 100 130" aria-hidden="true">
-      <defs>
-        {[["pink", "#FFE3F4", "#FF6EC1", "#B0308A"], ["lila", "#EDE8FF", "#9D8CFF", "#5B45D6"], ["gold", "#FFF6DC", "#FFC861", "#FF8A3D"]].map(([id, a, b, c]) => (
-          <radialGradient key={id} id={`gm-${id}`} cx=".35" cy=".3">
-            <stop offset="0" stopColor={a} />
-            <stop offset=".45" stopColor={b} />
-            <stop offset="1" stopColor={c} />
-          </radialGradient>
-        ))}
-        {[["glow", "#EC4FA8", ".4"], ["shine", "#FFA84D", ".9"]].map(([id, c, o]) => (
-          <radialGradient key={id} id={`gm-${id}`}>
-            <stop offset="0" stopColor={c} stopOpacity={o} />
-            <stop offset="1" stopColor={c} stopOpacity="0" />
-          </radialGradient>
-        ))}
-      </defs>
-      {list.length > 0 && <ellipse cx="50" cy="88" rx="50" ry="42" fill="url(#gm-glow)" />}
-      <path d="M26 20Q26 28 17 33Q10 38 10 48V108Q10 122 24 122H76Q90 122 90 108V48Q90 38 83 33Q74 28 74 20Z" fill="rgba(255,255,255,.06)" stroke="rgba(252,239,255,.5)" strokeWidth="1.6" />
-      {list.map((b, i) => (
-        <g key={i} className={drop && i === list.length - 1 ? "gm-drop" : undefined}>
-          {b.gold && <circle cx={b.x} cy={b.y} r={r * 1.9} fill="url(#gm-shine)" />}
-          <circle cx={b.x} cy={b.y} r={r * 0.95} fill={`url(#gm-${b.gold ? "gold" : b.pink ? "pink" : "lila"})`} />
-        </g>
-      ))}
-      <path d="M18 50V100" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".28" />
-      <g className={drop ? "gm-lid" : undefined}>
-        <rect x="22" y="8" width="56" height="13" rx="5" fill="#FFA84D" />
-        <rect x="22" y="8" width="56" height="5" rx="2.5" fill="#FFD36B" />
-      </g>
-    </svg>
-  );
+/** Bewegter Sternenhimmel. ort: im Flug die Woche, an der man gerade ist; Wischen meldet die nächste über onOrt. */
+function Sterne({ szene, label, className = "", ort = 0, onOrt, onTippe }: { szene: Szene; label: string; className?: string; ort?: number; onOrt?: (i: number) => void; onTippe?: (key: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const props = { szene, ort, onOrt, onTippe };
+  const jetzt = useRef(props);
+  jetzt.current = props;
+  // Neue Woche oder neuer Stern: das Bild baut sich frisch auf
+  const start = `${szene.modus}${szene.neu ?? ""}${szene.modus === "flug" ? "" : szene.wochen.map((w) => w.sonntag).join()}`;
+  const startRef = useRef(start);
+  startRef.current = start;
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const c = canvas?.getContext("2d");
+    if (!canvas || !c) return;
+    const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const himmel = new Himmel(c, getComputedStyle(canvas).fontFamily, ruhig);
+    let raf = 0;
+    let zuletzt = "";
+    let kamera = jetzt.current.ort;
+    let dreh = 0;
+    let finger: { x: number; y: number; weg: number } | null = null;
+
+    const frame = (ms: number) => {
+      raf = requestAnimationFrame(frame);
+      const W = canvas.clientWidth;
+      const H = canvas.clientHeight;
+      const d = Math.min(2, devicePixelRatio || 1);
+      if (canvas.width !== Math.floor(W * d) || canvas.height !== Math.floor(H * d)) {
+        canvas.width = Math.floor(W * d);
+        canvas.height = Math.floor(H * d);
+      }
+      if (zuletzt !== startRef.current) {
+        zuletzt = startRef.current;
+        himmel.neustart(ms / 1000);
+        dreh = 0;
+      }
+      const ziel = jetzt.current.ort;
+      if (!finger) kamera = ruhig ? ziel : kamera + (ziel - kamera) * 0.07;
+      c.setTransform(d, 0, 0, d, 0, 0);
+      himmel.zeichne(jetzt.current.szene, W, H, ms / 1000, kamera, dreh);
+    };
+    const sichtbar = new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(raf);
+      if (e.isIntersecting) raf = requestAnimationFrame(frame);
+    });
+    sichtbar.observe(canvas);
+
+    const down = (e: PointerEvent) => {
+      finger = { x: e.offsetX, y: e.offsetY, weg: 0 };
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const move = (e: PointerEvent) => {
+      if (!finger) return;
+      const dx = e.offsetX - finger.x;
+      finger = { x: e.offsetX, y: e.offsetY, weg: finger.weg + Math.hypot(dx, e.offsetY - finger.y) };
+      dreh += dx / 110;
+      const { szene: s, onOrt: melde, ort: alt } = jetzt.current;
+      if (s.modus !== "flug") return;
+      kamera = Math.max(-0.3, Math.min(s.wochen.length - 0.7, kamera - dx / (canvas.clientWidth * 0.45)));
+      const neu = naechste(kamera, s.wochen.length);
+      if (neu !== alt) melde?.(neu);
+    };
+    const up = () => {
+      const f = finger;
+      finger = null;
+      if (!f || f.weg > 9) return;
+      const weit = (t: { x: number; y: number }) => Math.hypot(t.x - f.x, t.y - f.y);
+      const treffer = himmel.treffer.filter((t) => weit(t) < t.r).sort((a, b) => weit(a) - weit(b))[0];
+      if (treffer) jetzt.current.onTippe?.(treffer.key);
+    };
+    const cancel = () => {
+      finger = null;
+    };
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", up);
+    canvas.addEventListener("pointercancel", cancel);
+    return () => {
+      cancelAnimationFrame(raf);
+      sichtbar.disconnect();
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointercancel", cancel);
+    };
+  }, []);
+
+  return <canvas ref={ref} className={`gm-himmel ${className}`} role="img" aria-label={label} />;
 }
 
 /** Karte mit der Frage. In Heute für heute, mit Knöpfen für verpasste Tage der Woche; auf der Seite für einen festen Tag. */
@@ -56,7 +112,7 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
   const [text, setText] = useState(old?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Nach dem Speichern: Stand mit der neuen Kugel, solange sie fällt
+  // Nach dem Speichern: Stand mit dem neuen Stern, solange er fliegt
   const [saved, setSaved] = useState<Glueck | null>(null);
   const missed = tag ? [] : days.filter((d) => !d.moment && d.datum < glueck.heute);
   const today = datum === glueck.heute;
@@ -77,7 +133,7 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
       if (!value || old?.text) return finish();
       (document.activeElement as HTMLElement | null)?.blur();
       setSaved(next);
-      setTimeout(finish, DROP_MS);
+      setTimeout(finish, FLUG_MS);
     } catch (e) {
       setError(errorText(e, NO_NET));
       setBusy(false);
@@ -87,17 +143,15 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
     e.preventDefault();
     if (text.trim() && !busy) void save(text.trim());
   };
-  // Die neue Kugel liegt immer obenauf, auch bei einem nachgetragenen Tag
-  const moments = weekDays(saved ?? glueck).flatMap((d) => (d.moment?.text ? [d.moment] : []));
-  if (saved) moments.sort((a, b) => Number(a.datum === datum) - Number(b.datum === datum));
+  const woche = wochen(saved ?? glueck).find((w) => w.sonntag === sunday(datum)) ?? { sonntag: sunday(datum), momente: [] };
 
   return (
-    <section className="gm-card">
-      <Jar momente={moments} width={84} big drop={!!saved} />
+    <section className="gm-card gm-frage">
+      <Sterne szene={{ modus: "woche", wochen: [woche], neu: saved ? datum : undefined, ohneText: true, hoehe: HIMMEL_PX }} label="Sternbild dieser Woche" />
       <div className="gm-body">
         {saved ? (
           <div className="gm-saved" role="status">
-            <span className="gm-kicker">Im Glas</span>
+            <span className="gm-kicker">Dein neuer Stern</span>
             <strong>{text}</strong>
           </div>
         ) : (
@@ -107,7 +161,7 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
             </label>
             <form className="gm-in" autoComplete="off" onSubmit={submit}>
               <input id="gm-text" type="text" maxLength={200} enterKeyHint="done" placeholder="Etwas Kleines reicht" value={text} onChange={(e) => setText(e.target.value)} />
-              <button type="submit" aria-label="Ins Glas legen" disabled={!text.trim() || busy}>
+              <button type="submit" aria-label="Speichern" disabled={!text.trim() || busy}>
                 <i className="bi bi-arrow-up" />
               </button>
             </form>
@@ -150,7 +204,7 @@ export function Sheet({ label, className = "", onClose, children }: { label: str
 }
 
 const FRAGE = { 1: "Welcher war der schönste?", 2: "Welcher überstrahlt den Monat?", 3: "Dein Glücksmoment des Jahres?" };
-const FERTIG = { 1: "Ins Monatsglas legen", 2: "Moment des Monats", 3: "Moment des Jahres" };
+const FERTIG = { 1: "Moment der Woche", 2: "Moment des Monats", 3: "Moment des Jahres" };
 
 /** Karte „Glücksmoment der Woche/des Monats/des Jahres“ und die Wahl dahinter. */
 export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Glueck; wahl: Wahl; api: TodoApi; store: TodoStore; onDone: () => void }) {
@@ -159,8 +213,13 @@ export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Gluec
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const momente = glueck.momente.filter((m) => wahl.kandidaten.includes(m.datum));
-  // Im Glas leuchtet nur, was gerade gewählt ist
-  const shown = momente.map((m) => ({ ...m, stufe: m.datum === pick ? 1 : 0 }));
+  // Golden leuchtet nur, was gerade gewählt ist
+  const bilder = wochen(glueck)
+    .filter((w) => w.momente.some((m) => wahl.kandidaten.includes(m.datum)))
+    .map((w) => ({ ...w, momente: w.momente.map((m) => ({ ...m, stufe: m.datum === pick ? 1 : 0 })) }));
+  const szene: Szene = { modus: wahl.stufe === 1 ? "woche" : "raster", wochen: bilder, auswahl: pick, ohneText: true };
+  // In der Woche tippt man auf einen Stern, sonst auf das Sternbild einer Woche
+  const tippe = (key: string) => setPick(wahl.kandidaten.find((k) => k === key || (wahl.stufe > 1 && sunday(k) === key)) ?? pick);
 
   const save = async () => {
     if (!pick) return;
@@ -180,7 +239,7 @@ export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Gluec
   return (
     <>
       <button type="button" className="gm-card gm-wahl" onClick={() => setOpen(true)}>
-        <Jar momente={shown} width={64} big />
+        <Sterne szene={{ modus: "woche", wochen: bilder.slice(-1), ohneText: true }} label="Sternbild" className="klein" />
         <span className="gm-body">
           <span className="gm-kicker">{wahlTitel(wahl)}</span>
           <span className="gm-q">{WAHL_NAMEN[wahl.stufe]} wählen</span>
@@ -191,7 +250,7 @@ export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Gluec
         <Sheet label={WAHL_NAMEN[wahl.stufe]} onClose={() => setOpen(false)}>
           <div className="gm-kicker">{wahlTitel(wahl)}</div>
           <h2>{FRAGE[wahl.stufe]}</h2>
-          <Jar momente={shown} width={150} big />
+          <Sterne szene={szene} label="Deine Sterne zur Wahl" onTippe={tippe} />
           <div className="gm-pills" role="radiogroup" aria-label={WAHL_NAMEN[wahl.stufe]}>
             {momente.map((m) => (
               <button key={m.datum} type="button" role="radio" aria-checked={pick === m.datum} className={pick === m.datum ? "on" : ""} onClick={() => setPick(m.datum)}>
@@ -210,24 +269,147 @@ export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Gluec
   );
 }
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
+type Ansicht = "woche" | "monat" | "jahr";
+const ANSICHTEN: [Ansicht, string][] = [["woche", "Woche"], ["monat", "Monat"], ["jahr", "Jahr"]];
+/** Beim Abfliegen des Jahres bleibt jede Woche so lange stehen. */
+const WOCHE_MS = 1700;
 
-/** Sammlung: laufende Woche, darunter je Jahr ein Regal mit einem Glas pro Monat. */
+function Liste({ momente, stufe }: { momente: Moment[]; stufe: 1 | 2 }) {
+  return (
+    <ul className="gm-list">
+      {momente.map((m) => (
+        <li key={m.datum} className={m.stufe ? "gold" : ""}>
+          <small>{kandidatLabel(stufe, m.datum)}</small>
+          <span>{m.text}</span>
+          {m.stufe > 0 && <em>{["", "Woche", "Monat", "Jahr"][m.stufe]}</em>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Sammlung: eine Woche als Sternbild, ein Monat nebeneinander, das Jahr als Flug von Woche zu Woche. */
 export function Gluecksmomente({ api, store, onWahl }: { api: TodoApi; store: TodoStore; onWahl: () => void }) {
   const glueck = store.getState().glueck;
   const [edit, setEdit] = useState<string | null>(null);
-  const [month, setMonth] = useState<string | null>(null);
+  const [ansicht, setAnsicht] = useState<Ansicht>("woche");
+  // Sonntag der Woche, bei der man gerade ist, gilt für alle drei Ansichten. null = die neueste
+  const [sonntag, setSonntag] = useState<string | null>(null);
+  const [auswahl, setAuswahl] = useState<string | null>(null);
+  const [autopilot, setAutopilot] = useState(false);
+
+  const alle = glueck ? wochen(glueck) : [];
+  const gefunden = alle.findIndex((w) => w.sonntag === sonntag);
+  const i = gefunden < 0 ? alle.length - 1 : gefunden;
+  const geheZu = (n: number) => {
+    setSonntag(alle[n].sonntag);
+    setAuswahl(null);
+  };
+  const naechsterHalt = alle[i + 1]?.sonntag;
+  useEffect(() => {
+    if (!autopilot) return;
+    if (!naechsterHalt) return setAutopilot(false);
+    const timer = setTimeout(() => setSonntag(naechsterHalt), WOCHE_MS);
+    return () => clearTimeout(timer);
+  }, [autopilot, naechsterHalt]);
+
   if (!glueck) return <Skeleton rows={4} />;
-  const days = weekDays(glueck);
-  const opened = month ? monthMoments(glueck, month) : [];
+  const w = alle[i];
+  const monat = w.sonntag.slice(0, 7);
+  const jahr = w.sonntag.slice(0, 4);
+  const imMonat = alle.filter((x) => x.sonntag.startsWith(monat));
+  const laufend = w.sonntag === sunday(glueck.heute);
+  const beste = w.momente.find((m) => m.stufe > 0);
+  const jahresbester = glueck.momente.find((m) => m.stufe === 3 && sunday(m.datum).startsWith(jahr));
+  const [zurueck, vor] =
+    ansicht === "monat"
+      ? [alle.findIndex((x) => x === imMonat[0]) - 1, alle.findIndex((x) => x === imMonat[imMonat.length - 1]) + 1]
+      : [i - 1, i + 1];
+  const szene: Szene = ansicht === "woche" ? { modus: "woche", wochen: [w], auswahl } : ansicht === "monat" ? { modus: "raster", wochen: imMonat } : { modus: "flug", wochen: alle };
+  const name = beste ? `„${beste.text}“` : laufend ? "Diese Woche" : "Sternbild der Woche";
+  const [kicker, titel] = ansicht === "woche" ? [wochenTitel(w.sonntag), name] : ansicht === "monat" ? [jahr, monthName(w.sonntag)] : [monthName(w.sonntag), jahr];
+  const wechsle = (a: Ansicht) => {
+    setAnsicht(a);
+    setAuswahl(null);
+    setAutopilot(false);
+  };
+  const tippe = (key: string) => {
+    if (ansicht === "woche") return setAuswahl(key);
+    setSonntag(key);
+    wechsle("woche");
+  };
+  const pfeil = (n: number, icon: string, label: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={!alle[n]}
+      onClick={() => {
+        setAutopilot(false);
+        geheZu(n);
+      }}
+    >
+      <i className={`bi ${icon}`} />
+    </button>
+  );
+
   return (
     <div className="gm-page">
       {glueck.wahl && <GlueckWahl key={glueck.wahl.stufe + glueck.wahl.kandidaten[0]} glueck={glueck} wahl={glueck.wahl} api={api} store={store} onDone={onWahl} />}
       {edit && <GlueckEintrag key={edit} tag={edit} glueck={glueck} api={api} store={store} onDone={() => setEdit(null)} />}
-      {days.length > 0 && (
+      <div className="seg seg-small" role="tablist" aria-label="Zeitraum">
+        {ANSICHTEN.map(([a, label]) => (
+          <button key={a} type="button" role="tab" aria-selected={ansicht === a} className={ansicht === a ? "active" : ""} onClick={() => wechsle(a)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <section className="gm-stage">
+        <Sterne
+          szene={szene}
+          ort={i}
+          label={`Sternenhimmel: ${kicker}, ${titel}`}
+          onTippe={tippe}
+          onOrt={(n) => {
+            setAutopilot(false);
+            geheZu(n);
+          }}
+        />
+        <div className="gm-oben">
+          <small>{kicker}</small>
+          <h2>{titel}</h2>
+        </div>
+        <div className="gm-unten">
+          {pfeil(zurueck, "bi-chevron-left", "Zurück")}
+          {ansicht === "jahr" && (
+            <span className="gm-wo">
+              <small>{wochenTitel(w.sonntag)}</small>
+              <strong>{beste?.text ?? w.momente[0]?.text ?? "Noch leer"}</strong>
+            </span>
+          )}
+          {pfeil(vor, "bi-chevron-right", "Weiter")}
+        </div>
+      </section>
+      {ansicht === "jahr" && alle.length > 1 && (
+        <button
+          type="button"
+          className="gm-go gm-flug"
+          onClick={() => {
+            if (!autopilot) geheZu(alle.findIndex((x) => x.sonntag.startsWith(jahr)));
+            setAutopilot(!autopilot);
+          }}
+        >
+          {autopilot ? "Anhalten" : `${jahr} abfliegen`}
+        </button>
+      )}
+      {ansicht === "jahr" && jahresbester && (
+        <div className="gm-best">
+          <span className="gm-kicker">Glücksmoment des Jahres</span>
+          <strong>{jahresbester.text}</strong>
+        </div>
+      )}
+      {ansicht === "woche" && laufend ? (
         <section className="gm-week">
-          <h2>Diese Woche</h2>
-          {days.map(({ datum, moment }) => (
+          {weekDays(glueck).map(({ datum, moment }) => (
             <button key={datum} type="button" className={moment?.stufe ? "gold" : ""} aria-expanded={edit === datum} onClick={() => setEdit(edit === datum ? null : datum)}>
               <small>{weekdayShort(datum)}</small>
               <span className={moment?.text ? "" : "muted"}>{moment ? moment.text || "Heute nicht" : "Eintragen"}</span>
@@ -235,50 +417,8 @@ export function Gluecksmomente({ api, store, onWahl }: { api: TodoApi; store: To
             </button>
           ))}
         </section>
-      )}
-      {years(glueck).map((year) => {
-        const best = glueck.momente.find((m) => m.stufe === 3 && monthMoments(glueck, year).includes(m));
-        return (
-          <section key={year} className="gm-year">
-            <h2>{year}</h2>
-            {best && (
-              <div className="gm-best">
-                <span className="gm-kicker">Glücksmoment des Jahres</span>
-                <strong>{best.text}</strong>
-              </div>
-            )}
-            <div className="gm-shelf">
-              {MONTHS.map((mm) => {
-                const key = `${year}-${mm}`;
-                const list = monthMoments(glueck, key);
-                const top = list.find((m) => m.stufe >= 2);
-                return (
-                  <button key={key} type="button" disabled={!list.length} onClick={() => setMonth(key)}>
-                    <Jar momente={list} width={82} />
-                    <span>{monthName(`${key}-01`)}</span>
-                    {top && <small>{top.text}</small>}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
-      {month && (
-        <Sheet label={monthName(`${month}-01`)} onClose={() => setMonth(null)}>
-          <div className="gm-kicker">{month.slice(0, 4)}</div>
-          <h2>{monthName(`${month}-01`)}</h2>
-          <Jar momente={opened} width={150} />
-          <ul className="gm-list">
-            {opened.map((m) => (
-              <li key={m.datum} className={m.stufe ? "gold" : ""}>
-                <small>{kandidatLabel(2, m.datum)}</small>
-                <span>{m.text}</span>
-                {m.stufe > 0 && <em>{["", "Woche", "Monat", "Jahr"][m.stufe]}</em>}
-              </li>
-            ))}
-          </ul>
-        </Sheet>
+      ) : (
+        <Liste momente={ansicht === "monat" ? imMonat.flatMap((x) => x.momente) : w.momente} stufe={ansicht === "monat" ? 2 : 1} />
       )}
     </div>
   );
