@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 import gluecksmomente
+import morgen
 import rechte
 from collect_today import AWS_CONFIG, query_all, table
 
@@ -153,9 +154,9 @@ def waits_for_evening(task, now, start):
 
 
 def all_today(items):
-    """Alles auf Heute, mit den Glücksmoment-To-dos, die nicht als Aufgabe gespeichert sind."""
+    """Alles auf Heute, mit Glücksmomenten und „Morgen planen“, die nicht als Aufgabe gespeichert sind."""
     tasks = [i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1]
-    return tasks + gluecksmomente.todos(items)
+    return tasks + gluecksmomente.todos(items) + morgen.todos(items)
 
 
 def visible_today(items):

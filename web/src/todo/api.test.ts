@@ -207,6 +207,17 @@ describe("TodoApi", () => {
     ]);
   });
 
+  it("reads and saves the plan for tomorrow", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.plan();
+    await api.savePlan("2026-12-29", ["a"]);
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/morgen", "GET"],
+      ["/api/todo/user/7/morgen", "PUT"],
+    ]);
+  });
+
   it("talks to Konto, Aufbruch and Kino & TV", async () => {
     const fetch = mockFetch();
     const api = new TodoApi(config, () => "david");

@@ -13,6 +13,7 @@ from ordering import renumber
 AWS_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"max_attempts": 3, "mode": "standard"})
 table = boto3.resource("dynamodb", config=AWS_CONFIG).Table(os.environ.get("TABLE_NAME", "quarto"))
 NO_VALUE = 10**9  # wie NULLS LAST in Postgres
+PLAN = "PLAN#"  # Plan für einen Tag, siehe morgen.py
 
 
 def query_all(pk):
@@ -101,48 +102,19 @@ def renumber_today(pk):
             )
 
 
-def collect_for_user(user_id, nightly):
-    pk = f"USER#{user_id}"
-    items = query_all(pk)
-    profile = next((i for i in items if i["SK"] == "PROFILE"), None)
-    if profile is None:
-        return None
-    # Gleiche Tagesgrenze wie api.today(): bis 2 Uhr gilt noch der Vortag
-    now = datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=2)
-    today = now.date().isoformat()
-    workday = now.weekday() < 5
-    tasks = [i for i in items if i["SK"].startswith("TASK#")]
+def tomorrow_budget(profile, tasks):
+    """Budget des nächsten Tages: offen gebliebene private Minuten von heute wandern mit, gedeckelt."""
+    open_minutes = sum(
+        int(t.get("duration") or 0)
+        for t in tasks
+        if kontext(t) == "privat" and t.get("today") == 1 and not t.get("spontan") and not t.get("long_term")
+    )
+    return min(int(profile.get("max_duration", 30)), int(profile.get("default_duration", 15)) + open_minutes)
 
-    # Urlaub: währenddessen bleiben die Listen leer, danach rücken die Fälligkeiten
-    vac_from, vac_to = profile.get("vacation_from"), profile.get("vacation_to")
-    on_vacation = bool(vac_from and vac_to and vac_from <= today <= vac_to)
-    shifted = 0
-    if nightly and vac_from and vac_to and today > vac_to:
-        shifted = shift_after_vacation(pk, tasks, vac_from, vac_to)
 
-    base = int(profile.get("default_duration", 15))
-    maximum = int(profile.get("max_duration", 30))
-    if nightly:
-        # Erledigt-Einträge von gestern und älter braucht niemand mehr.
-        # ARBEIT#: Reste des zurückgebauten Deloitte-Connectors (Dez. 2026), werden einmal mit aufgeräumt.
-        for old in (
-            i for i in items if (i["SK"].startswith("DONE#") and i["SK"][5:15] < today) or i["SK"].startswith("ARBEIT#")
-        ):
-            table.delete_item(Key={"PK": pk, "SK": old["SK"]})
-        # Offen gebliebene private Minuten von gestern wandern auf heute, gedeckelt
-        open_minutes = sum(
-            int(t.get("duration") or 0)
-            for t in tasks
-            if kontext(t) == "privat" and t.get("today") == 1 and not t.get("spontan") and not t.get("long_term")
-        )
-        budget = base if on_vacation else min(maximum, base + open_minutes)
-        table.update_item(
-            Key={"PK": pk, "SK": "PROFILE"},
-            UpdateExpression="SET budget = :b",
-            ExpressionAttributeValues={":b": budget},
-        )
-    else:
-        budget = min(maximum, max(base, int(profile.get("budget", base))))
+def choose(tasks, day, budget):
+    """Was an diesem Tag auf Heute kommt: (Schlüssel, private Minuten, Arbeit, Deadlines)."""
+    today_iso = day.isoformat()
 
     def is_due(t):
         return (
@@ -150,7 +122,7 @@ def collect_for_user(user_id, nightly):
             and not t.get("long_term")
             and not t.get("evergreen")
             and t.get("due_date")
-            and t["due_date"] <= today
+            and t["due_date"] <= today_iso
         )
 
     # Privat: nach Priorität, Fälligkeit und Rhythmus bis zum Zeitbudget
@@ -166,8 +138,8 @@ def collect_for_user(user_id, nightly):
 
     # Erst was zu lange festhängt, am stärksten überfällige zuerst. Die erste
     # davon kommt immer rein, damit große Aufgaben nicht ewig hinten runterfallen
-    starving = [t for t in private if is_starving(t, now.date())]
-    starving.sort(key=lambda t: -overdue_days(t, now.date()) / (interval_days(t) or 7))
+    starving = [t for t in private if is_starving(t, day)]
+    starving.sort(key=lambda t: -overdue_days(t, day) / (interval_days(t) or 7))
     for t in starving:
         d = int(t.get("duration") or 0)
         if not chosen or d == 0 or total + d <= budget:
@@ -184,13 +156,12 @@ def collect_for_user(user_id, nightly):
             chosen.add(t["SK"])
 
     # Arbeit: an Werktagen alles Fällige, ohne Budget
-    work = [t for t in tasks if kontext(t) == "arbeit" and is_due(t)] if workday else []
+    work = [t for t in tasks if kontext(t) == "arbeit" and is_due(t)] if day.weekday() < 5 else []
     chosen.update(t["SK"] for t in work)
 
     # Einmalige Aufgaben erst am Tag der Deadline (oder danach) auf heute holen, ohne Budget.
     # Arbeit nur an Werktagen, freitags auch, was am Wochenende fällig wäre.
-    today_iso = now.date().isoformat()
-    weekend_end = (now.date() + timedelta(days=2)).isoformat() if now.weekday() == 4 else today_iso
+    weekend_end = (day + timedelta(days=2)).isoformat() if day.weekday() == 4 else today_iso
     deadline_tasks = [
         t
         for t in tasks
@@ -198,11 +169,78 @@ def collect_for_user(user_id, nightly):
         and t.get("deadline")
         and (
             (kontext(t) == "privat" and t["deadline"] <= today_iso)
-            or (kontext(t) == "arbeit" and workday and t["deadline"] <= weekend_end)
+            or (kontext(t) == "arbeit" and day.weekday() < 5 and t["deadline"] <= weekend_end)
         )
     ]
     chosen.update(t["SK"] for t in deadline_tasks)
+    return chosen, total, work, deadline_tasks
 
+
+def kennung(t):
+    """Termin beim Planen. Ändert er sich danach (erledigt, verschoben), gilt der Plan für die Aufgabe nicht mehr."""
+    return t.get("deadline" if t.get("long_term") else "due_date") or ""
+
+
+def im_plan(plan, t):
+    """Entscheidet der Plan über diese Aufgabe? Nicht bei später Angelegtem, Erledigtem oder Verschobenem."""
+    return plan is not None and plan["stand"].get(t["id"]) == kennung(t)
+
+
+def auswahl(plan, tasks, day, budget):
+    """Wie choose, mit Plan aus morgen.py und Spontanem: das bleibt bis erledigt, Verschobenes kommt am Zieltag."""
+    frei = [t for t in tasks if not im_plan(plan, t)]
+    chosen, total, work, deadline_tasks = choose(frei, day, budget)
+    chosen.update(t["SK"] for t in tasks if im_plan(plan, t) and t["id"] in plan["drin"])
+    chosen.update(
+        t["SK"]
+        for t in frei
+        if t.get("spontan")
+        and (t.get("today") == 1 or (t.get("due_date") and t["due_date"] <= day.isoformat()))
+        and (kontext(t) == "privat" or day.weekday() < 5)
+    )
+    return chosen, total, work, deadline_tasks
+
+
+def collect_for_user(user_id, nightly):
+    pk = f"USER#{user_id}"
+    items = query_all(pk)
+    profile = next((i for i in items if i["SK"] == "PROFILE"), None)
+    if profile is None:
+        return None
+    # Gleiche Tagesgrenze wie api.today(): bis 2 Uhr gilt noch der Vortag
+    now = datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=2)
+    today = now.date().isoformat()
+    tasks = [i for i in items if i["SK"].startswith("TASK#")]
+
+    # Urlaub: währenddessen bleiben die Listen leer, danach rücken die Fälligkeiten
+    vac_from, vac_to = profile.get("vacation_from"), profile.get("vacation_to")
+    on_vacation = bool(vac_from and vac_to and vac_from <= today <= vac_to)
+    shifted = 0
+    if nightly and vac_from and vac_to and today > vac_to:
+        shifted = shift_after_vacation(pk, tasks, vac_from, vac_to)
+
+    base = int(profile.get("default_duration", 15))
+    maximum = int(profile.get("max_duration", 30))
+    if nightly:
+        # Erledigt-Einträge von gestern und älter braucht niemand mehr.
+        # ARBEIT#: Reste des zurückgebauten Deloitte-Connectors (Dez. 2026), werden einmal mit aufgeräumt.
+        for old in (
+            i
+            for i in items
+            if (i["SK"].startswith(("DONE#", PLAN)) and i["SK"][5:15] < today) or i["SK"].startswith("ARBEIT#")
+        ):
+            table.delete_item(Key={"PK": pk, "SK": old["SK"]})
+        budget = base if on_vacation else tomorrow_budget(profile, tasks)
+        table.update_item(
+            Key={"PK": pk, "SK": "PROFILE"},
+            UpdateExpression="SET budget = :b",
+            ExpressionAttributeValues={":b": budget},
+        )
+    else:
+        budget = min(maximum, max(base, int(profile.get("budget", base))))
+
+    plan = next((i for i in items if i["SK"] == PLAN + today), None)
+    chosen, total, work, deadline_tasks = auswahl(plan, tasks, now.date(), budget)
     if on_vacation:
         chosen, total, work, deadline_tasks = set(), 0, [], []
 
@@ -221,24 +259,26 @@ def collect_for_user(user_id, nightly):
     # Arbeit nur werktags. Erledigte Unteraufgaben bleiben abgehakt.
     if not on_vacation:
         for t in tasks:
-            due = t.get("due_date")
-            if (
-                t.get("spontan")
-                and t.get("today") != 1
-                and due
-                and due <= today
-                and (kontext(t) == "privat" or workday)
-            ):
+            if not t.get("spontan"):
+                continue
+            if t["SK"] in chosen and t.get("today") != 1:
                 table.update_item(
                     Key={"PK": pk, "SK": t["SK"]},
                     UpdateExpression="SET today = :v REMOVE due_date",
                     ExpressionAttributeValues={":v": 1},
                 )
+            elif t["SK"] not in chosen and t.get("today") == 1 and im_plan(plan, t):
+                # Aus dem Plan genommen: kommt am Tag danach wieder
+                table.update_item(
+                    Key={"PK": pk, "SK": t["SK"]},
+                    UpdateExpression="SET today = :v, due_date = :d",
+                    ExpressionAttributeValues={":v": 0, ":d": (now.date() + timedelta(days=1)).isoformat()},
+                )
     # Morgens Standardreihenfolge: Evergreens oben, Serien in der Mitte, Einmaliges unten
     if nightly and not on_vacation:
         renumber_today(pk)
     return {
-        "selected": len(chosen),
+        "selected": sum(1 for t in tasks if t["SK"] in chosen and not t.get("spontan")),
         "minutes": total,
         "budget": budget,
         "arbeit": len(work),

@@ -21,6 +21,7 @@ _mock.start()
 import api
 import collect_today
 import gluecksmomente
+import morgen
 import planta
 import push
 
@@ -62,6 +63,13 @@ def no_network(monkeypatch):
 def ohne_gluecksmomente(monkeypatch):
     """Sonst zählt ab dem Start in jedem Test ein Abend-To-do mit."""
     monkeypatch.setattr(gluecksmomente, "START", date(9999, 1, 1))
+
+
+@pytest.fixture(autouse=True)
+def ohne_planung(monkeypatch, request):
+    """Ebenso „Morgen planen“, außer in den eigenen Tests."""
+    if request.module.__name__ != "test_morgen":
+        monkeypatch.setattr(morgen, "todos", lambda items: [])
 
 
 @pytest.fixture

@@ -1,0 +1,54 @@
+/** Morgen planen ohne React: das To-do in Heute, Gruppen zum Dazuholen, Minuten. Den Vorschlag rechnet die API (morgen.py). */
+
+import { addDays, isoDate, parseIso, startOfToday } from "./dates";
+import { hasDue, isThisWeek, isWork, sortLong, sortToday } from "./logic";
+import type { DoneItem, Task } from "./types";
+
+/** `drin`: IDs der Aufgaben und Evergreens, die morgen kommen. */
+export type Plan = { datum: string; geplant: boolean; urlaub: boolean; budget: number; drin: string[]; aufgaben: Task[]; evergreens: Task[] };
+
+export const PLAN_ID = "morgen-planen";
+
+/** Der gespeicherte Stand gilt nur, solange er wirklich von morgen handelt. */
+export function planFor(plan: Plan | null, now: number = Date.now()): Plan | null {
+  return plan && !plan.urlaub && plan.datum === isoDate(addDays(startOfToday(now), 1)) ? plan : null;
+}
+
+/** Das To-do in Heute, wartet wie andere Abend-To-dos. */
+export const planTasks = (plan: Plan | null): Task[] => (plan && !plan.geplant ? [{ id: PLAN_ID, name: "Morgen planen", tageszeit: "abends" }] : []);
+
+export const planDone = (plan: Plan | null): DoneItem[] => (plan?.geplant ? [{ id: PLAN_ID, name: "Morgen geplant" }] : []);
+
+/** Gewähltes in der Reihenfolge von Heute, Evergreens am Ende. */
+export function chosen(plan: Plan, drin: string[]): Task[] {
+  const has = (t: Task) => drin.includes(String(t.id));
+  return [...sortToday(plan.aufgaben.filter(has)), ...plan.evergreens.filter(has)];
+}
+
+/** Private Minuten wie im Budget, Arbeit hat keine. */
+export const minutesOf = (tasks: Task[]) => tasks.reduce((sum, t) => sum + (isWork(t) ? 0 : (t.duration ?? 0)), 0);
+
+/** Nicht Gewähltes in Gruppen. Jede Aufgabe steht genau in einer. */
+export function groups(plan: Plan, drin: string[], now: number = Date.now()): Record<"heute" | "woche" | "ohneDatum" | "irgendwann" | "serien", Task[]> {
+  const rest = plan.aufgaben.filter((t) => !drin.includes(String(t.id)));
+  const later = rest.filter((t) => t.today !== 1);
+  const once = sortLong(later.filter((t) => t.longTerm || t.spontan));
+  return {
+    heute: sortToday(rest.filter((t) => t.today === 1)),
+    woche: once.filter((t) => isThisWeek(t, now)),
+    ohneDatum: once.filter((t) => !isThisWeek(t, now) && !hasDue(t)),
+    irgendwann: once.filter((t) => !isThisWeek(t, now) && hasDue(t)),
+    serien: later.filter((t) => !t.longTerm && !t.spontan),
+  };
+}
+
+const dayName = new Intl.DateTimeFormat("de-DE", { weekday: "long" });
+export const planDay = (plan: Plan) => dayName.format(parseIso(plan.datum));
+
+export const countText = (n: number) => `${n} To-do${n === 1 ? "" : "s"}`;
+
+/** „4 To-dos · 25 min“ */
+export function planText(tasks: Task[]): string {
+  const minutes = minutesOf(tasks);
+  return `${countText(tasks.length)}${minutes ? ` · ${minutes} min` : ""}`;
+}

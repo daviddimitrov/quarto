@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { chosen, groups, minutesOf, planDay, planDone, planFor, planTasks, planText, type Plan } from "./morgen";
+import type { Task } from "./types";
+
+// Montag, 28. Dezember 2026, 21 Uhr
+const NOW = new Date(2026, 11, 28, 21).getTime();
+const task = (id: string, p: Partial<Task> = {}): Task => ({ id, name: id, ...p });
+const PLAN: Plan = {
+  datum: "2026-12-29",
+  geplant: false,
+  urlaub: false,
+  budget: 30,
+  drin: ["keller", "bad", "waesche", "outlook"],
+  aufgaben: [
+    task("keller", { longTerm: true, tageszeit: "abends" }),
+    task("bad", { duration: 15 }),
+    task("outlook", { kontext: "arbeit", duration: 20 }),
+    task("kueche", { duration: 10 }),
+    task("offen", { today: 1, duration: 5 }),
+    task("mama", { longTerm: true, deadline: "2027-01-02" }),
+    task("steuer", { longTerm: true, deadline: "2027-02-02" }),
+    task("fotobuch", { longTerm: true }),
+  ],
+  evergreens: [task("waesche", { evergreen: true }), task("muell", { evergreen: true })],
+};
+const ids = (list: Task[]) => list.map((t) => t.id);
+
+describe("Morgen planen", () => {
+  it("gilt nur für den nächsten Tag, bis 2 Uhr nachts, und nicht im Urlaub", () => {
+    expect(planFor(PLAN, NOW)).toBe(PLAN);
+    expect(planFor(PLAN, new Date(2026, 11, 29, 1).getTime())).toBe(PLAN);
+    expect(planFor(PLAN, new Date(2026, 11, 29, 2).getTime())).toBeNull();
+    expect(planFor({ ...PLAN, urlaub: true }, NOW)).toBeNull();
+    expect(planFor(null, NOW)).toBeNull();
+  });
+
+  it("ist ein Abend-To-do, bis geplant ist", () => {
+    expect(planTasks(PLAN)[0].tageszeit).toBe("abends");
+    expect(planDone(PLAN)).toEqual([]);
+    expect(planTasks({ ...PLAN, geplant: true })).toEqual([]);
+    expect(planDone({ ...PLAN, geplant: true })).toHaveLength(1);
+    expect(planTasks(null)).toEqual([]);
+  });
+
+  it("zeigt Gewähltes wie in Heute sortiert, Evergreens am Ende, Minuten ohne Arbeit", () => {
+    const list = chosen(PLAN, PLAN.drin);
+    expect(ids(list)).toEqual(["outlook", "bad", "keller", "waesche"]);
+    expect(minutesOf(list)).toBe(15);
+    expect(planText(list)).toBe("4 To-dos · 15 min");
+    expect(planText([task("x")])).toBe("1 To-do");
+    expect(planDay(PLAN)).toBe("Dienstag");
+  });
+
+  it("steckt jede nicht gewählte Aufgabe in genau eine Gruppe", () => {
+    const g = groups(PLAN, PLAN.drin, NOW);
+    expect(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, ids(v)]))).toEqual({
+      heute: ["offen"],
+      woche: ["mama"],
+      ohneDatum: ["fotobuch"],
+      irgendwann: ["steuer"],
+      serien: ["kueche"],
+    });
+  });
+});
