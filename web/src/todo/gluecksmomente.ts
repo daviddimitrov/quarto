@@ -46,7 +46,7 @@ export const monthMoments = (g: Glueck, month: string) => g.momente.filter((m) =
 /** Jahre für das Regal, neuestes oben. Vor dem Start schon das erste. */
 export function years(g: Glueck): string[] {
   const days = [g.heute < g.start ? g.start : g.heute, ...g.momente.map((m) => m.datum)];
-  return [...new Set(days.map((d) => sunday(d).slice(0, 4)))].sort().reverse();
+  return [...new Set(days.map((d) => sunday(d).slice(0, 4)))].sort((a, b) => b.localeCompare(a));
 }
 
 const format = (options: Intl.DateTimeFormatOptions) => {
