@@ -49,6 +49,7 @@ function merge(list: Group[]): Group[] {
       ids: [...other.ids, ...g.ids],
       origins: [...new Set([...other.origins, ...g.origins])],
       editable: false,
+      parts: undefined,
     });
   }
   return [...byKey.values()];
@@ -81,7 +82,7 @@ export function applyOp(state: State, op: Op): State {
       if (op.qty === null) return { ...state, list: state.list.filter((g) => !hit(g)) };
       const qty = op.qty;
       const list = state.list.map((g) =>
-        hit(g) ? { ...g, qty, unit: op.unit, key: `${norm(g.name)}|${largeUnit(op.unit)}|${g.done ? 1 : 0}` } : g,
+        hit(g) ? { ...g, qty, unit: op.unit, parts: undefined, key: `${norm(g.name)}|${largeUnit(op.unit)}|${g.done ? 1 : 0}` } : g,
       );
       return { ...state, list: merge(list) };
     }
