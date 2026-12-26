@@ -145,3 +145,16 @@ def test_asap_immer_auf_heute_auch_ueber_budget(profile, db):
     assert get(db, "hunger")["today"] == 1
     assert get(db, "asap")["today"] == 1
     assert get(db, "mittel")["today"] == 0
+
+
+def test_nacht_loescht_evergreen_kopien_nach_nicht_heute(profile, db):
+    add_task(db, "ev", evergreen=True)
+    add_task(db, "weg", spontan=True, today=0)
+    add_task(db, "heute", spontan=True, today=1)
+    add_task(db, "verschoben", spontan=True, today=0, due_date=iso(3))
+    add_task(db, "einmalig", long_term=True, today=0)
+    collect_today.collect_for_user("u1", nightly=False)
+    assert get(db, "weg")
+    collect_today.collect_for_user("u1", nightly=True)
+    assert get(db, "weg") is None
+    assert all(get(db, i) for i in ("ev", "heute", "verschoben", "einmalig"))

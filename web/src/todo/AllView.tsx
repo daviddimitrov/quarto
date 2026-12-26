@@ -49,7 +49,8 @@ export function AllView({
   const { all, allKontext, pending, today } = useSyncExternalStore(store.subscribe, store.getState);
   const [input, setInput] = useState("");
   const [info, setInfo] = useState(false);
-  const tasks = (all ?? []).filter((t) => !t.evergreen);
+  // Kopien von Evergreens gehören zum Tag: sie stehen in Heute oder, verschoben, unter Einmalig
+  const tasks = (all ?? []).filter((t) => !t.evergreen && !t.spontan);
   const evergreens = evergreenChips(
     (all ?? []).filter((t) => t.evergreen),
     today ?? [],
