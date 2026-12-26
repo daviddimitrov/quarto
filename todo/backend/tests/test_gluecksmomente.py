@@ -64,6 +64,20 @@ def test_verpasster_sonntag_kommt_am_montag(profile, am):
     assert put("2026-12-29", text="zu spät")[0] == 400
 
 
+def test_die_ersten_zwei_tage(profile, am, monkeypatch):
+    """Start am Samstag, 26.12.: am Sonntag die Wahl der Woche, aber keine für Monat und Jahr."""
+    monkeypatch.setattr(gluecksmomente, "START", date(2026, 12, 26))
+    am("2026-12-26")
+    assert call(GET)[1]["offen"] is True
+    assert put("2026-12-25", text="zu früh")[0] == 400
+    put("2026-12-26", text="Weihnachten")
+    am("2026-12-27")
+    assert put("2026-12-27", text="Schnee")[1]["wahl"] == {"stufe": 1, "kandidaten": ["2026-12-26", "2026-12-27"]}
+    assert put("2026-12-26", stufe=1)[1]["wahl"] is None
+    am("2027-01-01")
+    assert call(GET)[1]["wahl"] is None
+
+
 def test_ganzes_jahr(profile, am):
     """Jeden Tag ein Eintrag, jede Wahl sofort: 52 Wochen, 12 Monate, 1 Jahr, an den richtigen Tagen."""
     tag, wahlen = date(2026, 12, 28), []

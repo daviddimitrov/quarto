@@ -43,9 +43,9 @@ export function weekDays(g: Glueck): { datum: string; moment?: Moment }[] {
 /** Alle echten Momente eines Monats, `month` als „2027-01“. */
 export const monthMoments = (g: Glueck, month: string) => g.momente.filter((m) => m.text && sunday(m.datum).startsWith(month));
 
-/** Jahre für das Regal, neuestes oben. Vor dem Start schon das erste. */
+/** Jahre für das Regal, neuestes oben. */
 export function years(g: Glueck): string[] {
-  const days = [g.heute < g.start ? g.start : g.heute, ...g.momente.map((m) => m.datum)];
+  const days = [g.heute, ...g.momente.map((m) => m.datum)];
   return [...new Set(days.map((d) => sunday(d).slice(0, 4)))].sort((a, b) => b.localeCompare(a));
 }
 
