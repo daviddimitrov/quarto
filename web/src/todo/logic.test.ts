@@ -37,6 +37,10 @@ describe("dates", () => {
     expect(daysUntil("2026-12-10T00:00:00", NOW)).toBe(7);
     expect(daysUntil("2026-11-29", NOW)).toBe(-4);
     expect([0, 1, -1, 5, -3].map(shortDays)).toEqual(["heute", "morgen", "gestern", "in 5d", "-3d"]);
+    expect([6, 7, 11, 29, 30, 65, 138, 339, 351, 700].map(shortDays)).toEqual(
+      ["in 6d", "in 1w", "in 2w", "in 4w", "in 1m", "in 2m", "in 5m", "in 11m", "in 1y", "in 2y"],
+    );
+    expect([-6, -10, -45].map(shortDays)).toEqual(["-6d", "-1w", "-1m"]);
     expect(formatDay(parseIso("2026-12-03"))).toMatch(/3\. Dez/);
   });
 });
@@ -58,7 +62,7 @@ describe("logic", () => {
       { text: "morgen", kind: "chip-hot" },
       { text: "5m", kind: "muted" },
     ]);
-    expect(todayMeta(task({ deadline: "2026-12-20" }), NOW)).toEqual([{ text: "in 17d", kind: "chip" }]);
+    expect(todayMeta(task({ deadline: "2026-12-20" }), NOW)).toEqual([{ text: "in 2w", kind: "chip" }]);
     expect(todayMeta(task({ dueDate: "2026-11-29" }), NOW)).toEqual([{ text: "-4d", kind: "overdue" }]);
     expect(todayMeta(task({ deadline: "2026-11-29" }), NOW)).toEqual([{ text: "-4d", kind: "chip-late" }]);
     expect(todayMeta(task({ dueDate: "2026-12-03", duration: 10, kontext: "arbeit" }), NOW)).toEqual([]);

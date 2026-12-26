@@ -1,6 +1,6 @@
 /** Reine Fachlogik der Heute-Ansicht, ohne React. Übernommen aus todo/frontend/js/main.js. */
 
-import { daysUntil, formatDay, parseDeadline, parseIso, shortDays } from "./dates";
+import { daysUntil, formatDay, parseDeadline, parseIso, shortDays, spanText } from "./dates";
 import type { AufbruchPlan, AufbruchStep, DoneItem, Profile, Subtask, Task } from "./types";
 
 /** Standardreihenfolge wie im Backend (ordering.py): Spontanes oben, Serien in der Mitte, Einmaliges unten. */
@@ -117,7 +117,7 @@ export function todayMeta(t: Task, now: number = Date.now(), long = false): Meta
     // Verschobene Evergreen-Kopie: wann sie wieder auf Heute kommt
     meta.push({ text: shortDays(daysUntil(t.dueDate, now)), kind: "chip" });
   } else if (!long && t.dueDate && daysUntil(t.dueDate, now) < 0) {
-    meta.push({ text: `${daysUntil(t.dueDate, now)}d`, kind: "overdue" });
+    meta.push({ text: spanText(daysUntil(t.dueDate, now)), kind: "overdue" });
   }
   if (!long && !isWork(t) && t.duration) meta.push({ text: `${t.duration}m`, kind: "muted" });
   return meta;

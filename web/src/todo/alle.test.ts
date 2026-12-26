@@ -24,7 +24,7 @@ describe("Alle", () => {
       prio: "asap",
     });
     expect(allMeta(task({ deadline: "2026-12-04", dueDate: "2026-12-20" }), NOW).date).toEqual({ text: "morgen", kind: "chip-hot" });
-    expect(allMeta(task({ deadline: "2026-12-20" }), NOW).date).toEqual({ text: "in 17d", kind: "chip" });
+    expect(allMeta(task({ deadline: "2026-12-20" }), NOW).date).toEqual({ text: "in 2w", kind: "chip" });
     expect(allMeta(task({ dueDate: "2026-12-05" }), NOW).date).toEqual({ text: "in 2d", kind: "muted" });
     expect(allMeta(task({ kontext: "arbeit", duration: 15, priorityLevel: { id: 1, name: "ASAP" } }), NOW)).toEqual({
       date: null,
