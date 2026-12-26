@@ -92,6 +92,17 @@ describe("allMeta bei inaktiven Serien", () => {
   });
 });
 
+describe("Aktiv-Knopf im Fenster", () => {
+  it("schickt inaktiv nur beim Umschalten", () => {
+    const t = { id: "a", name: "Adventskalender", dueDate: "2026-12-24", rhythm: 1, duration: 5 } as Task;
+    expect(editBody(formOf(t), t, "privat", [])).not.toHaveProperty("inaktiv");
+    expect(editBody({ ...formOf(t), inaktiv: true }, t, "privat", [])).toMatchObject({ inaktiv: true });
+    const ruht = { ...t, inaktiv: true };
+    expect(editBody(formOf(ruht), ruht, "privat", [])).not.toHaveProperty("inaktiv");
+    expect(editBody({ ...formOf(ruht), inaktiv: false }, ruht, "privat", [])).toMatchObject({ inaktiv: false });
+  });
+});
+
 describe("formProblem", () => {
   it("nimmt Zahl-Rhythmen der API als Text, sonst wirft Speichern", () => {
     const t = { id: "a", name: "Aufräumen", dueDate: "2026-12-10", rhythm: 1, duration: 6, priorityLevel: { id: 1 } } as Task;
