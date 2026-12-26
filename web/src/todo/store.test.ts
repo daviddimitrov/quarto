@@ -38,11 +38,12 @@ function fakeApi() {
     evergreens: vi.fn(async () => EVERGREENS),
     all: vi.fn(async (kontext: string): Promise<Task[]> => (kontext === "arbeit" ? WORK : ALL)),
     glueck: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: true, wahl: null })),
+    plan: vi.fn(async () => ({ datum: "2026-12-29", geplant: false, urlaub: false, budget: 15, drin: [], aufgaben: [], evergreens: [] })),
     aufbruch: vi.fn(async () => ({ plan: { date: "2026-12-03", arrival: "09:00", steps: [] } })),
     replacements: vi.fn(async (): Promise<Task[]> => []),
     action: vi.fn(async () => undefined),
     putTask: vi.fn(async () => undefined),
-    createTask: vi.fn(async () => undefined),
+    createTask: vi.fn(async () => undefined as never),
     deleteTask: vi.fn(async () => undefined),
     sendOnClose: vi.fn(() => true),
   };
@@ -297,7 +298,7 @@ describe("TodoStore", () => {
     expect(store.getState().long?.at(-1)?.name).toBe("Milch");
 
     api.action.mockResolvedValue(undefined);
-    api.createTask.mockResolvedValue(undefined);
+    api.createTask.mockResolvedValue(undefined as never);
     const op = (api.action.mock.calls[0] as unknown as string[])[2];
     await vi.advanceTimersByTimeAsync(RETRY_MS);
     expect(store.getState()).toMatchObject({ offline: false, queued: 0 });
@@ -399,6 +400,8 @@ describe("TodoStore", () => {
     expect(store.getState().aufbruch).toBeNull();
     store.setGlueck({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: false, wahl: null });
     expect(new TodoStore(api, "t", storage as unknown as Storage).getState().glueck?.offen).toBe(false);
+    store.setPlan({ datum: "2026-12-29", geplant: true, urlaub: false, budget: 15, drin: ["b"], aufgaben: [], evergreens: [] });
+    expect(new TodoStore(api, "t", storage as unknown as Storage).getState().plan?.drin).toEqual(["b"]);
     store.setView("kino");
     expect(store.getState().view).toBe("kino");
   });

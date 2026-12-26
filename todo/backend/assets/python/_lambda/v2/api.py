@@ -15,6 +15,7 @@ import aufbruch
 import geschenke
 import gluecksmomente
 import media
+import morgen
 import planta
 import push
 import rechte
@@ -1135,6 +1136,22 @@ def gluecksmomente_put(p, body):
         return 400, {"message": str(e)}
 
 
+def morgen_dto(user_id, s):
+    profile = get_profile(user_id)
+    return {**s, **{k: [to_dto(t, user_id, profile) for t in s[k]] for k in ("aufgaben", "evergreens")}}
+
+
+def morgen_get(p, body):
+    return 200, morgen_dto(p["userId"], morgen.load(p["userId"]))
+
+
+def morgen_put(p, body):
+    try:
+        return 200, morgen_dto(p["userId"], morgen.save(p["userId"], body))
+    except ValueError as e:
+        return 400, {"message": str(e)}
+
+
 def geschenke_get(p, body):
     result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
@@ -1224,6 +1241,8 @@ ROUTES = {
     "DELETE /user/{userId}/tickets/{ticketId}": tickets_delete,
     "GET /user/{userId}/gluecksmomente": gluecksmomente_get,
     "PUT /user/{userId}/gluecksmomente/{datum}": gluecksmomente_put,
+    "GET /user/{userId}/morgen": morgen_get,
+    "PUT /user/{userId}/morgen": morgen_put,
     "GET /user/{userId}/geschenke": geschenke_get,
     "POST /user/{userId}/geschenke/personen": person_add,
     "PUT /user/{userId}/geschenke/personen/{personId}": person_put,
@@ -1309,7 +1328,7 @@ def lambda_handler(event, context):
                 if isinstance(body, dict):
                     body["user_id"] = uid
                 # Ändert sich die Zahl offener Aufgaben von Heute, bekommen die anderen Geräte eine Mitteilung
-                watch = re.search("^(?!GET).*/(task|gluecksmomente)", event["routeKey"])
+                watch = re.search("^(?!GET).*/(task|gluecksmomente|morgen)", event["routeKey"])
                 before = push.open_today_count(query_all(f"USER#{uid}")) if watch else None
                 status, payload = handler(params, body)
                 if watch and status < 300:

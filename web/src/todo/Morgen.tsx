@@ -1,0 +1,230 @@
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+
+import { errorText, type TodoApi } from "./api";
+import { Sheet } from "./Gluecksmomente";
+import { deadlineKind, isWork, parseQuick } from "./logic";
+import { chosen, countText, groups, minutesOf, planDay, planText, type Plan } from "./morgen";
+import type { TodoStore } from "./store";
+import type { Task } from "./types";
+import { daysUntil, shortDays } from "./dates";
+import "./morgen.css";
+
+const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
+
+/** To-do ganz unten in Heute. Öffnet die Planung. */
+export function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
+  return (
+    <button type="button" className="mp-card" onClick={onOpen}>
+      <span className="mp-moon">
+        <i className="bi bi-moon-stars" />
+      </span>
+      <span className="mp-text">
+        <strong>Morgen planen</strong>
+        <small>
+          {planDay(plan)}: schon {planText(chosen(plan, plan.drin))}
+        </small>
+      </span>
+      <i className="bi bi-chevron-right" />
+    </button>
+  );
+}
+
+/** Sternenhimmel mit Horizont, dahinter die Ansprache. */
+function Sky({ hello, title }: { hello: string; title: string }) {
+  return (
+    <header className="mp-sky">
+      <svg aria-hidden="true">
+        <pattern id="mp-stars" width="393" height="200" patternUnits="userSpaceOnUse">
+          {Array.from({ length: 46 }, (_, i) => (
+            <circle key={i} cx={(i * 83) % 393} cy={(i * 47) % 200} r={0.6 + (i % 3) * 0.4} fill="#fff" opacity={0.25 + (i % 5) * 0.13} />
+          ))}
+        </pattern>
+        <rect width="100%" height="100%" fill="url(#mp-stars)" />
+      </svg>
+      <span className="mp-horizon" />
+      <p>{hello}</p>
+      <h2>{title}</h2>
+    </header>
+  );
+}
+
+const icon = (t: Task) => (isWork(t) ? "bi-briefcase" : t.evergreen || t.spontan ? "bi-stars" : t.longTerm ? "bi-pin-angle" : "bi-arrow-repeat");
+
+function Head({ title, count }: { title: string; count?: number }) {
+  return (
+    <h3 className="section-head">
+      <span>{title}</span>
+      <span className="mono muted">{count}</span>
+      <span className="rule" />
+    </h3>
+  );
+}
+
+function Group({ title, tasks, onAdd }: { title: string; tasks: Task[]; onAdd: (id: string) => void }) {
+  if (!tasks.length) return null;
+  return (
+    <section>
+      <Head title={title} count={tasks.length} />
+      {tasks.map((t) => {
+        const due = t.deadline || (t.spontan && t.dueDate) || null;
+        const days = due ? daysUntil(due) : 0;
+        return (
+          <button key={t.id} type="button" className={`mp-row${isWork(t) ? " work" : ""}`} aria-label={`${t.name} dazuholen`} onClick={() => onAdd(String(t.id))}>
+            <span className="mp-name">{t.name}</span>
+            {due && <span className={`chip mono${{ chip: "", "chip-hot": " hot", "chip-late": " late" }[deadlineKind(days) as string] ?? ""}`}>{shortDays(days)}</span>}
+            {!isWork(t) && t.duration ? <span className="mp-min mono">{t.duration}m</span> : null}
+            <span className="mp-plus">
+              <i className="bi bi-plus-lg" />
+            </span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Den nächsten Tag zusammenstellen: oben die Tageskarte, darunter alles zum Dazuholen. */
+export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api: TodoApi; store: TodoStore; name: string; onClose: () => void }) {
+  // Bis zum ersten Tipp gilt der Vorschlag der API, danach die eigene Auswahl
+  const [own, setOwn] = useState<string[] | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [finished, setFinished] = useState(false);
+  const drin = own ?? plan.drin;
+  const tasks = chosen(plan, drin);
+  const rest = groups(plan, drin);
+  const minutes = minutesOf(tasks);
+  const day = planDay(plan);
+  const card = useRef<HTMLDivElement>(null);
+  const height = useRef<number | null>(null);
+
+  // Beim Dazuholen wächst die Karte oben: mitscrollen, damit die Liste unter dem Finger stehen bleibt
+  useLayoutEffect(() => {
+    if (height.current === null || !card.current) return;
+    card.current.closest("dialog")?.scrollBy(0, card.current.offsetHeight - height.current);
+    height.current = null;
+  }, [drin]);
+
+  const toggle = (id: string, below = true) => {
+    if (below) height.current = card.current?.offsetHeight ?? null;
+    setOwn(drin.includes(id) ? drin.filter((d) => d !== id) : [...drin, id]);
+  };
+
+  const attempt = async (run: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await run();
+    } catch (e) {
+      setError(errorText(e, NO_NET));
+    }
+    setBusy(false);
+  };
+
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const entries = parseQuick(text);
+    if (!entries.length || busy) return;
+    void attempt(async () => {
+      const made: string[] = [];
+      for (const entry of entries) made.push(String((await api.createTask({ ...entry, longTerm: true, spontan: false })).task.id));
+      setOwn([...drin, ...made]);
+      setText("");
+      const next = await api.plan();
+      store.setPlan(next);
+      if (made.some((id) => !next.aufgaben.some((t) => String(t.id) === id))) setError(`Arbeit steht am ${day} nicht an und liegt jetzt unter Planen.`);
+      void store.load();
+    });
+  };
+
+  const save = () =>
+    void attempt(async () => {
+      store.setPlan(await api.savePlan(plan.datum, drin));
+      setFinished(true);
+      card.current?.closest("dialog")?.scrollTo(0, 0);
+      void store.load();
+    });
+
+  const list = (removable: boolean) =>
+    tasks.map((t) => (
+      <li key={t.id} className={isWork(t) ? "work" : ""}>
+        <i className={`bi ${icon(t)}`} />
+        <span className="mp-name">{t.name}</span>
+        {!isWork(t) && t.duration ? <span className="mono muted">{t.duration}m</span> : null}
+        {removable && (
+          <button type="button" aria-label={`${t.name} rausnehmen`} onClick={() => toggle(String(t.id), false)}>
+            <i className="bi bi-x-lg" />
+          </button>
+        )}
+      </li>
+    ));
+
+  if (finished) {
+    return (
+      <Sheet label="Morgen planen" className="mp-sheet mp-finished" onClose={onClose}>
+        <Sky hello={`Alles bereit, ${name}`} title={`Dein ${day} steht`} />
+        <ul className="mp-list">{list(false)}</ul>
+        <button type="button" className="mp-go" onClick={onClose}>
+          Gute Nacht
+        </button>
+      </Sheet>
+    );
+  }
+
+  const hour = new Date().getHours();
+  return (
+    <Sheet label="Morgen planen" className="mp-sheet" onClose={onClose}>
+      <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} />
+      <div className="mp-day" ref={card}>
+        <p className="mono" role="status">
+          {countText(tasks.length)} · {minutes} von {plan.budget} min
+        </p>
+        <div className="mp-bar" aria-hidden="true">
+          {tasks.filter((t) => minutesOf([t])).map((t) => (
+            <i key={t.id} style={{ flexGrow: t.duration ?? 0 }} />
+          ))}
+          {minutes < plan.budget && <i className="free" style={{ flexGrow: plan.budget - minutes }} />}
+        </div>
+        <ul className="mp-list">{list(true)}</ul>
+      </div>
+      <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
+        <i className="bi bi-plus-lg" />
+        <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
+      </form>
+      <Group title="Von heute offen" tasks={rest.heute} onAdd={toggle} />
+      <Group title="Diese Woche" tasks={rest.woche} onAdd={toggle} />
+      {plan.evergreens.length > 0 && (
+        <section>
+          <Head title="Evergreens" />
+          <div className="mp-chips">
+            {[...plan.evergreens]
+              .sort((a, b) => a.name.localeCompare(b.name, "de"))
+              .map((t) => {
+                const on = drin.includes(String(t.id));
+                return (
+                  <button key={t.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => toggle(String(t.id))}>
+                    {on && <i className="bi bi-check-lg" />}
+                    {t.name}
+                  </button>
+                );
+              })}
+          </div>
+        </section>
+      )}
+      <Group title="Ohne Datum" tasks={rest.ohneDatum} onAdd={toggle} />
+      <Group title="Irgendwann" tasks={rest.irgendwann} onAdd={toggle} />
+      <Group title="Fällig, passt nicht in die Zeit" tasks={rest.serien} onAdd={toggle} />
+      <div className="mp-foot">
+        {error && (
+          <p className="gm-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" className="mp-go" disabled={busy} onClick={save}>
+          Fertig <small>{countText(tasks.length)}</small>
+        </button>
+      </div>
+    </Sheet>
+  );
+}

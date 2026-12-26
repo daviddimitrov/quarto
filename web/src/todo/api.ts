@@ -3,6 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
+import type { Plan } from "./morgen";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
 import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
@@ -192,8 +193,8 @@ export class TodoApi {
     return this.request<{ plan: AufbruchPlan | null }>("GET", await this.userPath("/aufbruch"));
   }
 
-  async createTask(body: Partial<Task> | Record<string, unknown>): Promise<void> {
-    await this.request("POST", "/task", { user_id: await this.user(), ...body });
+  async createTask(body: Partial<Task> | Record<string, unknown>): Promise<{ task: Task }> {
+    return this.request("POST", "/task", { user_id: await this.user(), ...body });
   }
 
   async deleteTask(id: string): Promise<void> {
@@ -286,6 +287,16 @@ export class TodoApi {
   /** Eintragen (`text`, leer = „Heute nicht“) oder wählen (`stufe`). Antwort ist der neue Stand. */
   async saveGlueck(datum: string, body: { text: string } | { stufe: number }): Promise<Glueck> {
     return this.request<Glueck>("PUT", await this.userPath(`/gluecksmomente/${safeId(datum)}`), body);
+  }
+
+  // ---------- Morgen planen ----------
+
+  async plan(): Promise<Plan> {
+    return this.request<Plan>("GET", await this.userPath("/morgen"));
+  }
+
+  async savePlan(datum: string, drin: string[]): Promise<Plan> {
+    return this.request<Plan>("PUT", await this.userPath("/morgen"), { datum, drin });
   }
 
   // ---------- Tickets ----------

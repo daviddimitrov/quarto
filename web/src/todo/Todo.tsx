@@ -6,11 +6,13 @@ import type { TodoApi } from "./api";
 import { Aufbruch } from "./Aufbruch";
 import { GlueckEintrag, GlueckWahl, Gluecksmomente } from "./Gluecksmomente";
 import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
+import { PlanCard, PlanSheet } from "./Morgen";
+import { chosen, PLAN_ID, planDay, planDone, planFor, planTasks, planText } from "./morgen";
 import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, eveningPreview, eveningText, evergreenChips, hasDue, isThisWeek, isWork, openStepsQuestion, waitsForEvening, sortLong, tomorrowTasks, vacationText, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { Geschenke } from "./Geschenke";
 import { Kino } from "./Kino";
@@ -179,41 +181,7 @@ function useSortable(store: TodoStore, todayRef: Ref, weekRef: Ref, laterRef: Re
 
 type Ref = React.RefObject<HTMLDivElement | null>;
 
-/** Ab 20 Uhr unter Heute: was morgen fällig wird, eingeklappt. Lädt die Aufgaben dafür einmal selbst. */
-function Tomorrow({ api, long }: { api: TodoApi; long: Task[] }) {
-  const [all, setAll] = useState<Task[]>([]);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    // Ohne Netz bleibt es bei Einmaligem mit Termin morgen
-    void Promise.all([api.all("privat"), api.all("arbeit")]).then((lists) => setAll(lists.flat()), () => undefined);
-  }, [api]);
-  const tasks = tomorrowTasks(all, long);
-  if (tasks.length === 0) return null;
-  const minutes = tasks.reduce((sum, t) => sum + (isWork(t) ? 0 : (t.duration ?? 0)), 0);
-  return (
-    <div className={`tomorrow${open ? "" : " collapsed"}`}>
-      <button type="button" className="section-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>Morgen</span>
-        <span className="mono muted">
-          {tasks.length}
-          {minutes > 0 && ` · ${minutes} min`}
-        </span>
-        <span className="rule" />
-        <i className="bi bi-chevron-down chevron" />
-      </button>
-      {open && (
-        <ul className="tomorrow-list">
-          {tasks.map((t) => (
-            <li key={t.id} className={isWork(t) ? "work" : ""}>
-              <span>{t.name}</span>
-              {t.duration ? <span className="mono muted">{t.duration}m</span> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const CONFETTI_COLORS = ["#7B6CF6", "#EC4FA8", "#FFA84D"];
 
@@ -296,10 +264,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   useSync(store, busy);
   useSortable(store, todayRef, weekRef, laterRef, noDateRef, view);
 
-  // Glücksmoment und Wahl stehen oben, sind aber keine gespeicherten Aufgaben
-  const openToday = () => [...glueckTasks(store.getState().glueck), ...store.openToday()];
+  const plan = planFor(state.plan);
+  const [planOpen, setPlanOpen] = useState(false);
+  // Glücksmoment und Wahl stehen oben, „Morgen planen“ fest ganz unten, alle sind keine gespeicherten Aufgaben
+  const openToday = () => [...glueckTasks(store.getState().glueck), ...store.openToday(), ...planTasks(planFor(store.getState().plan))];
   const allToday = openToday();
-  const done = [...state.done, ...glueckDone(state.glueck)];
+  const done = [...state.done, ...glueckDone(state.glueck), ...planDone(plan)];
   const abendAb = state.profile?.abendAb ?? "18:00";
   const evening = allToday.filter((t) => waitsForEvening(t, new Date(), abendAb));
   const tasks = allToday.filter((t) => !waitsForEvening(t, new Date(), abendAb));
@@ -400,6 +370,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const chips = evergreenChips(state.evergreens, state.today ?? []);
   const doneCount = done.length;
   const todayRow = (t: Task) => {
+    if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
     if (state.glueck && t.id === GLUECK_TAG) return <GlueckEintrag key={t.id} glueck={state.glueck} api={api} store={store} />;
     if (state.glueck?.wahl && String(t.id).startsWith("glueck-")) return <GlueckWahl key={t.id} glueck={state.glueck} wahl={state.glueck.wahl} api={api} store={store} onDone={() => setConfetti(true)} />;
     return <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />;
@@ -546,8 +517,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   ) : (
                     <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
                   ))}
-                {tasks.map(todayRow)}
+                {tasks.filter((t) => t.id !== PLAN_ID).map(todayRow)}
               </div>
+              {/* Außerhalb der Liste, damit beim Ziehen nichts darunter landet */}
+              {tasks.filter((t) => t.id === PLAN_ID).map(todayRow)}
               {/* Abend-To-dos warten eingeklappt bis zur eingestellten Uhrzeit */}
               {evening.length > 0 && (
                 <div className={`done-section evening-section${eveningOpen ? "" : " collapsed"}`}>
@@ -586,7 +559,15 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   )}
                 </div>
               )}
-              {eveningPreview() && <Tomorrow api={api} long={state.long ?? []} />}
+              {plan?.geplant && (
+                <button type="button" className="mp-steht" onClick={() => setPlanOpen(true)}>
+                  <i className="bi bi-moon-stars" />
+                  <span>
+                    {planDay(plan)} steht · {planText(chosen(plan, plan.drin))}
+                  </span>
+                  <u>Ändern</u>
+                </button>
+              )}
             </section>
 
             <section className="col-long">
@@ -660,6 +641,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
         </div>
       </main>
 
+      {planOpen && plan && <PlanSheet plan={plan} api={api} store={store} name={cap(String(state.profile?.name ?? ""))} onClose={() => setPlanOpen(false)} />}
       {menu && <RowMenu menu={menu} onPick={pick} onClose={closeMenu} />}
       {dialog?.kind === "details" && dialogTask && (
         <DetailsDialog

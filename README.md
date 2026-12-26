@@ -328,6 +328,10 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 `PK = USER#<id>`, `SK = GLUECK#YYYY-MM-DD`: ein Eintrag pro Tag mit `text` (leer = „Heute nicht“) und `stufe` (0 Tag, 1 Woche, 2 Monat, 3 Jahr, steigt mit jeder Wahl). Eintragen geht für die laufende Woche. Die Woche (Mo bis So) zählt zu dem Monat und Jahr, in dem ihr Sonntag liegt. Was gerade offen ist, rechnet `gluecksmomente.py`; die beiden To-dos in Heute (Eintrag, Wahl) sind nicht als Aufgabe gespeichert, zählen aber am App-Icon und in Mitteilungen mit.
 
+### Plan für morgen
+
+`PK = USER#<id>`, `SK = PLAN#YYYY-MM-DD` (Zieltag): `drin` sind die IDs der gewählten Aufgaben, `stand` der Termin jeder angebotenen Aufgabe beim Planen. Passt der Termin nicht mehr, gilt der Plan für sie nicht. Gewählte Evergreens liegen sofort als spontane Kopie `TASK#ev-<Evergreen>-<Zieltag>` mit Fälligkeit am Zieltag bereit. Der Nachtlauf löscht Pläne vergangener Tage. Logik in `morgen.py` und `collect_today.auswahl`.
+
 ### Aufbruch
 
 `PK = USER#<id>`, `SK = AUFBRUCH#PLAN`: der aktuelle Plan mit `date`, `arrival` (HH:MM) und `steps` in zeitlicher Reihenfolge. Jeder Schritt hat `name`, `start` (HH:MM), `fixed` (feste Startzeit wie die Bahn) und optional `minutes`. Ist der Tag vorbei, liefert die API keinen Plan mehr.
@@ -401,6 +405,8 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_delete` | Idee löschen |
 | `GET /user/{userId}/gluecksmomente` | `gluecksmomente_get` | alle Momente, ob heute noch offen ist und die fällige Wahl |
 | `PUT /user/{userId}/gluecksmomente/{datum}` | `gluecksmomente_put` | eintragen (`text`) oder wählen (`stufe`) |
+| `GET /user/{userId}/morgen` | `morgen_get` | Vorschlag oder Plan für morgen, mit allem zum Dazuholen |
+| `PUT /user/{userId}/morgen` | `morgen_put` | Plan speichern (`datum`, `drin`) |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
 | `PUT /user/{userId}/aufbruch` | `aufbruch_put` | Plan speichern, aktualisiert den Verlauf |
 | `DELETE /user/{userId}/aufbruch` | `aufbruch_delete` | Plan verwerfen |
@@ -719,9 +725,15 @@ Erledigt, Nicht heute, Morgen, Nächste Woche und Auf heute wirken sofort in der
 
 Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächsten 7 Tagen (auch Überfälliges) und alles, was man von Hand dorthin zieht (Feld `woche` an der Aufgabe). „Irgendwann“ hat den Rest und ist eingeklappt; beim Ziehen klappt es als Ablage auf, nach der Schnelleingabe ebenfalls. Zurück nach Irgendwann ziehen setzt `woche` wieder auf false, eine Aufgabe mit nahem Termin bleibt aber in Diese Woche. Auf dem Mac sind beide Blöcke immer offen.
 
-### Morgen-Vorschau und Belohnung
+### Morgen planen
 
-Ab 20 Uhr (bis zur Tagesgrenze um 2 Uhr) steht unter Heute ein eingeklappter Block „Morgen“ mit Anzahl und Minuten. Er zeigt, was morgen fällig wird: wiederkehrende Aufgaben mit Fälligkeit morgen und Einmaliges mit Termin morgen, Arbeit nur vor einem Werktag. Was wirklich kommt, entscheidet erst der Nachtlauf nach Budget. Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben. Ton und Vibration gibt es bewusst nicht.
+Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Das Budget wird nur angezeigt, man darf darüber planen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
+
+Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, Pflanzen aus Planta kommen immer von selbst dazu, und rund um einen Urlaub entfällt das To-do.
+
+### Belohnung
+
+Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben. Ton und Vibration gibt es bewusst nicht.
 
 ### Ersatz statt verschobener Aufgabe
 

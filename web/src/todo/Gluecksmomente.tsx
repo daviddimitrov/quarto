@@ -133,14 +133,14 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
 }
 
 /** Vollbild über der App. */
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, className = "", onClose, children }: { label: string; className?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="gm-sheet" aria-label={label} onClose={onClose}>
+    <dialog ref={ref} className={`gm-sheet ${className}`} aria-label={label} onClose={onClose}>
       <button type="button" className="gm-x" aria-label="Schließen" onClick={onClose}>
         <i className="bi bi-x-lg" />
       </button>
