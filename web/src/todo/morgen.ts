@@ -28,9 +28,16 @@ export function chosen(plan: Plan, drin: string[]): Task[] {
 /** Private Minuten wie im Budget, Arbeit hat keine. */
 export const minutesOf = (tasks: Task[]) => tasks.reduce((sum, t) => sum + (isWork(t) ? 0 : (t.duration ?? 0)), 0);
 
-/** Nicht Gewähltes in Gruppen. Jede Aufgabe steht genau in einer. */
+/** Ein Evergreen steht auch für seine offenen Kopien (heute noch da oder auf morgen verschoben), damit nichts doppelt kommt. */
+export const evergreenIds = (plan: Plan, evergreen: Task): string[] => [
+  ...plan.aufgaben.filter((t) => t.spontan && t.name === evergreen.name).map((t) => String(t.id)),
+  String(evergreen.id),
+];
+
+/** Nicht Gewähltes in Gruppen. Jede Aufgabe steht genau in einer, Kopien von Evergreens nur dort. */
 export function groups(plan: Plan, drin: string[], now: number = Date.now()): Record<"heute" | "woche" | "ohneDatum" | "irgendwann" | "serien", Task[]> {
-  const rest = plan.aufgaben.filter((t) => !drin.includes(String(t.id)));
+  const copies = plan.evergreens.flatMap((e) => evergreenIds(plan, e));
+  const rest = plan.aufgaben.filter((t) => !drin.includes(String(t.id)) && !copies.includes(String(t.id)));
   const later = rest.filter((t) => t.today !== 1);
   const once = sortLong(later.filter((t) => t.longTerm || t.spontan));
   return {
