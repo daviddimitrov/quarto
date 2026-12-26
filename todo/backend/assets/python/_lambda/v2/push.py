@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import boto3
@@ -167,8 +167,9 @@ def visible_today(items):
 
 
 def open_today_count(items):
-    """Zahl am App-Icon: wie Heute, also Privates immer und Arbeit nur werktags, wartende Abend-To-dos nicht."""
-    weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday() < 5
+    """Zahl am App-Icon: wie Heute, also Privates immer und Arbeit nur werktags, wartende Abend-To-dos nicht.
+    Bis 2 Uhr gilt der Vortag."""
+    weekday = (datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=2)).weekday() < 5
     return sum(1 for i in visible_today(items) if i.get("kontext", "privat") == "privat" or weekday)
 
 
