@@ -184,6 +184,22 @@ class Monday1800(datetime):
         return datetime(2026, 11, 30, 18, 0, tzinfo=tz)
 
 
+class Saturday0100(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 11, 28, 1, 0, tzinfo=tz)
+
+
+def test_bis_zwei_uhr_zaehlt_der_vortag(profile, db, monkeypatch):
+    """Samstag 1 Uhr ist noch Freitag: Arbeit zählt mit, Abend-To-dos warten nicht."""
+    items = [
+        add_task(db, "w", name="Bericht", today=1, kontext="arbeit"),
+        add_task(db, "a", name="Küche", today=1, tageszeit="abends"),
+    ]
+    monkeypatch.setattr(push, "datetime", Saturday0100)
+    assert push.open_today_count(items) == 2
+
+
 def test_abend_todos_zaehlen_erst_ab_abend(profile, db, monkeypatch):
     items = [
         add_task(db, "t", name="Wäsche", today=1, duration=10),
