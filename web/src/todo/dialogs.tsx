@@ -4,7 +4,7 @@ import { PRIORITIES, formFields, formProblem, formOf, formTitle, emptyForm, type
 import type { Kontext, Tageszeit, Task } from "./types";
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
-export function Dialog({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, small, action, onClose, children }: { title: string; small?: boolean; /** Knopf rechts neben dem Titel. */ action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -19,7 +19,10 @@ export function Dialog({ title, small, onClose, children }: { title: string; sma
         if (e.target === ref.current) onClose();
       }}
     >
-      <h2>{title}</h2>
+      <div className="dialog-head">
+        <h2>{title}</h2>
+        {action}
+      </div>
       {children}
     </dialog>
   );
@@ -166,7 +169,7 @@ export function TaskDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const fields = formFields(!!task?.evergreen, kontext);
   const { privateOnly, schedule } = fields;
-  const field = (key: Exclude<keyof TaskForm, "tageszeit">) => ({
+  const field = (key: Exclude<keyof TaskForm, "tageszeit" | "inaktiv">) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
   });
@@ -180,8 +183,15 @@ export function TaskDialog({
       if (!ok) setSaving(false);
     });
   };
+  // Nur Serien können ruhen. Gilt wie alles im Fenster erst mit „Speichern“
+  const aktivKnopf = !!task?.rhythm && !task.spontan && !task.evergreen && (
+    <button type="button" className={`aktiv-btn${form.inaktiv ? "" : " on"}`} role="switch" aria-checked={!form.inaktiv} aria-label="Aktiv" onClick={() => setForm((f) => ({ ...f, inaktiv: !f.inaktiv }))}>
+      <i className={`bi ${form.inaktiv ? "bi-pause-circle" : "bi-check-circle-fill"}`} />
+      {form.inaktiv ? "Inaktiv" : "Aktiv"}
+    </button>
+  );
   return (
-    <Dialog title={formTitle(task, kontext)} onClose={onClose}>
+    <Dialog title={formTitle(task, kontext)} action={aktivKnopf} onClose={onClose}>
       <form noValidate onSubmit={submit}>
         <label className="field">
           <span>Aufgabe</span>
