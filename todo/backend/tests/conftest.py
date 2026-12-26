@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import date
 
 os.environ.setdefault("AWS_DEFAULT_REGION", "eu-central-1")
 os.environ.setdefault("AWS_ACCESS_KEY_ID", "test")
@@ -19,6 +20,7 @@ _mock.start()
 
 import api
 import collect_today
+import gluecksmomente
 import planta
 import push
 
@@ -54,6 +56,12 @@ def no_network(monkeypatch):
 
     monkeypatch.setattr(planta, "request", planta_offline)
     return sent
+
+
+@pytest.fixture(autouse=True)
+def ohne_gluecksmomente(monkeypatch):
+    """Sonst zählt ab dem Start in jedem Test ein Abend-To-do mit."""
+    monkeypatch.setattr(gluecksmomente, "START", date(9999, 1, 1))
 
 
 @pytest.fixture

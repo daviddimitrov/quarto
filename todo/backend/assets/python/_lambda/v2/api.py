@@ -13,6 +13,7 @@ from boto3.dynamodb.conditions import Attr
 
 import aufbruch
 import geschenke
+import gluecksmomente
 import media
 import planta
 import push
@@ -1123,6 +1124,17 @@ def tickets_delete(p, body):
     return 200, {"message": "Gelöscht"}
 
 
+def gluecksmomente_get(p, body):
+    return 200, gluecksmomente.load(p["userId"])
+
+
+def gluecksmomente_put(p, body):
+    try:
+        return 200, gluecksmomente.save(p["userId"], p["datum"], body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+
+
 def geschenke_get(p, body):
     result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
@@ -1210,6 +1222,8 @@ ROUTES = {
     "POST /user/{userId}/tickets": tickets_add,
     "PUT /user/{userId}/tickets/{ticketId}": tickets_put,
     "DELETE /user/{userId}/tickets/{ticketId}": tickets_delete,
+    "GET /user/{userId}/gluecksmomente": gluecksmomente_get,
+    "PUT /user/{userId}/gluecksmomente/{datum}": gluecksmomente_put,
     "GET /user/{userId}/geschenke": geschenke_get,
     "POST /user/{userId}/geschenke/personen": person_add,
     "PUT /user/{userId}/geschenke/personen/{personId}": person_put,
@@ -1295,7 +1309,7 @@ def lambda_handler(event, context):
                 if isinstance(body, dict):
                     body["user_id"] = uid
                 # Ändert sich die Zahl offener Aufgaben von Heute, bekommen die anderen Geräte eine Mitteilung
-                watch = event["routeKey"].split(" ")[0] != "GET" and "/task" in event["routeKey"]
+                watch = re.search("^(?!GET).*/(task|gluecksmomente)", event["routeKey"])
                 before = push.open_today_count(query_all(f"USER#{uid}")) if watch else None
                 status, payload = handler(params, body)
                 if watch and status < 300:

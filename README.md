@@ -324,6 +324,10 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 - `SK = PERSON#<id>`: `id`, `name`, `created`, `hidden_from` (Nutzer-IDs, die diese Person samt Ideen nicht sehen und nicht ändern können, die API antwortet dann mit 404).
 - `SK = IDEE#<personId>#<id>`: `id`, `person`, `name`, `link` (nur http/https, ohne Schema wird `https://` ergänzt), `notiz`, `created`, `by` und nach dem Verschenken `verschenkt` mit `anlass` und `datum` (YYYY-MM-DD).
 
+### Glücksmomente
+
+`PK = USER#<id>`, `SK = GLUECK#YYYY-MM-DD`: ein Eintrag pro Tag mit `text` (leer = „Heute nicht“) und `stufe` (0 Tag, 1 Woche, 2 Monat, 3 Jahr, steigt mit jeder Wahl). Eintragen geht für die laufende Woche. Die Woche (Mo bis So) zählt zu dem Monat und Jahr, in dem ihr Sonntag liegt. Was gerade offen ist, rechnet `gluecksmomente.py`; die beiden To-dos in Heute (Eintrag, Wahl) sind nicht als Aufgabe gespeichert, zählen aber am App-Icon und in Mitteilungen mit.
+
 ### Aufbruch
 
 `PK = USER#<id>`, `SK = AUFBRUCH#PLAN`: der aktuelle Plan mit `date`, `arrival` (HH:MM) und `steps` in zeitlicher Reihenfolge. Jeder Schritt hat `name`, `start` (HH:MM), `fixed` (feste Startzeit wie die Bahn) und optional `minutes`. Ist der Tag vorbei, liefert die API keinen Plan mehr.
@@ -395,6 +399,8 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `POST /user/{userId}/geschenke/personen/{personId}/ideen` | `idee_add` | Idee anlegen (`name`, `link`, `notiz`) |
 | `PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_put` | Idee ändern, `verschenkt` setzen (`{anlass, datum}`) oder mit `null` zurücknehmen |
 | `DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_delete` | Idee löschen |
+| `GET /user/{userId}/gluecksmomente` | `gluecksmomente_get` | alle Momente, ob heute noch offen ist und die fällige Wahl |
+| `PUT /user/{userId}/gluecksmomente/{datum}` | `gluecksmomente_put` | eintragen (`text`) oder wählen (`stufe`) |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
 | `PUT /user/{userId}/aufbruch` | `aufbruch_put` | Plan speichern, aktualisiert den Verlauf |
 | `DELETE /user/{userId}/aufbruch` | `aufbruch_delete` | Plan verwerfen |

@@ -4,6 +4,8 @@ import Sortable from "sortablejs";
 import { AllView } from "./AllView";
 import type { TodoApi } from "./api";
 import { Aufbruch } from "./Aufbruch";
+import { GlueckEintrag, GlueckWahl, Gluecksmomente } from "./Gluecksmomente";
+import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
 import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
@@ -41,12 +43,13 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
+  { view: "gluecksmomente", label: "Glücksmomente", icon: "bi-emoji-smile" },
   { view: "tickets", label: "Backlog", icon: "bi-kanban" },
 ];
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -293,7 +296,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   useSync(store, busy);
   useSortable(store, todayRef, weekRef, laterRef, noDateRef, view);
 
-  const allToday = store.openToday();
+  // Glücksmoment und Wahl stehen oben, sind aber keine gespeicherten Aufgaben
+  const openToday = () => [...glueckTasks(store.getState().glueck), ...store.openToday()];
+  const allToday = openToday();
+  const done = [...state.done, ...glueckDone(state.glueck)];
   const abendAb = state.profile?.abendAb ?? "18:00";
   const evening = allToday.filter((t) => waitsForEvening(t, new Date(), abendAb));
   const tasks = allToday.filter((t) => !waitsForEvening(t, new Date(), abendAb));
@@ -356,7 +362,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       if (question && !window.confirm(question)) return;
       setChecking(String(task.id));
       // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
-      const rest = store.openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
+      const rest = openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
       if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
       // Kurz warten, damit man das Aufspringen des Häkchens sieht
       setTimeout(() => {
@@ -392,7 +398,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
   const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
-  const doneCount = state.done.length;
+  const doneCount = done.length;
+  const todayRow = (t: Task) => {
+    if (state.glueck && t.id === GLUECK_TAG) return <GlueckEintrag key={t.id} glueck={state.glueck} api={api} store={store} />;
+    if (state.glueck?.wahl && String(t.id).startsWith("glueck-")) return <GlueckWahl key={t.id} glueck={state.glueck} wahl={state.glueck.wahl} api={api} store={store} onDone={() => setConfetti(true)} />;
+    return <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />;
+  };
   // Hilfe steht direkt unter dem Feld
   const quickForm = (ref?: React.RefObject<HTMLInputElement>) => (
     <>
@@ -504,6 +515,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "kino" && <Kino api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
+          {view === "gluecksmomente" && <Gluecksmomente api={api} store={store} onWahl={() => setConfetti(true)} />}
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
           {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}
           {alle && (
@@ -529,14 +541,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                 {state.today !== null && tasks.length === 0 &&
                   (evening.length > 0 ? (
                     <EmptyState icon="bi-check2-circle" tone="celebrate" title="Für jetzt alles erledigt" text={`Abends ${evening.length === 1 ? "kommt noch ein To-do" : `kommen noch ${evening.length} To-dos`}.`} />
-                  ) : state.done.length > 0 ? (
+                  ) : done.length > 0 ? (
                     <EmptyState icon="bi-check2-circle" tone="celebrate" title="Heute alles erledigt" text="Der Rest des Tages gehört dir." />
                   ) : (
                     <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
                   ))}
-                {tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
-                ))}
+                {tasks.map(todayRow)}
               </div>
               {/* Abend-To-dos warten eingeklappt bis zur eingestellten Uhrzeit */}
               {evening.length > 0 && (
@@ -553,25 +563,23 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   </button>
                   {eveningOpen && (
                     <div className="list">
-                      {evening.map((t) => (
-                        <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
-                      ))}
+                      {evening.map(todayRow)}
                     </div>
                   )}
                 </div>
               )}
               {/* Erledigtes ist eingeklappt, bis man es aufklappt */}
-              {state.done.length > 0 && (
+              {done.length > 0 && (
                 <div className={`done-section${doneOpen ? "" : " collapsed"}`}>
                   <button type="button" className="section-head" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)}>
                     <span>Erledigt</span>
-                    <span className="mono muted">{state.done.length}</span>
+                    <span className="mono muted">{done.length}</span>
                     <span className="rule" />
                     <i className="bi bi-chevron-down chevron" />
                   </button>
                   {doneOpen && (
                     <div className="list done-list">
-                      {state.done.map((d) => (
+                      {done.map((d) => (
                         <DoneRow key={d.id} item={d} />
                       ))}
                     </div>
