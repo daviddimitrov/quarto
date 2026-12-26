@@ -39,7 +39,6 @@
 
 .gm-page { max-width: 560px; }
 .gm-page section > h2 { margin: 26px 0 10px; font-size: 20px; font-weight: 700; }
-.gm-note { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 .gm-week button, .gm-list li { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; border-bottom: 1px solid var(--border-soft); font-size: 15.5px; text-align: left; }
 .gm-week small, .gm-list small { flex: none; width: 26px; font-size: 13px; color: var(--muted); }
 .gm-week span, .gm-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

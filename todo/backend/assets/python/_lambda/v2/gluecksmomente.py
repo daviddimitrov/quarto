@@ -11,7 +11,7 @@ import rechte
 from collect_today import query_all, table
 
 PREFIX = "GLUECK#"
-START = date(2026, 12, 28)
+START = date(2026, 12, 26)
 WAHL_NAMEN = {1: "Glücksmoment der Woche", 2: "Glücksmoment des Monats", 3: "Glücksmoment des Jahres"}
 
 
@@ -49,6 +49,9 @@ def offene_wahl(momente, tag):
         gruppen = {}
         for m in momente:
             d = date.fromisoformat(m["datum"])
+            # Vom Dezember 2026 gibt es nur zwei Tage, da lohnt keine Wahl für Monat und Jahr
+            if stufe > 1 and sonntag(d).year == 2026:
+                continue
             if m["text"] and m["stufe"] >= stufe - 1 and ist_vorbei(d, stufe, bis):
                 gruppen.setdefault(zeitraum(d, stufe), []).append(m)
         for _, gruppe in sorted(gruppen.items()):

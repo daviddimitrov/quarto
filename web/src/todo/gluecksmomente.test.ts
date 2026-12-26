@@ -30,8 +30,8 @@ describe("Glücksmomente", () => {
     expect(weekDays(g({ heute: "2026-12-26" }))).toEqual([]);
   });
 
-  it("Jahre fürs Regal, vor dem Start schon 2027", () => {
-    expect(years(g({ heute: "2026-12-26" }))).toEqual(["2027"]);
+  it("Jahre fürs Regal, neuestes oben", () => {
+    expect(years(g({ heute: "2026-12-28", momente: [m("2026-12-26")] }))).toEqual(["2027", "2026"]);
     expect(years(g({ heute: "2028-01-10", momente: [m("2027-05-01")] }))).toEqual(["2028", "2027"]);
   });
 

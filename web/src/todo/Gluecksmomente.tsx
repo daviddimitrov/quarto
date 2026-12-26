@@ -222,7 +222,6 @@ export function Gluecksmomente({ api, store, onWahl }: { api: TodoApi; store: To
   const opened = month ? monthMoments(glueck, month) : [];
   return (
     <div className="gm-page">
-      {glueck.heute < glueck.start && <p className="gm-note">Am Montag, 28. Dezember, geht es los. Dann fragt Quarto dich jeden Abend nach deinem Glücksmoment.</p>}
       {glueck.wahl && <GlueckWahl key={glueck.wahl.stufe + glueck.wahl.kandidaten[0]} glueck={glueck} wahl={glueck.wahl} api={api} store={store} onDone={onWahl} />}
       {edit && <GlueckEintrag key={edit} tag={edit} glueck={glueck} api={api} store={store} onDone={() => setEdit(null)} />}
       {days.length > 0 && (
