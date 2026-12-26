@@ -227,3 +227,42 @@ def test_abend_und_eigene_mitteilung_zur_selben_zeit_nur_eine(profile, db, no_ne
     result = push.lambda_handler({}, None)
     assert len(no_network) == 1
     assert result[USER][-1] == "Abend in eigener Mitteilung"
+
+
+def test_sammelnachricht_an_den_anderen(profile, db, no_network, monkeypatch):
+    db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "Judith", "rolle": "familie"})
+    monkeypatch.setenv("ROLLEN", json.dumps({"rollen": {"familie": {"bereiche": ["kino", "dinner"]}}}))
+    for uid in (USER, "j"):
+        push.save_subscription(uid, {"endpoint": f"https://{uid}", "keys": {"p256dh": "k", "auth": "a"}})
+    push.add_news("judith", "meal", "1", "Lasagne")
+    push.add_news("judith", "meal", "2", "Curry")
+    push.add_news("judith", "meal", "3", "Weg")
+    push.add_news("judith", "media", "movie-7", "Dune")
+    push.remove_news("meal", "3")
+    profiles = [p for p in db.scan()["Items"] if p["SK"] == "PROFILE"]
+
+    # Noch keine 30 Minuten: nichts
+    assert push.send_news(profiles) == {}
+    assert not no_network
+
+    later = push.time.time() + 31 * 60
+    monkeypatch.setattr(push.time, "time", lambda: later)
+    assert list(push.send_news(profiles)) == [USER]
+    assert no_network[-1]["title"] == "Judith: 2 Essen geplant"
+    assert no_network[-1]["body"] == "Lasagne, Curry · Neuer Film: Dune"
+    assert no_network[-1]["url"].endswith("#/einkauf/dinner")
+    assert push.query_all(push.NEWS) == []
+
+
+def test_sammelnachricht_abgeschaltet(profile, db, no_network, monkeypatch):
+    db.update_item(
+        Key={"PK": f"USER#{USER}", "SK": "PROFILE"},
+        UpdateExpression="SET partner_push = :f",
+        ExpressionAttributeValues={":f": False},
+    )
+    push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
+    push.add_news("judith", "media", "movie-7", "Dune")
+    later = push.time.time() + 31 * 60
+    monkeypatch.setattr(push.time, "time", lambda: later)
+    assert push.send_news([p for p in db.scan()["Items"] if p["SK"] == "PROFILE"]) == {}
+    assert not no_network

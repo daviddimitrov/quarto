@@ -109,6 +109,30 @@ function PushDevice({ api }: { api: TodoApi }) {
   );
 }
 
+/** Schalter für die Sammelnachricht über Essen und Filme des anderen. Gilt für alle eigenen Geräte. */
+function PartnerSwitch({ api }: { api: TodoApi }) {
+  const [partner, setPartner] = useState<{ on: boolean; name: string } | null>(null);
+  useEffect(() => {
+    api
+      .partnerPush()
+      .then(setPartner)
+      .catch(() => undefined);
+  }, [api]);
+
+  if (!partner?.name) return null;
+  const toggle = (on: boolean) => {
+    setPartner({ ...partner, on });
+    api.setPartnerPush(on).catch(() => setPartner({ ...partner, on: !on }));
+  };
+  return (
+    <label className="switch-row">
+      <b>Aktionen von {partner.name}</b>
+      <span className="muted small">Essen und Filme, gesammelt alle 30 Minuten</span>
+      <input type="checkbox" role="switch" className="switch" checked={partner.on} onChange={(e) => toggle(e.target.checked)} />
+    </label>
+  );
+}
+
 /** Konto: Zeitlimits, Urlaub, Bedarf, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
 export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "", abendAb: "18:00" });
@@ -381,6 +405,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           </button>
         </div>
         <Message msg={notifMsg} />
+        <PartnerSwitch api={api} />
         <PushDevice api={api} />
       </div>
 
@@ -492,10 +517,18 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   );
 }
 
-/** Einstellungen für Konten mit Rolle (ohne To-Do): nur Sicherheit und Abmelden. */
+/** Einstellungen für Konten mit Rolle (ohne To-Do): Mitteilungen, Sicherheit, Abmelden. */
 export function KontoEinfach({ api }: { api: TodoApi }) {
   return (
     <section className="konto">
+      <div className="panel">
+        <div className="demand-head">
+          <i className="bi bi-bell" />
+          <span>Benachrichtigungen</span>
+        </div>
+        <PartnerSwitch api={api} />
+        <PushDevice api={api} />
+      </div>
       <Sicherheit config={api.config} />
       <div className="actions start">
         <button type="button" className="btn" onClick={logout}>

@@ -254,6 +254,14 @@ export class TodoApi {
     await this.request("DELETE", await this.userPath("/push"), { endpoint });
   }
 
+  async partnerPush(): Promise<{ on: boolean; name: string }> {
+    return this.request("GET", await this.userPath("/push/partner"));
+  }
+
+  async setPartnerPush(on: boolean): Promise<void> {
+    await this.request("PUT", await this.userPath("/push/partner"), { on });
+  }
+
   async testPush(): Promise<{ sent: number }> {
     return this.request("POST", await this.userPath("/push/test"));
   }

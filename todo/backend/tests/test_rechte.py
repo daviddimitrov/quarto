@@ -72,7 +72,7 @@ def test_route_area():
     assert api.route_area("PUT /user/{userId}/aufbruch") == "aufbruch"
     assert api.route_area("GET /user/{userId}/tasks/today") == "todo"
     assert api.route_area("POST /task") == "todo"
-    assert api.route_area("POST /user/{userId}/push") == "todo"
+    assert api.route_area("POST /user/{userId}/push") is None
     assert api.route_area("PUT /user/{userId}/geschenke/personen/{personId}") == "geschenke"
 
 
@@ -102,7 +102,6 @@ def test_ohne_gruppe_kein_profil_und_kein_zugriff(db):
         "POST /user/{userId}/quick-key",
         "GET /user/{userId}/aufbruch",
         "PUT /user/{userId}/aufbruch",
-        "POST /user/{userId}/push",
         "PUT /user/{userId}/notifications",
         "POST /user/{userId}/planta",
     ],

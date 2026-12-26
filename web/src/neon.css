@@ -420,3 +420,12 @@ input, select, textarea { border-radius: 12px !important; }
   /* Safari 26 färbt die Statusleiste nur nach einem echten festen, deckenden Element über 10 px (kein ::before), siehe Purl */
   .statusbar-fill { position: fixed; top: 0; left: 0; right: 0; height: 24px; z-index: 29; pointer-events: none; background-color: #140826; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 }
+
+/* Schalter „Aktionen des anderen“ in den Einstellungen */
+.switch-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; padding: 10px 0; cursor: pointer; }
+.switch-row input.switch { grid-column: 2; grid-row: 1 / span 2; }
+input.switch { appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.18); cursor: pointer; }
+input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+input.switch:checked { background: linear-gradient(120deg, #7b6cf6, #ec4fa8, #ffa84d); box-shadow: 0 0 14px rgba(236, 79, 168, 0.55); }
+input.switch:checked::after { transform: translateX(22px); }
+input.switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

@@ -384,6 +384,28 @@ def test_meal_bought_after_finish(repo):
     assert all(m["bought"] for m in state["meals"])
 
 
+def test_news_fuer_den_anderen(repo, monkeypatch):
+    class Table:
+        def __init__(self):
+            self.items = {}
+
+        def put_item(self, Item):
+            self.items[Item["SK"]] = Item
+
+        def delete_item(self, Key):
+            self.items.pop(Key["SK"], None)
+
+    queue = Table()
+    monkeypatch.setattr(api.news, "table", lambda: queue)
+    monkeypatch.setattr(api.rechte, "claims", lambda event: {"cognito:username": "Judith"})
+    lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    meal = call(repo, "POST", "/meals", {"recipe": lasagne})["meals"][0]["id"]
+    assert queue.items[f"meal#{meal}"]["by"] == "judith"
+    call(repo, "POST", f"/recipes/{lasagne}/cooked")
+    call(repo, "DELETE", f"/meals/{meal}")
+    assert list(queue.items) == [f"cooked#{lasagne}"]
+
+
 def test_parts_per_source_and_extra(repo):
     call(repo, "POST", "/recipes", LASAGNE)
     rid = call(repo, "GET", "/state")["recipes"][0]["id"]
