@@ -539,7 +539,7 @@ function counts(state: State | null): Partial<Record<MenuView, number>> {
   };
 }
 
-export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
+export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode; brand?: ReactNode }) {
   const route = useRoute();
   const { store, state, error, offline, pending, savedAt } = useEinkauf(api);
   const run = store.run;
@@ -600,7 +600,7 @@ export function Einkauf({ api, nav }: { api: EinkaufApi; nav?: ReactNode }) {
             >
               <i className={`bi ${menuOpen ? "bi-x-lg" : "bi-list"}`} />
             </button>
-            <div className="topbar-title"><img className="topbar-mark" src="/logo-64.png" alt="" /><span className="logo-text">QUARTO</span></div>
+            {brand}
           </header>
           {menuOpen && (
             <>
