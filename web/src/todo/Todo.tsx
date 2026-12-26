@@ -266,8 +266,9 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
   const plan = planFor(state.plan);
   const [planOpen, setPlanOpen] = useState(false);
-  // Glücksmoment und Wahl stehen oben, „Morgen planen“ fest ganz unten, alle sind keine gespeicherten Aufgaben
-  const openToday = () => [...glueckTasks(store.getState().glueck), ...store.openToday(), ...planTasks(planFor(store.getState().plan))];
+  // Fest ganz unten: Wahl, Glücksmoment, dann „Morgen planen“. Alle drei sind keine gespeicherten Aufgaben
+  const openToday = () => [...store.openToday(), ...glueckTasks(store.getState().glueck), ...planTasks(planFor(store.getState().plan))];
+  const fixed = (t: Task) => t.id === PLAN_ID || String(t.id).startsWith("glueck-");
   const allToday = openToday();
   const done = [...state.done, ...glueckDone(state.glueck), ...planDone(plan)];
   const abendAb = state.profile?.abendAb ?? "18:00";
@@ -517,10 +518,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   ) : (
                     <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
                   ))}
-                {tasks.filter((t) => t.id !== PLAN_ID).map(todayRow)}
+                {tasks.filter((t) => !fixed(t)).map(todayRow)}
               </div>
               {/* Außerhalb der Liste, damit beim Ziehen nichts darunter landet */}
-              {tasks.filter((t) => t.id === PLAN_ID).map(todayRow)}
+              {tasks.filter(fixed).map(todayRow)}
               {/* Abend-To-dos warten eingeklappt bis zur eingestellten Uhrzeit */}
               {evening.length > 0 && (
                 <div className={`done-section evening-section${eveningOpen ? "" : " collapsed"}`}>
