@@ -75,6 +75,23 @@
 .ing-row .name-field input { padding: 9px 10px; }
 @media (min-width: 900px) { .ing-row .name-field input, .ing-row .ing-qty, .ing-row .ing-unit { font-size: 14px; } }
 
+/* Handy: je Zutat zwei Zeilen, damit der Name nicht abgeschnitten wird */
+@media (max-width: 899px) {
+  .recipe-form .ing-list { padding: 0 12px; }
+  .ing-list { gap: 0; }
+  .ing-row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "name name remove" "qty unit pantry"; gap: 8px; padding: 14px 0; }
+  .ing-row + .ing-row { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .ing-row .name-field { grid-area: name; }
+  .ing-row .ing-qty { grid-area: qty; }
+  .ing-row .ing-unit { grid-area: unit; }
+  .ing-row input, .ing-row select { min-height: 46px; }
+  .ing-row .name-field input { font-weight: 700; }
+  .ing-row .icon-btn.small { grid-area: remove; justify-self: end; width: 46px; height: 46px; border-color: transparent; }
+  .ing-row .icon-btn.small.pantry { display: flex; align-items: center; grid-area: pantry; width: auto; padding: 0 12px; gap: 6px; border-color: var(--border); }
+  .ing-row .icon-btn.pantry.active { border-color: var(--accent-dim); }
+  .ing-row .pantry::after { content: "Vorrat"; font-size: 13px; }
+}
+
 /* Kochansicht: groß und gut lesbar auf Abstand */
 .cook-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .cook-head .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; text-decoration: none; }
