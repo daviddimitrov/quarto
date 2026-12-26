@@ -231,6 +231,11 @@ def collect_for_user(user_id, nightly):
             if (i["SK"].startswith(("DONE#", PLAN)) and i["SK"][5:15] < today) or i["SK"].startswith("ARBEIT#")
         ):
             table.delete_item(Key={"PK": pk, "SK": old["SK"]})
+        # Kopie eines Evergreens nach „Nicht heute“: ohne Termin käme sie nie zurück, der Evergreen selbst bleibt
+        reste = [t for t in tasks if t.get("spontan") and t.get("today") != 1 and not t.get("due_date")]
+        for t in reste:
+            table.delete_item(Key={"PK": pk, "SK": t["SK"]})
+        tasks = [t for t in tasks if t not in reste]
         budget = base if on_vacation else tomorrow_budget(profile, tasks)
         table.update_item(
             Key={"PK": pk, "SK": "PROFILE"},
