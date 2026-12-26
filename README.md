@@ -328,6 +328,8 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 `PK = USER#<id>`, `SK = GLUECK#YYYY-MM-DD`: ein Eintrag pro Tag mit `text` (leer = „Heute nicht“) und `stufe` (0 Tag, 1 Woche, 2 Monat, 3 Jahr, steigt mit jeder Wahl). Eintragen geht für die laufende Woche. Die Woche (Mo bis So) zählt zu dem Monat und Jahr, in dem ihr Sonntag liegt. Was gerade offen ist, rechnet `gluecksmomente.py`; die beiden To-dos in Heute (Eintrag, Wahl) sind nicht als Aufgabe gespeichert, zählen aber am App-Icon und in Mitteilungen mit.
 
+Jede Woche ist ein Sternbild, jeder Tag mit Text ein Stern. Die Form hängt nur am Sonntag der Woche, die Farbe am Text; gespeichert wird davon nichts (`web/src/todo/sternbild.ts`, Canvas). Gewählte Momente leuchten golden. Die Sammlung zeigt eine Woche, einen Monat oder das Jahr als Flug von Woche zu Woche.
+
 ### Plan für morgen
 
 `PK = USER#<id>`, `SK = PLAN#YYYY-MM-DD` (Zieltag): `drin` sind die IDs der gewählten Aufgaben, `stand` der Termin jeder angebotenen Aufgabe beim Planen. Passt der Termin nicht mehr, gilt der Plan für sie nicht. Gewählte Evergreens liegen sofort als spontane Kopie `TASK#ev-<Evergreen>-<Zieltag>` mit Fälligkeit am Zieltag bereit. Der Nachtlauf löscht Pläne vergangener Tage. Logik in `morgen.py` und `collect_today.auswahl`.

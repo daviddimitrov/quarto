@@ -1,4 +1,4 @@
-/** Glücksmomente ohne React: Zeilen für Heute, Gläser je Monat, Texte. Was offen ist, rechnet die API (gluecksmomente.py). */
+/** Glücksmomente ohne React: Zeilen für Heute, Wochen als Sternbilder, Texte. Was offen ist, rechnet die API (gluecksmomente.py). */
 
 import { addDays, isoDate, parseIso } from "./dates";
 import type { DoneItem, Task } from "./types";
@@ -7,6 +7,16 @@ import type { DoneItem, Task } from "./types";
 export type Moment = { datum: string; text: string; stufe: number };
 export type Wahl = { stufe: 1 | 2 | 3; kandidaten: string[] };
 export type Glueck = { heute: string; start: string; momente: Moment[]; offen: boolean; wahl: Wahl | null };
+
+/** Farbtöne der Sterne, Gold bleibt den gewählten vorbehalten. */
+export const FARBEN = [20, 190, 215, 255, 290, 325, 345];
+
+export function hash(text: string): number {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ (c.codePointAt(0) ?? 0), 16777619);
+  h = Math.imul(h ^ (h >>> 13), 1540483477);
+  return (h ^ (h >>> 15)) >>> 0;
+}
 
 export const GLUECK_TAG = "glueck-tag";
 export const WAHL_NAMEN = { 1: "Glücksmoment der Woche", 2: "Glücksmoment des Monats", 3: "Glücksmoment des Jahres" };
@@ -40,13 +50,22 @@ export function weekDays(g: Glueck): { datum: string; moment?: Moment }[] {
     .map((datum) => ({ datum, moment: g.momente.find((m) => m.datum === datum) }));
 }
 
-/** Alle echten Momente eines Monats, `month` als „2027-01“. */
-export const monthMoments = (g: Glueck, month: string) => g.momente.filter((m) => m.text && sunday(m.datum).startsWith(month));
+/** Eine Woche ist ein Sternbild, jeder Moment mit Text ein Stern. */
+export type Woche = { sonntag: string; momente: Moment[] };
 
-/** Jahre für das Regal, neuestes oben. */
-export function years(g: Glueck): string[] {
-  const days = [g.heute, ...g.momente.map((m) => m.datum)];
-  return [...new Set(days.map((d) => sunday(d).slice(0, 4)))].sort((a, b) => b.localeCompare(a));
+/** Alle Wochen mit Momenten, älteste zuerst, die laufende immer dabei. */
+export function wochen(g: Glueck): Woche[] {
+  const map = new Map<string, Moment[]>([[sunday(g.heute), []]]);
+  for (const m of g.momente) {
+    if (m.text) map.set(sunday(m.datum), [...(map.get(sunday(m.datum)) ?? []), m]);
+  }
+  return [...map].map(([sonntag, momente]) => ({ sonntag, momente })).sort((a, b) => a.sonntag.localeCompare(b.sonntag));
+}
+
+/** Platz im Sternbild (0 = Montag), Farbton und Größe: die Farbe kommt aus den Worten. */
+export function stern(m: Moment): { tag: number; ton: number; groesse: number } {
+  const groesse = hash(m.text);
+  return { tag: (parseIso(m.datum).getDay() + 6) % 7, ton: FARBEN[groesse % FARBEN.length], groesse };
 }
 
 const format = (options: Intl.DateTimeFormatOptions) => {
@@ -61,23 +80,12 @@ const dayMonth = format({ day: "numeric", month: "short" });
 /** Beschriftung vor einem Kandidaten: Wochentag, Datum oder Monat. */
 export const kandidatLabel = (stufe: number, datum: string) => (stufe === 1 ? weekdayShort(datum) : stufe === 2 ? dayMonth(datum) : monthName(sunday(datum)));
 
+/** „28. Dez. bis 3. Jan.“ zum Sonntag der Woche. */
+export const wochenTitel = (so: string) => `${dayMonth(isoDate(addDays(parseIso(so), -6)))} bis ${dayMonth(so)}`;
+
 /** Worum es bei der Wahl geht: „28. Dez. bis 3. Jan.“, „Januar 2027“, „2027“. */
 export function wahlTitel(w: Wahl): string {
   const so = sunday(w.kandidaten[0]);
-  if (w.stufe === 1) return `${dayMonth(isoDate(addDays(parseIso(so), -6)))} bis ${dayMonth(so)}`;
+  if (w.stufe === 1) return wochenTitel(so);
   return w.stufe === 2 ? `${monthName(so)} ${so.slice(0, 4)}` : so.slice(0, 4);
-}
-
-export type Ball = { x: number; y: number; gold: boolean; pink: boolean };
-
-/** Kugeln liegen in versetzten Reihen vom Boden des Glases (100 × 130) nach oben. */
-export function balls(stufen: number[], r: number): Ball[] {
-  const spots: { x: number; y: number }[] = [];
-  for (let row = 0; spots.length < stufen.length; row++) {
-    for (let x = 15 + r + (row % 2) * r * 0.8; x <= 87 - r; x += r * 2) {
-      // Feste kleine Unregelmäßigkeit statt Zufall, damit nichts springt
-      spots.push({ x: x + Math.sin(spots.length * 7.3) * r * 0.15, y: 119 - r - row * r * 1.75 });
-    }
-  }
-  return stufen.map((s, i) => ({ ...spots[i], gold: s > 0, pink: (i * 5) % 7 < 3 }));
 }
