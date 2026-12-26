@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+import gluecksmomente
 import rechte
 from collect_today import AWS_CONFIG, query_all, table
 
@@ -151,13 +152,17 @@ def waits_for_evening(task, now, start):
     return task.get("tageszeit") == "abends" and "02:00" <= hhmm < start
 
 
+def all_today(items):
+    """Alles auf Heute, mit den Glücksmoment-To-dos, die nicht als Aufgabe gespeichert sind."""
+    tasks = [i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1]
+    return tasks + gluecksmomente.todos(items)
+
+
 def visible_today(items):
     """Aufgaben auf Heute ohne die Abend-To-dos, die noch warten."""
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     start = abend_ab(items)
-    return [
-        i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1 and not waits_for_evening(i, now, start)
-    ]
+    return [i for i in all_today(items) if not waits_for_evening(i, now, start)]
 
 
 def open_today_count(items):
@@ -170,7 +175,7 @@ def notify_status(user_id, exclude_device=None):
     """Nach einer Änderung von außen (Mac, Siri): Stand von Heute als Mitteilung, damit die Zahl am Icon stimmt.
     Das Gerät, von dem die Änderung kam, bekommt nichts, dort ist die App ja offen."""
     items = query_all(f"USER#{user_id}")
-    waiting = sum(1 for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1) > len(visible_today(items))
+    waiting = len(all_today(items)) > len(visible_today(items))
     done = "Für jetzt alles erledigt" if waiting else "Heute alles erledigt"
     message = open_message(items) or {"title": done, "body": "", "url": APP_URL}
     return send_to_user(
@@ -350,11 +355,8 @@ def evening_message(items):
     weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday() < 5
     tasks = [
         i
-        for i in items
-        if i["SK"].startswith("TASK#")
-        and i.get("today") == 1
-        and i.get("tageszeit") == "abends"
-        and (i.get("kontext", "privat") == "privat" or weekday)
+        for i in all_today(items)
+        if i.get("tageszeit") == "abends" and (i.get("kontext", "privat") == "privat" or weekday)
     ]
     if not tasks:
         return None

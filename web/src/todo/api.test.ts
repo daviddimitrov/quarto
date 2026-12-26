@@ -195,6 +195,18 @@ describe("TodoApi", () => {
     expect(await new TodoApi(config, () => "david").today()).toEqual([]);
   });
 
+  it("reads and saves Glücksmomente", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.glueck();
+    await api.saveGlueck("2026-12-28", { text: "Kuss" });
+    await expect(api.saveGlueck("../x", { stufe: 1 })).rejects.toThrow("Ungültige ID");
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/gluecksmomente", "GET"],
+      ["/api/todo/user/7/gluecksmomente/2026-12-28", "PUT"],
+    ]);
+  });
+
   it("talks to Konto, Aufbruch and Kino & TV", async () => {
     const fetch = mockFetch();
     const api = new TodoApi(config, () => "david");

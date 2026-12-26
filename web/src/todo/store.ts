@@ -10,6 +10,7 @@
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
 import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortToday, toDoneItem, type AufbruchPlan } from "./logic";
+import type { Glueck } from "./gluecksmomente";
 import type { DoneItem, Kontext, Profile, Tageszeit, Task, TaskPatch } from "./types";
 import { darf } from "../rechte";
 
@@ -73,6 +74,7 @@ export interface TodoState {
   done: DoneItem[];
   profile: Profile | null;
   aufbruch: AufbruchPlan | null;
+  glueck: Glueck | null;
   pending: Pending | null;
   alts: Alts | null;
   error: string | null;
@@ -91,6 +93,7 @@ type Api = Pick<
   | "profile"
   | "evergreens"
   | "aufbruch"
+  | "glueck"
   | "replacements"
   | "action"
   | "putTask"
@@ -102,7 +105,7 @@ type Api = Pick<
 type Snapshot = Pick<TodoState, "today" | "long" | "done" | "all">;
 type ListKey = "today" | "long";
 
-const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch"] as const;
+const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch", "glueck"] as const;
 
 const settle = <T>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined);
 
@@ -136,6 +139,7 @@ export class TodoStore {
       done: this.read<DoneItem[]>("done") ?? [],
       profile: this.read<Profile>("profile"),
       aufbruch: this.read<AufbruchPlan>("aufbruch"),
+      glueck: this.read<Glueck>("glueck"),
       pending: null,
       alts: null,
       error: null,
@@ -173,6 +177,10 @@ export class TodoStore {
   /** Aufbruch-Ansicht hat den Plan geändert: Leiste auf Heute gleich mitziehen. */
   setAufbruch(plan: AufbruchPlan | null): void {
     this.set({ aufbruch: plan });
+  }
+
+  setGlueck(glueck: Glueck): void {
+    this.set({ glueck });
   }
 
   private read<T>(name: string): T | null {
@@ -218,6 +226,7 @@ export class TodoStore {
       take(this.api.profile(), (profile) => ({ profile })),
       take(this.api.evergreens(), (evergreens) => ({ evergreens })),
       take(this.api.aufbruch(), (aufbruch) => ({ aufbruch: aufbruch.plan })),
+      take(this.api.glueck(), (glueck) => ({ glueck })),
     ])
       .then(() => undefined)
       .finally(() => {

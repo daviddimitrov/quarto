@@ -37,6 +37,7 @@ function fakeApi() {
     profile: vi.fn(async () => ({ doneToday: 5 })),
     evergreens: vi.fn(async () => EVERGREENS),
     all: vi.fn(async (kontext: string): Promise<Task[]> => (kontext === "arbeit" ? WORK : ALL)),
+    glueck: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: true, wahl: null })),
     aufbruch: vi.fn(async () => ({ plan: { date: "2026-12-03", arrival: "09:00", steps: [] } })),
     replacements: vi.fn(async (): Promise<Task[]> => []),
     action: vi.fn(async () => undefined),
@@ -396,6 +397,8 @@ describe("TodoStore", () => {
     expect(new TodoStore(api, "t", storage as unknown as Storage).cached("media")).toEqual([{ id: "m" }]);
     store.setAufbruch(null);
     expect(store.getState().aufbruch).toBeNull();
+    store.setGlueck({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: false, wahl: null });
+    expect(new TodoStore(api, "t", storage as unknown as Storage).getState().glueck?.offen).toBe(false);
     store.setView("kino");
     expect(store.getState().view).toBe("kino");
   });

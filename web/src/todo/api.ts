@@ -2,6 +2,7 @@
 
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
+import type { Glueck } from "./gluecksmomente";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
 import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
@@ -274,6 +275,17 @@ export class TodoApi {
 
   async saveAufbruch(plan: AufbruchPlan | null): Promise<void> {
     await (plan ? this.request("PUT", await this.userPath("/aufbruch"), plan) : this.request("DELETE", await this.userPath("/aufbruch")));
+  }
+
+  // ---------- Glücksmomente ----------
+
+  async glueck(): Promise<Glueck> {
+    return this.request<Glueck>("GET", await this.userPath("/gluecksmomente"));
+  }
+
+  /** Eintragen (`text`, leer = „Heute nicht“) oder wählen (`stufe`). Antwort ist der neue Stand. */
+  async saveGlueck(datum: string, body: { text: string } | { stufe: number }): Promise<Glueck> {
+    return this.request<Glueck>("PUT", await this.userPath(`/gluecksmomente/${safeId(datum)}`), body);
   }
 
   // ---------- Tickets ----------
