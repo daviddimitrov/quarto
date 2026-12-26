@@ -24,12 +24,22 @@ export function daysUntil(iso: string, now: number = Date.now()): number {
   return Math.round((new Date(y, m - 1, d).getTime() - startOfToday(now).getTime()) / 86_400_000);
 }
 
-/** Kurz für schmale Zeilen: heute, morgen, gestern, in 5d, -3d. */
+/** Gerundet auf die passende Einheit: 5d, ab 7 Tagen 2w, ab 30 Tagen 7m, ab knapp 12 Monaten 1y. Überfällig mit Minus. */
+export function spanText(days: number): string {
+  const n = Math.abs(days);
+  const sign = days < 0 ? "-" : "";
+  if (n < 7) return `${sign}${n}d`;
+  if (n < 30) return `${sign}${Math.round(n / 7)}w`;
+  const months = Math.round(n / 30.44);
+  return months < 12 ? `${sign}${months}m` : `${sign}${Math.round(n / 365.25)}y`;
+}
+
+/** Kurz für schmale Zeilen: heute, morgen, gestern, in 5d, in 2w, -3d. */
 export function shortDays(days: number): string {
   if (days === 0) return "heute";
   if (days === 1) return "morgen";
   if (days === -1) return "gestern";
-  return days > 1 ? `in ${days}d` : `${days}d`;
+  return days > 1 ? `in ${spanText(days)}` : spanText(days);
 }
 
 const dayFormat = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short" });
