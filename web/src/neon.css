@@ -405,9 +405,8 @@ input, select, textarea { border-radius: 12px !important; }
 }
 
 /* Schalter „Aktionen des anderen“ in den Einstellungen */
-.switch-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; }
-.switch-row > span { flex: 1; }
-.switch-row b, .switch-row .small { display: block; }
+.switch-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; padding: 10px 0; cursor: pointer; }
+.switch-row input.switch { grid-column: 2; grid-row: 1 / span 2; }
 input.switch { appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.18); cursor: pointer; }
 input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
 input.switch:checked { background: linear-gradient(120deg, #7b6cf6, #ec4fa8, #ffa84d); box-shadow: 0 0 14px rgba(236, 79, 168, 0.55); }

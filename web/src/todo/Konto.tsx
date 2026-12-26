@@ -126,10 +126,8 @@ function PartnerSwitch({ api }: { api: TodoApi }) {
   };
   return (
     <label className="switch-row">
-      <span>
-        <b>Aktionen von {partner.name}</b>
-        <span className="muted small">Essen und Filme, gesammelt alle 30 Minuten</span>
-      </span>
+      <b>Aktionen von {partner.name}</b>
+      <span className="muted small">Essen und Filme, gesammelt alle 30 Minuten</span>
       <input type="checkbox" role="switch" className="switch" checked={partner.on} onChange={(e) => toggle(e.target.checked)} />
     </label>
   );
