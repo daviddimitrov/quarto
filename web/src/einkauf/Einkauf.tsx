@@ -119,6 +119,14 @@ function OfflineHint({
   );
 }
 
+type Part = NonNullable<Group["parts"]>[number];
+
+function partIcon(p: Part): string {
+  if (p.kind === "meal") return "bi-egg-fried";
+  if (p.kind === "staple") return p.label === "Haushalt" ? "bi-house" : "bi-basket";
+  return "bi-pencil";
+}
+
 function GroupRow({
   group,
   done,
@@ -130,9 +138,10 @@ function GroupRow({
   onCheck: () => void;
   onEdit: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const qty = formatQty(group.qty, group.unit);
   return (
-    <div className={`row item-row${done ? " checked" : ""}`}>
+    <div className={`row item-row${done ? " checked" : ""}${open ? " open" : ""}`}>
       <button
         type="button"
         className="check"
@@ -145,8 +154,9 @@ function GroupRow({
         <button
           type="button"
           className="row-line"
-          onClick={onEdit}
-          aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Menge ändern`}
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Herkunft zeigen`}
         >
           <span className="name">
             {group.name}
@@ -156,6 +166,25 @@ function GroupRow({
           </span>
           {qty && <span className="mono qty">{qty}</span>}
         </button>
+        {open && (
+          <div className="parts">
+            <ul>
+              {group.parts?.map((p) => (
+                <li key={`${p.kind}|${p.label}`}>
+                  <i className={`bi ${partIcon(p)}`} />
+                  <span>
+                    {p.label}
+                    {p.times > 1 && ` (${p.times}×)`}
+                  </span>
+                  <span className="mono">{formatQty(p.qty, group.unit)}</span>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="btn" onClick={onEdit}>
+              <i className="bi bi-pencil" /> Menge ändern
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

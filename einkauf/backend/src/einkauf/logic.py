@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+import uuid
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -187,6 +188,15 @@ def origin_label(line: dict[str, Any], recipes: dict[str, str]) -> str | None:
     return None
 
 
+def part_of(line: dict[str, Any], recipes: dict[str, str]) -> tuple[str, str]:
+    """(Art, Name) für die Aufschlüsselung je Herkunft. „extra“ ist, was von Hand auf die Menge draufkam."""
+    kind = (line.get("source") or {}).get("kind", "manual")
+    if kind == "extra":
+        return kind, "Von Hand"
+    label = origin_label(line, recipes)
+    return (kind, label) if label else ("manual", "Selbst hinzugefügt")
+
+
 # Kleine Einheit -> (große Einheit, Faktor). g und kg sowie ml und l werden zusammengezählt.
 CONVERT = {"g": ("kg", Decimal(1000)), "ml": ("l", Decimal(1000))}
 
@@ -250,6 +260,7 @@ def group_lines(
                 "done": done,
                 "ids": [],
                 "origins": [],
+                "parts": {},
                 "kinds": set(),
                 "units": set(),
             }
@@ -258,8 +269,16 @@ def group_lines(
         # Großgeschriebene Schreibweise gewinnt („Quark“ statt „quark“)
         if group["name"][:1].islower() and line["name"][:1].isupper():
             group["name"] = line["name"]
+        kind, part_label = part_of(line, recipes)
+        part = group["parts"].setdefault(
+            (kind, part_label), {"kind": kind, "label": part_label, "qty": None, "meals": set()}
+        )
+        if kind == "meal":
+            part["meals"].add(line["source"].get("meal"))
         if line.get("qty") is not None:
-            group["qty"] = (group["qty"] or Decimal(0)) + to_large(Decimal(str(line["qty"])), unit)[0]
+            qty = to_large(Decimal(str(line["qty"])), unit)[0]
+            group["qty"] = (group["qty"] or Decimal(0)) + qty
+            part["qty"] = (part["qty"] or Decimal(0)) + qty
         label = origin_label(line, recipes)
         if label and label not in group["origins"]:
             group["origins"].append(label)
@@ -270,6 +289,17 @@ def group_lines(
         kinds = group.pop("kinds")
         group["editable"] = len(group["ids"]) == 1 and "meal" not in kinds
         finish_qty(group)
+        # Teilmengen in derselben Einheit wie die Summe
+        factor = next((f for s, (_, f) in CONVERT.items() if s == group["unit"]), Decimal(1))
+        group["parts"] = [
+            {
+                "kind": p["kind"],
+                "label": p["label"],
+                "qty": None if p["qty"] is None else tidy_qty(p["qty"] * factor),
+                "times": max(len(p["meals"]), 1),
+            }
+            for p in group["parts"].values()
+        ]
         group["category"] = category_of(group["name"], overrides)
     result.sort(key=lambda g: (g["done"], cat.ORDER[g["category"]], sort_key(g["name"])))
     return result
@@ -340,6 +370,15 @@ def tidy_qty(qty: Decimal) -> Decimal:
     return qty.normalize() if qty % 1 else qty.quantize(Decimal(1))
 
 
+def adds_to_source(line: dict[str, Any], target: Decimal, unit: str) -> bool:
+    """Würde die neue Menge eine Zeile aus Rezept, Haushalt oder Lebensmittel erhöhen?"""
+    if (line.get("source") or {}).get("kind") not in ("meal", "staple") or line.get("qty") is None:
+        return False
+    old, large = to_large(Decimal(str(line["qty"])), line.get("unit", ""))
+    new, new_large = to_large(target, unit)
+    return large == new_large and new > old
+
+
 def adjust_lines(
     lines: list[dict[str, Any]], target: Decimal | None, unit: str
 ) -> tuple[list[dict[str, Any]], list[str]]:
@@ -347,13 +386,14 @@ def adjust_lines(
 
     Ohne Menge (oder 0) verschwinden alle Zeilen. Beim Reduzieren behalten die ältesten Zeilen ihre Menge,
     spätere werden kleiner oder fallen weg, so bleibt die Herkunft (Rezept, Haushalt) stimmig.
-    Mehr als bisher kommt auf die letzte Zeile. Eine einzelne Zeile darf dabei auch die Einheit wechseln.
+    Mehr als bisher kommt auf eine frei eingetragene Zeile, sonst auf eine neue „Von Hand“-Zeile, damit Rezept
+    und Vorrat ihre Menge behalten. Eine einzelne Zeile darf dabei auch die Einheit wechseln.
     """
     lines = sorted(lines, key=lambda x: x.get("created", ""))
     if not lines or target is None:
         return [], [x["id"] for x in lines]
     large = to_large(Decimal(0), unit)[1]
-    if len(lines) == 1:
+    if len(lines) == 1 and not adds_to_source(lines[0], target, unit):
         return [{**lines[0], "qty": target, "unit": unit}], []
     if any(to_large(Decimal(0), x.get("unit", ""))[1] != large for x in lines):
         raise InvalidInput("unit passt nicht zu den Zeilen")
@@ -375,5 +415,18 @@ def adjust_lines(
         last = with_qty[-1]
         have = to_large(Decimal(str(last["qty"])), last.get("unit", ""))[0]
         puts = [p for p in puts if p["id"] != last["id"]]
-        puts.append({**last, "qty": tidy_qty(from_large(have + remaining, last.get("unit", "")))})
+        if (last.get("source") or {}).get("kind") in ("meal", "staple"):
+            # Feste ID aus den bisherigen Zeilen: ein offline wiederholter Versuch überschreibt, statt doppelt anzulegen
+            extra_id = uuid.uuid5(uuid.NAMESPACE_OID, "|".join(sorted(x["id"] for x in lines))).hex
+            puts.append(
+                {
+                    **last,
+                    "id": extra_id,
+                    "source": {"kind": "extra"},
+                    "created": max(x.get("created", "") for x in lines) + "+",
+                    "qty": tidy_qty(from_large(remaining, last.get("unit", ""))),
+                }
+            )
+        else:
+            puts.append({**last, "qty": tidy_qty(from_large(have + remaining, last.get("unit", "")))})
     return puts, deletes
