@@ -346,12 +346,14 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
     onMenu: (next) => setMenu((m) => (m?.id === next.id ? null : next)),
     // In Alle schaltet der Kreis um, in Planen holt er auf Heute
     onSwipeToday: (id) => store.run(view === "alle" && store.find(id)?.today === 1 ? "not-today" : "to-today", [id]),
+    onAktiv: (id) => store.setInaktiv(id, false),
   };
 
   const pick = (action: MenuAction, id: string) => {
     setMenu(null);
     if (action === "details" || action === "deadline" || action === "delete" || action === "edit") setDialog({ kind: action, id });
     else if (action === "ev-today") store.evergreenToToday(id);
+    else if (action === "inaktiv" || action === "aktiv") store.setInaktiv(id, action === "inaktiv");
     else store.run(action, [id]);
   };
   const closeMenu = useCallback(() => setMenu(null), []);

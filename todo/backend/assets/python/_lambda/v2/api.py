@@ -48,6 +48,8 @@ FIELDS = {
     "tageszeit": "tageszeit",
     # Heute: von Hand unter diese Aufgabe gezogen („oben“ = ganz oben), nachts gelöscht
     "nach": "nach",
+    # Serie ruht: kommt nicht auf Heute, bis sie von Hand wieder eingeschaltet wird
+    "inaktiv": "inaktiv",
 }
 
 # „mittags“ gibt es nicht mehr, alte Werte zählen als jederzeit
@@ -215,6 +217,7 @@ def to_dto(t, user_id, profile):
         "woche": bool(t.get("woche", False)),
         "tageszeit": t.get("tageszeit") if t.get("tageszeit") in TAGESZEITEN else None,
         "nach": t.get("nach"),
+        "inaktiv": bool(t.get("inaktiv", False)),
     }
 
 
@@ -284,6 +287,7 @@ def replacements(p, body):
         and not t.get("spontan")
         and not t.get("long_term")
         and not t.get("evergreen")
+        and not t.get("inaktiv")
         and t.get("due_date")
         and t["due_date"] <= now
         and str(t["id"]) != str(p.get("exclude"))
@@ -628,6 +632,11 @@ def update_task(p, body):
             for s in item.get("subtasks") or []
         ]
     item.update(parse(body))
+    if body.get("inaktiv") is True:
+        item["today"] = 0
+    elif body.get("inaktiv") is False:
+        # Wieder eingeschaltet: ein abgelaufener Termin zählt ab heute, sonst wäre sie sofort lange überfällig
+        item["due_date"] = max(item.get("due_date") or "", today().isoformat())
     item = {k: v for k, v in item.items() if v is not None}
     table.put_item(Item=item)
     return 200, to_dto(item, p["userId"], get_profile(p["userId"]))
@@ -923,7 +932,7 @@ def redistribute(p, body):
     tasks = [
         i
         for i in query_all(f"USER#{user_id}")
-        if i["SK"].startswith("TASK#") and i.get("kontext", "privat") == "privat"
+        if i["SK"].startswith("TASK#") and i.get("kontext", "privat") == "privat" and not i.get("inaktiv")
     ]
     recurring = [t for t in tasks if not t.get("long_term") and not t.get("spontan") and not t.get("evergreen")]
     demand = sum(int(t.get("duration") or 0) / interval_days(t) for t in recurring if interval_days(t))

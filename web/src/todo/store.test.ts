@@ -247,6 +247,26 @@ describe("TodoStore", () => {
     expect(store.getState().queued).toBe(0);
   });
 
+  it("schaltet eine Serie inaktiv und wieder ein", async () => {
+    vi.setSystemTime(new Date(2026, 11, 26, 12));
+    api.today.mockResolvedValue([...TODAY, ALL[0]]);
+    store.setView("alle");
+    await vi.advanceTimersByTimeAsync(0);
+    store.setInaktiv("r1", true);
+    expect(ids(store.getState().today)).not.toContain("r1");
+    expect(store.getState().all?.[0]).toMatchObject({ inaktiv: true, today: 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.putTask).toHaveBeenLastCalledWith("r1", { inaktiv: true });
+    // Alter Termin zählt ab heute, ein künftiger bleibt
+    store.setInaktiv("r1", false);
+    expect(store.find("r1")).toMatchObject({ inaktiv: false, dueDate: "2026-12-26" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.putTask).toHaveBeenLastCalledWith("r1", { inaktiv: false });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    store.setInaktiv("r2", false);
+    expect(store.find("r2")?.dueDate).toBe("2026-12-05");
+  });
+
   it("ticks subtasks, saves details and deadlines", async () => {
     await store.load();
     store.toggleSubtask("b", "s1");

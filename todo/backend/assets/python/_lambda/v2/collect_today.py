@@ -188,6 +188,7 @@ def im_plan(plan, t):
 
 def auswahl(plan, tasks, day, budget):
     """Wie choose, mit Plan aus morgen.py und Spontanem: das bleibt bis erledigt, Verschobenes kommt am Zieltag."""
+    tasks = [t for t in tasks if not t.get("inaktiv")]
     frei = [t for t in tasks if not im_plan(plan, t)]
     chosen, total, work, deadline_tasks = choose(frei, day, budget)
     chosen.update(t["SK"] for t in tasks if im_plan(plan, t) and t["id"] in plan["drin"])

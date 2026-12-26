@@ -49,6 +49,11 @@ export interface AllMeta {
 }
 
 export function allMeta(t: Task, now: number = Date.now()): AllMeta {
+  // Inaktive Serie: Termin und Priorität zählen gerade nicht
+  if (t.inaktiv) {
+    const rhythm = /^\d+$/.test(String(t.rhythm)) ? (Number(t.rhythm) === 1 ? "täglich" : `alle ${t.rhythm} Tage`) : String(t.rhythm ?? "");
+    return { date: null, rhythm: rhythm || null, duration: !isWork(t) && t.duration ? `${t.duration}m` : null, prio: null };
+  }
   let date: Meta | null = null;
   if (t.deadline) {
     const days = daysUntil(t.deadline, now);

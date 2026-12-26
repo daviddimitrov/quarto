@@ -28,6 +28,8 @@ export interface RowHandlers {
   onOpen: (id: string) => void;
   onMenu: (menu: MenuState) => void;
   onSwipeToday: (id: string) => void;
+  /** Inaktive Serie wieder einschalten. */
+  onAktiv: (id: string) => void;
 }
 
 interface Swipe {
@@ -105,9 +107,10 @@ export function TaskRow({
     checking ? "checked" : "",
     pendingDone ? "pending-done" : "",
     dx > 50 ? "swipe-today" : "",
+    task.inaktiv ? "inaktiv" : "",
     kind === "today" && task.tageszeit ? `tz-${task.tageszeit}` : "",
   ];
-  const menu = (anchor: DOMRect): MenuState => ({ id, kind, onToday: task.today === 1, anchor });
+  const menu = (anchor: DOMRect): MenuState => ({ id, kind: task.inaktiv ? "inaktiv" : kind, onToday: task.today === 1, serie: !!task.rhythm && !task.spontan, anchor });
 
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
@@ -156,6 +159,10 @@ export function TaskRow({
       {kind === "today" ? (
         <button type="button" className={`check${task.spontan ? " spontan" : ""}`} aria-label="Erledigt" disabled={tmp} onClick={() => h.onCheck(task)}>
           <i className="bi bi-check" />
+        </button>
+      ) : task.inaktiv ? (
+        <button type="button" className="plan-btn" aria-label="Einschalten" onClick={() => h.onAktiv(id)}>
+          <i className="bi bi-play-fill" />
         </button>
       ) : (
         // Planen und Alle: kein Abhaken, der Kreis setzt auf Heute (gefüllt = steht auf Heute, Tipp nimmt es wieder runter)
@@ -300,6 +307,8 @@ export interface MenuState {
   kind: MenuKind;
   /** Steht die Aufgabe auf heute? Dann bietet Alle „Nicht heute“ an. */
   onToday: boolean;
+  /** Hat einen Rhythmus, lässt sich also inaktiv schalten. */
+  serie?: boolean;
   anchor: DOMRect;
 }
 
@@ -346,7 +355,7 @@ export function RowMenu({ menu, onPick, onClose }: { menu: MenuState; onPick: (a
 
   return (
     <div ref={ref} className="row-menu" role="menu" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}>
-      {menuItems(menu.kind, menu.onToday).map(([action, label, icon]) => (
+      {menuItems(menu.kind, menu.onToday, menu.serie).map(([action, label, icon]) => (
         <button key={action} type="button" role="menuitem" className={action === "delete" ? "danger" : ""} onClick={() => onPick(action, menu.id)}>
           <i className={`bi ${icon}`} />
           {label}
