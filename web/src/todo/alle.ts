@@ -7,12 +7,12 @@ import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
 import { FREIZEIT_VIEWS } from "../area";
 
-export type TodoView = "heute" | "alle" | "kino" | "dates" | "kinder" | "geschenke" | "aufbruch" | "gluecksmomente" | "tickets" | "changelog" | "konto";
+export type TodoView = "heute" | "alle" | "kino" | "dates" | "kinder" | "geschenke" | "aufbruch" | "gluecksmomente" | "tickets" | "changelog" | "konto" | "einstellungen";
 
-const VIEW_KEYS: TodoView[] = ["alle", "dates", "kino", "geschenke", "kinder", "aufbruch", "gluecksmomente", "tickets", "changelog", "konto"];
+const VIEW_KEYS: TodoView[] = ["alle", "dates", "kino", "geschenke", "kinder", "aufbruch", "gluecksmomente", "tickets", "changelog", "konto", "einstellungen"];
 
 /** Bereich aus rollen.json je Ansicht. Einstellungen (Sicherheit, Abmelden) hat jedes Konto. */
-const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", dates: "dates", kinder: "kinder", geschenke: "geschenke", aufbruch: "aufbruch", gluecksmomente: "todo", tickets: "todo", changelog: "todo", konto: null };
+const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", dates: "dates", kinder: "kinder", geschenke: "geschenke", aufbruch: "aufbruch", gluecksmomente: "todo", tickets: "todo", changelog: "todo", konto: null, einstellungen: "kinder" };
 
 export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));
@@ -30,6 +30,7 @@ export function todoView(hash: string, groups: string[] = userGroups()): TodoVie
 export function viewHash(view: TodoView, groups: string[] = userGroups()): string {
   if (view === "heute") return "#/todo";
   if (view === "kinder") return "#/kinder";
+  if (view === "einstellungen") return "#/kinder/einstellungen";
   const freizeit = FREIZEIT_VIEWS.includes(view) || (view === "konto" && !darf("todo", groups));
   return `#/${freizeit ? "freizeit" : "todo"}/${view}`;
 }

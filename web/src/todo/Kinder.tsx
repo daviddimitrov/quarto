@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
+import { viewHash } from "./alle";
 import { errorText, type TodoApi } from "./api";
 import { Dialog } from "./dialogs";
 import { aenderungen, allergieWarnung, alter, anzeige, FELDER, GRUPPEN, kartenLink, ROLLEN, standText, telLink, veraltet, type Feld, type Gruppe } from "./kinder";
@@ -11,17 +12,14 @@ import "./kinder.css";
 const CACHE = "kinder";
 
 type Offen =
-  | { art: "kind"; kind: Kind | null }
   | { art: "gruppe"; kind: Kind; gruppe: Gruppe }
   | { art: "feld"; kind: Kind; id: string | null }
   | { art: "kontakt"; kind: Kind; kontakt: KindKontakt | null }
   | null;
 
-/** Kinder: Steckbrief je Kind mit Größen, Gesundheit, Kontakten und Nummern. Gilt für den ganzen Haushalt. */
-export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
+/** Stand vom Server, bis dahin der letzte aus dem Cache. */
+function useKinder(api: TodoApi, store: TodoStore) {
   const [data, setData] = useState<KinderData | null>(() => store.cached<KinderData>(CACHE));
-  const [id, setId] = useState("");
-  const [offen, setOffen] = useState<Offen>(null);
   const [message, setMessage] = useState("");
 
   const load = () =>
@@ -45,6 +43,15 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
+  return { data, message, load };
+}
+
+/** Kinder: Steckbrief je Kind mit Größen, Gesundheit, Kontakten und Nummern. Gilt für den ganzen Haushalt. */
+export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
+  const { data, message, load } = useKinder(api, store);
+  const [id, setId] = useState("");
+  const [offen, setOffen] = useState<Offen>(null);
+
   if (!data) return <div className="empty">{message || "Wird geladen …"}</div>;
 
   const close = () => setOffen(null);
@@ -54,14 +61,6 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const dialog = offen && (
     <>
-      {offen.art === "kind" && (
-        <KindDialog
-          kind={offen.kind}
-          onClose={close}
-          onSave={(fields) => fertig(offen.kind ? api.updateKind(offen.kind.id, fields) : api.addKind(fields).then((neu) => setId(neu.id)))}
-          onDelete={(k) => fertig(api.deleteKind(k.id))}
-        />
-      )}
       {offen.art === "gruppe" && <GruppeDialog kind={offen.kind} gruppe={offen.gruppe} heute={data.heute} onClose={close} onSave={(patch) => fertig(api.updateKind(offen.kind.id, patch))} />}
       {offen.art === "feld" && <FeldDialog kind={offen.kind} id={offen.id} onClose={close} onSave={(patch) => fertig(api.updateKind(offen.kind.id, patch))} />}
       {offen.art === "kontakt" && (
@@ -81,11 +80,10 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
     return (
       <section className="kinder">
         <EmptyState icon="bi-balloon-heart" title="Noch kein Kind angelegt" text="Größen, Allergien und Kontakte an einem Ort, für euch beide.">
-          <button type="button" className="btn primary" onClick={() => setOffen({ art: "kind", kind: null })}>
+          <a className="btn primary" href={viewHash("einstellungen")}>
             Kind anlegen
-          </button>
+          </a>
         </EmptyState>
-        {dialog}
       </section>
     );
 
@@ -100,7 +98,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
   return (
     <section className="kinder">
       {message && <p className="small muted gift-msg">{message}</p>}
-      <div className="kind-wahl">
+      {data.kinder.length > 1 && (
         <div className="seg seg-small" role="tablist" aria-label="Kind">
           {data.kinder.map((k) => (
             <button key={k.id} type="button" role="tab" aria-selected={k.id === kind.id} className={k.id === kind.id ? "active" : ""} onClick={() => setId(k.id)}>
@@ -108,21 +106,11 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
             </button>
           ))}
         </div>
-        <button type="button" className="kind-rund" aria-label="Kind anlegen" onClick={() => setOffen({ art: "kind", kind: null })}>
-          <i className="bi bi-plus-lg" />
-        </button>
-      </div>
+      )}
 
-      <button type="button" className="panel kind-kopf" aria-label={`${kind.name} bearbeiten`} onClick={() => setOffen({ art: "kind", kind })}>
-        <span className={`kind-bild${kind.erwartet ? " erwartet" : ""}`} aria-hidden="true">
-          {kind.name[0].toUpperCase()}
-        </span>
-        <span className="kind-name">
-          <b>{kind.name}</b>
-          {alter(kind, data.heute) && <small>{alter(kind, data.heute)}</small>}
-        </span>
-        <i className="bi bi-pencil" />
-      </button>
+      <div className="panel kind-kopf">
+        <KindName kind={kind} heute={data.heute} />
+      </div>
 
       {warnung && (
         <button type="button" className="panel kind-warnung" onClick={() => setOffen({ art: "gruppe", kind, gruppe: "gesundheit" })}>
@@ -212,6 +200,48 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       )}
       <Hinzu text="Eigenes Feld" onClick={() => setOffen({ art: "feld", kind, id: null })} />
       {dialog}
+    </section>
+  );
+}
+
+function KindName({ kind, heute }: { kind: Kind; heute: string }) {
+  const text = alter(kind, heute);
+  return (
+    <>
+      <span className={`kind-bild${kind.erwartet ? " erwartet" : ""}`} aria-hidden="true">
+        {kind.name[0].toUpperCase()}
+      </span>
+      <span className="kind-name">
+        <b>{kind.name}</b>
+        {text && <small>{text}</small>}
+      </span>
+    </>
+  );
+}
+
+/** Einstellungen von Kinder: Kinder anlegen, umbenennen, Geburtsdatum ändern und löschen. */
+export function KinderEinstellungen({ api, store }: { api: TodoApi; store: TodoStore }) {
+  const { data, message, load } = useKinder(api, store);
+  /** "neu" oder das Kind, dessen Dialog offen ist */
+  const [offen, setOffen] = useState<Kind | "neu" | null>(null);
+  if (!data) return <div className="empty">{message || "Wird geladen …"}</div>;
+
+  const kind = offen === "neu" ? null : offen;
+  const close = () => setOffen(null);
+  const fertig = (arbeit: Promise<unknown>) => arbeit.then(load).then(close);
+  return (
+    <section className="kinder">
+      {message && <p className="small muted gift-msg">{message}</p>}
+      {data.kinder.map((k) => (
+        <button key={k.id} type="button" className="panel kind-kopf" aria-label={`${k.name} bearbeiten`} onClick={() => setOffen(k)}>
+          <KindName kind={k} heute={data.heute} />
+          <i className="bi bi-pencil" />
+        </button>
+      ))}
+      <Hinzu text="Kind anlegen" onClick={() => setOffen("neu")} />
+      {offen && (
+        <KindDialog kind={kind} onClose={close} onSave={(fields) => fertig(kind ? api.updateKind(kind.id, fields) : api.addKind(fields))} onDelete={(k) => fertig(api.deleteKind(k.id))} />
+      )}
     </section>
   );
 }
