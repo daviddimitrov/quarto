@@ -204,24 +204,23 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
   );
 }
 
-/** Leuchtlinien auf 100 × 100: „linie“ und „flaeche“ sind die linke Hälfte und werden gespiegelt, „mitte“ und „nase“ nicht. */
-const TIERE: Record<Tier, { linie: string; mitte?: string; flaeche: string; nase: string }> = {
+/** Leuchtlinien auf 100 × 100: „linie“ und „flaeche“ sind die linke Hälfte und werden gespiegelt, „mitte“ nicht. */
+const TIERE: Record<Tier, { linie: string; flaeche: string; mitte: string }> = {
   tiger: {
-    linie: "M50 21C44 21 39 22 35 24.5C32 13 15 14 17 27C17.5 31 19.5 34 22.5 36C17 46 16 58 21 67C26 79 38 86 50 86M41 28.5Q41.5 34 45 38M18.5 50L28 52M19.5 61L29 60.5M50 69Q49 75.5 41 74",
-    mitte: "M50 26V37",
-    flaeche: "M37 48.3a3.7 3.7 0 1 0 .01 0Z",
-    nase: "M44.5 62Q50 60 55.5 62Q54 68 50 69.5Q46 68 44.5 62Z",
+    linie: "M50 23C42 23 36 24 31 27C28 17 14 20 16 31C16.5 34.5 18 37 20.5 38.5C12 48 11 62 18 71C25 80 37 86 50 86M50 68V72.5Q46 78 37 75",
+    flaeche: "M36 47a4 4 0 1 0 .01 0ZM36 25L42 23.5L46 38ZM14.5 48L29 54.5L13 56ZM14 61.5L28 63L18 70.5ZM41 77L46.5 76L44.5 82.5Z",
+    mitte: "M46 23H54L50 41ZM42 60Q50 57.5 58 60Q56.5 67 50 69Q43.5 67 42 60Z",
   },
   ziege: {
-    linie: "M50 32C41 32 32 35 31 45C30 55 35 62 37 70C39 80 44 84 50 84M34 37C28 29 27 19 31 11C38 15 44 23 45 32.3M31 43C22 39 11 44 6 57C16 62 27 59 31.8 53M44.5 83Q46 91 50 95M50 42Q45 40 43.5 34M50 71Q48.5 77 43.5 75",
-    flaeche: "M41 50.3a3.7 3.7 0 1 0 .01 0Z",
-    nase: "M45 65.5Q50 63.5 55 65.5Q53.5 70.5 50 71.5Q46.5 70.5 45 65.5Z",
+    linie: "M50 29C39 29 30 35 29 46C28 59 36 67 38 75C41 83 45 86 50 86M35 33C33 21 24 13 11 13C17 4 42 4 45.5 29.3M29 43C20 40 11 44 7 54C15 60 24 58 28.7 53M45 35Q46 46 50 52M50 74Q49 80 42.5 78",
+    flaeche: "M39 51.3a3.7 3.7 0 1 0 .01 0Z",
+    mitte: "M44.5 67Q50 65 55.5 67Q54 72.5 50 73.5Q46 72.5 44.5 67Z",
   },
 };
 
 function KindTier({ tier, erwartet }: { tier: Tier; erwartet: boolean }) {
   const id = useId();
-  const { linie, mitte, flaeche, nase } = TIERE[tier];
+  const { linie, flaeche, mitte } = TIERE[tier];
   const farbe = `url(#${id})`;
   const haelfte = (
     <>
@@ -238,8 +237,7 @@ function KindTier({ tier, erwartet }: { tier: Tier; erwartet: boolean }) {
       </linearGradient>
       {haelfte}
       <g transform="matrix(-1 0 0 1 100 0)">{haelfte}</g>
-      {mitte && <path d={mitte} />}
-      <path d={nase} fill={farbe} stroke="none" />
+      <path d={mitte} fill={farbe} stroke="none" />
     </svg>
   );
 }
