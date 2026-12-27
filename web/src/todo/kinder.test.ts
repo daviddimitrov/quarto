@@ -18,10 +18,10 @@ describe("Kinder", () => {
     ["2024-10-27", "2 Jahre, 2 Monate"],
     ["2023-12-28", "2 Jahre, 11 Monate"],
     ["2023-12-27", "3 Jahre"],
-    ["2020-10-27", "6 Jahre"],
-    ["2020-09-27", "6½ Jahre"],
-    ["2020-04-27", "6½ Jahre"],
-    ["2020-03-27", "7 Jahre"],
+    ["2020-06-28", "6 Jahre"],
+    ["2020-06-27", "6½ Jahre"],
+    ["2019-12-28", "6½ Jahre"],
+    ["2019-12-27", "7 Jahre"],
   ])("Alter: geboren %s ist %s", (geburtstag, text) => {
     expect(alter({ geburtstag, erwartet: false }, "2026-12-27")).toBe(text);
   });
