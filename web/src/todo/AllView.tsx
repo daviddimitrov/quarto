@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 
+import { dueGroups } from "./alle";
 import { evergreenChips } from "./logic";
 import { EvergreenRow, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import type { TodoStore } from "./store";
@@ -26,8 +27,8 @@ const KONTEXTE: { key: Kontext; label: string }[] = [
 ];
 
 /**
- * Alle: wiederkehrende Aufgaben eines Kontexts in der Reihenfolge des Servers (Priorität, Fälligkeit),
- * darunter „Neue Aufgabe“, inaktive Serien und die Evergreens mit eigenem Eingabefeld.
+ * Alle: wiederkehrende Aufgaben eines Kontexts in der Reihenfolge des Servers (Fälligkeit, Priorität),
+ * gruppiert in Überfällig, Heute und Zukünftig (eingeklappt), darunter „Neue Aufgabe“, inaktive Serien und die Evergreens mit eigenem Eingabefeld.
  */
 export function AllView({
   store,
@@ -49,6 +50,7 @@ export function AllView({
   const { all, allKontext, pending, today } = useSyncExternalStore(store.subscribe, store.getState);
   const [input, setInput] = useState("");
   const [info, setInfo] = useState(false);
+  const [zukunft, setZukunft] = useState(false);
   // Kopien von Evergreens gehören zum Tag: sie stehen in Heute oder, verschoben, unter Einmalig
   const tasks = (all ?? []).filter((t) => !t.evergreen && !t.spontan);
   const evergreens = evergreenChips(
@@ -81,11 +83,36 @@ export function AllView({
       </div>
 
       <section className="col-all">
-        <div className="list">
-          {all === null && <Skeleton rows={8} />}
-          {all !== null && tasks.length === inaktiv.length && <div className="empty">Keine Aufgaben</div>}
-          {tasks.filter((t) => !t.inaktiv).map(row)}
-        </div>
+        {all === null && (
+          <div className="list">
+            <Skeleton rows={8} />
+          </div>
+        )}
+        {all !== null && tasks.length === inaktiv.length && <div className="empty">Keine Aufgaben</div>}
+        {dueGroups(tasks.filter((t) => !t.inaktiv)).map((g) => {
+          const faltbar = g.name === "Zukünftig";
+          const offen = !faltbar || zukunft;
+          const head = (
+            <>
+              <span>{g.name}</span>
+              <span className="mono muted">{g.tasks.length}</span>
+              <span className="rule" />
+            </>
+          );
+          return (
+            <section key={g.name} className={`due-group${offen ? "" : " collapsed"}`}>
+              {faltbar ? (
+                <button type="button" className="section-head" aria-expanded={offen} onClick={() => setZukunft(!zukunft)}>
+                  {head}
+                  <i className="bi bi-chevron-down chevron" />
+                </button>
+              ) : (
+                <div className="section-head static">{head}</div>
+              )}
+              {offen && <div className="list">{g.tasks.map(row)}</div>}
+            </section>
+          );
+        })}
         <button type="button" className="ghost-btn" onClick={onNew}>
           <i className="bi bi-plus-lg" /> Neue Aufgabe <kbd className="key-hint">N</kbd>
         </button>

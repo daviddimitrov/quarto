@@ -673,7 +673,7 @@ Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do b
 ### Ansichten
 
 - **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit gedämpft blauem Text, darunter bzw. daneben Einmalig ebenso, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
-- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
+- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt, gruppiert in Überfällig, Heute und Zukünftig (startet eingeklappt, enthält auch Aufgaben ohne Termin). Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
 - **Konto:** Limits, heutiges Budget und Bedarf. „Abmelden“ steht ganz unten.
 
 Die Ansicht steht im URL-Hash (`#heute`, `#arbeit`, `#alle`, `#konto`), ein Reload bleibt also auf derselben Seite.
