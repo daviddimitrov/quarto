@@ -50,17 +50,24 @@ def test_umstieg_vom_bot(profile, am):
     am("2027-01-01")
     s = dates.load()
     assert (s["dran"], any(s["punkte"].values())) == ("David", False)
-    assert dates.nachrichten(URL)[0]["title"] == "📅 Januar — noch offen:"
+    m = dates.nachrichten(URL)[0]
+    assert m["title"] == "Noch 5 Dates · 30 Tage"
+    assert m["body"] == "Im Januar ist noch nichts geplant\nDavid ist mit der Idee dran"
+    am("2027-01-27")
+    for punkt in dates.PUNKTE:
+        put(punkt, punkt != "david_2", "2027-01")
+    m = dates.nachrichten(URL)[0]
+    assert (m["title"], m["body"]) == ("Nur noch 4 Tage · 1 Date", "David Solo 2")
 
 
 @pytest.mark.parametrize(
     ("tag", "title"),
     [
-        ("2027-02-01", "📅 Februar — noch offen:"),
-        ("2027-02-20", "⏰ Februar — noch 8 Tage, noch offen:"),
-        ("2027-02-23", "🚨 Nur noch 5 Tage im Februar!"),
-        ("2027-02-27", "🚨 Nur noch 1 Tag im Februar!"),
-        ("2027-02-28", "🚨 Nur noch 0 Tage im Februar!"),
+        ("2027-02-01", "Noch 4 Dates · 27 Tage"),
+        ("2027-02-20", "Noch 4 Dates · 8 Tage"),
+        ("2027-02-23", "Nur noch 5 Tage · 4 Dates"),
+        ("2027-02-27", "Nur noch 1 Tag · 4 Dates"),
+        ("2027-02-28", "Nur noch heute · 4 Dates"),
         ("2027-02-02", None),
         ("2027-02-22", None),
     ],
@@ -71,9 +78,8 @@ def test_erinnerungstage(profile, am, tag, title):
     messages = dates.nachrichten(URL)
     assert [m["title"] for m in messages] == ([title] if title else [])
     if title:
-        lines = messages[0]["body"].split("\n")
-        assert lines[:2] == ["❌ Paar-Date", "✅ David Solo 1"]
-        assert lines[-1] == "🎯 Judith ist dran mit der Date-Idee"
+        names = "Paar-Date, David Solo 2, Judith Solo 1, Judith Solo 2"
+        assert messages[0]["body"] == f"{names}\nJudith ist mit der Idee dran"
 
 
 def test_events_und_gutscheine(profile, am):
@@ -88,8 +94,8 @@ def test_events_und_gutscheine(profile, am):
         assert call(post, {**want, **bad})[0] == 400
     assert [x["name"] for x in call(f"GET {BASE}")[1]["events"]] == ["Lesung", "Massage für zwei", "Kino"]
     assert [(m["title"], m["body"]) for m in dates.nachrichten(URL)] == [
-        ("🎫 Morgen: Lesung", "3. Februar · 20 Uhr"),
-        ("🎟️ Gutschein läuft ab: Massage für zwei", "Noch 7 Tage, bis 9. Februar"),
+        ("Morgen: Lesung", "3. Februar · 20 Uhr"),
+        ("Gutschein: noch 7 Tage", "Massage für zwei, bis 9. Februar"),
     ]
     assert dates.nachrichten(URL, date(2027, 2, 3)) == []
     path = {"eventId": g["id"]}
@@ -119,7 +125,7 @@ def test_mitteilung_um_18_uhr_an_beide(profile, db, am, no_network, monkeypatch)
     um(17)
     assert no_network == []
     um(18)
-    assert [m["title"] for m in no_network] == ["📅 Februar — noch offen:"] * 2
+    assert [m["title"] for m in no_network] == ["Noch 5 Dates · 27 Tage"] * 2
     assert no_network[0]["url"].endswith("#/freizeit/dates")
 
 
