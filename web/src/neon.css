@@ -32,7 +32,7 @@ body { background: transparent !important; min-height: 100%; }
 
 /* Runde, glühende Haken */
 .check { width: 32px; height: 32px; border-radius: 50%; margin-top: 11px; border: 2px solid var(--glow); box-shadow: 0 0 10px var(--glow); display: grid; place-items: center; padding: 0; }
-.row.checked .check { background: var(--gr); border-color: transparent; }
+.row.checked .check { background: var(--gr) border-box; border-color: transparent; }
 .check i { color: #fff; font-size: 20px; line-height: 1; display: block; }
 
 .chip { border-radius: 999px; border-color: color-mix(in srgb, var(--glow) 45%, transparent); color: var(--muted); padding: 2px 8px; }

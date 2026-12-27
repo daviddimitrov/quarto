@@ -52,6 +52,7 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const toggle = (punkt: DatePunkt) => {
     const erledigt = !data.punkte[punkt];
+    if (!erledigt && !window.confirm("Dieses Date wirklich wieder als offen markieren?")) return;
     setMessage("");
     keep({ ...data, punkte: { ...data.punkte, [punkt]: erledigt } });
     api.setDate(punkt, data.heute.slice(0, 7), erledigt).then(keep).catch(fail("Konnte nicht gespeichert werden."));
@@ -220,7 +221,15 @@ function EventDialog({ event, onSave, onDelete, onClose }: { event: DateEvent; o
           <textarea rows={2} maxLength={1000} value={form.notiz} placeholder="Uhrzeit, Ort, Code, wo es liegt …" onChange={(e) => setForm({ ...form, notiz: e.target.value })} />
         </label>
         {gutschein && (
-          <button type="button" className="ghost-btn gift-give-btn" disabled={!form.name.trim()} onClick={() => onSave({ ...form, eingeloest: !form.eingeloest })}>
+          <button
+            type="button"
+            className="ghost-btn gift-give-btn"
+            disabled={!form.name.trim()}
+            onClick={() => {
+              if (form.eingeloest && !window.confirm("Gutschein wirklich wieder als nicht eingelöst markieren?")) return;
+              onSave({ ...form, eingeloest: !form.eingeloest });
+            }}
+          >
             <i className={`bi ${form.eingeloest ? "bi-arrow-counterclockwise" : "bi-check2"}`} /> {form.eingeloest ? "Doch nicht eingelöst" : "Eingelöst"}
           </button>
         )}
