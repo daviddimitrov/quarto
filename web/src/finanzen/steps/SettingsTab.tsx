@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Sortable from "sortablejs";
 
 import { accountLabel, type Api, type IncomeLine, type Settings } from "../api";
 import { logout, userName } from "../../auth";
@@ -198,14 +199,55 @@ function IncomeEditor({ lines, onChange }: { lines: IncomeLine[]; onChange: (lin
 
 const GOAL_ACCOUNTS = ["quatschgeld", "urlaub", "elternzeit"];
 
-/** Sachen, auf die wir sparen: Name, Preis und auf welchem Konto. */
+/** Sachen, auf die wir sparen: Name, Preis und auf welchem Konto. Je Konto zählt das oberste Ziel (domain.goals). */
 function GoalsEditor({ items, onChange }: { items: Settings["goals"]; onChange: (items: Settings["goals"]) => void }) {
   const set = (i: number, patch: Partial<Settings["goals"][number]>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= items.length) return;
+    const next = [...items];
+    next.splice(to, 0, ...next.splice(from, 1));
+    onChange(next);
+  };
+  const list = useRef<HTMLDivElement>(null);
+  const moveRef = useRef(move);
+  moveRef.current = move;
+  useEffect(() => {
+    if (!list.current) return;
+    const sortable = Sortable.create(list.current, {
+      animation: 160,
+      draggable: ".goal-row",
+      handle: ".goal-grip",
+      ghostClass: "ghost",
+      onEnd: ({ item, from, oldIndex, oldDraggableIndex, newDraggableIndex }) => {
+        // DOM zurücksetzen, React zeichnet die neue Reihenfolge selbst
+        item.remove();
+        from.insertBefore(item, from.children[oldIndex ?? 0] ?? null);
+        if (oldDraggableIndex !== newDraggableIndex) moveRef.current(oldDraggableIndex ?? 0, newDraggableIndex ?? 0);
+      },
+    });
+    return () => sortable.destroy();
+  }, []);
+  const isCurrent = (i: number) => items.findIndex((x) => x.account === items[i].account) === i;
   return (
-    <div className="list">
+    <div className="list" ref={list}>
       {items.length === 0 && <div className="empty">Noch kein Sparziel.</div>}
       {items.map((item, i) => (
-        <div className="edit-row goal-row" key={i}>
+        <div className={`edit-row goal-row${isCurrent(i) ? " current" : ""}`} key={i}>
+          {isCurrent(i) && <span className="goal-pill">Aktuell</span>}
+          <button
+            type="button"
+            className="goal-grip"
+            aria-label={`${item.name || "Sparziel"} verschieben, Pfeiltasten hoch und runter`}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              move(i, i + (e.key === "ArrowUp" ? -1 : 1));
+              const grips = list.current?.querySelectorAll<HTMLElement>(".goal-grip");
+              grips?.[i + (e.key === "ArrowUp" ? -1 : 1)]?.focus();
+            }}
+          >
+            <i className="bi bi-grip-vertical" />
+          </button>
           <label className="mini">
             <span>Wofür</span>
             <input className="inline-input" placeholder="Wofür" value={item.name} onChange={(e) => set(i, { name: e.target.value })} />
