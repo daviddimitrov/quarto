@@ -3,6 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
+import type { Bauchtagebuch } from "./bauchtagebuch";
 import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan } from "./morgen";
 import type { Ticket } from "./tickets";
@@ -303,6 +304,21 @@ export class TodoApi {
   /** Tägliches To-do aus- oder einschalten. */
   async tagebuchAus(aus: boolean): Promise<Tagebuch> {
     return this.request<Tagebuch>("PUT", await this.userPath("/tagebuch"), { aus });
+  }
+
+  // ---------- Bauchtagebuch ----------
+
+  async bauch(): Promise<Bauchtagebuch> {
+    return this.request<Bauchtagebuch>("GET", await this.userPath("/bauchtagebuch"));
+  }
+
+  async saveBauch(datum: string, werte: Werte): Promise<Bauchtagebuch> {
+    return this.request<Bauchtagebuch>("PUT", await this.userPath(`/bauchtagebuch/${safeId(datum)}`), werte);
+  }
+
+  /** Plan speichern, das To-do vor einem Wechsel abhaken (`wechsel` = erster Tag der Phase) oder das tägliche To-do schalten. */
+  async changeBauch(body: { plan: string } | { wechsel: string } | { aus: boolean }): Promise<Bauchtagebuch> {
+    return this.request<Bauchtagebuch>("PUT", await this.userPath("/bauchtagebuch"), body);
   }
 
   // ---------- Morgen planen ----------

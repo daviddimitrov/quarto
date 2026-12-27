@@ -39,6 +39,7 @@ function fakeApi() {
     all: vi.fn(async (kontext: string): Promise<Task[]> => (kontext === "arbeit" ? WORK : ALL)),
     glueck: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: true, wahl: null })),
     tagebuch: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", eintraege: [], aus: false, offen: true })),
+    bauch: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", eintraege: [], aus: false, offen: true, plan: "", phasen: [], wechsel: [] })),
     plan: vi.fn(async () => ({ datum: "2026-12-29", geplant: false, urlaub: false, budget: 15, drin: [], aufgaben: [], evergreens: [] })),
     aufbruch: vi.fn(async () => ({ plan: { date: "2026-12-03", arrival: "09:00", steps: [] } })),
     replacements: vi.fn(async (): Promise<Task[]> => []),

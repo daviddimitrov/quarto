@@ -19,6 +19,7 @@ _mock = mock_aws()
 _mock.start()
 
 import api
+import bauchtagebuch
 import collect_today
 import gluecksmomente
 import morgen
@@ -65,6 +66,7 @@ def ohne_abend_eintraege(monkeypatch):
     """Sonst zählt ab dem Start in jedem Test ein Abend-To-do mit."""
     monkeypatch.setattr(gluecksmomente, "START", date(9999, 1, 1))
     monkeypatch.setattr(tagebuch, "START", date(9999, 1, 1))
+    monkeypatch.setattr(bauchtagebuch, "START", date(9999, 1, 1))
 
 
 @pytest.fixture(autouse=True)

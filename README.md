@@ -343,6 +343,19 @@ Jede Woche ist ein Sternbild, jeder Tag mit Text ein Stern. Die Form hängt nur 
 
 `PK = USER#<id>`, `SK = TAGEBUCH#YYYY-MM-DD`: ein Eintrag pro Tag, nur Auswahlfelder (`FELDER` in `tagebuch.py` und `web/src/todo/tagebuch.ts`, Optionen von schlecht nach gut). Alle sichtbaren Felder sind Pflicht, bei 0 mg entfallen `einnahme` und `wirkung_endet`, bei vergessener Einnahme `wirkung_endet`. Jeder Tag ab `START` lässt sich nachtragen und ändern. `tagebuch_aus` im Profil schaltet das tägliche To-do ab, Einträge bleiben. Echte Einträge stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
 
+### Bauchtagebuch
+
+`PK = USER#<id>`, `SK = BAUCH#YYYY-MM-DD`: ein Eintrag pro Tag, nur Auswahlfelder (`FELDER` in `bauchtagebuch.py` und `web/src/todo/bauchtagebuch.ts`). `gegessen` ist eine Mehrfachauswahl als Text („Kaffee, Gluten“, ohne Auswahl „nichts“). Ohne Stuhlgang entfallen `form` und `drang`, `diaet` gibt es nur in den Phasen „ohne“ und „gegenprobe“.
+
+`SK = BAUCHPLAN`: `text` ist der Plan, eine Zeile pro Phase, `erledigt` die ersten Tage der Phasen, deren To-do abgehakt ist. Aufbau einer Zeile:
+
+```
+von | bis | art | lebensmittel | hinweis
+01.03.2027 | 07.03.2027 | ohne | Nüsse | Müsli ohne Nüsse kaufen
+```
+
+`art` ist `normal`, `ohne`, `gegenprobe` oder `info`, `lebensmittel` ist nur bei `ohne` und `gegenprobe` Pflicht. Beim Speichern prüft die API Datum, Art und Überschneidungen und nennt die Zeile. Einträge hängen nur am Datum, der Plan lässt sich also jederzeit ändern. `bauch_aus` im Profil schaltet das tägliche To-do ab, Wechsel-To-dos bleiben. Echte Einträge und Pläne stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
+
 ### Plan für morgen
 
 `PK = USER#<id>`, `SK = PLAN#YYYY-MM-DD` (Zieltag): `drin` sind die IDs der gewählten Aufgaben, `stand` der Termin jeder angebotenen Aufgabe beim Planen. Passt der Termin nicht mehr, gilt der Plan für sie nicht. Gewählte Evergreens liegen sofort als spontane Kopie `TASK#ev-<Evergreen>-<Zieltag>` mit Fälligkeit am Zieltag bereit. Der Nachtlauf löscht Pläne vergangener Tage. Logik in `morgen.py` und `collect_today.auswahl`.
@@ -435,6 +448,9 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `GET /user/{userId}/tagebuch` | `tagebuch_get` | alle Einträge und ob heute noch offen ist |
 | `PUT /user/{userId}/tagebuch` | `tagebuch_schalten` | tägliches To-do aus- oder einschalten (`aus`) |
 | `PUT /user/{userId}/tagebuch/{datum}` | `tagebuch_put` | Tag eintragen oder ersetzen |
+| `GET /user/{userId}/bauchtagebuch` | `bauchtagebuch_get` | Einträge, Plan, Phasen und anstehende Wechsel |
+| `PUT /user/{userId}/bauchtagebuch` | `bauchtagebuch_aendern` | Plan speichern (`plan`), Wechsel abhaken (`wechsel`) oder tägliches To-do schalten (`aus`) |
+| `PUT /user/{userId}/bauchtagebuch/{datum}` | `bauchtagebuch_put` | Tag eintragen oder ersetzen |
 | `GET /user/{userId}/morgen` | `morgen_get` | Vorschlag oder Plan für morgen, mit allem zum Dazuholen |
 | `PUT /user/{userId}/morgen` | `morgen_put` | Plan speichern (`datum`, `drin`) |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
@@ -757,13 +773,22 @@ Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächs
 
 ### Morgen planen
 
-Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest das Tagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt, man darf darüber planen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
+Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest Phasenwechsel, Tagebuch, Bauchtagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt, man darf darüber planen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
 
 Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, Pflanzen aus Planta kommen immer von selbst dazu, und rund um einen Urlaub entfällt das To-do.
 
 ### Tagebuch
 
 Jeden Abend steht das Tagebuch über dem Glücksmoment in Heute. Es fragt Feld für Feld im Vollbild, ein Tipp springt weiter, die letzte Antwort speichert. Nichts ist vorausgewählt. Die Seite „Tagebuch“ im Menü zeigt fehlende Tage zum Nachtragen, je Dosis die Häufigkeit jeder Antwort und alle Tage als Tabelle. „Als PDF teilen“ erzeugt beides als A4-PDF im Browser (`tagebuchPdf.ts`).
+
+### Bauchtagebuch
+
+Direkt unter dem Tagebuch, mit derselben Bedienung. Vor jeder Phase mit Hinweis steht am Vortag ein To-do „Ab morgen: …“ in Heute, den ganzen Tag und zum Abhaken. Beginnt die Phase montags, steht es schon ab Samstag da, damit man noch einkaufen kann. Die Seite im Menü zeigt die aktuelle Phase, offene Tage, je Lebensmittel die guten Tage, das PDF (`bauchtagebuchPdf.ts`, Tagesliste mit Kürzeln), alle Tage und den Plan.
+
+- Guter Tag: Form „geformt“, Drang, Blähungen und Bauchschmerzen nicht „stark“
+- Nicht gezählt: kranke Tage, Tage ohne Stuhlgang, Diät „nein“, die ersten zwei Tage jeder Phase „ohne“
+- Verglichen wird der Anteil guter Tage. Verdacht: „ohne“ ist mindestens 30 Prozentpunkte besser als „normal“ (alle zusammen) und als „gegenprobe“. Unklar: nur eins von beiden. Kein Hinweis: keins. Zu wenig Daten: weniger als 2 zählbare Tage in „normal“ oder „ohne“ oder keiner in „gegenprobe“
+- Info-Phasen stehen nur mit ihren guten Tagen da
 
 ### Belohnung
 
