@@ -72,6 +72,18 @@ export function alter({ geburtstag, erwartet }: Pick<Kind, "geburtstag" | "erwar
   return [jahre && zahl(jahre, "Jahr", "Jahre"), m % 12 && zahl(m % 12, "Monat", "Monate")].filter(Boolean).join(", ");
 }
 
+export type Tier = "tiger" | "ziege";
+
+/**
+ * Chinesisches Tierzeichen, vor der Geburt nach dem errechneten Termin.
+ * shortcut: nur die beiden gezeichneten Jahre, alle anderen Kinder behalten den Buchstaben.
+ */
+export function tierzeichen(geburtstag: string): Tier | null {
+  if (geburtstag >= "2022-02-01" && geburtstag < "2023-01-22") return "tiger";
+  if (geburtstag >= "2027-02-06" && geburtstag < "2028-01-26") return "ziege";
+  return null;
+}
+
 /** Größen gelten nach 4 Monaten als alt, dann fragt die Kachel „noch richtig?“. */
 export const veraltet = (w: KindWert, heute: string) => monate(w.stand, heute) >= 4;
 
