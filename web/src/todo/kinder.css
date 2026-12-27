@@ -33,6 +33,9 @@
 .kind-liste span { flex: none; max-width: 45%; color: var(--muted); }
 .kind-liste b { flex: 1; min-width: 0; font-weight: 600; text-align: right; white-space: pre-line; }
 .kind-liste .bi { color: var(--glow); }
+.kinder .kind-blatt { margin-bottom: 18px; padding: 0; }
+.kind-blatt b { font-size: 17px; }
+.kind-blatt b:only-child { text-align: left; }
 
 .kinder .section-head.kind-head { margin: 28px 0 10px; }
 .kind-head button { width: 40px; height: 40px; margin-right: -8px; color: var(--glow); font-size: 15px; }
