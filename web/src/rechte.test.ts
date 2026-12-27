@@ -29,7 +29,7 @@ describe("Rollen", () => {
 
 describe("Navigation je Rolle", () => {
   it("Hauptkonto: alle Bereiche, Start in To-Do", () => {
-    expect(availableAreas([]).map((a) => a.key)).toEqual(["todo", "einkauf", "finanzen", "freizeit"]);
+    expect(availableAreas([]).map((a) => a.key)).toEqual(["todo", "einkauf", "finanzen", "freizeit", "kinder"]);
     expect(defaultArea([])).toBe("todo");
     expect(parseArea("#/finanzen", [])).toBe("finanzen");
     expect(parseArea("#/freizeit", [])).toBe("freizeit");
@@ -38,11 +38,13 @@ describe("Navigation je Rolle", () => {
     expect(viewHash("kino", [])).toBe("#/freizeit/kino");
     expect(viewHash("konto", [])).toBe("#/todo/konto");
     expect(todoView("#/freizeit", [])).toBe("dates");
+    expect(parseArea(viewHash("kinder", []), [])).toBe("kinder");
+    expect(todoView("#/kinder", [])).toBe("kinder");
   });
 
   it("Familie: Einkauf zuerst und als Start, kein Finanzen", () => {
     const areas = availableAreas(FAMILIE);
-    expect(areas.map((a) => a.key)).toEqual(["einkauf", "freizeit"]);
+    expect(areas.map((a) => a.key)).toEqual(["einkauf", "freizeit", "kinder"]);
     expect(defaultArea(FAMILIE)).toBe("einkauf");
     expect(parseArea("", FAMILIE)).toBe("einkauf");
     expect(parseArea("#/finanzen", FAMILIE)).toBe("einkauf");
@@ -52,7 +54,7 @@ describe("Navigation je Rolle", () => {
 
   it("Familie: in Freizeit Date Nights, Kino & TV, Geschenke und Einstellungen", () => {
     expect(viewHash("konto", FAMILIE)).toBe("#/freizeit/konto");
-    expect(allowedViews(FAMILIE)).toEqual(["dates", "kino", "geschenke", "konto"]);
+    expect(allowedViews(FAMILIE)).toEqual(["dates", "kino", "geschenke", "kinder", "konto"]);
     expect(todoView("#/todo", FAMILIE)).toBe("dates");
     expect(todoView("#/todo/aufbruch", FAMILIE)).toBe("dates");
     expect(todoView("#/todo/konto", FAMILIE)).toBe("konto");

@@ -55,6 +55,7 @@ def test_bereiche(monkeypatch):
         "kino",
         "geschenke",
         "dates",
+        "kinder",
         "einkauf",
         "dinner",
         "vorrat",
@@ -76,6 +77,7 @@ def test_route_area():
     assert api.route_area("POST /user/{userId}/push") is None
     assert api.route_area("PUT /user/{userId}/geschenke/personen/{personId}") == "geschenke"
     assert api.route_area("PUT /user/{userId}/dates/punkte/{punkt}") == "dates"
+    assert api.route_area("PUT /user/{userId}/kinder/{kindId}") == "kinder"
 
 
 def test_profil_wird_beim_ersten_aufruf_angelegt(profile, db):

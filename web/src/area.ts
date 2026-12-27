@@ -7,6 +7,7 @@ export const AREAS = [
   { key: "einkauf", label: "Einkauf", icon: "bi-cart3" },
   { key: "finanzen", label: "Finanzen", icon: "bi-wallet2" },
   { key: "freizeit", label: "Freizeit", icon: "bi-stars" },
+  { key: "kinder", label: "Kinder", icon: "bi-balloon-heart" },
 ] as const;
 
 export type Area = (typeof AREAS)[number]["key"];
@@ -20,6 +21,7 @@ const CONTENTS: Record<Area, Bereich[]> = {
   einkauf: ["einkauf", "dinner", "vorrat"],
   finanzen: ["finanzen"],
   freizeit: ["kino", "geschenke", "dates"],
+  kinder: ["kinder"],
 };
 
 /** Bereiche für dieses Konto, in fester Reihenfolge. */

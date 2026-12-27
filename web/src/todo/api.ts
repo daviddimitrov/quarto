@@ -6,7 +6,7 @@ import type { Glueck } from "./gluecksmomente";
 import type { Plan } from "./morgen";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
-import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -312,6 +312,33 @@ export class TodoApi {
 
   async deleteTicket(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/tickets/${safeId(id)}`));
+  }
+
+  // ---------- Kinder ----------
+
+  async kinder(): Promise<KinderData> {
+    return this.request<KinderData>("GET", await this.userPath("/kinder"));
+  }
+
+  async addKind(fields: Pick<Kind, "name" | "geburtstag" | "erwartet">): Promise<Kind> {
+    return this.request<Kind>("POST", await this.userPath("/kinder"), fields);
+  }
+
+  async updateKind(id: string, patch: KindPatch): Promise<Kind> {
+    return this.request<Kind>("PUT", await this.userPath(`/kinder/${safeId(id)}`), patch);
+  }
+
+  async deleteKind(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/kinder/${safeId(id)}`));
+  }
+
+  async saveKontakt(id: string | null, fields: Omit<KindKontakt, "id">): Promise<KindKontakt> {
+    if (!id) return this.request<KindKontakt>("POST", await this.userPath("/kinder/kontakte"), fields);
+    return this.request<KindKontakt>("PUT", await this.userPath(`/kinder/kontakte/${safeId(id)}`), fields);
+  }
+
+  async deleteKontakt(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/kinder/kontakte/${safeId(id)}`));
   }
 
   // ---------- Date Nights ----------

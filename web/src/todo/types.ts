@@ -201,3 +201,46 @@ export interface GiftData {
   mitglieder: { id: string; name: string }[];
   termine?: GiftTermin[];
 }
+
+/** „stand“ ist der Tag, an dem der Wert zuletzt eingetragen oder bestätigt wurde. */
+export interface KindWert {
+  wert: string;
+  stand: string;
+}
+
+export interface Kind {
+  id: string;
+  name: string;
+  /** YYYY-MM-DD oder leer */
+  geburtstag: string;
+  /** Noch nicht geboren, geburtstag ist der errechnete Termin. */
+  erwartet: boolean;
+  werte: Record<string, KindWert>;
+  felder: Record<string, { titel: string; text: string }>;
+}
+
+export interface KindKontakt {
+  id: string;
+  rolle: string;
+  name: string;
+  adresse: string;
+  telefon: string;
+  website: string;
+  /** IDs der Kinder, für die er gilt */
+  kinder: string[];
+}
+
+export interface KinderData {
+  heute: string;
+  kinder: Kind[];
+  kontakte: KindKontakt[];
+}
+
+/** Nur diese Angaben ändern. Leere Werte und Felder mit null werden entfernt. */
+export interface KindPatch {
+  name?: string;
+  geburtstag?: string;
+  erwartet?: boolean;
+  werte?: Record<string, string>;
+  felder?: Record<string, { titel: string; text: string } | null>;
+}
