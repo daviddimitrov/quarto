@@ -1,0 +1,28 @@
+/* Bauchtagebuch: nur was über tagebuch.css hinausgeht */
+.tb-karte button.check { flex: none; margin: 0; }
+.tb-block .bt-hinweis { margin: -6px 0 12px; font-size: 14.5px; color: var(--muted); }
+.bt-fort, .bt-balken i { display: block; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.bt-fort b, .bt-balken b { display: block; height: 100%; border-radius: 8px; background: var(--gr); }
+.tb-block h3:has(.bt-pille) { align-items: center; gap: 10px; }
+.bt-pille { flex: none; padding: 5px 12px; border-radius: 999px; font-size: 13px; color: var(--muted); background: rgba(255, 255, 255, .08); }
+.bt-pille.mittel { color: var(--text); background: color-mix(in srgb, var(--glow) 22%, transparent); box-shadow: inset 0 0 0 1px var(--glow); }
+.bt-pille.stark { color: #fff; background: var(--gr); box-shadow: 0 0 18px -4px var(--glow); }
+.bt-balken { display: grid; grid-template-columns: 92px 1fr 66px; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; }
+.bt-balken span { color: var(--muted); }
+.bt-balken strong { text-align: right; }
+.bt-infos { padding: 0 16px; font-size: 14.5px; }
+.bt-infos div { display: flex; justify-content: space-between; gap: 12px; }
+.bt-infos div + div { margin-top: 8px; }
+.bt-infos span { color: var(--muted); }
+.bt-infos strong { flex: none; }
+.bt-satz { margin: 0 16px; font-size: 13px; }
+.tb-block summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -11px 0; font-size: 17px; font-weight: 700; list-style: none; cursor: pointer; }
+.tb-block summary::-webkit-details-marker { display: none; }
+.tb-block summary span { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); }
+.tb-block summary i { margin-left: 10px; font-size: 14px; color: var(--muted); }
+.tb-block[open] summary { margin-bottom: 6px; }
+.tb-block[open] summary i { rotate: 90deg; }
+/* 16px, sonst zoomt iOS beim Tippen */
+.bt-plan { display: block; width: 100%; padding: 12px; border-radius: 16px; font: 500 16px/1.7 ui-monospace, Menlo, monospace; color: var(--text); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); white-space: pre; overflow-x: auto; resize: vertical; }
+.tb-block .tb-knopf { margin-top: 14px; }
+.tb-block .tb-knopf:disabled { opacity: .45; }

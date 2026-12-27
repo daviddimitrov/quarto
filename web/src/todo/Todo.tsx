@@ -9,6 +9,8 @@ import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
 import { PlanCard, PlanSheet } from "./Morgen";
 import { chosen, PLAN_ID, planDay, planDone, planFor, planTasks, planText } from "./morgen";
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
+import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
+import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wechselId } from "./bauchtagebuch";
 import { TagebuchKarte, TagebuchSeite, TagebuchSheet } from "./Tagebuch";
 import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
@@ -53,13 +55,14 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
   { view: "gluecksmomente", label: "Glücksmomente", icon: "bi-emoji-smile" },
   { view: "tagebuch", label: "Tagebuch", icon: "bi-journal-medical" },
+  { view: "bauchtagebuch", label: "Bauchtagebuch", icon: "bi-journal-check" },
   { view: "tickets", label: "Backlog", icon: "bi-kanban" },
 ];
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 const KINDER_SETTINGS = { ...SETTINGS, view: "einstellungen" as TodoView };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", bauchtagebuch: "Bauchtagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -275,11 +278,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const plan = planFor(state.plan);
   const [planOpen, setPlanOpen] = useState(false);
   const [tagebuchOpen, setTagebuchOpen] = useState(false);
-  // Fest ganz unten: Tagebuch, Wahl, Glücksmoment, dann „Morgen planen“. Alle vier sind keine gespeicherten Aufgaben
-  const openToday = () => [...store.openToday(), ...tagebuchTasks(store.getState().tagebuch), ...glueckTasks(store.getState().glueck), ...planTasks(planFor(store.getState().plan))];
-  const fixed = (t: Task) => t.id === PLAN_ID || t.id === TAGEBUCH_ID || String(t.id).startsWith("glueck-");
+  const [bauchOpen, setBauchOpen] = useState(false);
+  // Fest ganz unten: Phasenwechsel, beide Tagebücher, Wahl, Glücksmoment, dann „Morgen planen“. Alles keine gespeicherten Aufgaben
+  const openToday = () => [...store.openToday(), ...bauchWechsel(store.getState().bauch), ...tagebuchTasks(store.getState().tagebuch), ...bauchTasks(store.getState().bauch), ...glueckTasks(store.getState().glueck), ...planTasks(planFor(store.getState().plan))];
+  const fixed = (t: Task) => t.id === PLAN_ID || t.id === TAGEBUCH_ID || t.id === BAUCH_ID || /^(glueck-|bauch-ab-)/.test(String(t.id));
   const allToday = openToday();
-  const done = [...state.done, ...tagebuchDone(state.tagebuch), ...glueckDone(state.glueck), ...planDone(plan)];
+  const done = [...state.done, ...tagebuchDone(state.tagebuch), ...bauchDone(state.bauch), ...glueckDone(state.glueck), ...planDone(plan)];
   const abendAb = state.profile?.abendAb ?? "18:00";
   const evening = allToday.filter((t) => waitsForEvening(t, new Date(), abendAb));
   const tasks = allToday.filter((t) => !waitsForEvening(t, new Date(), abendAb));
@@ -386,6 +390,9 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const todayRow = (t: Task) => {
     if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
     if (t.id === TAGEBUCH_ID) return <TagebuchKarte key={t.id} onOpen={() => setTagebuchOpen(true)} />;
+    if (state.bauch && t.id === BAUCH_ID) return <TagebuchKarte key={t.id} name="Bauchtagebuch" text={phaseText(phaseAm(state.bauch.phasen, state.bauch.heute), state.bauch.heute) ?? undefined} icon="bi-journal-check" onOpen={() => setBauchOpen(true)} />;
+    const wechsel = state.bauch?.wechsel.find((w) => wechselId(w) === t.id);
+    if (wechsel) return <WechselKarte key={t.id} wechsel={wechsel} api={api} store={store} />;
     if (state.glueck && t.id === GLUECK_TAG) return <GlueckEintrag key={t.id} glueck={state.glueck} api={api} store={store} />;
     if (state.glueck?.wahl && String(t.id).startsWith("glueck-")) return <GlueckWahl key={t.id} glueck={state.glueck} wahl={state.glueck.wahl} api={api} store={store} onDone={() => setConfetti(true)} />;
     return <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />;
@@ -506,6 +513,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
           {view === "gluecksmomente" && <Gluecksmomente api={api} store={store} onWahl={() => setConfetti(true)} />}
           {view === "tagebuch" && state.tagebuch && <TagebuchSeite tagebuch={state.tagebuch} api={api} store={store} />}
+          {view === "bauchtagebuch" && state.bauch && <BauchSeite bauch={state.bauch} api={api} store={store} />}
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
           {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}
           {alle && (
@@ -661,6 +669,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       </main>
 
       {tagebuchOpen && state.tagebuch && <TagebuchSheet tagebuch={state.tagebuch} datum={state.tagebuch.heute} api={api} store={store} onClose={() => setTagebuchOpen(false)} />}
+      {bauchOpen && state.bauch && <BauchSheet bauch={state.bauch} datum={state.bauch.heute} api={api} store={store} onClose={() => setBauchOpen(false)} />}
       {planOpen && plan && <PlanSheet plan={plan} api={api} store={store} name={cap(String(state.profile?.name ?? ""))} onClose={() => setPlanOpen(false)} />}
       {menu && <RowMenu menu={menu} onPick={pick} onClose={closeMenu} />}
       {dialog?.kind === "details" && dialogTask && (

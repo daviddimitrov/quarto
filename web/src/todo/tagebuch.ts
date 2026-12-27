@@ -3,7 +3,7 @@
 import { addDays, isoDate, parseIso } from "./dates";
 import type { DoneItem, Task } from "./types";
 
-export type Feld = { key: string; label: string; kurz: string; frage: string; icon: string; optionen: string[] };
+export type Feld = { key: string; label: string; kurz: string; frage: string; icon: string; optionen: string[]; mehrfach?: boolean; hinweis?: string };
 export type Werte = Record<string, string>;
 export type Eintrag = { datum: string; werte: Werte };
 export type Tagebuch = { heute: string; start: string; eintraege: Eintrag[]; aus: boolean; offen: boolean };
@@ -38,20 +38,28 @@ export function sichtbar(werte: Werte): Feld[] {
 }
 
 /** Nur die sichtbaren Antworten, ausgeblendete fallen weg. null, solange eine fehlt. */
-export function fertig(werte: Werte): Werte | null {
-  const felder = sichtbar(werte);
+export function fertig(werte: Werte, felder: Feld[] = sichtbar(werte)): Werte | null {
   return felder.every((f) => werte[f.key]) ? Object.fromEntries(felder.map((f) => [f.key, werte[f.key]])) : null;
 }
 
 /** Nächste Frage: die folgende, am Ende die erste noch offene. null, wenn nichts mehr kommt. */
-export function naechste(werte: Werte, key: string): string | null {
-  const felder = sichtbar(werte);
+export function naechste(werte: Werte, key: string, felder: Feld[] = sichtbar(werte)): string | null {
   const folgt = felder[felder.findIndex((f) => f.key === key) + 1] ?? felder.find((f) => !werte[f.key]);
   return folgt?.key ?? null;
 }
 
+/** Mehrfachauswahl ohne Auswahl. Sonst stehen die Optionen mit Komma getrennt in einem Text. */
+export const NICHTS = "nichts";
+
+/** Option an- oder abwählen, Reihenfolge wie im Feld. */
+export function umgeschaltet(feld: Feld, wert: string | undefined, option: string): string {
+  const an = new Set((wert ?? "").split(", "));
+  if (!an.delete(option)) an.add(option);
+  return feld.optionen.filter((o) => an.has(o)).join(", ") || NICHTS;
+}
+
 /** Tage ohne Eintrag vom Start bis heute, neueste zuerst. */
-export function fehlend(t: Tagebuch): string[] {
+export function fehlend(t: Pick<Tagebuch, "heute" | "start" | "eintraege">): string[] {
   const da = new Set(t.eintraege.map((e) => e.datum));
   const tage: string[] = [];
   for (let d = t.heute; d >= t.start; d = isoDate(addDays(parseIso(d), -1))) if (!da.has(d)) tage.push(d);

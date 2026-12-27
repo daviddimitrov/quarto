@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+import bauchtagebuch
 import dates
 import gluecksmomente
 import morgen
@@ -156,9 +157,11 @@ def waits_for_evening(task, now, start):
 
 
 def all_today(items):
-    """Alles auf Heute, mit Tagebuch, Glücksmomenten und „Morgen planen“, die nicht als Aufgabe gespeichert sind."""
+    """Alles auf Heute, mit Tagebüchern, Glücksmomenten und „Morgen planen“, die nicht als Aufgabe gespeichert sind."""
     tasks = [i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1]
-    return tasks + tagebuch.todos(items) + gluecksmomente.todos(items) + morgen.todos(items)
+    return (
+        tasks + tagebuch.todos(items) + bauchtagebuch.todos(items) + gluecksmomente.todos(items) + morgen.todos(items)
+    )
 
 
 def visible_today(items):
