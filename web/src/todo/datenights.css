@@ -17,7 +17,8 @@
 .date-punkt .check { flex: none; margin: 0; }
 .date-punkt.done { color: var(--muted); font-weight: 500; }
 .date-punkt.done .check { background: var(--gr) border-box; border-color: transparent; }
-.date-punkt.done .check i { opacity: 1; color: var(--card); }
+/* Das Symbol sitzt in der Schrift 1px zu hoch */
+.date-punkt.done .check i { opacity: 1; color: var(--card); transform: translateY(1px); }
 
 .date-gruppe { margin-top: 26px; }
 /* Ticket mit Lochung: zwei Halbkreise am Rand, dazwischen die Abrisslinie */
