@@ -11,7 +11,11 @@ import "./kinder.css";
 
 const CACHE = "kinder";
 
+/** Zeile im Lese-Blatt. Ohne Label steht der Text allein. */
+type Zeile = { label?: string; text: string; hinweis?: string };
+
 type Offen =
+  | { art: "blatt"; titel: string; zeilen: Zeile[]; bearbeiten: Offen }
   | { art: "gruppe"; kind: Kind; gruppe: Gruppe }
   | { art: "feld"; kind: Kind; id: string | null }
   | { art: "kontakt"; kind: Kind; kontakt: KindKontakt | null }
@@ -61,6 +65,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const dialog = offen && (
     <>
+      {offen.art === "blatt" && <Blatt titel={offen.titel} zeilen={offen.zeilen} onClose={close} onEdit={() => setOffen(offen.bearbeiten)} />}
       {offen.art === "gruppe" && <GruppeDialog kind={offen.kind} gruppe={offen.gruppe} heute={data.heute} onClose={close} onSave={(patch) => fertig(api.updateKind(offen.kind.id, patch))} />}
       {offen.art === "feld" && <FeldDialog kind={offen.kind} id={offen.id} onClose={close} onSave={(patch) => fertig(api.updateKind(offen.kind.id, patch))} />}
       {offen.art === "kontakt" && (
@@ -92,7 +97,28 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
   const kontakte = data.kontakte.filter((k) => k.kinder.includes(kind.id));
   const gefuellt = (gruppe: Gruppe) => FELDER[gruppe].filter((f) => kind.werte[f.key] && !(f.key === "allergien" && warnung));
   const eigene = Object.entries(kind.felder).sort(([, a], [, b]) => a.titel.localeCompare(b.titel, "de"));
-  const kopf = (gruppe: Gruppe) => <Kopf titel={GRUPPEN[gruppe]} knopf={`${GRUPPEN[gruppe]} bearbeiten`} onClick={() => setOffen({ art: "gruppe", kind, gruppe })} />;
+  // Antippen zeigt nur an, geändert wird erst über „Bearbeiten“ im Blatt
+  const gruppeAnsehen = (gruppe: Gruppe) =>
+    setOffen({
+      art: "blatt",
+      titel: `${GRUPPEN[gruppe]} · ${kind.name}`,
+      zeilen: FELDER[gruppe]
+        .filter((f) => kind.werte[f.key])
+        .map((f) => ({ label: f.label, text: anzeige(f, kind.werte[f.key].wert), hinweis: gruppe === "groessen" ? standText(kind.werte[f.key], data.heute) : undefined })),
+      bearbeiten: { art: "gruppe", kind, gruppe },
+    });
+  const kontaktAnsehen = (k: KindKontakt) =>
+    setOffen({
+      art: "blatt",
+      titel: k.name || k.rolle,
+      zeilen: [
+        { label: "Art", text: k.rolle },
+        { label: "Telefon", text: k.telefon },
+        { label: "Adresse", text: k.adresse },
+        { label: "Website", text: k.website },
+      ].filter((z) => z.text),
+      bearbeiten: { art: "kontakt", kind, kontakt: k },
+    });
   const leer = (gruppe: Gruppe) => <Hinzu text={`${GRUPPEN[gruppe]} eintragen`} onClick={() => setOffen({ art: "gruppe", kind, gruppe })} />;
 
   return (
@@ -113,7 +139,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       </div>
 
       {warnung && (
-        <button type="button" className="panel kind-warnung" onClick={() => setOffen({ art: "gruppe", kind, gruppe: "gesundheit" })}>
+        <button type="button" className="panel kind-warnung" onClick={() => gruppeAnsehen("gesundheit")}>
           <i className="bi bi-exclamation-triangle-fill" aria-label="Allergie" />
           <span>
             <b>{titel}</b>
@@ -122,13 +148,13 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
         </button>
       )}
 
-      {kopf("groessen")}
+      <Kopf titel={GRUPPEN.groessen} />
       {gefuellt("groessen").length === 0 && leer("groessen")}
       <div className="kind-kacheln">
         {gefuellt("groessen").map((f) => {
           const w = kind.werte[f.key];
           return (
-            <button key={f.key} type="button" className="panel" onClick={() => setOffen({ art: "gruppe", kind, gruppe: "groessen" })}>
+            <button key={f.key} type="button" className="panel" onClick={() => gruppeAnsehen("groessen")}>
               <span className="kind-label">{f.label}</span>
               <b>{anzeige(f, w.wert)}</b>
               <small className={veraltet(w, data.heute) ? "alt" : ""}>{standText(w, data.heute)}</small>
@@ -140,7 +166,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       <Kopf titel="Kontakte" />
       {kontakte.map((k) => (
         <div key={k.id} className="panel kind-kontakt">
-          <button type="button" className="kind-kontakt-text" aria-label={`${k.name || k.rolle} bearbeiten`} onClick={() => setOffen({ art: "kontakt", kind, kontakt: k })}>
+          <button type="button" className="kind-kontakt-text" aria-label={`${k.name || k.rolle} ansehen`} onClick={() => kontaktAnsehen(k)}>
             {k.name && k.rolle && <span className="kind-label">{k.rolle}</span>}
             <b>{k.name || k.rolle}</b>
             {k.adresse && <small>{k.adresse}</small>}
@@ -164,20 +190,21 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       ))}
       <Hinzu text="Kontakt" onClick={() => setOffen({ art: "kontakt", kind, kontakt: null })} />
 
-      {kopf("gesundheit")}
+      <Kopf titel={GRUPPEN.gesundheit} />
       {gefuellt("gesundheit").length === 0 && !warnung && leer("gesundheit")}
       {gefuellt("gesundheit").length > 0 && (
         <div className="panel kind-liste">
           {gefuellt("gesundheit").map((f) => (
-            <div key={f.key}>
+            <button key={f.key} type="button" onClick={() => gruppeAnsehen("gesundheit")}>
               <span>{f.label}</span>
               <b>{anzeige(f, kind.werte[f.key].wert)}</b>
-            </div>
+            </button>
           ))}
         </div>
       )}
 
-      {kopf("nummern")}
+      {/* Antippen kopiert hier, deshalb führt der Stift zum Bearbeiten */}
+      <Kopf titel={GRUPPEN.nummern} knopf="Nummern bearbeiten" onClick={() => setOffen({ art: "gruppe", kind, gruppe: "nummern" })} />
       {gefuellt("nummern").length === 0 && leer("nummern")}
       {gefuellt("nummern").length > 0 && (
         <div className="panel kind-liste">
@@ -191,7 +218,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       {eigene.length > 0 && (
         <div className="panel kind-liste">
           {eigene.map(([fid, f]) => (
-            <button key={fid} type="button" onClick={() => setOffen({ art: "feld", kind, id: fid })}>
+            <button key={fid} type="button" onClick={() => setOffen({ art: "blatt", titel: f.titel, zeilen: [{ text: f.text }], bearbeiten: { art: "feld", kind, id: fid } })}>
               <span>{f.titel}</span>
               <b>{f.text}</b>
             </button>
@@ -300,6 +327,34 @@ function Kopf({ titel, knopf, onClick }: { titel: string; knopf?: string; onClic
         </button>
       )}
     </div>
+  );
+}
+
+/** Nur lesen: schützt die Angaben vor versehentlichem Ändern. */
+function Blatt({ titel, zeilen, onEdit, onClose }: { titel: string; zeilen: Zeile[]; onEdit: () => void; onClose: () => void }) {
+  return (
+    <Dialog title={titel} onClose={onClose}>
+      <div className="kind-liste kind-blatt">
+        {zeilen.map((z) => (
+          <div key={z.label ?? ""}>
+            {z.label && <span>{z.label}</span>}
+            <b>
+              {z.text}
+              {z.hinweis && <small>{z.hinweis}</small>}
+            </b>
+          </div>
+        ))}
+      </div>
+      <div className="actions">
+        <button type="button" className="btn" onClick={onEdit}>
+          <i className="bi bi-pencil" /> Bearbeiten
+        </button>
+        <span className="spacer" />
+        <button type="button" className="btn primary" onClick={onClose}>
+          Schließen
+        </button>
+      </div>
+    </Dialog>
   );
 }
 
