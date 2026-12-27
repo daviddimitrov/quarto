@@ -220,6 +220,19 @@ describe("TodoApi", () => {
     ]);
   });
 
+  it("reads, saves and changes the second diary", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.bauch();
+    await api.saveBauch("2026-12-28", { krank: "nein" });
+    await api.changeBauch({ plan: "" });
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/bauchtagebuch", "GET"],
+      ["/api/todo/user/7/bauchtagebuch/2026-12-28", "PUT"],
+      ["/api/todo/user/7/bauchtagebuch", "PUT"],
+    ]);
+  });
+
   it("reads and saves the plan for tomorrow", async () => {
     const fetch = mockFetch();
     const api = new TodoApi(config, () => "david");

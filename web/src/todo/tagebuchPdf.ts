@@ -8,7 +8,7 @@ const RAND = 36;
 const ZEILE = 15;
 
 /** Text für die Standardschrift (WinAnsi): Umlaute und × liegen dort wie in Latin-1. */
-const text = (x: number, y: number, s: string, size = 9, fett = false) =>
+export const text = (x: number, y: number, s: string, size = 9, fett = false) =>
   `BT /${fett ? "F2" : "F1"} ${size} Tf ${x} ${y} Td (${s.replace(/[\\()]/g, "\\$&")}) Tj ET\n`;
 const linie = (y: number) => `0.8 G 0.5 w ${RAND} ${y} m ${BREITE - RAND} ${y} l S\n`;
 
@@ -99,16 +99,18 @@ export function seiten(t: Tagebuch): string[] {
   return blaetter;
 }
 
-export function pdf(t: Tagebuch): File {
-  const blaetter = seiten(t);
-  const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`;
+export const pdf = (t: Tagebuch): File => pdfDatei(seiten(t), "Tagebuch.pdf", BREITE, HOEHE);
+
+/** PDF aus fertigen Seiteninhalten. */
+export function pdfDatei(blaetter: string[], name: string, breite: number, hoehe: number): File {
+  const font = (schrift: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${schrift} /Encoding /WinAnsiEncoding >>`;
   const objekte = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     `<< /Type /Pages /Count ${blaetter.length} /Kids [${blaetter.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] >>`,
     font("Helvetica"),
     font("Helvetica-Bold"),
     ...blaetter.flatMap((s, i) => [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${BREITE} ${HOEHE}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${breite} ${hoehe}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`,
       `<< /Length ${s.length} >>\nstream\n${s}endstream`,
     ]),
   ];
@@ -121,5 +123,5 @@ export function pdf(t: Tagebuch): File {
   const xref = datei.length;
   datei += `xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n${stellen.join("")}trailer\n<< /Size ${objekte.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   // Ein Zeichen = ein Byte, sonst stimmen die Stellen oben nicht
-  return new File([Uint8Array.from(datei, (c) => c.charCodeAt(0))], "Tagebuch.pdf", { type: "application/pdf" });
+  return new File([Uint8Array.from(datei, (c) => c.charCodeAt(0))], name, { type: "application/pdf" });
 }

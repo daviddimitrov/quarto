@@ -12,6 +12,7 @@ import { isoDate, startOfToday } from "./dates";
 import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
 import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortToday, toDoneItem, type AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
+import type { Bauchtagebuch } from "./bauchtagebuch";
 import type { Tagebuch } from "./tagebuch";
 import type { Plan } from "./morgen";
 import type { DoneItem, Kontext, Profile, Tageszeit, Task, TaskPatch } from "./types";
@@ -79,6 +80,7 @@ export interface TodoState {
   aufbruch: AufbruchPlan | null;
   glueck: Glueck | null;
   tagebuch: Tagebuch | null;
+  bauch: Bauchtagebuch | null;
   plan: Plan | null;
   pending: Pending | null;
   alts: Alts | null;
@@ -100,6 +102,7 @@ type Api = Pick<
   | "aufbruch"
   | "glueck"
   | "tagebuch"
+  | "bauch"
   | "plan"
   | "replacements"
   | "action"
@@ -112,7 +115,7 @@ type Api = Pick<
 type Snapshot = Pick<TodoState, "today" | "long" | "done" | "all">;
 type ListKey = "today" | "long";
 
-const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch", "glueck", "tagebuch", "plan"] as const;
+const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch", "glueck", "tagebuch", "bauch", "plan"] as const;
 
 const settle = <T>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined);
 
@@ -148,6 +151,7 @@ export class TodoStore {
       aufbruch: this.read<AufbruchPlan>("aufbruch"),
       glueck: this.read<Glueck>("glueck"),
       tagebuch: this.read<Tagebuch>("tagebuch"),
+      bauch: this.read<Bauchtagebuch>("bauch"),
       plan: this.read<Plan>("plan"),
       pending: null,
       alts: null,
@@ -194,6 +198,10 @@ export class TodoStore {
 
   setTagebuch(tagebuch: Tagebuch): void {
     this.set({ tagebuch });
+  }
+
+  setBauch(bauch: Bauchtagebuch): void {
+    this.set({ bauch });
   }
 
   setPlan(plan: Plan): void {
@@ -245,6 +253,7 @@ export class TodoStore {
       take(this.api.aufbruch(), (aufbruch) => ({ aufbruch: aufbruch.plan })),
       take(this.api.glueck(), (glueck) => ({ glueck })),
       take(this.api.tagebuch(), (tagebuch) => ({ tagebuch })),
+      take(this.api.bauch(), (bauch) => ({ bauch })),
       take(this.api.plan(), (plan) => ({ plan })),
     ])
       .then(() => undefined)

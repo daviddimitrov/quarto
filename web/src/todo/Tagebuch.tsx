@@ -5,7 +5,7 @@ import { formatDay, parseIso } from "./dates";
 import { Sheet } from "./Gluecksmomente";
 import { shareFile } from "../finanzen/snapshot";
 import type { TodoStore } from "./store";
-import { auswertung, BEWERTET, fehlend, FELDER, fertig, naechste, sichtbar, STUFEN, tageText, vergleich, verlauf, type Eintrag, type Tagebuch, type Werte } from "./tagebuch";
+import { auswertung, BEWERTET, fehlend, FELDER, fertig, naechste, NICHTS, sichtbar, STUFEN, tageText, umgeschaltet, vergleich, verlauf, type Eintrag, type Feld, type Tagebuch, type Werte } from "./tagebuch";
 import { pdf } from "./tagebuchPdf";
 import "./tagebuch.css";
 
@@ -14,35 +14,39 @@ const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 const ANTWORT_MS = 220;
 
 /** To-do in Heute. Öffnet die Fragen. */
-export function TagebuchKarte({ onOpen }: { onOpen: () => void }) {
+export function TagebuchKarte({ name = "Tagebuch", text = "Kurz antippen, wie der Tag war", icon = "bi-journal-medical", onOpen }: { name?: string; text?: string; icon?: string; onOpen: () => void }) {
   return (
     <button type="button" className="tb-karte" onClick={onOpen}>
-      <i className="bi bi-journal-medical" />
+      <i className={`bi ${icon}`} />
       <span>
-        <strong>Tagebuch</strong>
-        <small>Kurz antippen, wie der Tag war</small>
+        <strong>{name}</strong>
+        <small>{text}</small>
       </span>
       <i className="bi bi-chevron-right" />
     </button>
   );
 }
 
-/** Frage für Frage im Vollbild. Die letzte Antwort speichert. */
 export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebuch: Tagebuch; datum: string; api: TodoApi; store: TodoStore; onClose: () => void }) {
-  const [werte, setWerte] = useState<Werte>(() => tagebuch.eintraege.find((e) => e.datum === datum)?.werte ?? {});
-  const [key, setKey] = useState(FELDER[0].key);
+  return <FragenSheet label="Tagebuch" stand={tagebuch} datum={datum} felderFuer={sichtbar} onSave={async (w) => store.setTagebuch(await api.saveTagebuch(datum, w))} onClose={onClose} />;
+}
+
+/** Frage für Frage im Vollbild. Die letzte Antwort speichert. Auch fürs Bauchtagebuch. */
+export function FragenSheet({ label, stand, datum, felderFuer, onSave, onClose }: { label: string; stand: Pick<Tagebuch, "heute" | "eintraege">; datum: string; felderFuer: (werte: Werte) => Feld[]; onSave: (werte: Werte) => Promise<void>; onClose: () => void }) {
+  const [werte, setWerte] = useState<Werte>(() => stand.eintraege.find((e) => e.datum === datum)?.werte ?? {});
+  const [key, setKey] = useState(() => felderFuer({})[0].key);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const felder = sichtbar(werte);
+  const felder = felderFuer(werte);
   const nr = felder.findIndex((f) => f.key === key);
   const feld = felder[nr];
-  const alles = fertig(werte);
+  const alles = fertig(werte, felder);
 
   const save = async (w: Werte) => {
     setBusy(true);
     setError(null);
     try {
-      store.setTagebuch(await api.saveTagebuch(datum, w));
+      await onSave(w);
       onClose();
     } catch (e) {
       setError(errorText(e, NO_NET));
@@ -54,8 +58,8 @@ export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebu
     setWerte(neu);
     setBusy(true);
     setTimeout(() => {
-      const weiter = naechste(neu, key);
-      const komplett = fertig(neu);
+      const weiter = naechste(neu, key, felderFuer(neu));
+      const komplett = fertig(neu, felderFuer(neu));
       if (!weiter && komplett) return void save(komplett);
       setBusy(false);
       if (weiter) setKey(weiter);
@@ -63,8 +67,8 @@ export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebu
   };
 
   return (
-    <Sheet label="Tagebuch" className="tb-sheet" onClose={onClose}>
-      <p className="tb-tag">{datum === tagebuch.heute ? "Heute" : formatDay(parseIso(datum))}</p>
+    <Sheet label={label} className="tb-sheet" onClose={onClose}>
+      <p className="tb-tag">{datum === stand.heute ? "Heute" : formatDay(parseIso(datum))}</p>
       <div className="tb-schritte" aria-hidden="true">
         {felder.map((f) => (
           <i key={f.key} className={f.key === key ? "jetzt" : werte[f.key] ? "on" : ""} />
@@ -73,13 +77,22 @@ export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebu
       <section className="tb-frage" key={key}>
         <i className={`bi ${feld.icon}`} />
         <h2 aria-live="polite">{feld.frage}</h2>
-        <div className="tb-optionen">
-          {feld.optionen.map((o) => (
-            <button key={o} type="button" className={werte[key] === o ? "on" : ""} aria-pressed={werte[key] === o} disabled={busy} onClick={() => antworten(o)}>
-              {o}
-            </button>
-          ))}
+        {feld.hinweis && <p className="tb-hinweis">{feld.hinweis}</p>}
+        <div className={feld.mehrfach ? "tb-mehrfach" : "tb-optionen"}>
+          {feld.optionen.map((o) => {
+            const an = feld.mehrfach ? !!werte[key]?.split(", ").includes(o) : werte[key] === o;
+            return (
+              <button key={o} type="button" className={an ? "on" : ""} aria-pressed={an} disabled={busy} onClick={() => (feld.mehrfach ? setWerte({ ...werte, [key]: umgeschaltet(feld, werte[key], o) }) : antworten(o))}>
+                {o}
+              </button>
+            );
+          })}
         </div>
+        {feld.mehrfach && (
+          <button type="button" className="tb-knopf" disabled={busy} onClick={() => antworten(werte[key] ?? NICHTS)}>
+            {(werte[key] ?? NICHTS) === NICHTS ? "Nichts davon" : "Weiter"}
+          </button>
+        )}
       </section>
       <div className="tb-nav">
         <button type="button" disabled={busy || nr === 0} onClick={() => setKey(felder[nr - 1].key)}>
@@ -103,6 +116,58 @@ export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebu
         </button>
       )}
     </Sheet>
+  );
+}
+
+/** Tage ohne Eintrag zum Nachtragen. */
+export function OffeneTage({ tage, heute, onPick }: { tage: string[]; heute: string; onPick: (datum: string) => void }) {
+  if (!tage.length) return null;
+  return (
+    <section className="tb-block">
+      <h3>Noch offen</h3>
+      <div className="tb-tage">
+        {tage.map((d) => (
+          <button key={d} type="button" onClick={() => onPick(d)}>
+            {d === heute ? "Heute" : formatDay(parseIso(d))}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Alle Einträge, der Tag öffnet die Fragen zum Ändern. */
+export function TageTabelle({ felder, eintraege, onPick }: { felder: Feld[]; eintraege: Eintrag[]; onPick: (datum: string) => void }) {
+  return (
+    <>
+      <div className="tb-tabelle">
+        <table>
+          <thead>
+            <tr>
+              <th>Tag</th>
+              {felder.map((f) => (
+                <th key={f.key}>{f.kurz}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {eintraege.map((e) => (
+              <tr key={e.datum}>
+                <td>
+                  <button type="button" aria-label={`${formatDay(parseIso(e.datum))} ändern`} onClick={() => onPick(e.datum)}>
+                    {formatDay(parseIso(e.datum))}
+                  </button>
+                </td>
+                {felder.map((f) => (
+                  <td key={f.key}>{e.werte[f.key] ?? "–"}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">Tag antippen zum Ändern.</p>
+    </>
   );
 }
 
@@ -199,18 +264,7 @@ export function TagebuchSeite({ tagebuch, api, store }: { tagebuch: Tagebuch; ap
 
   return (
     <div className="tb">
-      {offen.length > 0 && (
-        <section className="tb-block">
-          <h3>Noch offen</h3>
-          <div className="tb-tage">
-            {offen.map((d) => (
-              <button key={d} type="button" onClick={() => setDatum(d)}>
-                {d === tagebuch.heute ? "Heute" : formatDay(parseIso(d))}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <OffeneTage tage={offen} heute={tagebuch.heute} onPick={setDatum} />
       {tagebuch.eintraege.length === 0 && offen.length === 0 && <p className="muted">Los geht es am {formatDay(parseIso(tagebuch.start))}</p>}
       {tagebuch.eintraege.length > 0 && (
         <>
@@ -235,33 +289,7 @@ export function TagebuchSeite({ tagebuch, api, store }: { tagebuch: Tagebuch; ap
           ))}
           <section className="tb-block">
             <h3>Alle Tage</h3>
-            <div className="tb-tabelle">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Tag</th>
-                    {FELDER.map((f) => (
-                      <th key={f.key}>{f.kurz}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {tagebuch.eintraege.map((e) => (
-                    <tr key={e.datum}>
-                      <td>
-                        <button type="button" aria-label={`${formatDay(parseIso(e.datum))} ändern`} onClick={() => setDatum(e.datum)}>
-                          {formatDay(parseIso(e.datum))}
-                        </button>
-                      </td>
-                      {FELDER.map((f) => (
-                        <td key={f.key}>{e.werte[f.key] ?? "–"}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="muted">Tag antippen zum Ändern.</p>
+            <TageTabelle felder={FELDER} eintraege={tagebuch.eintraege} onPick={setDatum} />
           </section>
         </>
       )}
