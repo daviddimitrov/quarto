@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from "reac
 
 import { viewHash } from "./alle";
 import { errorText, type TodoApi } from "./api";
+import { parseIso } from "./dates";
 import { Dialog } from "./dialogs";
 import { aenderungen, allergieWarnung, alter, anzeige, FELDER, GRUPPEN, kartenLink, ROLLEN, standText, telLink, tierzeichen, veraltet, type Feld, type Gruppe, type Tier } from "./kinder";
 import type { TodoStore } from "./store";
@@ -124,19 +125,19 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
   return (
     <section className="kinder">
       {message && <p className="small muted gift-msg">{message}</p>}
-      {data.kinder.length > 1 && (
-        <div className="seg seg-small" role="tablist" aria-label="Kind">
+      {data.kinder.length > 1 ? (
+        <div className="kind-wahl" role="tablist" aria-label="Kind">
           {data.kinder.map((k) => (
-            <button key={k.id} type="button" role="tab" aria-selected={k.id === kind.id} className={k.id === kind.id ? "active" : ""} onClick={() => setId(k.id)}>
-              {k.name}
+            <button key={k.id} type="button" role="tab" aria-selected={k.id === kind.id} onClick={() => setId(k.id)}>
+              <KindName kind={k} heute={data.heute} kurz />
             </button>
           ))}
         </div>
+      ) : (
+        <div className="panel kind-kopf">
+          <KindName kind={kind} heute={data.heute} />
+        </div>
       )}
-
-      <div className="panel kind-kopf">
-        <KindName kind={kind} heute={data.heute} />
-      </div>
 
       {warnung && (
         <button type="button" className="panel kind-warnung" onClick={() => gruppeAnsehen("gesundheit")}>
@@ -269,8 +270,8 @@ function KindTier({ tier, erwartet }: { tier: Tier; erwartet: boolean }) {
   );
 }
 
-function KindName({ kind, heute }: { kind: Kind; heute: string }) {
-  const text = alter(kind, heute);
+function KindName({ kind, heute, kurz = false }: { kind: Kind; heute: string; /** Für die schmale Auswahl: „Termin April“ */ kurz?: boolean }) {
+  const text = kurz && kind.erwartet && kind.geburtstag ? `Termin ${parseIso(kind.geburtstag).toLocaleDateString("de-DE", { month: "long" })}` : alter(kind, heute);
   const tier = tierzeichen(kind.geburtstag);
   return (
     <>

@@ -4,7 +4,10 @@
 .kinder b { overflow-wrap: anywhere; }
 .kind-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--glow); }
 
-.kinder .seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kind-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kind-wahl button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 22px; text-align: left; color: var(--muted); border: 1.5px solid transparent; }
+.kind-wahl button[aria-selected="true"] { color: var(--text); background: var(--card); border-color: var(--glow); box-shadow: 0 0 22px -8px var(--glow); }
+.kind-wahl button[aria-selected="false"] :is(.kind-tier, .kind-bild) { opacity: .5; }
 .kinder .kind-rund { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; color: var(--glow); border: 1.5px solid color-mix(in srgb, var(--glow) 50%, transparent); text-decoration: none; }
 .kinder .kind-rund.voll { background: var(--gr); color: var(--card); border: 0; box-shadow: 0 0 16px -4px var(--glow); }
 
@@ -52,3 +55,6 @@
 .kind-tier { flex: none; width: 68px; height: 68px; overflow: visible; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #FF9F98) drop-shadow(0 0 8px rgba(238,111,117,.75)); }
 /* Vor der Geburt wie eine ausgeschaltete Neonröhre */
 .kind-tier.erwartet { opacity: .5; filter: none; }
+.kind-wahl :is(.kind-tier, .kind-bild) { width: 44px; height: 44px; font-size: 19px; }
+.kind-wahl .kind-name b { display: block; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kinder .kind-wahl small { font-size: 12px; }
