@@ -13,6 +13,7 @@ describe("tagebuch", () => {
     expect(tagebuchTasks(t())[0].tageszeit).toBe("abends");
     expect(tagebuchDone(null)).toEqual([]);
     expect(tagebuchDone(t({ eintraege: [{ datum: "2026-12-31", werte: {} }] }))).toHaveLength(1);
+    expect(tagebuchDone(t({ aus: true, eintraege: [{ datum: "2026-12-31", werte: {} }] }))).toEqual([]);
   });
 
   it("hides what makes no sense without a dose or intake", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 
 import { logout } from "../auth";
 import { Sicherheit } from "../Sicherheit";
@@ -133,7 +133,43 @@ function PartnerSwitch({ api }: { api: TodoApi }) {
   );
 }
 
-/** Konto: Zeitlimits, Urlaub, Bedarf, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
+/** Schalter für beide Tagebücher. Aus blendet To-dos und Menüpunkt aus, Einträge und Plan bleiben. */
+function Tagebuecher({ api, store }: { api: TodoApi; store: TodoStore }) {
+  const { tagebuch, bauch } = useSyncExternalStore(store.subscribe, store.getState);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  if (!tagebuch || !bauch) return null;
+  const schalten = async (tun: () => Promise<void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await tun();
+    } catch (e) {
+      setMsg({ text: errorText(e, "Speichern fehlgeschlagen."), ok: false });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="panel">
+      <div className="demand-head">
+        <i className="bi bi-journals" />
+        <span>Tagebücher</span>
+      </div>
+      <p className="muted small">Aus heißt: kein To-do in Heute, kein Menüpunkt, keine Mitteilung. Einträge und Plan bleiben gespeichert.</p>
+      <label className="switch-row">
+        <b>Tagebuch</b>
+        <input type="checkbox" role="switch" className="switch" disabled={busy} checked={!tagebuch.aus} onChange={() => void schalten(async () => store.setTagebuch(await api.tagebuchAus(!tagebuch.aus)))} />
+      </label>
+      <label className="switch-row">
+        <b>Bauchtagebuch</b>
+        <input type="checkbox" role="switch" className="switch" disabled={busy} checked={!bauch.aus} onChange={() => void schalten(async () => store.setBauch(await api.changeBauch({ aus: !bauch.aus })))} />
+      </label>
+      {msg && <Message msg={msg} />}
+    </div>
+  );
+}
+
+/** Konto: Zeitlimits, Urlaub, Bedarf, Tagebücher, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
 export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "", abendAb: "18:00" });
   const [budget, setBudget] = useState<number | null>(null);
@@ -356,6 +392,8 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           </div>
         )}
       </form>
+
+      <Tagebuecher api={api} store={store} />
 
       <div className="panel">
         <div className="demand-head">

@@ -448,6 +448,7 @@ a:is(.topbar-title, .brand):active > * { transition: none; filter: drop-shadow(0
 
 /* Schalter „Aktionen des anderen“ in den Einstellungen */
 .switch-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; padding: 10px 0; cursor: pointer; }
+.switch-row b:has(+ input) { grid-row: 1 / span 2; }
 .switch-row input.switch { grid-column: 2; grid-row: 1 / span 2; }
 input.switch { appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.18); cursor: pointer; }
 input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }

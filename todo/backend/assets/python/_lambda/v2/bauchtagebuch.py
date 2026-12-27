@@ -134,7 +134,7 @@ def stand(items, tag=None):
             }
             for p in phasen
         ],
-        "wechsel": wechsel(phasen, tag, plan.get("erledigt", [])),
+        "wechsel": [] if aus else wechsel(phasen, tag, plan.get("erledigt", [])),
     }
 
 
@@ -209,7 +209,7 @@ def wechsel_erledigt(user_id, von):
 
 
 def schalten(user_id, aus):
-    """Tägliches To-do aus- oder einschalten. Einträge, Plan und Wechsel-To-dos bleiben."""
+    """Bauchtagebuch samt Wechsel-To-dos aus- oder einschalten. Einträge und Plan bleiben."""
     table.update_item(
         Key={"PK": f"USER#{user_id}", "SK": "PROFILE"},
         UpdateExpression="SET bauch_aus = :a",

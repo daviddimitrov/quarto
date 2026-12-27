@@ -175,9 +175,11 @@ def test_zaehlt_mit_und_laesst_sich_ausschalten(profile, am):
     items = bauchtagebuch.query_all(f"USER#{USER}")
     # Der Wechsel zählt schon tagsüber, der Eintrag erst abends
     assert [t.get("tageszeit") for t in bauchtagebuch.todos(items)] == [None, "abends"]
-    assert call(AENDERN, {"aus": True})[1]["offen"] is False
-    assert namen() == ["Ab morgen: Ohne Nüsse"]
+    aus = call(AENDERN, {"aus": True})[1]
+    assert (aus["offen"], aus["wechsel"], aus["plan"]) == (False, [], PLAN)
+    assert namen() == []
     assert call(AENDERN, {"aus": False})[1]["offen"] is True
+    assert namen() == ["Ab morgen: Ohne Nüsse", "Bauchtagebuch"]
     # Konten ohne To-Do bekommen nichts
     assert bauchtagebuch.todos([{**profile, "rolle": "familie"}]) == []
     assert bauchtagebuch.todos([]) == []

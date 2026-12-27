@@ -57,7 +57,7 @@ export const bauchTasks = (b: Bauchtagebuch | null): Task[] => (b?.offen ? [{ id
 export const bauchWechsel = (b: Bauchtagebuch | null): Task[] => (b?.wechsel ?? []).filter((w) => !w.erledigt).map((w) => ({ id: wechselId(w), name: w.name }));
 export const bauchDone = (b: Bauchtagebuch | null): DoneItem[] => [
   ...(b?.wechsel ?? []).filter((w) => w.erledigt).map((w) => ({ id: wechselId(w), name: w.name })),
-  ...(b?.eintraege.some((e) => e.datum === b.heute) ? [{ id: BAUCH_ID, name: "Bauchtagebuch" }] : []),
+  ...(b && !b.aus && b.eintraege.some((e) => e.datum === b.heute) ? [{ id: BAUCH_ID, name: "Bauchtagebuch" }] : []),
 ];
 
 // ---------- Auswertung ----------

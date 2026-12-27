@@ -301,7 +301,7 @@ export class TodoApi {
     return this.request<Tagebuch>("PUT", await this.userPath(`/tagebuch/${safeId(datum)}`), werte);
   }
 
-  /** Tägliches To-do aus- oder einschalten. */
+  /** Tagebuch aus- oder einschalten. */
   async tagebuchAus(aus: boolean): Promise<Tagebuch> {
     return this.request<Tagebuch>("PUT", await this.userPath("/tagebuch"), { aus });
   }
@@ -316,7 +316,7 @@ export class TodoApi {
     return this.request<Bauchtagebuch>("PUT", await this.userPath(`/bauchtagebuch/${safeId(datum)}`), werte);
   }
 
-  /** Plan speichern, das To-do vor einem Wechsel abhaken (`wechsel` = erster Tag der Phase) oder das tägliche To-do schalten. */
+  /** Plan speichern, das To-do vor einem Wechsel abhaken (`wechsel` = erster Tag der Phase) oder das Bauchtagebuch schalten. */
   async changeBauch(body: { plan: string } | { wechsel: string } | { aus: boolean }): Promise<Bauchtagebuch> {
     return this.request<Bauchtagebuch>("PUT", await this.userPath("/bauchtagebuch"), body);
   }

@@ -61,6 +61,7 @@ describe("today", () => {
     const fertigB = b({ offen: false, eintraege: [e("2027-03-06")], wechsel: [{ ...w, erledigt: true }] });
     expect([bauchTasks(fertigB), bauchWechsel(fertigB)]).toEqual([[], []]);
     expect(bauchDone(fertigB).map((d) => d.name)).toEqual([w.name, "Bauchtagebuch"]);
+    expect(bauchDone({ ...fertigB, aus: true, wechsel: [] })).toEqual([]);
   });
 });
 

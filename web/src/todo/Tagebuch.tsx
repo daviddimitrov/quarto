@@ -298,9 +298,6 @@ export function TagebuchSeite({ tagebuch, api, store }: { tagebuch: Tagebuch; ap
           {error}
         </p>
       )}
-      <button type="button" className="tb-aus" onClick={() => void versuche(async () => store.setTagebuch(await api.tagebuchAus(!tagebuch.aus)), NO_NET)}>
-        {tagebuch.aus ? "Tägliches To-do einschalten" : "Tägliches To-do ausschalten"}
-      </button>
       {datum && <TagebuchSheet key={datum} tagebuch={tagebuch} datum={datum} api={api} store={store} onClose={() => setDatum(null)} />}
     </div>
   );
