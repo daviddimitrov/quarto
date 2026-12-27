@@ -7,22 +7,22 @@ import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
 import { FREIZEIT_VIEWS } from "../area";
 
-export type TodoView = "heute" | "alle" | "kino" | "geschenke" | "aufbruch" | "gluecksmomente" | "tickets" | "changelog" | "konto";
+export type TodoView = "heute" | "alle" | "kino" | "dates" | "geschenke" | "aufbruch" | "gluecksmomente" | "tickets" | "changelog" | "konto";
 
-const VIEW_KEYS: TodoView[] = ["alle", "kino", "geschenke", "aufbruch", "gluecksmomente", "tickets", "changelog", "konto"];
+const VIEW_KEYS: TodoView[] = ["alle", "dates", "kino", "geschenke", "aufbruch", "gluecksmomente", "tickets", "changelog", "konto"];
 
 /** Bereich aus rollen.json je Ansicht. Einstellungen (Sicherheit, Abmelden) hat jedes Konto. */
-const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", geschenke: "geschenke", aufbruch: "aufbruch", gluecksmomente: "todo", tickets: "todo", changelog: "todo", konto: null };
+const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", dates: "dates", geschenke: "geschenke", aufbruch: "aufbruch", gluecksmomente: "todo", tickets: "todo", changelog: "todo", konto: null };
 
 export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));
 }
 
-/** `#/todo/alle`, `#/freizeit/kino` usw. Sonst zeigt To-Do Heute und Freizeit Kino & TV (bzw. die erste erlaubte Ansicht). */
+/** `#/todo/alle`, `#/freizeit/kino` usw. Sonst zeigt To-Do Heute und Freizeit Date Nights (bzw. die erste erlaubte Ansicht). */
 export function todoView(hash: string, groups: string[] = userGroups()): TodoView {
   const [area, key] = hash.replace(/^#\/?/, "").split("/") as [string, TodoView];
   const allowed = allowedViews(groups);
-  const view = VIEW_KEYS.includes(key) ? key : area === "freizeit" ? "kino" : "heute";
+  const view = VIEW_KEYS.includes(key) ? key : area === "freizeit" ? "dates" : "heute";
   return allowed.includes(view) ? view : allowed[0];
 }
 

@@ -54,6 +54,7 @@ def test_bereiche(monkeypatch):
     assert rechte.bereiche({"cognito:groups": "[familie]"}) == {
         "kino",
         "geschenke",
+        "dates",
         "einkauf",
         "dinner",
         "vorrat",
@@ -74,6 +75,7 @@ def test_route_area():
     assert api.route_area("POST /task") == "todo"
     assert api.route_area("POST /user/{userId}/push") is None
     assert api.route_area("PUT /user/{userId}/geschenke/personen/{personId}") == "geschenke"
+    assert api.route_area("PUT /user/{userId}/dates/punkte/{punkt}") == "dates"
 
 
 def test_profil_wird_beim_ersten_aufruf_angelegt(profile, db):

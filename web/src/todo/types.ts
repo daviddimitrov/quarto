@@ -139,6 +139,27 @@ export interface Verschenkt {
   datum: string;
 }
 
+/** Event mit Tickets oder Gutschein, beides in einer Liste */
+export interface DateEvent {
+  id: string;
+  name: string;
+  art: "event" | "gutschein";
+  /** YYYY-MM-DD: Tag des Events oder Ablauf. Leer nur bei Gutscheinen */
+  datum: string;
+  notiz: string;
+  eingeloest: boolean;
+}
+
+export type DatePunkt = "paar" | "david_1" | "david_2" | "judith_1" | "judith_2";
+
+export interface DateData {
+  heute: string;
+  /** Wer sich das Paar-Date ausdenkt */
+  dran: string;
+  punkte: Record<DatePunkt, boolean>;
+  events: DateEvent[];
+}
+
 export interface GiftIdea {
   id: string;
   name: string;

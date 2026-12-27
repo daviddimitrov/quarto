@@ -103,7 +103,11 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
-        if ("focus" in client) return client.focus();
+        if ("focus" in client) {
+          // Läuft die App schon, wechselt sie selbst zur Ansicht (main.tsx)
+          client.postMessage({ url: event.notification.data.url });
+          return client.focus();
+        }
       }
       return self.clients.openWindow(event.notification.data.url);
     }),

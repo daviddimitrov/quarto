@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from boto3.dynamodb.conditions import Attr
 
 import aufbruch
+import dates
 import geschenke
 import gluecksmomente
 import media
@@ -892,6 +893,8 @@ def route_area(route_key):
         return "todo"
     if "/geschenke" in path:
         return "geschenke"
+    if "/dates" in path:
+        return "dates"
     return "todo"
 
 
@@ -1161,6 +1164,36 @@ def morgen_put(p, body):
         return 400, {"message": str(e)}
 
 
+def dates_get(p, body):
+    return 200, dates.load()
+
+
+def dates_put(p, body):
+    punkt, monat = p["punkt"], body.get("monat")
+    try:
+        dates.set_punkt(punkt, monat, body.get("erledigt"))
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    if body["erledigt"]:
+        push.add_news(p["user_name"], "date", f"{monat}-{punkt}", dates.PUNKTE[punkt])
+    else:
+        push.remove_news("date", f"{monat}-{punkt}")
+    return 200, dates.load()
+
+
+def event_save(p, body):
+    try:
+        eintrag = dates.save_event(body, p.get("eventId"))
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    return (200, eintrag) if eintrag else (404, {"message": "Eintrag nicht gefunden"})
+
+
+def event_delete(p, body):
+    dates.delete_event(p["eventId"])
+    return 200, {"message": "Gelöscht"}
+
+
 def geschenke_get(p, body):
     result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
@@ -1252,6 +1285,11 @@ ROUTES = {
     "PUT /user/{userId}/gluecksmomente/{datum}": gluecksmomente_put,
     "GET /user/{userId}/morgen": morgen_get,
     "PUT /user/{userId}/morgen": morgen_put,
+    "GET /user/{userId}/dates": dates_get,
+    "PUT /user/{userId}/dates/punkte/{punkt}": dates_put,
+    "POST /user/{userId}/dates/events": event_save,
+    "PUT /user/{userId}/dates/events/{eventId}": event_save,
+    "DELETE /user/{userId}/dates/events/{eventId}": event_delete,
     "GET /user/{userId}/geschenke": geschenke_get,
     "POST /user/{userId}/geschenke/personen": person_add,
     "PUT /user/{userId}/geschenke/personen/{personId}": person_put,

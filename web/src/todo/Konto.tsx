@@ -109,7 +109,7 @@ function PushDevice({ api }: { api: TodoApi }) {
   );
 }
 
-/** Schalter für die Sammelnachricht über Essen und Filme des anderen. Gilt für alle eigenen Geräte. */
+/** Schalter für die Sammelnachricht über Essen, Filme und Dates des anderen. Gilt für alle eigenen Geräte. */
 function PartnerSwitch({ api }: { api: TodoApi }) {
   const [partner, setPartner] = useState<{ on: boolean; name: string } | null>(null);
   useEffect(() => {
@@ -127,7 +127,7 @@ function PartnerSwitch({ api }: { api: TodoApi }) {
   return (
     <label className="switch-row">
       <b>Aktionen von {partner.name}</b>
-      <span className="muted small">Essen und Filme, gesammelt alle 30 Minuten</span>
+      <span className="muted small">Essen, Filme und Dates, gesammelt alle 30 Minuten</span>
       <input type="checkbox" role="switch" className="switch" checked={partner.on} onChange={(e) => toggle(e.target.checked)} />
     </label>
   );

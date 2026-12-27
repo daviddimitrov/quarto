@@ -6,7 +6,7 @@ import type { Glueck } from "./gluecksmomente";
 import type { Plan } from "./morgen";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
-import type { AufbruchData, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -312,6 +312,26 @@ export class TodoApi {
 
   async deleteTicket(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/tickets/${safeId(id)}`));
+  }
+
+  // ---------- Date Nights ----------
+
+  async dates(): Promise<DateData> {
+    return this.request<DateData>("GET", await this.userPath("/dates"));
+  }
+
+  /** Abhaken oder zurücknehmen. Antwort ist der neue Stand. */
+  async setDate(punkt: DatePunkt, monat: string, erledigt: boolean): Promise<DateData> {
+    return this.request<DateData>("PUT", await this.userPath(`/dates/punkte/${punkt}`), { monat, erledigt });
+  }
+
+  async saveDateEvent(id: string | null, fields: Omit<DateEvent, "id">): Promise<DateEvent> {
+    if (!id) return this.request<DateEvent>("POST", await this.userPath("/dates/events"), fields);
+    return this.request<DateEvent>("PUT", await this.userPath(`/dates/events/${safeId(id)}`), fields);
+  }
+
+  async deleteDateEvent(id: string): Promise<void> {
+    await this.request("DELETE", await this.userPath(`/dates/events/${safeId(id)}`));
   }
 
   // ---------- Geschenke ----------

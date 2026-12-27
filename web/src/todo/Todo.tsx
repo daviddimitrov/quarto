@@ -14,6 +14,7 @@ import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, vacationText, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
+import { DateNights } from "./DateNights";
 import { Geschenke } from "./Geschenke";
 import { Kino } from "./Kino";
 import { Konto, KontoEinfach } from "./Konto";
@@ -42,6 +43,7 @@ type Dialog = { kind: "details" | "deadline" | "delete" | "edit"; id: string } |
 const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "heute", label: "Heute", icon: "bi-sun" },
   { view: "alle", label: "Alle", icon: "bi-list-ul" },
+  { view: "dates", label: "Date Nights", icon: "bi-hearts" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
@@ -51,7 +53,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -487,6 +489,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
             </button>
           )}
           {view === "kino" && <Kino api={api} store={store} />}
+          {view === "dates" && <DateNights api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
           {view === "gluecksmomente" && <Gluecksmomente api={api} store={store} onWahl={() => setConfetti(true)} />}

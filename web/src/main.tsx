@@ -16,6 +16,14 @@ function registerServiceWorker() {
   if (import.meta.env.PROD && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
 }
 
+/** Tipp auf eine Mitteilung bei laufender App (sw.js): zur gemeinten Ansicht wechseln, ohne Ziel bleibt alles stehen. */
+function followNotifications() {
+  navigator.serviceWorker?.addEventListener("message", (e: MessageEvent<{ url?: string }>) => {
+    const hash = new URL(e.data?.url ?? "/", window.location.origin).hash;
+    if (hash) window.location.hash = hash;
+  });
+}
+
 /** Ohne Netz lässt sich ein abgelaufenes Token nicht erneuern. Wer angemeldet ist, kommt trotzdem rein. */
 async function signedIn(config: AppConfig): Promise<boolean> {
   try {
@@ -54,6 +62,7 @@ function fixViewportAfterKeyboard() {
 
 async function start() {
   registerServiceWorker();
+  followNotifications();
   fixViewportAfterKeyboard();
   const root = createRoot(document.getElementById("root") as HTMLElement);
   try {

@@ -1,0 +1,38 @@
+/* Date Nights: Fortschrittsring, Paar-Date, je Person zwei Solo-Dates, Events und Gutscheine als Tickets */
+.date-hero { display: flex; align-items: center; gap: 18px; padding: 18px; border-radius: 26px; margin: 0 0 12px; }
+.date-hero h2 { font-size: 24px; font-weight: 800; margin: 0; }
+.date-hero p { font-size: 14px; margin: 3px 0 0; }
+.date-ring { flex: none; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, var(--card) 34px, transparent 35px), conic-gradient(var(--glow) var(--anteil), rgba(255,255,255,.1) 0); box-shadow: 0 0 26px -6px var(--glow); }
+.date-ring b { font-size: 22px; }
+
+.date-paar { display: flex; align-items: center; padding: 6px 18px 6px 16px; border-radius: 24px; margin: 0 0 12px; }
+.date-paar > .bi { font-size: 26px; color: var(--glow); }
+.date-solo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.date-solo .panel { margin: 0; padding: 14px 16px 6px; border-radius: 24px; }
+.date-solo b { font-size: 17px; }
+
+.date-punkt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0; text-align: left; color: var(--text); font-size: 15px; font-weight: 600; }
+.date-paar .date-punkt { min-height: 62px; font-size: 16.5px; }
+.date-punkt small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--glow); }
+.date-punkt .check { flex: none; margin: 0; }
+.date-punkt.done { color: var(--muted); font-weight: 500; }
+.date-punkt.done .check { background: var(--gr); border-color: transparent; }
+.date-punkt.done .check i { opacity: 1; color: var(--card); }
+
+.date-gruppe { margin-top: 26px; }
+/* Ticket mit Lochung: zwei Halbkreise am Rand, dazwischen die Abrisslinie */
+.date-ticket { position: relative; min-height: 64px; padding: 4px 14px; border-radius: 16px; margin: 0 0 10px !important; -webkit-mask: radial-gradient(circle 8px at 50px 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 8px at 50px 100%, #0000 98%, #000) bottom/100% 51% no-repeat; mask: radial-gradient(circle 8px at 50px 0, #0000 98%, #000) top/100% 51% no-repeat, radial-gradient(circle 8px at 50px 100%, #0000 98%, #000) bottom/100% 51% no-repeat; }
+.date-ticket::after { content: ""; position: absolute; left: 47px; top: 12px; bottom: 12px; border-left: 2px dashed color-mix(in srgb, var(--glow) 50%, transparent); }
+.date-ticket > .bi { flex: none; width: 36px; font-size: 20px; color: var(--glow); }
+.date-left { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); background: rgba(255,255,255,.08); }
+.date-day { flex: none; width: 42px; margin-left: -6px; text-align: center; font-size: 11px; line-height: 1.2; color: var(--glow); }
+.date-day b { display: block; font-size: 18px; color: var(--text); }
+/* Dieser Monat: Karte im Bereichston hinterlegt */
+.date-ticket.now { background: color-mix(in srgb, var(--glow) 24%, var(--card)); }
+.date-ticket.now .gift-title { font-weight: 700; }
+.date-ticket.now .gift-sub { color: var(--glow); }
+.date-ticket.now::after { border-color: var(--glow); }
+.date-ticket.now .date-left { background: var(--gr); color: var(--card); box-shadow: 0 0 16px -3px var(--glow); }
+.date-neu { margin-top: 18px; }
+.date-art { margin-bottom: 14px; }
+.date-old .date-ticket { opacity: .6; }
