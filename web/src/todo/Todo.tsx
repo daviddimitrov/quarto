@@ -16,6 +16,7 @@ import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Geschenke } from "./Geschenke";
+import { Kinder } from "./Kinder";
 import { Kino } from "./Kino";
 import { Konto, KontoEinfach } from "./Konto";
 import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
@@ -46,6 +47,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "dates", label: "Date Nights", icon: "bi-hearts" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
+  { view: "kinder", label: "Kinder", icon: "bi-balloon-heart" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
   { view: "gluecksmomente", label: "Glücksmomente", icon: "bi-emoji-smile" },
   { view: "tickets", label: "Backlog", icon: "bi-kanban" },
@@ -53,7 +55,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -232,7 +234,7 @@ function AufbruchStrip({ store }: { store: TodoStore }) {
   );
 }
 
-export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoStore; api: TodoApi; nav?: ReactNode; brand?: ReactNode; area?: "todo" | "freizeit" }) {
+export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoStore; api: TodoApi; nav?: ReactNode; brand?: ReactNode; area?: "todo" | "freizeit" | "kinder" }) {
   const view = useView();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   useEffect(() => store.setView(view), [store, view]);
@@ -363,9 +365,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const dialogTask = dialog && dialog.kind !== "new" ? store.find(dialog.id) : undefined;
   // Konten mit Rolle sehen nur ihre Ansichten (rollen.json), Einstellungen immer
   const freizeit = area === "freizeit";
-  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view) && FREIZEIT_VIEWS.includes(v.view) === freizeit);
-  // Einstellungen im To-Do-Menü, ohne To-Do-Recht in Freizeit
-  const MENU = freizeit === !darf("todo") ? [...VIEWS, SETTINGS] : VIEWS;
+  const bereich = (v: TodoView) => (v === "kinder" ? "kinder" : FREIZEIT_VIEWS.includes(v) ? "freizeit" : "todo");
+  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view) && bereich(v.view) === area);
+  // Einstellungen im To-Do-Menü, ohne To-Do-Recht in Freizeit. Kinder hat nur eine Seite, dort immer
+  const MENU = area === "kinder" || freizeit === !darf("todo") ? [...VIEWS, SETTINGS] : VIEWS;
   const alle = view === "alle";
   const heute = view === "heute";
   // Wie bisher: Zahl der verfügbaren Filme und Serien neben Kino & TV
@@ -421,7 +424,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
     <div className="app todo">
       <aside className="sidebar">
         {nav}
-        <div className="side-section">{freizeit ? "Freizeit" : "To-Do"}</div>
+        <div className="side-section">{freizeit ? "Freizeit" : area === "kinder" ? "Kinder" : "To-Do"}</div>
         <nav className="side-nav">
           {VIEWS.map((v) => (
             <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)}>
@@ -490,6 +493,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           )}
           {view === "kino" && <Kino api={api} store={store} />}
           {view === "dates" && <DateNights api={api} store={store} />}
+          {view === "kinder" && <Kinder api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
           {view === "gluecksmomente" && <Gluecksmomente api={api} store={store} onWahl={() => setConfetti(true)} />}

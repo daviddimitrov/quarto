@@ -15,6 +15,7 @@ import aufbruch
 import dates
 import geschenke
 import gluecksmomente
+import kinder
 import media
 import morgen
 import planta
@@ -895,6 +896,8 @@ def route_area(route_key):
         return "geschenke"
     if "/dates" in path:
         return "dates"
+    if "/kinder" in path:
+        return "kinder"
     return "todo"
 
 
@@ -1194,6 +1197,40 @@ def event_delete(p, body):
     return 200, {"message": "Gelöscht"}
 
 
+def kinder_get(p, body):
+    return 200, kinder.load()
+
+
+def kinder_saved(save, *args):
+    try:
+        item = save(*args)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    return (200, item) if item else (404, {"message": "Eintrag nicht gefunden"})
+
+
+def kind_add(p, body):
+    return kinder_saved(kinder.add_kind, body)
+
+
+def kind_put(p, body):
+    return kinder_saved(kinder.update_kind, p["kindId"], body)
+
+
+def kind_delete(p, body):
+    kinder.delete(f"KIND#{p['kindId']}")
+    return 200, {"message": "Gelöscht"}
+
+
+def kontakt_save(p, body):
+    return kinder_saved(kinder.save_kontakt, body, p.get("kontaktId"))
+
+
+def kontakt_delete(p, body):
+    kinder.delete(f"KONTAKT#{p['kontaktId']}")
+    return 200, {"message": "Gelöscht"}
+
+
 def geschenke_get(p, body):
     result = geschenke.load(p["userId"], claim=not p.get("eingeschraenkt"))
     if p.get("eingeschraenkt"):
@@ -1290,6 +1327,13 @@ ROUTES = {
     "POST /user/{userId}/dates/events": event_save,
     "PUT /user/{userId}/dates/events/{eventId}": event_save,
     "DELETE /user/{userId}/dates/events/{eventId}": event_delete,
+    "GET /user/{userId}/kinder": kinder_get,
+    "POST /user/{userId}/kinder": kind_add,
+    "PUT /user/{userId}/kinder/{kindId}": kind_put,
+    "DELETE /user/{userId}/kinder/{kindId}": kind_delete,
+    "POST /user/{userId}/kinder/kontakte": kontakt_save,
+    "PUT /user/{userId}/kinder/kontakte/{kontaktId}": kontakt_save,
+    "DELETE /user/{userId}/kinder/kontakte/{kontaktId}": kontakt_delete,
     "GET /user/{userId}/geschenke": geschenke_get,
     "POST /user/{userId}/geschenke/personen": person_add,
     "PUT /user/{userId}/geschenke/personen/{personId}": person_put,
