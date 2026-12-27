@@ -763,7 +763,7 @@ Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt
 
 ### Tagebuch
 
-Jeden Abend steht das Tagebuch über dem Glücksmoment in Heute. Es fragt Feld für Feld im Vollbild, ein Tipp springt weiter, die letzte Antwort speichert. Nichts ist vorausgewählt. Die Seite „Tagebuch“ im Menü zeigt fehlende Tage zum Nachtragen, je Dosis die Häufigkeit jeder Antwort und alle Tage als Tabelle. „Als PDF teilen“ erzeugt beides als A4-PDF im Browser (`tagebuchPdf.ts`).
+Jeden Abend steht das Tagebuch über dem Glücksmoment in Heute. Es fragt Feld für Feld im Vollbild, ein Tipp springt weiter, die letzte Antwort speichert. Nichts ist vorausgewählt. Die Seite „Tagebuch“ im Menü zeigt fehlende Tage zum Nachtragen, je Feld einen Balken pro Dosis (schlecht, mittel, gut), den Verlauf mit einem Kästchen je Tag, je Dosis die Häufigkeit jeder Antwort und alle Tage als Tabelle. „Als PDF teilen“ erzeugt alles als A4-PDF im Browser (`tagebuchPdf.ts`).
 
 ### Belohnung
 

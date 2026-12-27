@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { auswertung, fehlend, FELDER, fertig, naechste, sichtbar, tagebuchDone, tagebuchTasks, tageText, type Tagebuch, type Werte } from "./tagebuch";
+import { auswertung, BEWERTET, fehlend, FELDER, fertig, naechste, sichtbar, tagebuchDone, tagebuchTasks, tageText, vergleich, verlauf, type Tagebuch, type Werte } from "./tagebuch";
 import { pdf, seiten } from "./tagebuchPdf";
 
 const voll = (dosis: string, f: Werte = {}): Werte => ({ ...Object.fromEntries(FELDER.map((x) => [x.key, x.optionen[2]])), dosis, ...f });
@@ -55,15 +55,44 @@ describe("tagebuch", () => {
   });
 });
 
+describe("tagebuch diagramme", () => {
+  const eintraege = [
+    { datum: "2026-12-30", werte: fertig(voll("0 mg")) ?? {} },
+    { datum: "2027-01-01", werte: voll("10 mg", { stimmung: "schlecht" }) },
+    { datum: "2027-01-02", werte: voll("10 mg") },
+  ];
+
+  it("counts days per field and dose from bad to good", () => {
+    expect(vergleich([])).toEqual([]);
+    const v = vergleich(eintraege);
+    expect(v.map((x) => x.feld)).toEqual(BEWERTET);
+    expect(v.find((x) => x.feld.key === "stimmung")?.zeilen).toEqual([
+      { dosis: "0 mg", anzahl: [0, 0, 1] },
+      { dosis: "10 mg", anzahl: [1, 0, 1] },
+    ]);
+    // Ohne Dosis keine Wirkung, also keine leere Zeile
+    expect(v.find((x) => x.feld.key === "wirkung_endet")?.zeilen.map((z) => z.dosis)).toEqual(["10 mg"]);
+  });
+
+  it("shows every day, starts a new section with each dose and keeps gaps", () => {
+    expect(verlauf([])).toEqual([]);
+    expect(verlauf(eintraege).map((a) => [a.dosis, a.tage.map((x) => [x.datum, !!x.werte.dosis])])).toEqual([
+      ["0 mg", [["2026-12-30", true], ["2026-12-31", false]]],
+      ["10 mg", [["2027-01-01", true], ["2027-01-02", true]]],
+    ]);
+  });
+});
+
 describe("tagebuch pdf", () => {
   const eintraege = Array.from({ length: 40 }, (_, i) => ({ datum: `2027-0${1 + Math.floor(i / 28)}-${String((i % 28) + 1).padStart(2, "0")}`, werte: voll("10 mg") }));
 
-  it("puts the summary first, then every day across pages", () => {
+  it("puts the summary first, then the charts, then every day across pages", () => {
     expect(seiten(t())).toHaveLength(1);
     const s = seiten(t({ eintraege }));
-    expect(s).toHaveLength(3);
+    expect(s).toHaveLength(4);
+    expect(s[1]).toContain("Dosisvergleich");
     expect(s[0]).toContain("(10 mg \\(40 Tage\\))");
-    for (const e of eintraege) expect(s.slice(1).join("")).toContain(e.datum.split("-").reverse().join("."));
+    for (const e of eintraege) expect(s.slice(2).join("")).toContain(e.datum.split("-").reverse().join("."));
   });
 
   it("writes one byte per character with correct object offsets", async () => {

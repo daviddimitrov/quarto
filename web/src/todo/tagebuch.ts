@@ -78,6 +78,38 @@ export function auswertung(eintraege: Eintrag[]): Block[] {
   });
 }
 
+/** Felder in den Diagrammen: alles, was sich von schlecht bis gut lesen lässt. */
+export const BEWERTET = FELDER.filter((f) => f.key !== "dosis" && f.key !== "einnahme");
+export const STUFEN = SCHLECHT_GUT;
+
+export type Vergleich = { feld: Feld; zeilen: { dosis: string; anzahl: number[] }[] };
+
+/** Je Feld und Dosis die Zahl der Tage je Stufe, von schlecht nach gut. */
+export function vergleich(eintraege: Eintrag[]): Vergleich[] {
+  return BEWERTET.map((feld) => ({
+    feld,
+    zeilen: FELDER[0].optionen
+      .map((dosis) => ({ dosis, anzahl: feld.optionen.map((o) => eintraege.filter((e) => e.werte.dosis === dosis && e.werte[feld.key] === o).length) }))
+      .filter((z) => z.anzahl.some(Boolean)),
+  })).filter((v) => v.zeilen.length);
+}
+
+export type Abschnitt = { dosis: string; tage: { datum: string; werte: Werte }[] };
+
+/** Alle Tage vom ersten bis zum letzten Eintrag, bei jedem Dosiswechsel ein neuer Abschnitt. Tage ohne Eintrag bleiben leer. */
+export function verlauf(eintraege: Eintrag[]): Abschnitt[] {
+  const abschnitte: Abschnitt[] = [];
+  const nach = new Map(eintraege.map((e) => [e.datum, e.werte]));
+  const letzter = eintraege[eintraege.length - 1]?.datum ?? "";
+  for (let datum = eintraege[0]?.datum; datum && datum <= letzter; datum = isoDate(addDays(parseIso(datum), 1))) {
+    const werte = nach.get(datum) ?? {};
+    const jetzt = abschnitte[abschnitte.length - 1];
+    if (!jetzt || (werte.dosis && werte.dosis !== jetzt.dosis)) abschnitte.push({ dosis: werte.dosis, tage: [{ datum, werte }] });
+    else jetzt.tage.push({ datum, werte });
+  }
+  return abschnitte;
+}
+
 export const tageText = (n: number) => (n === 1 ? "1 Tag" : `${n} Tage`);
 /** „28.12.2026“ */
 export const datumText = (iso: string) => iso.split("-").reverse().join(".");
