@@ -339,6 +339,10 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 Jede Woche ist ein Sternbild, jeder Tag mit Text ein Stern. Die Form hängt nur am Sonntag der Woche, die Farbe am Text; gespeichert wird davon nichts (`web/src/todo/sternbild.ts`, Canvas). Gewählte Momente leuchten golden. Die Sammlung zeigt eine Woche, einen Monat oder das Jahr als Flug von Woche zu Woche.
 
+### Tagebuch
+
+`PK = USER#<id>`, `SK = TAGEBUCH#YYYY-MM-DD`: ein Eintrag pro Tag, nur Auswahlfelder (`FELDER` in `tagebuch.py` und `web/src/todo/tagebuch.ts`, Optionen von schlecht nach gut). Alle sichtbaren Felder sind Pflicht, bei 0 mg entfallen `einnahme` und `wirkung_endet`, bei vergessener Einnahme `wirkung_endet`. Jeder Tag ab `START` lässt sich nachtragen und ändern. `tagebuch_aus` im Profil schaltet das tägliche To-do ab, Einträge bleiben. Echte Einträge stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
+
 ### Plan für morgen
 
 `PK = USER#<id>`, `SK = PLAN#YYYY-MM-DD` (Zieltag): `drin` sind die IDs der gewählten Aufgaben, `stand` der Termin jeder angebotenen Aufgabe beim Planen. Passt der Termin nicht mehr, gilt der Plan für sie nicht. Gewählte Evergreens liegen sofort als spontane Kopie `TASK#ev-<Evergreen>-<Zieltag>` mit Fälligkeit am Zieltag bereit. Der Nachtlauf löscht Pläne vergangener Tage. Logik in `morgen.py` und `collect_today.auswahl`.
@@ -428,6 +432,9 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_delete` | Idee löschen |
 | `GET /user/{userId}/gluecksmomente` | `gluecksmomente_get` | alle Momente, ob heute noch offen ist und die fällige Wahl |
 | `PUT /user/{userId}/gluecksmomente/{datum}` | `gluecksmomente_put` | eintragen (`text`) oder wählen (`stufe`) |
+| `GET /user/{userId}/tagebuch` | `tagebuch_get` | alle Einträge und ob heute noch offen ist |
+| `PUT /user/{userId}/tagebuch` | `tagebuch_schalten` | tägliches To-do aus- oder einschalten (`aus`) |
+| `PUT /user/{userId}/tagebuch/{datum}` | `tagebuch_put` | Tag eintragen oder ersetzen |
 | `GET /user/{userId}/morgen` | `morgen_get` | Vorschlag oder Plan für morgen, mit allem zum Dazuholen |
 | `PUT /user/{userId}/morgen` | `morgen_put` | Plan speichern (`datum`, `drin`) |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
@@ -750,9 +757,13 @@ Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächs
 
 ### Morgen planen
 
-Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber steht genauso fest der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt, man darf darüber planen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
+Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest das Tagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt, man darf darüber planen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
 
 Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, Pflanzen aus Planta kommen immer von selbst dazu, und rund um einen Urlaub entfällt das To-do.
+
+### Tagebuch
+
+Jeden Abend steht das Tagebuch über dem Glücksmoment in Heute. Es fragt Feld für Feld im Vollbild, ein Tipp springt weiter, die letzte Antwort speichert. Nichts ist vorausgewählt. Die Seite „Tagebuch“ im Menü zeigt fehlende Tage zum Nachtragen, je Dosis die Häufigkeit jeder Antwort und alle Tage als Tabelle. „Als PDF teilen“ erzeugt beides als A4-PDF im Browser (`tagebuchPdf.ts`).
 
 ### Belohnung
 

@@ -20,7 +20,7 @@ export async function renderImage(node: HTMLElement, filename: string): Promise<
  * Teilen-Menü öffnen (Telegram, WhatsApp, Kopieren …).
  * Ohne Teilen-Funktion (z. B. Desktop-Chrome): in die Zwischenablage, sonst Download.
  */
-export async function shareImage(file: File): Promise<ShareResult> {
+export async function shareFile(file: File): Promise<ShareResult> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
@@ -31,7 +31,8 @@ export async function shareImage(file: File): Promise<ShareResult> {
     }
   }
   try {
-    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error("kein Clipboard");
+    // Die Zwischenablage nimmt nur Bilder, ein PDF wird gleich heruntergeladen
+    if (file.type !== "image/png" || !navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error("kein Clipboard");
     await navigator.clipboard.write([new ClipboardItem({ "image/png": file })]);
     return "copied";
   } catch {

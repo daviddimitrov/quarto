@@ -24,6 +24,7 @@ import gluecksmomente
 import morgen
 import planta
 import push
+import tagebuch
 
 USER = "u1"
 
@@ -60,9 +61,10 @@ def no_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def ohne_gluecksmomente(monkeypatch):
+def ohne_abend_eintraege(monkeypatch):
     """Sonst zählt ab dem Start in jedem Test ein Abend-To-do mit."""
     monkeypatch.setattr(gluecksmomente, "START", date(9999, 1, 1))
+    monkeypatch.setattr(tagebuch, "START", date(9999, 1, 1))
 
 
 @pytest.fixture(autouse=True)

@@ -3,6 +3,7 @@
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
+import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan } from "./morgen";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
@@ -287,6 +288,21 @@ export class TodoApi {
   /** Eintragen (`text`, leer = „Heute nicht“) oder wählen (`stufe`). Antwort ist der neue Stand. */
   async saveGlueck(datum: string, body: { text: string } | { stufe: number }): Promise<Glueck> {
     return this.request<Glueck>("PUT", await this.userPath(`/gluecksmomente/${safeId(datum)}`), body);
+  }
+
+  // ---------- Tagebuch ----------
+
+  async tagebuch(): Promise<Tagebuch> {
+    return this.request<Tagebuch>("GET", await this.userPath("/tagebuch"));
+  }
+
+  async saveTagebuch(datum: string, werte: Werte): Promise<Tagebuch> {
+    return this.request<Tagebuch>("PUT", await this.userPath(`/tagebuch/${safeId(datum)}`), werte);
+  }
+
+  /** Tägliches To-do aus- oder einschalten. */
+  async tagebuchAus(aus: boolean): Promise<Tagebuch> {
+    return this.request<Tagebuch>("PUT", await this.userPath("/tagebuch"), { aus });
   }
 
   // ---------- Morgen planen ----------

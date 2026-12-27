@@ -8,6 +8,8 @@ import { GlueckEintrag, GlueckWahl, Gluecksmomente } from "./Gluecksmomente";
 import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
 import { PlanCard, PlanSheet } from "./Morgen";
 import { chosen, PLAN_ID, planDay, planDone, planFor, planTasks, planText } from "./morgen";
+import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
+import { TagebuchKarte, TagebuchSeite, TagebuchSheet } from "./Tagebuch";
 import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
@@ -50,13 +52,14 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "kinder", label: "Kinder", icon: "bi-balloon-heart" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
   { view: "gluecksmomente", label: "Glücksmomente", icon: "bi-emoji-smile" },
+  { view: "tagebuch", label: "Tagebuch", icon: "bi-journal-medical" },
   { view: "tickets", label: "Backlog", icon: "bi-kanban" },
 ];
 /** Einstellungen stehen am Mac unten in der Seitenleiste, im Menü gleichwertig in der Liste (wie in Finanzen). */
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 const KINDER_SETTINGS = { ...SETTINGS, view: "einstellungen" as TodoView };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -271,11 +274,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
   const plan = planFor(state.plan);
   const [planOpen, setPlanOpen] = useState(false);
-  // Fest ganz unten: Wahl, Glücksmoment, dann „Morgen planen“. Alle drei sind keine gespeicherten Aufgaben
-  const openToday = () => [...store.openToday(), ...glueckTasks(store.getState().glueck), ...planTasks(planFor(store.getState().plan))];
-  const fixed = (t: Task) => t.id === PLAN_ID || String(t.id).startsWith("glueck-");
+  const [tagebuchOpen, setTagebuchOpen] = useState(false);
+  // Fest ganz unten: Tagebuch, Wahl, Glücksmoment, dann „Morgen planen“. Alle vier sind keine gespeicherten Aufgaben
+  const openToday = () => [...store.openToday(), ...tagebuchTasks(store.getState().tagebuch), ...glueckTasks(store.getState().glueck), ...planTasks(planFor(store.getState().plan))];
+  const fixed = (t: Task) => t.id === PLAN_ID || t.id === TAGEBUCH_ID || String(t.id).startsWith("glueck-");
   const allToday = openToday();
-  const done = [...state.done, ...glueckDone(state.glueck), ...planDone(plan)];
+  const done = [...state.done, ...tagebuchDone(state.tagebuch), ...glueckDone(state.glueck), ...planDone(plan)];
   const abendAb = state.profile?.abendAb ?? "18:00";
   const evening = allToday.filter((t) => waitsForEvening(t, new Date(), abendAb));
   const tasks = allToday.filter((t) => !waitsForEvening(t, new Date(), abendAb));
@@ -381,6 +385,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const doneCount = done.length;
   const todayRow = (t: Task) => {
     if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
+    if (t.id === TAGEBUCH_ID) return <TagebuchKarte key={t.id} onOpen={() => setTagebuchOpen(true)} />;
     if (state.glueck && t.id === GLUECK_TAG) return <GlueckEintrag key={t.id} glueck={state.glueck} api={api} store={store} />;
     if (state.glueck?.wahl && String(t.id).startsWith("glueck-")) return <GlueckWahl key={t.id} glueck={state.glueck} wahl={state.glueck.wahl} api={api} store={store} onDone={() => setConfetti(true)} />;
     return <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />;
@@ -500,6 +505,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "geschenke" && <Geschenke api={api} store={store} />}
           {view === "aufbruch" && <Aufbruch api={api} store={store} />}
           {view === "gluecksmomente" && <Gluecksmomente api={api} store={store} onWahl={() => setConfetti(true)} />}
+          {view === "tagebuch" && state.tagebuch && <TagebuchSeite tagebuch={state.tagebuch} api={api} store={store} />}
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
           {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}
           {alle && (
@@ -654,6 +660,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
         </div>
       </main>
 
+      {tagebuchOpen && state.tagebuch && <TagebuchSheet tagebuch={state.tagebuch} datum={state.tagebuch.heute} api={api} store={store} onClose={() => setTagebuchOpen(false)} />}
       {planOpen && plan && <PlanSheet plan={plan} api={api} store={store} name={cap(String(state.profile?.name ?? ""))} onClose={() => setPlanOpen(false)} />}
       {menu && <RowMenu menu={menu} onPick={pick} onClose={closeMenu} />}
       {dialog?.kind === "details" && dialogTask && (
