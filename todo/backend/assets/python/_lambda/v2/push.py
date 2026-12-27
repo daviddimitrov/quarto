@@ -28,6 +28,7 @@ import dates
 import gluecksmomente
 import morgen
 import rechte
+import tagebuch
 from collect_today import AWS_CONFIG, query_all, table
 
 VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
@@ -155,9 +156,9 @@ def waits_for_evening(task, now, start):
 
 
 def all_today(items):
-    """Alles auf Heute, mit Glücksmomenten und „Morgen planen“, die nicht als Aufgabe gespeichert sind."""
+    """Alles auf Heute, mit Tagebuch, Glücksmomenten und „Morgen planen“, die nicht als Aufgabe gespeichert sind."""
     tasks = [i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1]
-    return tasks + gluecksmomente.todos(items) + morgen.todos(items)
+    return tasks + tagebuch.todos(items) + gluecksmomente.todos(items) + morgen.todos(items)
 
 
 def visible_today(items):

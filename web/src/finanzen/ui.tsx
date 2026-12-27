@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 
 import { eur, parseAmount } from "./format";
-import { renderImage, shareImage } from "./snapshot";
+import { renderImage, shareFile } from "./snapshot";
 
 export function AmountInput(props: {
   label: string;
@@ -298,7 +298,7 @@ export function ShareImageButton({
       onClick={() => {
         if (!file) return;
         // Direkt im Klick, ohne vorheriges await: sonst blockiert Safari das Teilen-Menü.
-        shareImage(file)
+        shareFile(file)
           .then((result) => setState(result === "cancelled" ? "idle" : result))
           .catch(() => setState("error"))
           .finally(() => setTimeout(() => setState("idle"), 2500));

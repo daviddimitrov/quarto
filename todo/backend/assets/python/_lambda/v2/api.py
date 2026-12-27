@@ -21,6 +21,7 @@ import morgen
 import planta
 import push
 import rechte
+import tagebuch
 import tickets
 from collect_today import NO_VALUE, collect_for_user, interval_days, query_all, table
 from ordering import group, slot
@@ -1151,6 +1152,21 @@ def gluecksmomente_put(p, body):
         return 400, {"message": str(e)}
 
 
+def tagebuch_get(p, body):
+    return 200, tagebuch.load(p["userId"])
+
+
+def tagebuch_put(p, body):
+    try:
+        return 200, tagebuch.save(p["userId"], p["datum"], body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+
+
+def tagebuch_schalten(p, body):
+    return 200, tagebuch.schalten(p["userId"], bool(body.get("aus")))
+
+
 def morgen_dto(user_id, s):
     profile = get_profile(user_id)
     return {**s, **{k: [to_dto(t, user_id, profile) for t in s[k]] for k in ("aufgaben", "evergreens")}}
@@ -1320,6 +1336,9 @@ ROUTES = {
     "DELETE /user/{userId}/tickets/{ticketId}": tickets_delete,
     "GET /user/{userId}/gluecksmomente": gluecksmomente_get,
     "PUT /user/{userId}/gluecksmomente/{datum}": gluecksmomente_put,
+    "GET /user/{userId}/tagebuch": tagebuch_get,
+    "PUT /user/{userId}/tagebuch": tagebuch_schalten,
+    "PUT /user/{userId}/tagebuch/{datum}": tagebuch_put,
     "GET /user/{userId}/morgen": morgen_get,
     "PUT /user/{userId}/morgen": morgen_put,
     "GET /user/{userId}/dates": dates_get,
@@ -1419,7 +1438,7 @@ def lambda_handler(event, context):
                 if isinstance(body, dict):
                     body["user_id"] = uid
                 # Ändert sich die Zahl offener Aufgaben von Heute, bekommen die anderen Geräte eine Mitteilung
-                watch = re.search("^(?!GET).*/(task|gluecksmomente|morgen)", event["routeKey"])
+                watch = re.search("^(?!GET).*/(task|gluecksmomente|tagebuch|morgen)", event["routeKey"])
                 before = push.open_today_count(query_all(f"USER#{uid}")) if watch else None
                 status, payload = handler(params, body)
                 if watch and status < 300:
