@@ -162,9 +162,6 @@ export function BauchSeite({ bauch, api, store }: { bauch: Bauchtagebuch; api: T
           {error}
         </p>
       )}
-      <button type="button" className="tb-aus" onClick={() => void versuche(async () => store.setBauch(await api.changeBauch({ aus: !bauch.aus })), NO_NET)}>
-        {bauch.aus ? "Tägliches To-do einschalten" : "Tägliches To-do ausschalten"}
-      </button>
       {datum && <BauchSheet key={datum} bauch={bauch} datum={datum} api={api} store={store} onClose={() => setDatum(null)} />}
     </div>
   );

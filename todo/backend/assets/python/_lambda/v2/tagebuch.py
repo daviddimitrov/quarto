@@ -80,7 +80,7 @@ def save(user_id, datum, body):
 
 
 def schalten(user_id, aus):
-    """Tägliches To-do aus- oder einschalten, Einträge bleiben."""
+    """Tagebuch aus- oder einschalten, Einträge bleiben."""
     table.update_item(
         Key={"PK": f"USER#{user_id}", "SK": "PROFILE"},
         UpdateExpression="SET tagebuch_aus = :a",

@@ -245,6 +245,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const view = useView();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   useEffect(() => store.setView(view), [store, view]);
+  // In den Einstellungen abgeschaltete Tagebücher: kein Menüpunkt, ein alter Link führt zu Heute
+  const ausgeschaltet = (v: TodoView) => (v === "tagebuch" && !!state.tagebuch?.aus) || (v === "bauchtagebuch" && !!state.bauch?.aus);
+  const versteckt = ausgeschaltet(view);
+  useEffect(() => {
+    if (versteckt) window.location.hash = viewHash("heute");
+  }, [versteckt]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [checking, setChecking] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -375,7 +381,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   // Konten mit Rolle sehen nur ihre Ansichten (rollen.json), Einstellungen immer
   const freizeit = area === "freizeit";
   const bereich = (v: TodoView) => (v === "kinder" ? "kinder" : FREIZEIT_VIEWS.includes(v) ? "freizeit" : "todo");
-  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view) && bereich(v.view) === area);
+  const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view) && bereich(v.view) === area && !ausgeschaltet(v.view));
   // Einstellungen im To-Do-Menü, ohne To-Do-Recht in Freizeit. Kinder hat eigene
   const settings = area === "kinder" ? KINDER_SETTINGS : freizeit === !darf("todo") ? SETTINGS : null;
   const MENU = settings ? [...VIEWS, settings] : VIEWS;

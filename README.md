@@ -341,7 +341,7 @@ Jede Woche ist ein Sternbild, jeder Tag mit Text ein Stern. Die Form hängt nur 
 
 ### Tagebuch
 
-`PK = USER#<id>`, `SK = TAGEBUCH#YYYY-MM-DD`: ein Eintrag pro Tag, nur Auswahlfelder (`FELDER` in `tagebuch.py` und `web/src/todo/tagebuch.ts`, Optionen von schlecht nach gut). Alle sichtbaren Felder sind Pflicht, bei 0 mg entfallen `einnahme` und `wirkung_endet`, bei vergessener Einnahme `wirkung_endet`. Jeder Tag ab `START` lässt sich nachtragen und ändern. `tagebuch_aus` im Profil schaltet das tägliche To-do ab, Einträge bleiben. Echte Einträge stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
+`PK = USER#<id>`, `SK = TAGEBUCH#YYYY-MM-DD`: ein Eintrag pro Tag, nur Auswahlfelder (`FELDER` in `tagebuch.py` und `web/src/todo/tagebuch.ts`, Optionen von schlecht nach gut). Alle sichtbaren Felder sind Pflicht, bei 0 mg entfallen `einnahme` und `wirkung_endet`, bei vergessener Einnahme `wirkung_endet`. Jeder Tag ab `START` lässt sich nachtragen und ändern. `tagebuch_aus` im Profil (Einstellungen > Tagebücher) blendet To-do und Menüpunkt aus, Einträge bleiben. Echte Einträge stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
 
 ### Bauchtagebuch
 
@@ -354,7 +354,7 @@ von | bis | art | lebensmittel | hinweis
 01.03.2027 | 07.03.2027 | ohne | Nüsse | Müsli ohne Nüsse kaufen
 ```
 
-`art` ist `normal`, `ohne`, `gegenprobe` oder `info`, `lebensmittel` ist nur bei `ohne` und `gegenprobe` Pflicht. Beim Speichern prüft die API Datum, Art und Überschneidungen und nennt die Zeile. Einträge hängen nur am Datum, der Plan lässt sich also jederzeit ändern. `bauch_aus` im Profil schaltet das tägliche To-do ab, Wechsel-To-dos bleiben. Echte Einträge und Pläne stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
+`art` ist `normal`, `ohne`, `gegenprobe` oder `info`, `lebensmittel` ist nur bei `ohne` und `gegenprobe` Pflicht. Beim Speichern prüft die API Datum, Art und Überschneidungen und nennt die Zeile. Einträge hängen nur am Datum, der Plan lässt sich also jederzeit ändern. `bauch_aus` im Profil (Einstellungen > Tagebücher) blendet To-do, Wechsel-To-dos und Menüpunkt aus, Einträge und Plan bleiben. Echte Einträge und Pläne stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
 
 ### Plan für morgen
 
@@ -446,10 +446,10 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `GET /user/{userId}/gluecksmomente` | `gluecksmomente_get` | alle Momente, ob heute noch offen ist und die fällige Wahl |
 | `PUT /user/{userId}/gluecksmomente/{datum}` | `gluecksmomente_put` | eintragen (`text`) oder wählen (`stufe`) |
 | `GET /user/{userId}/tagebuch` | `tagebuch_get` | alle Einträge und ob heute noch offen ist |
-| `PUT /user/{userId}/tagebuch` | `tagebuch_schalten` | tägliches To-do aus- oder einschalten (`aus`) |
+| `PUT /user/{userId}/tagebuch` | `tagebuch_schalten` | Tagebuch aus- oder einschalten (`aus`) |
 | `PUT /user/{userId}/tagebuch/{datum}` | `tagebuch_put` | Tag eintragen oder ersetzen |
 | `GET /user/{userId}/bauchtagebuch` | `bauchtagebuch_get` | Einträge, Plan, Phasen und anstehende Wechsel |
-| `PUT /user/{userId}/bauchtagebuch` | `bauchtagebuch_aendern` | Plan speichern (`plan`), Wechsel abhaken (`wechsel`) oder tägliches To-do schalten (`aus`) |
+| `PUT /user/{userId}/bauchtagebuch` | `bauchtagebuch_aendern` | Plan speichern (`plan`), Wechsel abhaken (`wechsel`) oder Bauchtagebuch schalten (`aus`) |
 | `PUT /user/{userId}/bauchtagebuch/{datum}` | `bauchtagebuch_put` | Tag eintragen oder ersetzen |
 | `GET /user/{userId}/morgen` | `morgen_get` | Vorschlag oder Plan für morgen, mit allem zum Dazuholen |
 | `PUT /user/{userId}/morgen` | `morgen_put` | Plan speichern (`datum`, `drin`) |

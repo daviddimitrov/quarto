@@ -41,7 +41,6 @@
 .tb-tabelle :is(th, td) { padding: 0 14px 0 0; text-align: left; border-bottom: 1px solid var(--border-soft); }
 .tb-tabelle th { height: 32px; font-size: 12px; color: var(--glow); }
 .tb-tabelle td button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.tb-aus { align-self: center; min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--muted); }
 .tb-frage .tb-hinweis { margin: -12px 0 16px; font-size: 14px; color: var(--muted); }
 .tb-mehrfach { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 16px; }
 .tb-mehrfach button { min-height: 50px; padding: 0 17px; border-radius: 999px; font-size: 16px; font-weight: 600; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }

@@ -29,7 +29,7 @@ export const TAGEBUCH_ID = "tagebuch-heute";
 
 export const tagebuchTasks = (t: Tagebuch | null): Task[] => (t?.offen ? [{ id: TAGEBUCH_ID, name: "Tagebuch", tageszeit: "abends" }] : []);
 
-export const tagebuchDone = (t: Tagebuch | null): DoneItem[] => (t?.eintraege.some((e) => e.datum === t.heute) ? [{ id: TAGEBUCH_ID, name: "Tagebuch" }] : []);
+export const tagebuchDone = (t: Tagebuch | null): DoneItem[] => (t && !t.aus && t.eintraege.some((e) => e.datum === t.heute) ? [{ id: TAGEBUCH_ID, name: "Tagebuch" }] : []);
 
 /** Ohne Dosis gibt es keine Einnahme, ohne Einnahme keine Wirkung. */
 export function sichtbar(werte: Werte): Feld[] {
