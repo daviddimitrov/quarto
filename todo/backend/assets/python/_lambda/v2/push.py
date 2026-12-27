@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+import dates
 import gluecksmomente
 import morgen
 import rechte
@@ -205,7 +206,7 @@ def send_to_user(user_id, message, items=None, exclude_device=None, urgency="hig
 # ---------- Aktionen des anderen ----------
 
 # Warteschlange: PK NEWS, SK <kind>#<id>. Essen und Gekocht schreibt die Einkaufs-API (einkauf/news.py),
-# neue gemeinsame Filme die To-Do-API. Wird etwas vorher wieder entfernt, ist der Eintrag weg.
+# neue gemeinsame Filme und geplante Dates die To-Do-API. Wird etwas vorher wieder entfernt, ist der Eintrag weg.
 NEWS = "NEWS"
 # Etwas unter 30 Minuten, damit der 15-Minuten-Takt nicht knapp verfehlt wird
 NEWS_WAIT = 29 * 60
@@ -242,6 +243,7 @@ def news_message(who, news):
         ("meal", "Essen geplant", "{} Essen geplant"),
         ("cooked", "Gekocht", "{} Essen gekocht"),
         ("media", "Neuer Film", "{} neue Filme"),
+        ("date", "Date geplant", "{} Dates geplant"),
     ):
         names = [n["name"] for n in sorted(news, key=lambda n: n["at"]) if n["kind"] == kind]
         if not names:
@@ -253,11 +255,12 @@ def news_message(who, news):
             labels = (one, many)
         parts.append((labels[0] if len(names) == 1 else labels[1].format(len(names)), ", ".join(names)))
     body = " · ".join([parts[0][1], *(f"{label}: {names}" for label, names in parts[1:])])
-    only_media = all(n["kind"] == "media" for n in news)
+    kinds = {n["kind"] for n in news}
+    view = {"media": "#/freizeit/kino", "date": "#/freizeit/dates"}.get(kinds.pop()) if len(kinds) == 1 else None
     return {
         "title": f"{who}: {parts[0][0]}",
         "body": body,
-        "url": APP_URL + ("#/freizeit/kino" if only_media else "#/einkauf/dinner"),
+        "url": APP_URL + (view or "#/einkauf/dinner"),
         "tag": "quarto-partner",
     }
 
@@ -276,12 +279,25 @@ def send_news(profiles):
             if name.lower() == login or not profile.get("partner_push", True):
                 continue
             erlaubt = rechte.bereiche({"cognito:groups": profile.get("rolle")})
-            visible = [n for n in news if rechte.darf(erlaubt, "kino" if n["kind"] == "media" else "dinner")]
+            visible = [
+                n for n in news if rechte.darf(erlaubt, {"media": "kino", "date": "dates"}.get(n["kind"], "dinner"))
+            ]
             if visible:
                 user_id = profile["PK"].removeprefix("USER#")
                 results[user_id] = send_to_user(user_id, news_message(login.capitalize(), visible))
         for n in news:
             table.delete_item(Key={"PK": NEWS, "SK": n["SK"]})
+    return results
+
+
+def send_dates(profiles):
+    """Date Nights an alle, die den Bereich dürfen. Unabhängig von Urlaub, wie früher der Telegram-Bot."""
+    messages = dates.nachrichten(APP_URL + "#/freizeit/dates")
+    results = {}
+    for profile in profiles:
+        if messages and rechte.darf(rechte.bereiche({"cognito:groups": profile.get("rolle")}), "dates"):
+            user_id = profile["PK"].removeprefix("USER#")
+            results[user_id] = [send_to_user(user_id, m) for m in messages]
     return results
 
 
@@ -390,6 +406,8 @@ def lambda_handler(event, context):
     news = send_news(profiles)
     if news:
         print(json.dumps({"partner": news}))
+    if slot == dates.ERINNERN_UM:
+        print(json.dumps({"dates": send_dates(profiles)}))
     results = {}
     for profile in profiles:
         user_id = profile["PK"].removeprefix("USER#")
