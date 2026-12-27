@@ -101,6 +101,15 @@ def test_hohe_kante_goals_and_etf():
     assert dm.etf_transfer(s, {"hohe_kante": D("16000")}) == D("500.00")
 
 
+def test_only_first_goal_per_account_counts():
+    akku, rad = ("quatschgeld", "Akku", D("1000")), ("quatschgeld", "Rad", D("3000"))
+    japan = ("urlaub", "Japan", D("6000"))
+    assert [g.name for g in dm.goals(settings(goals=(akku, japan, rad)), {})] == ["Hohe Kante", "Akku", "Japan"]
+    assert [g.name for g in dm.goals(settings(goals=(rad, akku, japan)), {})] == ["Hohe Kante", "Rad", "Japan"]
+    # Ein volles Ziel bleibt stehen, bis es gelöscht oder verschoben wird
+    assert dm.goals(settings(goals=(akku, rad)), {"quatschgeld": D("2000")})[1].name == "Akku"
+
+
 def test_ending_soon():
     soon = dm.Contract("a", "A", "Alle", 1, amount=D("1"), ends=date(2027, 1, 1))
     later = dm.Contract("b", "B", "Alle", 1, amount=D("1"), ends=date(2028, 1, 1))

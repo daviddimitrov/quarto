@@ -226,9 +226,11 @@ class Goal:
 
 
 def goals(settings: Settings, balances: dict[str, Decimal]) -> list[Goal]:
+    """Hohe Kante und je Konto das aktuelle Sparziel: das oberste in den Einstellungen."""
     result = [Goal("hohe_kante", "Hohe Kante", hohe_kante_soll(settings), balances.get("hohe_kante", ZERO))]
     for account, name, amount in settings.goals:
-        result.append(Goal(account, name, amount, balances.get(account, ZERO)))
+        if all(g.account != account for g in result):
+            result.append(Goal(account, name, amount, balances.get(account, ZERO)))
     return result
 
 
