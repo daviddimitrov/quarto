@@ -71,6 +71,19 @@ export function allMeta(t: Task, now: number = Date.now()): AllMeta {
   };
 }
 
+export type Gruppe = "Überfällig" | "Heute" | "Zukünftig";
+
+/** Aktive Serien nach dem Datum, das die Zeile zeigt. Ohne Termin zählt als zukünftig, leere Gruppen fallen weg. */
+export function dueGroups(tasks: Task[], now: number = Date.now()): { name: Gruppe; tasks: Task[] }[] {
+  const groups: Record<Gruppe, Task[]> = { Überfällig: [], Heute: [], Zukünftig: [] };
+  for (const t of tasks) {
+    const date = t.deadline || t.dueDate;
+    const days = date ? daysUntil(date, now) : 1;
+    groups[days < 0 ? "Überfällig" : days === 0 ? "Heute" : "Zukünftig"].push(t);
+  }
+  return (Object.keys(groups) as Gruppe[]).map((name) => ({ name, tasks: groups[name] })).filter((g) => g.tasks.length > 0);
+}
+
 /** Neue Fälligkeit nach „Morgen“ oder „Nächste Woche“, damit Alle sie sofort zeigt. */
 export function shiftedDue(action: "tomorrow" | "next-week", now: number = Date.now()): string {
   return isoDate(addDays(startOfToday(now), action === "tomorrow" ? 1 : 7));

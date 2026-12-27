@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allMeta, createBody, editBody, emptyForm, formFields, formOf, formProblem, formTitle, parseEvergreens, shiftedDue, todoView, viewHash } from "./alle";
+import { allMeta, createBody, dueGroups, editBody, emptyForm, formFields, formOf, formProblem, formTitle, parseEvergreens, shiftedDue, todoView, viewHash } from "./alle";
 import type { Task } from "./types";
 
 // Donnerstag, 3. Dezember 2026, 10 Uhr Ortszeit
@@ -32,6 +32,25 @@ describe("Alle", () => {
       duration: null,
       prio: null,
     });
+  });
+
+  it("groups by the shown date and drops empty groups", () => {
+    const names = (tasks: Task[]) => dueGroups(tasks, NOW).map((g) => [g.name, g.tasks.map((t) => t.id)]);
+    expect(
+      names([
+        task({ id: "alt", dueDate: "2026-12-02" }),
+        task({ id: "heute", dueDate: "2026-12-03" }),
+        task({ id: "morgen", dueDate: "2026-12-04" }),
+        task({ id: "frist", dueDate: "2026-12-20", deadline: "2026-12-01" }),
+        task({ id: "ohne" }),
+      ]),
+    ).toEqual([
+      ["Überfällig", ["alt", "frist"]],
+      ["Heute", ["heute"]],
+      ["Zukünftig", ["morgen", "ohne"]],
+    ]);
+    expect(names([task({ id: "heute", dueDate: "2026-12-03" })])).toEqual([["Heute", ["heute"]]]);
+    expect(names([])).toEqual([]);
   });
 
   it("moves due dates by a day or a week", () => {
