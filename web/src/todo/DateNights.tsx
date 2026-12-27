@@ -132,14 +132,23 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
         ))}
       </div>
 
-      <div className="section-head static date-head">
-        <span>Events & Gutscheine</span>
-        <span className="mono muted">{offene.length || ""}</span>
-        <span className="rule" />
-      </div>
-      {offene.map(row)}
+      {(["event", "gutschein"] as const).map((art) => {
+        const liste = offene.filter((e) => e.art === art);
+        return (
+          liste.length > 0 && (
+            <div key={art} className="date-gruppe">
+              <div className="section-head static date-head">
+                <span>{art === "event" ? "Events" : "Gutscheine"}</span>
+                <span className="mono muted">{liste.length}</span>
+                <span className="rule" />
+              </div>
+              {liste.map(row)}
+            </div>
+          )
+        );
+      })}
       <form
-        className="quick dashed"
+        className="quick dashed date-neu"
         onSubmit={(e) => {
           e.preventDefault();
           const neu = parseEvent(text.trim());

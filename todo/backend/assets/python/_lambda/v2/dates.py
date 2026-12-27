@@ -32,8 +32,8 @@ MONATE = [
 ERINNERN_UM = "18:00"
 FESTE_TAGE = {1, 7, 14, 17, 20}
 TAGE_VORHER = {"gutschein": {30, 7, 1}, "event": {7, 1}}
-# Beim Umstieg vom Telegram-Bot waren Dezember 2026 und Januar 2027 schon geplant
-SCHON_GEPLANT_BIS = "2027-01"
+# Beim Umstieg vom Telegram-Bot war der Dezember 2026 schon geplant
+SCHON_GEPLANT = "2026-12"
 
 
 def heute():
@@ -65,7 +65,7 @@ def load(tag=None):
     return {
         "heute": tag.isoformat(),
         "dran": dran(tag),
-        "punkte": {k: bool(stand.get(k, monat <= SCHON_GEPLANT_BIS)) for k in PUNKTE},
+        "punkte": {k: bool(stand.get(k, monat == SCHON_GEPLANT)) for k in PUNKTE},
         "events": sorted(events, key=lambda e: (e["datum"] or "9999", e["name"].lower())),
     }
 

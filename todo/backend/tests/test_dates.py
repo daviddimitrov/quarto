@@ -42,13 +42,15 @@ def test_abhaken_zuruecknehmen_und_monatswechsel(profile, am):
 
 
 def test_umstieg_vom_bot(profile, am):
-    for tag, dran in (("2026-12-27", "Judith"), ("2027-01-23", "David")):
-        am(tag)
-        s = dates.load()
-        assert (s["dran"], all(s["punkte"].values())) == (dran, True)
-        assert dates.nachrichten(URL) == []
-    # Auch ein schon geplanter Monat lässt sich wieder öffnen
-    assert put("paar", False, "2027-01")[1]["punkte"] == {k: k != "paar" for k in dates.PUNKTE}
+    am("2026-12-27")
+    s = dates.load()
+    assert (s["dran"], all(s["punkte"].values()), dates.nachrichten(URL)) == ("Judith", True, [])
+    # Auch der schon geplante Monat lässt sich wieder öffnen
+    assert put("paar", False, "2026-12")[1]["punkte"] == {k: k != "paar" for k in dates.PUNKTE}
+    am("2027-01-01")
+    s = dates.load()
+    assert (s["dran"], any(s["punkte"].values())) == ("David", False)
+    assert dates.nachrichten(URL)[0]["title"] == "📅 Januar — noch offen:"
 
 
 @pytest.mark.parametrize(
