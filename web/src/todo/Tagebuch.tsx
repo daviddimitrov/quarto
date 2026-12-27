@@ -5,7 +5,7 @@ import { formatDay, parseIso } from "./dates";
 import { Sheet } from "./Gluecksmomente";
 import { shareFile } from "../finanzen/snapshot";
 import type { TodoStore } from "./store";
-import { auswertung, fehlend, FELDER, fertig, naechste, NICHTS, sichtbar, tageText, umgeschaltet, type Eintrag, type Feld, type Tagebuch, type Werte } from "./tagebuch";
+import { auswertung, BEWERTET, fehlend, FELDER, fertig, naechste, NICHTS, sichtbar, STUFEN, tageText, umgeschaltet, vergleich, verlauf, type Eintrag, type Feld, type Tagebuch, type Werte } from "./tagebuch";
 import { pdf } from "./tagebuchPdf";
 import "./tagebuch.css";
 
@@ -171,7 +171,84 @@ export function TageTabelle({ felder, eintraege, onPick }: { felder: Feld[]; ein
   );
 }
 
-/** Seite im Menü: nachtragen, Auswertung je Dosis, alle Tage, PDF. */
+function Legende() {
+  return (
+    <div className="tb-legende">
+      {STUFEN.map((s, i) => (
+        <span key={s}>
+          <i className={`tb-s${i}`} />
+          {s}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Dosisvergleich als Balken je Feld, darunter jeder Tag als Spalte. Dieselben Werte stehen als Text in den Blöcken und der Tabelle. */
+function Diagramme({ eintraege }: { eintraege: Eintrag[] }) {
+  return (
+    <>
+      <section className="tb-block">
+        <h3>
+          Dosisvergleich <span className="mono">Tage</span>
+        </h3>
+        <Legende />
+        {vergleich(eintraege).map((v) => (
+          <div key={v.feld.key} className="tb-feld">
+            <strong>{v.feld.label}</strong>
+            {v.zeilen.map((z) => (
+              <div key={z.dosis} className="tb-zeile" role="img" aria-label={`${z.dosis}: ${z.anzahl.map((n, i) => `${v.feld.optionen[i]} ${n}`).join(", ")}`}>
+                <span>{z.dosis}</span>
+                <div>
+                  {z.anzahl.map(
+                    (n, i) =>
+                      n > 0 && (
+                        <i key={v.feld.optionen[i]} className={`tb-s${i}`} style={{ flexGrow: n }}>
+                          {n}
+                        </i>
+                      ),
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </section>
+      <section className="tb-block">
+        <h3>
+          Verlauf <span className="mono">ein Kästchen je Tag</span>
+        </h3>
+        <Legende />
+        <div className="tb-verlauf" aria-hidden="true">
+          <div>
+            <b />
+            {BEWERTET.map((f) => (
+              <span key={f.key}>{f.kurz}</span>
+            ))}
+          </div>
+          {/* Bei vielen Tagen scrollt der Verlauf seitlich, zuerst sieht man die neuesten */}
+          <div className="tb-raster" ref={(el) => el?.scrollTo(el.scrollWidth, 0)}>
+            {verlauf(eintraege).map((a) => (
+              <div key={a.tage[0].datum} style={{ flexGrow: a.tage.length, minWidth: a.tage.length * 6, maxWidth: a.tage.length * 16 }}>
+                <b>{parseInt(a.dosis)}</b>
+                {BEWERTET.map((f) => (
+                  <div key={f.key}>
+                    {a.tage.map((t) => (
+                      <i key={t.datum} className={`tb-s${f.optionen.indexOf(t.werte[f.key])}`} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="muted">Oben steht die Dosis in mg.</p>
+      </section>
+    </>
+  );
+}
+
+/** Seite im Menü: nachtragen, Diagramme, Auswertung je Dosis, alle Tage, PDF. */
 export function TagebuchSeite({ tagebuch, api, store }: { tagebuch: Tagebuch; api: TodoApi; store: TodoStore }) {
   const [datum, setDatum] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -194,6 +271,7 @@ export function TagebuchSeite({ tagebuch, api, store }: { tagebuch: Tagebuch; ap
           <button type="button" className="tb-knopf" onClick={() => void versuche(() => shareFile(pdf(tagebuch)), "Das PDF ließ sich nicht teilen.")}>
             <i className="bi bi-file-earmark-pdf" /> Als PDF teilen
           </button>
+          <Diagramme eintraege={tagebuch.eintraege} />
           {auswertung(tagebuch.eintraege).map((b) => (
             <section key={b.dosis} className="tb-block">
               <h3>
