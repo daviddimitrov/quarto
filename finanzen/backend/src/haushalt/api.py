@@ -14,7 +14,7 @@ from typing import Any
 import boto3
 from botocore.config import Config
 
-from haushalt import domain, rueckblick
+from haushalt import domain, pin, rueckblick
 from haushalt.repo import Repo, balances_of, to_budget, to_contract, to_settings
 
 STEPS = [
@@ -659,6 +659,68 @@ def list_documents(repo: Repo, event: dict[str, Any], params: dict[str, str]) ->
         }
         for obj in listing.get("Contents", [])
     ]
+
+
+def _pin_context(repo: Repo, event: dict[str, Any]) -> tuple[str, dict[str, Any] | None, str]:
+    """Schlüssel, gespeicherter Eintrag und Status der PIN des angemeldeten Kontos."""
+    sk = f"PIN#{username(event)}"
+    item = repo.get(sk)
+    claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+    return sk, item, pin.status(item, int(claims.get("auth_time") or 0))
+
+
+def _pin_value(value: Any) -> str:
+    if not isinstance(value, str) or not pin.PIN_RE.match(value):
+        raise HttpError(400, "PIN braucht vier Ziffern")
+    return value
+
+
+def _check_pin(repo: Repo, event: dict[str, Any], value: Any) -> dict[str, Any]:
+    sk, item, status = _pin_context(repo, event)
+    if status != "an" or item is None:
+        return {"ok": status == "aus", "status": status}
+    if pin.matches(item, _pin_value(value)):
+        if item["tries"]:
+            repo.put(sk, item | {"tries": 0})
+        return {"ok": True, "status": status}
+    tries = int(item["tries"]) + 1
+    if tries >= pin.MAX_TRIES:
+        repo.put(sk, pin.reset())
+        return {"ok": False, "status": "anmelden"}
+    repo.put(sk, item | {"tries": tries})
+    return {"ok": False, "status": status, "left": pin.MAX_TRIES - tries}
+
+
+@route("GET", "/api/pin")
+def get_pin(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    return {"status": _pin_context(repo, event)[2]}
+
+
+@route("POST", "/api/pin/check")
+def post_pin_check(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    return _check_pin(repo, event, parse_body(event).get("pin"))
+
+
+@route("POST", "/api/pin/forgot")
+def post_pin_forgot(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    repo.put(_pin_context(repo, event)[0], pin.reset())
+    return {"status": "anmelden"}
+
+
+@route("PUT", "/api/pin")
+def put_pin(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Festlegen, ändern oder mit pin = null ausschalten. Gibt es schon eine PIN, muss `old` stimmen."""
+    body = parse_body(event)
+    new = None if body.get("pin") is None else _pin_value(body["pin"])
+    sk, _, status = _pin_context(repo, event)
+    if status == "anmelden":
+        raise HttpError(403, "Bitte neu anmelden")
+    if status == "an":
+        result = _check_pin(repo, event, body.get("old"))
+        if not result["ok"]:
+            return result
+    repo.put(sk, pin.create(new) if new else {"off": True})
+    return {"ok": True, "status": "an" if new else "aus"}
 
 
 def _s3() -> Any:

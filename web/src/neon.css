@@ -270,19 +270,27 @@ input, select, textarea { border-radius: 12px !important; }
 .tz-seg .tz-abends { --gr: linear-gradient(120deg,#EC4FA8,#7B6CF6); --glow: #C45BDB; }
 .tz-seg button.on { background: var(--gr); border-color: transparent; color: #fff; box-shadow: 0 0 16px -4px var(--glow); }
 
-/* Finanzen-Sperre: Neon-Karte mit Face-ID-Symbol im leuchtenden Ring */
-.lock-screen {
-  margin: 40px 16px; padding: 40px 20px; border-radius: 24px; border: 1.5px solid transparent;
-  background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; box-shadow: 0 0 40px -6px color-mix(in srgb, var(--glow) 35%, transparent);
-}
-.lock-ring {
-  width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
-  background: radial-gradient(color-mix(in srgb, var(--glow) 14%, transparent), transparent 70%);
-  box-shadow: 0 0 0 1.5px var(--glow), 0 0 24px -2px var(--glow), inset 0 0 18px -4px var(--glow);
-}
-.lock-ring .faceid { width: 60px; height: 60px; }
+/* Finanzen-Sperre: Ring füllt sich mit jeder Ziffer, darunter Kacheln (finanzen/Pin.tsx) */
+.lock-screen { max-width: 380px; margin: 0 auto; padding: 14px 12px 0; }
 .lock-screen .lock-title { font-size: 21px; font-weight: 700; }
 .lock-screen .btn { width: 100%; justify-content: center; min-height: 52px; font-size: 17px; }
+.pin-ring { width: 150px; height: 150px; position: relative; display: grid; place-items: center; margin-bottom: 10px; color: var(--glow); filter: drop-shadow(0 0 9px var(--glow)); }
+.pin-ring svg { position: absolute; inset: 0; }
+.pin-ring path { stroke: rgba(201,169,230,.25); transition: stroke .12s; }
+.pin-ring path.on { stroke: var(--glow); }
+.pin-ring .bi { font-size: 46px; line-height: 1; }
+.pin-ring.wrong { --glow: #FF9A4D; }
+.pin-ring.wrong path { stroke: var(--glow); }
+.pin-hint { color: var(--muted); font-size: 14px; min-height: 21px; }
+.pin-hint.wrong { color: #FF9A4D; }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-top: 12px; }
+.pin-keys button {
+  height: 66px; border-radius: 18px; border: 1.5px solid transparent; color: var(--text); font: 600 26px var(--font); cursor: pointer;
+  background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.pin-keys button.back { background: none; }
+.pin-keys button:not(.back):active { background: var(--gr) border-box; box-shadow: 0 0 24px var(--glow); }
+.pin-link { background: none; border: 0; color: var(--muted); font: 500 14px var(--font); min-height: 44px; margin-top: 8px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
 /* Geschenk-Ideen: Karten nicht aneinander kleben */
 .gift-row + .gift-row { margin-top: 8px; }

@@ -200,6 +200,15 @@ export interface DocumentItem {
   url: string;
 }
 
+/** an: PIN eingeben, aus: keine Sperre, neu: PIN festlegen, anmelden: erst neu anmelden (haushalt/pin.py) */
+export type PinStatus = "an" | "aus" | "neu" | "anmelden";
+
+export interface PinResult {
+  ok: boolean;
+  status: PinStatus;
+  left?: number;
+}
+
 export class Api {
   constructor(private readonly config: AppConfig) {}
 
@@ -248,6 +257,11 @@ export class Api {
   overview = () => this.request<Overview>("GET", "/overview");
   saveDebt = (d: Debt) => this.request<Debt>("PUT", `/debts/${d.id}`, d);
   deleteDebt = (id: string) => this.request<unknown>("DELETE", `/debts/${id}`);
+  pin = () => this.request<{ status: PinStatus }>("GET", "/pin");
+  checkPin = (pin: string) => this.request<PinResult>("POST", "/pin/check", { pin });
+  forgotPin = () => this.request<unknown>("POST", "/pin/forgot");
+  /** Festlegen oder ändern, mit null ausschalten. */
+  savePin = (pin: string | null, old?: string) => this.request<PinResult>("PUT", "/pin", { pin, old });
 
   async upload(month: string, file: File): Promise<void> {
     const { upload_url } = await this.request<{ upload_url: string }>("POST", "/documents", {

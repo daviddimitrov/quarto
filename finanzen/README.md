@@ -43,9 +43,13 @@ noch im Stack, wird aber nicht mehr benutzt.
 - Beträge ab 1.000 € stehen standardmäßig kurz da („68,5 k €“). Ein Tipp auf einen Betrag schaltet für alle um, gemerkt pro Gerät
   (`quarto.finanzen.kurz`). Im Abschluss und in den Einstellungen sind Beträge immer genau.
 
-## Sperre mit Face ID
+## Sperre mit PIN
 
-In Finanzen → Einstellungen → Sperre lässt sich pro Gerät eine Face-ID-Sperre einschalten (`web/src/finanzen/lock.ts`). Dann fragt Finanzen beim Öffnen und nach jeder Pause über fünf Minuten nach Face ID bzw. Touch ID. Technisch ist das ein WebAuthn-Schlüssel auf dem Gerät, der nur im Browser geprüft wird: ein Schutz gegen jemanden mit dem entsperrten Handy in der Hand, kein zweiter Login. Wer die Sperre auf einem Gerät nicht mehr braucht, schaltet sie dort aus; Website-Daten löschen setzt sie ebenfalls zurück.
+Finanzen fragt beim Öffnen und nach jeder Pause über fünf Minuten nach einer vierstelligen PIN (`web/src/finanzen/Pin.tsx`, `lock.ts`). Sie gehört zum Konto und gilt auf allen Geräten; gibt es noch keine, legt man sie beim ersten Öffnen fest. Ändern und Ausschalten geht in Finanzen → Einstellungen → Sperre und braucht die alte PIN.
+
+- Gespeichert ist nur ein Hash mit Salt, Eintrag `PIN#<name>` in der Finanzen-Tabelle (`backend/src/haushalt/pin.py`). Der Server zählt die Fehlversuche.
+- Nach fünf falschen Eingaben oder „PIN vergessen?“ gilt die PIN nicht mehr. Eine neue nimmt der Server erst nach einer neuen Anmeldung an: `auth_time` im Token muss nach dem Zurücksetzen liegen.
+- Es ist ein Schutz gegen jemanden mit dem entsperrten Handy in der Hand, kein zweiter Login: Die übrigen Finanzen-Routen prüfen nur das Token. Ohne Netz lässt sich Finanzen nicht entsperren.
 
 ## Pipeline
 
