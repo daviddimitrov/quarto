@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
 
-import { accountLabel, type Api, type IncomeLine, type Settings } from "../api";
+import { accountLabel, type Api, type IncomeLine, type PinStatus, type Settings } from "../api";
 import { logout, userName } from "../../auth";
 import { eur, monthLabel, monthToClose, parseAmount, shiftMonth } from "../format";
 import { AmountInput, PageHead, SectionHead, useAsync } from "../ui";
-import { disableLock, enableLock, lockEnabled, lockSupported } from "../lock";
+import { EnterPin, NewPin, SignInAgain } from "../Pin";
 
 const SPLIT_ACCOUNTS = ["hohe_kante", "urlaub", "quatschgeld", "etf"];
 
@@ -104,7 +104,7 @@ export function SettingsTab({ api }: { api: Api }) {
         </button>
       </div>
 
-      <LockSetting />
+      <LockSetting api={api} />
 
       <SectionHead>Konto</SectionHead>
       <div className="actions start">
@@ -344,51 +344,62 @@ function NumberInput({ label, value, onChange }: { label: string; value: number;
   );
 }
 
-/** Face-ID-Sperre ein- und ausschalten, gilt nur für dieses Gerät (lock.ts). */
-function LockSetting() {
-  const [supported, setSupported] = useState<boolean | null>(null);
-  const [enabled, setEnabled] = useState(lockEnabled);
-  const [error, setError] = useState<string | null>(null);
+/** PIN ändern, ausschalten oder festlegen. Gilt für das Konto, also auf allen Geräten. */
+function LockSetting({ api }: { api: Api }) {
+  const [status, setStatus] = useState<PinStatus | null>(null);
+  const [task, setTask] = useState<"aendern" | "aus" | null>(null);
+  const [old, setOld] = useState<string>();
+  const { error, run } = useAsync();
   useEffect(() => {
-    void lockSupported().then(setSupported);
-  }, []);
-  const turnOn = async () => {
-    setError(null);
-    try {
-      await enableLock(userName() ?? "Quarto");
-      setEnabled(true);
-    } catch {
-      setError("Face ID wurde nicht eingerichtet.");
-    }
+    void run(async () => setStatus((await api.pin()).status));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
+  const finish = (next: PinStatus) => {
+    setStatus(next);
+    setTask(null);
+    setOld(undefined);
   };
-  const turnOff = () => {
-    disableLock();
-    setEnabled(false);
-  };
+  const verified = (pin: string) =>
+    task === "aus" ? void run(async () => finish((await api.savePin(null, pin)).status)) : setOld(pin);
+
   return (
     <>
       <SectionHead>Sperre</SectionHead>
-      <p className="muted small">
-        Fragt nach Face ID, wenn Finanzen länger als fünf Minuten nicht offen war. Gilt nur für dieses Gerät.
-      </p>
-      <div className="actions start">
-        {supported === false && <span className="muted small">Auf diesem Gerät gibt es kein Face ID oder Touch ID für Web-Apps.</span>}
-        {supported && !enabled && (
-          <button type="button" className="btn" onClick={() => void turnOn()}>
-            <i className="bi bi-person-bounding-box" /> Mit Face ID sperren
+      <p className="muted small">Fragt nach der PIN, wenn Finanzen länger als fünf Minuten nicht offen war. Gilt auf allen Geräten.</p>
+      {status === "anmelden" ? (
+        <div className="lock-screen">
+          <SignInAgain text="Die alte PIN gilt nicht mehr. Melde dich neu an, danach legst du eine neue fest." />
+        </div>
+      ) : task ? (
+        <div className="lock-screen">
+          {status === "an" && old === undefined ? (
+            <EnterPin api={api} title={task === "aus" ? "PIN eingeben" : "Alte PIN eingeben"} onOk={verified} onStatus={finish} />
+          ) : (
+            <NewPin api={api} old={old} onDone={(r) => finish(r.status)} />
+          )}
+          <button type="button" className="pin-link" onClick={() => finish(status ?? "an")}>
+            Abbrechen
           </button>
-        )}
-        {supported && enabled && (
-          <>
-            <span className="pos small">
-              <i className="bi bi-lock" /> Sperre ist an
-            </span>
-            <button type="button" className="btn" onClick={turnOff}>
-              Ausschalten
+        </div>
+      ) : (
+        status && (
+          <div className="actions start">
+            {status === "an" && (
+              <span className="pos small">
+                <i className="bi bi-lock" /> Sperre ist an
+              </span>
+            )}
+            <button type="button" className="btn" onClick={() => setTask("aendern")}>
+              {status === "an" ? "PIN ändern" : "PIN festlegen"}
             </button>
-          </>
-        )}
-      </div>
+            {status === "an" && (
+              <button type="button" className="btn" onClick={() => setTask("aus")}>
+                Ausschalten
+              </button>
+            )}
+          </div>
+        )
+      )}
       {error && <p className="error small">{error}</p>}
     </>
   );
