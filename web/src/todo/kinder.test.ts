@@ -7,11 +7,26 @@ const kind = (werte: Record<string, string>): Kind => ({ id: "1", name: "Kind A"
 const w = (stand: string) => ({ wert: "28", stand });
 
 describe("Kinder", () => {
-  it("Alter in Jahren, Monaten und Tagen", () => {
-    expect(alter({ geburtstag: "2022-10-20", erwartet: false }, "2026-12-27")).toBe("4 Jahre, 2 Monate");
-    expect(alter({ geburtstag: "2025-12-27", erwartet: false }, "2026-12-27")).toBe("1 Jahr");
-    expect(alter({ geburtstag: "2026-11-28", erwartet: false }, "2026-12-27")).toBe("29 Tage");
-    expect(alter({ geburtstag: "2026-11-27", erwartet: false }, "2026-12-27")).toBe("1 Monat");
+  it.each([
+    ["2026-12-26", "1 Tag"],
+    ["2026-12-21", "6 Tage"],
+    ["2026-12-20", "1 Woche"],
+    ["2026-10-04", "12 Wochen"],
+    ["2026-09-27", "3 Monate"],
+    ["2025-12-28", "11 Monate"],
+    ["2025-12-27", "1 Jahr"],
+    ["2024-10-27", "2 Jahre, 2 Monate"],
+    ["2023-12-28", "2 Jahre, 11 Monate"],
+    ["2023-12-27", "3 Jahre"],
+    ["2020-06-28", "6 Jahre"],
+    ["2020-06-27", "6½ Jahre"],
+    ["2019-12-28", "6½ Jahre"],
+    ["2019-12-27", "7 Jahre"],
+  ])("Alter: geboren %s ist %s", (geburtstag, text) => {
+    expect(alter({ geburtstag, erwartet: false }, "2026-12-27")).toBe(text);
+  });
+
+  it("ohne Alter bei leerem oder künftigem Geburtstag", () => {
     expect(alter({ geburtstag: "", erwartet: false }, "2026-12-27")).toBe("");
     expect(alter({ geburtstag: "2027-02-01", erwartet: false }, "2026-12-27")).toBe("");
   });

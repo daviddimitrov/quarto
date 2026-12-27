@@ -54,12 +54,20 @@ function monate(von: string, heute: string): number {
 const tage = (von: string, heute: string) => Math.round((parseIso(heute).getTime() - parseIso(von).getTime()) / 86_400_000);
 const zahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 
-/** „4 Jahre, 2 Monate“, im ersten Monat in Tagen. Vor der Geburt der Termin, auch wenn er schon vorbei ist. */
+/**
+ * Je älter, desto gröber: Tage, ab 1 Woche Wochen, ab 3 Monaten Monate, ab 1 Jahr Jahre und Monate,
+ * ab 3 Jahren volle halbe Jahre („6½ Jahre“). Vor der Geburt der Termin, auch wenn er schon vorbei ist. */
 export function alter({ geburtstag, erwartet }: Pick<Kind, "geburtstag" | "erwartet">, heute: string): string {
   if (erwartet) return geburtstag ? `Noch nicht geboren, Termin im ${parseIso(geburtstag).toLocaleDateString("de-DE", { month: "long", year: "numeric" })}` : "Noch nicht geboren";
   if (!geburtstag || geburtstag > heute) return "";
   const m = monate(geburtstag, heute);
-  if (m === 0) return zahl(tage(geburtstag, heute), "Tag", "Tage");
+  const t = tage(geburtstag, heute);
+  if (t < 7) return zahl(t, "Tag", "Tage");
+  if (m < 3) return zahl(Math.floor(t / 7), "Woche", "Wochen");
+  if (m >= 36) {
+    const halbe = Math.floor(m / 6);
+    return `${Math.floor(halbe / 2)}${halbe % 2 ? "½" : ""} Jahre`;
+  }
   const jahre = Math.floor(m / 12);
   return [jahre && zahl(jahre, "Jahr", "Jahre"), m % 12 && zahl(m % 12, "Monat", "Monate")].filter(Boolean).join(", ");
 }
