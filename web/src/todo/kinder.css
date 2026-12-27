@@ -46,3 +46,6 @@
 .kind-gilt button.an { background: var(--gr); border-color: transparent; color: var(--card); font-weight: 600; }
 .kind-erwartet { margin-bottom: 14px; }
 .kind-bild.erwartet { background: none; border: 2px dashed var(--glow); color: var(--glow); box-shadow: none; }
+.kind-tier { flex: none; width: 68px; height: 68px; overflow: visible; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #FF9F98) drop-shadow(0 0 8px rgba(238,111,117,.75)); }
+/* Vor der Geburt wie eine ausgeschaltete Neonröhre */
+.kind-tier.erwartet { opacity: .5; filter: none; }

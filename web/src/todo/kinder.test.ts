@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aenderungen, allergieWarnung, alter, anzeige, FELDER, kartenLink, standText, telLink, veraltet } from "./kinder";
+import { aenderungen, allergieWarnung, alter, anzeige, FELDER, kartenLink, standText, telLink, tierzeichen, veraltet } from "./kinder";
 import type { Kind } from "./types";
 
 const kind = (werte: Record<string, string>): Kind => ({ id: "1", name: "Kind A", geburtstag: "", erwartet: false, felder: {}, werte: Object.fromEntries(Object.entries(werte).map(([k, wert]) => [k, { wert, stand: "2027-01-10" }])) });
@@ -35,6 +35,20 @@ describe("Kinder", () => {
     expect(alter({ geburtstag: "2027-04-15", erwartet: true }, "2026-12-27")).toBe("Noch nicht geboren, Termin im April 2027");
     expect(alter({ geburtstag: "2027-04-15", erwartet: true }, "2027-04-20")).toContain("Noch nicht geboren");
     expect(alter({ geburtstag: "", erwartet: true }, "2026-12-27")).toBe("Noch nicht geboren");
+  });
+
+  it.each([
+    ["2022-01-31", null],
+    ["2022-02-01", "tiger"],
+    ["2023-01-21", "tiger"],
+    ["2023-01-22", null],
+    ["2027-02-05", null],
+    ["2027-02-06", "ziege"],
+    ["2028-01-25", "ziege"],
+    ["2028-01-26", null],
+    ["", null],
+  ])("Tierzeichen für %s ist %s", (geburtstag, tier) => {
+    expect(tierzeichen(geburtstag)).toBe(tier);
   });
 
   it("fragt nach 4 Monaten nach", () => {

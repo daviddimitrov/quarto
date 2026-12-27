@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { viewHash } from "./alle";
 import { errorText, type TodoApi } from "./api";
 import { Dialog } from "./dialogs";
-import { aenderungen, allergieWarnung, alter, anzeige, FELDER, GRUPPEN, kartenLink, ROLLEN, standText, telLink, veraltet, type Feld, type Gruppe } from "./kinder";
+import { aenderungen, allergieWarnung, alter, anzeige, FELDER, GRUPPEN, kartenLink, ROLLEN, standText, telLink, tierzeichen, veraltet, type Feld, type Gruppe, type Tier } from "./kinder";
 import type { TodoStore } from "./store";
 import type { Kind, KindKontakt, KindPatch, KinderData } from "./types";
 import { EmptyState } from "../ui";
@@ -204,13 +204,58 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
   );
 }
 
+/** Leuchtlinien auf 100 × 100: „linie“ und „flaeche“ sind die linke Hälfte und werden gespiegelt, „mitte“ und „nase“ nicht. */
+const TIERE: Record<Tier, { linie: string; mitte?: string; flaeche: string; nase: string }> = {
+  tiger: {
+    linie: "M50 21C44 21 39 22 35 24.5C32 13 15 14 17 27C17.5 31 19.5 34 22.5 36C17 46 16 58 21 67C26 79 38 86 50 86M41 28.5Q41.5 34 45 38M18.5 50L28 52M19.5 61L29 60.5M50 69Q49 75.5 41 74",
+    mitte: "M50 26V37",
+    flaeche: "M37 48.3a3.7 3.7 0 1 0 .01 0Z",
+    nase: "M44.5 62Q50 60 55.5 62Q54 68 50 69.5Q46 68 44.5 62Z",
+  },
+  ziege: {
+    linie: "M50 32C41 32 32 35 31 45C30 55 35 62 37 70C39 80 44 84 50 84M34 37C28 29 27 19 31 11C38 15 44 23 45 32.3M31 43C22 39 11 44 6 57C16 62 27 59 31.8 53M44.5 83Q46 91 50 95M50 42Q45 40 43.5 34M50 71Q48.5 77 43.5 75",
+    flaeche: "M41 50.3a3.7 3.7 0 1 0 .01 0Z",
+    nase: "M45 65.5Q50 63.5 55 65.5Q53.5 70.5 50 71.5Q46.5 70.5 45 65.5Z",
+  },
+};
+
+function KindTier({ tier, erwartet }: { tier: Tier; erwartet: boolean }) {
+  const id = useId();
+  const { linie, mitte, flaeche, nase } = TIERE[tier];
+  const farbe = `url(#${id})`;
+  const haelfte = (
+    <>
+      <path d={linie} />
+      <path d={flaeche} fill={farbe} stroke="none" />
+    </>
+  );
+  return (
+    <svg className={`kind-tier${erwartet ? " erwartet" : ""}`} viewBox="0 0 100 100" fill="none" stroke={farbe} aria-hidden="true">
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="90" y2="95">
+        <stop stopColor="#FFE9E6" />
+        <stop offset=".5" stopColor="#FFA8A2" />
+        <stop offset="1" stopColor="#EE6F75" />
+      </linearGradient>
+      {haelfte}
+      <g transform="matrix(-1 0 0 1 100 0)">{haelfte}</g>
+      {mitte && <path d={mitte} />}
+      <path d={nase} fill={farbe} stroke="none" />
+    </svg>
+  );
+}
+
 function KindName({ kind, heute }: { kind: Kind; heute: string }) {
   const text = alter(kind, heute);
+  const tier = tierzeichen(kind.geburtstag);
   return (
     <>
-      <span className={`kind-bild${kind.erwartet ? " erwartet" : ""}`} aria-hidden="true">
-        {kind.name[0].toUpperCase()}
-      </span>
+      {tier ? (
+        <KindTier tier={tier} erwartet={kind.erwartet} />
+      ) : (
+        <span className={`kind-bild${kind.erwartet ? " erwartet" : ""}`} aria-hidden="true">
+          {kind.name[0].toUpperCase()}
+        </span>
+      )}
       <span className="kind-name">
         <b>{kind.name}</b>
         {text && <small>{text}</small>}
