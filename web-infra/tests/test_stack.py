@@ -66,6 +66,8 @@ def test_site_sends_content_security_policy(template):
     assert directives["script-src"] == ["'self'"]
     assert directives["frame-ancestors"] == ["'none'"]
     assert directives["connect-src"][:2] == ["'self'", "https://cognito-idp.eu-central-1.amazonaws.com"]
+    # Aufgerufen in web/src/todo/wetter.ts
+    assert {"https://api.open-meteo.com", "https://geocoding-api.open-meteo.com"} <= set(directives["connect-src"])
     assert all("'unsafe-eval'" not in v for v in directives.values())
     assert config["SecurityHeadersConfig"]["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000
 
