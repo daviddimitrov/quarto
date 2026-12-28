@@ -93,6 +93,11 @@ export class ElevenMinutesStack extends cdk.Stack {
       parameterName: '/quarto/vapid',
     });
 
+    // Adresse des Apps Scripts für Google-Termine, einmalig von Hand angelegt (siehe README)
+    const kalender = ssm.StringParameter.fromSecureStringParameterAttributes(this, 'GoogleKalender', {
+      parameterName: '/quarto/google-kalender',
+    });
+
     const common = {
       runtime: lambda.Runtime.PYTHON_3_13,
       architecture: lambda.Architecture.ARM_64,
@@ -153,6 +158,7 @@ export class ElevenMinutesStack extends cdk.Stack {
     });
     table.grantReadWriteData(mediaFn);
     vapid.grantRead(apiFn);
+    kalender.grantRead(apiFn);
     tmdbToken.grantRead(apiFn);
     tmdbToken.grantRead(pushFn);
     vapid.grantRead(pushFn);
@@ -404,6 +410,7 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/bauchtagebuch', [M.GET, M.PUT]],
       ['/user/{userId}/bauchtagebuch/{datum}', [M.PUT]],
       ['/user/{userId}/morgen', [M.GET, M.PUT]],
+      ['/user/{userId}/morgen/termine', [M.GET]],
       ['/user/{userId}/dates', [M.GET]],
       ['/user/{userId}/dates/punkte/{punkt}', [M.PUT]],
       ['/user/{userId}/dates/events', [M.POST]],

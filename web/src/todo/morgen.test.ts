@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosen, evergreenIds, groups, minutesOf, planDay, planDone, planFor, planTasks, planText, type Plan } from "./morgen";
+import { chosen, evergreenIds, groups, minutesOf, planDay, planDone, planFor, planTasks, planText, platzText, uhr, type Plan } from "./morgen";
 import type { Task } from "./types";
 
 // Montag, 28. Dezember 2026, 21 Uhr
@@ -27,6 +27,11 @@ const PLAN: Plan = {
 const ids = (list: Task[]) => list.map((t) => t.id);
 
 describe("Morgen planen", () => {
+  it("sagt, wie viel Zeit noch frei ist", () => {
+    expect([platzText(25, 30), platzText(30, 30), platzText(45, 30)]).toEqual(["noch 5 min Platz", "Zeit ist voll", "15 min drüber"]);
+    expect([uhr("09:05"), uhr("00:00"), uhr("18:30")]).toEqual(["9:05", "0:00", "18:30"]);
+  });
+
   it("gilt nur für den nächsten Tag, bis 2 Uhr nachts, und nicht im Urlaub", () => {
     expect(planFor(PLAN, NOW)).toBe(PLAN);
     expect(planFor(PLAN, new Date(2026, 11, 29, 1).getTime())).toBe(PLAN);

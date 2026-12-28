@@ -7,6 +7,10 @@ import type { DoneItem, Task } from "./types";
 /** `drin`: IDs der Aufgaben und Evergreens, die morgen kommen. */
 export type Plan = { datum: string; geplant: boolean; urlaub: boolean; budget: number; drin: string[]; aufgaben: Task[]; evergreens: Task[] };
 
+/** Google-Termin am Zieltag, ganztägig ohne `von` und `bis`. `wer` steht nur bei Terminen anderer. */
+export type Termin = { name: string; wer: string | null; von: string | null; bis: string | null };
+export type Termine = { termine: Termin[]; fehler: boolean };
+
 export const PLAN_ID = "morgen-planen";
 
 /** Der gespeicherte Stand gilt nur, solange er wirklich von morgen handelt. */
@@ -27,6 +31,15 @@ export function chosen(plan: Plan, drin: string[]): Task[] {
 
 /** Private Minuten wie im Budget, Arbeit hat keine. */
 export const minutesOf = (tasks: Task[]) => tasks.reduce((sum, t) => sum + (isWork(t) ? 0 : (t.duration ?? 0)), 0);
+
+/** „noch 5 min Platz“ neben der großen Zahl */
+export function platzText(minutes: number, budget: number): string {
+  if (minutes > budget) return `${minutes - budget} min drüber`;
+  return minutes === budget ? "Zeit ist voll" : `noch ${budget - minutes} min Platz`;
+}
+
+/** „09:00“ wird „9:00“ */
+export const uhr = (zeit: string) => zeit.replace(/^0/, "");
 
 /** Ein Evergreen steht auch für seine offenen Kopien (heute noch da oder auf morgen verschoben), damit nichts doppelt kommt. */
 export const evergreenIds = (plan: Plan, evergreen: Task): string[] => [

@@ -22,10 +22,10 @@
 .mp-horizon::before { content: ""; position: absolute; top: 112px; left: 50%; width: max(900px, 230vw); aspect-ratio: 1; box-sizing: border-box; transform: translateX(-50%); border-radius: 50%; border: 2.5px solid transparent; background: linear-gradient(#180830, #180830) padding-box, linear-gradient(120deg, #5B8CFF, #B37BFF 45%, #EC4FA8 58%, #FFA84D) border-box; box-shadow: 0 -14px 70px -6px rgba(236, 79, 168, .75), 0 -4px 24px rgba(255, 168, 77, .5); }
 
 .mp-day { padding: 14px 16px 8px; border-radius: 24px; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 34px -10px var(--glow); }
-.mp-day > p { margin: 0; font-size: 14px; color: var(--muted); }
-.mp-bar { display: flex; gap: 4px; height: 12px; margin: 10px 0 6px; }
-.mp-bar i { flex: 1 1 0; border-radius: 9px; background: var(--gr); box-shadow: 0 0 12px -2px var(--glow); }
-.mp-bar .free { background: rgba(255, 255, 255, .1); box-shadow: none; }
+.mp-zeit { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 12px; }
+.mp-zeit strong { font-size: 46px; line-height: 1; letter-spacing: -.03em; }
+.mp-zeit strong small { margin-left: 5px; font-size: 18px; font-weight: 600; letter-spacing: 0; }
+.mp-zeit > span { text-align: right; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .mp-list { list-style: none; margin: 0; padding: 0; }
 .mp-list li { display: flex; align-items: center; gap: 12px; min-height: 46px; font-size: 16px; font-weight: 500; border-top: 1px solid var(--border-soft); }
 .mp-list li > .bi { flex: none; width: 20px; font-size: 16px; color: #B9AEFF; }
@@ -33,6 +33,13 @@
 .mp-list .mono { font-size: 13px; }
 .mp-list button { flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--faint); }
 .mp-name { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+
+.mp-termine { margin-top: -8px; padding: 0 16px; }
+.mp-termine li { padding-block: 6px; }
+.mp-termine li:first-child { border-top: 0; }
+.mp-termine b { flex: none; width: 46px; font-size: 15px; font-weight: 600; color: #FFB37A; }
+.mp-termine small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.mp-termin-fehler { margin: 0; padding: 0 16px; font-size: 14px; color: var(--muted); }
 
 .gm-sheet .quick.mp-new { margin: 16px 0 0; }
 .gm-sheet h3.section-head { margin: 22px 0 10px; }

@@ -238,9 +238,11 @@ describe("TodoApi", () => {
     const api = new TodoApi(config, () => "david");
     await api.plan();
     await api.savePlan("2026-12-29", ["a"]);
+    await api.termine();
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/morgen", "GET"],
       ["/api/todo/user/7/morgen", "PUT"],
+      ["/api/todo/user/7/morgen/termine", "GET"],
     ]);
   });
 

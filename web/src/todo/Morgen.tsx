@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
 import { deadlineKind, isWork, parseQuick } from "./logic";
-import { chosen, countText, evergreenIds, groups, minutesOf, planDay, planText, type Plan } from "./morgen";
+import { chosen, countText, evergreenIds, groups, minutesOf, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
 import type { TodoStore } from "./store";
 import type { Task } from "./types";
 import { daysUntil, shortDays } from "./dates";
@@ -79,6 +79,33 @@ function Group({ title, tasks, onAdd }: { title: string; tasks: Task[]; onAdd: (
           </button>
         );
       })}
+    </section>
+  );
+}
+
+/** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. */
+function TerminListe({ api }: { api: TodoApi }) {
+  const [daten, setDaten] = useState<Termine | null>(null);
+  useEffect(() => {
+    api.termine().then(setDaten, () => setDaten({ termine: [], fehler: true }));
+  }, [api]);
+  if (!daten || (!daten.termine.length && !daten.fehler)) return null;
+  return (
+    <section>
+      <Head title="Termine" count={daten.termine.length || undefined} />
+      <ul className="mp-list mp-termine">
+        {daten.termine.map((t, i) => (
+          <li key={i}>
+            {t.von && <b className="mono">{uhr(t.von)}</b>}
+            <span className="mp-name">
+              {t.name}
+              {t.wer && <small>{t.wer}</small>}
+            </span>
+            <span className="mono muted">{t.bis ? `bis ${uhr(t.bis)}` : "ganztägig"}</span>
+          </li>
+        ))}
+      </ul>
+      {daten.fehler && <p className="mp-termin-fehler">{daten.termine.length ? "Ein Kalender ist" : "Kalender"} gerade nicht erreichbar.</p>}
     </section>
   );
 }
@@ -178,17 +205,20 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
     <Sheet label="Morgen planen" className="mp-sheet" onClose={onClose}>
       <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} />
       <div className="mp-day" ref={card}>
-        <p className="mono" role="status">
-          {countText(tasks.length)} · {minutes} von {plan.budget} min
-        </p>
-        <div className="mp-bar" aria-hidden="true">
-          {tasks.filter((t) => minutesOf([t])).map((t) => (
-            <i key={t.id} style={{ flexGrow: t.duration ?? 0 }} />
-          ))}
-          {minutes < plan.budget && <i className="free" style={{ flexGrow: plan.budget - minutes }} />}
+        <div className="mp-zeit" role="status">
+          <strong>
+            {minutes}
+            <small>min</small>
+          </strong>
+          <span>
+            {countText(tasks.length)}
+            <br />
+            {platzText(minutes, plan.budget)}
+          </span>
         </div>
         <ul className="mp-list">{list(true)}</ul>
       </div>
+      <TerminListe api={api} />
       <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
         <i className="bi bi-plus-lg" />
         <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
