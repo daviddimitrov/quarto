@@ -479,27 +479,8 @@ a { color: var(--accent); text-decoration: none; }
 @media (min-width: 900px) { .debt-inputs { grid-template-columns: 1fr 1.4fr 110px auto; } }
 
 
-/* Bearbeitbare Listen (Einkünfte, Sonderposten, Sparziele): kompakt, feste Höhe, Löschen immer rechts */
-.edit-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); align-items: end; }
-.edit-row > .icon-btn { justify-self: end; width: 38px; height: 38px; }
-.edit-row.two { grid-template-columns: minmax(0, 1fr) 96px 38px; }
-.edit-row.goal-row { position: relative; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.1fr) 70px 32px; }
-.mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.mini > span { font-size: 11px; color: var(--faint); white-space: nowrap; }
-.edit-row .inline-input {
-  height: 38px; padding: 0 8px; min-width: 0; width: 100%; font-size: 16px; display: block;
-}
-/* Safari gibt Monatsfeldern eine Mindestbreite, dann ragen sie aus dem Raster */
-.edit-row input.inline-input { -webkit-appearance: none; appearance: none; line-height: 38px; }
-.edit-row select.inline-input { padding-right: 4px; }
 .inline-input.num { text-align: right; font-family: var(--mono); }
 .inline-input[aria-invalid="true"] { border-color: var(--danger); }
-@media (min-width: 900px) {
-  .edit-row { grid-template-columns: 1.2fr 1fr 110px 140px 140px 38px; }
-  .edit-row.two { grid-template-columns: 1fr 140px 38px; }
-  .edit-row.goal-row { grid-template-columns: 26px 1fr 180px 140px 38px; }
-  .edit-row .inline-input { font-size: 14px; }
-}
 
 .contract-row.inactive .name { color: var(--faint); }
 .abo-check { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--border-soft); }
@@ -687,7 +668,6 @@ a { color: var(--accent); text-decoration: none; }
     letter-spacing: .06em;
   }
 }
-.panel hr.sep { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 
 /* ---------- Bewegung: Übergänge, Platzhalter, leere Zustände ---------- */
 

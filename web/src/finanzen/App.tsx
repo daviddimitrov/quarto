@@ -55,6 +55,8 @@ export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: Re
   const go = (next: View) => {
     setView(next);
     setMenuOpen(false);
+    // Unterseiten der Einstellungen stehen im Hash, ein anderer Menüpunkt verlässt sie
+    window.location.hash = "#/finanzen";
   };
   const locked = useLock();
   const [short, toggleShort] = useShortAmounts();
@@ -69,7 +71,7 @@ export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: Re
         <div className="side-section">Finanzen</div>
         <nav className="side-nav">
           {VIEWS.map((v) => (
-            <button key={v.key} type="button" className={`side-link ${view === v.key ? "active" : ""}`} onClick={() => setView(v.key)}>
+            <button key={v.key} type="button" className={`side-link ${view === v.key ? "active" : ""}`} onClick={() => go(v.key)}>
               <i className={`bi ${v.icon}`} />
               <span>{v.label}</span>
               {v.key === "abschluss" && openSteps && (
@@ -83,7 +85,7 @@ export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: Re
         <button
           type="button"
           className={`side-link side-account ${view === "einstellungen" ? "active" : ""}`}
-          onClick={() => setView("einstellungen")}
+          onClick={() => go("einstellungen")}
         >
           <i className="bi bi-gear" />
           <span>Einstellungen</span>

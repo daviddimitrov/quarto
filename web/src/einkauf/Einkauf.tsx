@@ -37,8 +37,10 @@ import { AmountDialog, ItemDialog, QuickAdd } from "./parts";
 import "./einkauf.css";
 import { EmptyState, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
+import type { TodoApi } from "../todo/api";
+import { KontoEinfach } from "../todo/Konto";
 
-type MenuView = Exclude<EinkaufView, "kochen" | "rezept">;
+type MenuView = Exclude<EinkaufView, "kochen" | "rezept" | "einstellungen">;
 
 const VIEWS: { view: MenuView; label: string; icon: string }[] = [
   { view: "liste", label: "Einkaufsliste", icon: "bi-cart3" },
@@ -48,8 +50,8 @@ const VIEWS: { view: MenuView; label: string; icon: string }[] = [
   { view: "lebensmittel", label: "Lebensmittel", icon: "bi-basket" },
 ];
 
-/** Bereich aus rollen.json je Ansicht. Kochansicht und Rezepte gehören zu Family Dinner. */
-const VIEW_RIGHTS: Record<EinkaufView, Bereich> = {
+/** Bereich aus rollen.json je Ansicht. Kochansicht und Rezepte gehören zu Family Dinner, Einstellungen hat jedes Konto. */
+const VIEW_RIGHTS: Record<EinkaufView, Bereich | null> = {
   liste: "einkauf",
   dinner: "dinner",
   swipe: "dinner",
@@ -57,14 +59,19 @@ const VIEW_RIGHTS: Record<EinkaufView, Bereich> = {
   rezept: "dinner",
   haushalt: "vorrat",
   lebensmittel: "vorrat",
+  einstellungen: null,
 };
 
-const menuViews = () => VIEWS.filter((v) => darf(VIEW_RIGHTS[v.view]));
+const darfSehen = (view: EinkaufView) => {
+  const recht = VIEW_RIGHTS[view];
+  return recht === null || darf(recht);
+};
+const menuViews = () => VIEWS.filter((v) => darfSehen(v.view));
 
 /** Ansicht aus dem Hash; eine gesperrte zeigt die erste erlaubte. */
 function allowedRoute(hash: string): Route {
   const route = einkaufRoute(hash);
-  return darf(VIEW_RIGHTS[route.view])
+  return darfSehen(route.view)
     ? route
     : { view: menuViews()[0]?.view ?? "liste" };
 }
@@ -539,13 +546,14 @@ function counts(state: State | null): Partial<Record<MenuView, number>> {
   };
 }
 
-export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode; brand?: ReactNode }) {
+export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi: TodoApi; nav?: ReactNode; brand?: ReactNode }) {
   const route = useRoute();
   const { store, state, error, offline, pending, savedAt } = useEinkauf(api);
   const run = store.run;
   const [menuOpen, setMenuOpen] = useState(false);
   // Kochansicht und Rezept gehören im Menü zu Family Dinner
   const sub = route.view === "kochen" || route.view === "rezept";
+  const einstellungen = route.view === "einstellungen";
   const view =
     VIEWS.find((v) => v.view === (sub ? "dinner" : route.view)) ?? VIEWS[0];
   const count = counts(state);
@@ -570,7 +578,7 @@ export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode;
     menuViews().map((v) => (
       <a
         key={v.view}
-        className={`side-link${view.view === v.view ? " active" : ""}`}
+        className={`side-link${view.view === v.view && !einstellungen ? " active" : ""}`}
         href={routeHash({ view: v.view })}
         onClick={onClick}
       >
@@ -579,6 +587,16 @@ export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode;
         <span className="count mono">{count[v.view] || ""}</span>
       </a>
     ));
+  const einstellungenLink = (className: string, onClick?: () => void) => (
+    <a
+      className={`side-link ${className}${einstellungen ? " active" : ""}`}
+      href={routeHash({ view: "einstellungen" })}
+      onClick={onClick}
+    >
+      <i className="bi bi-gear" />
+      <span>Einstellungen</span>
+    </a>
+  );
 
   return (
     <div className="app einkauf">
@@ -586,6 +604,7 @@ export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode;
         {nav}
         <div className="side-section">Einkauf</div>
         <nav className="side-nav">{links()}</nav>
+        {einstellungenLink("side-account")}
       </aside>
 
       <main className="main">
@@ -610,11 +629,14 @@ export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode;
                 aria-label="Menü schließen"
                 onClick={() => setMenuOpen(false)}
               />
-              <nav className="menu">{links(() => setMenuOpen(false))}</nav>
+              <nav className="menu">
+                {links(() => setMenuOpen(false))}
+                {einstellungenLink("", () => setMenuOpen(false))}
+              </nav>
             </>
           )}
 
-          {route.view !== "kochen" && (
+          {route.view !== "kochen" && !einstellungen && (
             <div className="page-head">
               <h1>{title}</h1>
               {route.view !== "rezept" && headMeta() && (
@@ -634,7 +656,10 @@ export function Einkauf({ api, nav, brand }: { api: EinkaufApi; nav?: ReactNode;
               <span>{error}</span>
             </button>
           )}
-          {!state && !error && <Skeleton rows={6} />}
+          {einstellungen && (
+            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} />
+          )}
+          {!state && !error && !einstellungen && <Skeleton rows={6} />}
           {state && route.view === "liste" && (
             <ListView state={state} store={store} />
           )}

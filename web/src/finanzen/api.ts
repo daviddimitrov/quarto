@@ -210,7 +210,7 @@ export interface PinResult {
 }
 
 export class Api {
-  constructor(private readonly config: AppConfig) {}
+  constructor(readonly config: AppConfig) {}
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const send = (token: string) =>

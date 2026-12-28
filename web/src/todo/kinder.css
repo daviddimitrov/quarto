@@ -58,3 +58,7 @@
 .kind-wahl :is(.kind-tier, .kind-bild) { width: 44px; height: 44px; font-size: 19px; }
 .kind-wahl .kind-name b { display: block; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kinder .kind-wahl small { font-size: 12px; }
+.es-kind .kind-name :is(b, small) { display: block; }
+.es-kind .kind-name b { font-size: 18px; }
+.es-kind .kind-name small { font-size: 13px; color: var(--muted); }
+.es-kind :is(.kind-tier, .kind-bild) { width: 50px; height: 50px; font-size: 20px; }

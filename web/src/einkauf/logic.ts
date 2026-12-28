@@ -2,9 +2,9 @@
 
 export const UNITS = ["Stück", "g", "kg", "ml", "l", "EL", "TL", "Packung", "Dose", "Bund", "Prise"] as const;
 
-export type EinkaufView = "liste" | "dinner" | "swipe" | "haushalt" | "lebensmittel" | "kochen" | "rezept";
+export type EinkaufView = "liste" | "dinner" | "swipe" | "haushalt" | "lebensmittel" | "kochen" | "rezept" | "einstellungen";
 
-const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel", "kochen", "rezept"];
+const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel", "kochen", "rezept", "einstellungen"];
 
 export interface Route {
   view: EinkaufView;

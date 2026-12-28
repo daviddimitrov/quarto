@@ -32,6 +32,7 @@ describe("route", () => {
   it("reads views from the hash", () => {
     expect(einkaufRoute("#/einkauf")).toEqual({ view: "liste" });
     expect(einkaufRoute("#/einkauf/haushalt")).toEqual({ view: "haushalt" });
+    expect(einkaufRoute("#/einkauf/einstellungen/anmeldung")).toEqual({ view: "einstellungen" });
     expect(einkaufRoute("#/einkauf/unbekannt")).toEqual({ view: "liste" });
     expect(einkaufRoute("#/einkauf/kochen/abc")).toEqual({ view: "kochen", id: "abc" });
     expect(einkaufRoute("#/einkauf/rezept")).toEqual({ view: "dinner" });

@@ -17,7 +17,7 @@ import {
   tomorrowIso,
 } from "./aufbruch";
 import { todoView, viewHash } from "./alle";
-import { backlog, cleanNotification, demand, formatMinutes, intervalDays, plantaText, redistributeText } from "./konto";
+import { ABEND_ZEITEN, backlog, cleanNotification, demand, formatMinutes, intervalDays, limits, plantaText, redistributeText } from "./konto";
 import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, reviewYear, toRate, toggledWatched } from "./media";
 import type { AufbruchData, AufbruchPlan, Media, Task } from "./types";
 
@@ -33,6 +33,16 @@ describe("Ansichten", () => {
 });
 
 describe("Konto", () => {
+  it("hält Tageslimit und Maximum zusammen und bietet nur gültige Abendzeiten an", () => {
+    const alt = { dailyLimit: 15, maxLimit: 30 };
+    expect([limits(alt, { dailyLimit: 40 }), limits(alt, { dailyLimit: 20 }), limits(alt, { maxLimit: 10 })]).toEqual([
+      { dailyLimit: 40, maxLimit: 40 },
+      { dailyLimit: 20, maxLimit: 30 },
+      { dailyLimit: 10, maxLimit: 10 },
+    ]);
+    expect([ABEND_ZEITEN[0], ABEND_ZEITEN.at(-1)]).toEqual(["02:00", "23:45"]);
+  });
+
   const t = (extra: Partial<Task>): Task => ({ id: "1", name: "x", ...extra });
 
   it("turns rhythms into days", () => {

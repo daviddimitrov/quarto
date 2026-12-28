@@ -229,7 +229,7 @@ function AuszeitWizard({ profile, tasks, api, onSaved, onClose }: { profile: Pro
   );
 }
 
-/** Karte in den Einstellungen: was ansteht oder läuft, und der Knopf zum Wizard. */
+/** Inhalt der Unterseite in den Einstellungen: was ansteht oder läuft, und der Knopf zum Wizard. */
 export function Auszeit({ api, store }: { api: TodoApi; store: TodoStore }) {
   const { profile } = useSyncExternalStore(store.subscribe, store.getState);
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -257,12 +257,8 @@ export function Auszeit({ api, store }: { api: TodoApi; store: TodoStore }) {
   };
 
   return (
-    <div className="panel az-start">
-      <div className="demand-head">
-        <i className="bi bi-suitcase2" />
-        <span>Urlaub und Reisen</span>
-      </div>
-      <p className="muted small">Urlaub pausiert die Arbeit, eine Reise alles, was nur zu Hause geht. Danach rückt Pausiertes um die freien Tage nach hinten, Deadlines und Monatsregeln bleiben.</p>
+    <div className="es-inhalt">
+      <p>Urlaub pausiert die Arbeit, eine Reise alles, was nur zu Hause geht. Danach rückt Pausiertes um die freien Tage nach hinten, Deadlines und Monatsregeln bleiben.</p>
       {ARTEN.map((art) => {
         const z = auszeitVon(profile, art);
         return (
