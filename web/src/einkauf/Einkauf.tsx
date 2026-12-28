@@ -657,7 +657,7 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
             </button>
           )}
           {einstellungen && (
-            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} />
+            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} bereich="einkauf" />
           )}
           {!state && !error && !einstellungen && <Skeleton rows={6} />}
           {state && route.view === "liste" && (

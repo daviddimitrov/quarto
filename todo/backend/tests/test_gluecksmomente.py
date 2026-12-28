@@ -102,7 +102,7 @@ def test_ganzes_jahr(profile, am):
 def test_mitteilungen(profile, db, am, monkeypatch):
     am("2027-01-03")
     items = [profile]
-    assert push.evening_message(items)["body"] == "Glücksmoment"
+    assert push.evening_message(items)["title"] == "Noch 1 To-do"
     monkeypatch.setattr(push, "waits_for_evening", lambda t, now, start: t.get("tageszeit") == "abends")
     assert push.open_today_count(items) == 0
     monkeypatch.setattr(push, "waits_for_evening", lambda t, now, start: False)
@@ -110,4 +110,4 @@ def test_mitteilungen(profile, db, am, monkeypatch):
     # Judith hat kein To-Do und bekommt nichts
     assert push.open_today_count([{**profile, "rolle": "familie"}]) == 0
     put("2027-01-03", text="Schnee")
-    assert push.open_message(gluecksmomente.query_all(f"USER#{USER}"))["body"] == "Glücksmoment der Woche"
+    assert [t["name"] for t in push.all_today(gluecksmomente.query_all(f"USER#{USER}"))] == ["Glücksmoment der Woche"]

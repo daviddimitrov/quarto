@@ -51,13 +51,12 @@ def test_umstieg_vom_bot(profile, am):
     s = dates.load()
     assert (s["dran"], any(s["punkte"].values())) == ("David", False)
     m = dates.nachrichten(URL)[0]
-    assert m["title"] == "Noch 5 Dates · 30 Tage"
-    assert m["body"] == "Im Januar ist noch nichts geplant\nDavid ist mit der Idee dran"
+    assert (m["title"], m["body"]) == ("Noch 5 Dates · 30 Tage", "")
     am("2027-01-27")
     for punkt in dates.PUNKTE:
         put(punkt, punkt != "david_2", "2027-01")
     m = dates.nachrichten(URL)[0]
-    assert (m["title"], m["body"]) == ("Nur noch 4 Tage · 1 Date", "David Solo 2")
+    assert (m["title"], m["body"]) == ("Nur noch 4 Tage · 1 Date", "")
 
 
 @pytest.mark.parametrize(
@@ -77,9 +76,6 @@ def test_erinnerungstage(profile, am, tag, title):
     put("david_1", True)
     messages = dates.nachrichten(URL)
     assert [m["title"] for m in messages] == ([title] if title else [])
-    if title:
-        names = "Paar-Date, David Solo 2, Judith Solo 1, Judith Solo 2"
-        assert messages[0]["body"] == f"{names}\nJudith ist mit der Idee dran"
 
 
 def test_events_und_gutscheine(profile, am):
@@ -94,8 +90,8 @@ def test_events_und_gutscheine(profile, am):
         assert call(post, {**want, **bad})[0] == 400
     assert [x["name"] for x in call(f"GET {BASE}")[1]["events"]] == ["Lesung", "Massage für zwei", "Kino"]
     assert [(m["title"], m["body"]) for m in dates.nachrichten(URL)] == [
-        ("Morgen: Lesung", "3. Februar · 20 Uhr"),
-        ("Gutschein: noch 7 Tage", "Massage für zwei, bis 9. Februar"),
+        ("Morgen: Lesung", ""),
+        ("Massage für zwei: noch 7 Tage", ""),
     ]
     assert dates.nachrichten(URL, date(2027, 2, 3)) == []
     path = {"eventId": g["id"]}
@@ -127,12 +123,21 @@ def test_mitteilung_um_18_uhr_an_beide(profile, db, am, no_network, monkeypatch)
     um(18)
     assert [m["title"] for m in no_network] == ["Noch 5 Dates · 27 Tage"] * 2
     assert no_network[0]["url"].endswith("#/freizeit/dates")
+    db.update_item(
+        Key={"PK": f"USER#{USER}", "SK": "PROFILE"},
+        UpdateExpression="SET push_freizeit = :f",
+        ExpressionAttributeValues={":f": False},
+    )
+    um(18)
+    assert len(no_network) == 3
 
 
 def test_sammelnachricht_mit_dates():
     news = [{"SK": "date#1", "kind": "date", "name": "Paar-Date", "at": 1}]
     message = push.news_message("Judith", news)
-    assert (message["title"], message["body"]) == ("Judith: Date geplant", "Paar-Date")
+    assert (message["title"], message["body"]) == ("Judith: Date geplant", "")
     assert message["url"].endswith("#/freizeit/dates")
-    meal = {"SK": "meal#1", "kind": "meal", "name": "Curry", "at": 1}
-    assert push.news_message("Judith", [*news, meal])["url"].endswith("#/einkauf/dinner")
+    film = {"SK": "media#1", "kind": "media", "name": "Dune", "at": 1}
+    beides = push.news_message("Judith", [*news, film])
+    assert beides["title"] == "Judith: 2 Neuigkeiten"
+    assert beides["url"].endswith("#/freizeit/dates")

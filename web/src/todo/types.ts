@@ -53,10 +53,13 @@ export interface DoneItem {
   kontext?: Kontext;
 }
 
-export interface Notification {
-  time: string;
-  days: string;
-  kind: string;
+/** Mitteilungen: Schalter je Bereich, Uhrzeit am Morgen ("HH:MM") und Name des anderen. */
+export interface PushEinstellungen {
+  todo: boolean;
+  einkauf: boolean;
+  freizeit: boolean;
+  morgens: string;
+  name: string;
 }
 
 export interface Profile {
@@ -72,7 +75,6 @@ export interface Profile {
   dailyLimit?: number;
   maxLimit?: number;
   budgetToday?: number;
-  notifications?: Notification[];
   plantaConnected?: boolean;
   [key: string]: unknown;
 }

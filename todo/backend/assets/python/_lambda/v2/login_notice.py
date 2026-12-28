@@ -35,11 +35,10 @@ def user_id_for(login):
 
 def login_message(now):
     return {
-        "title": "Neue Anmeldung bei Quarto",
-        "body": f"Heute um {now:%H:%M} Uhr hat sich jemand mit deinem Konto angemeldet. "
-        "Warst du das nicht? Dann in To-Do unter Einstellungen auf allen Geräten abmelden und das Passwort ändern.",
+        "title": f"Neue Anmeldung um {now:%H:%M}",
+        "body": "Warst du das nicht? Überall abmelden und Passwort ändern.",
         "url": push.APP_URL,
-        # Eigener Tag: ersetzt nicht die Mitteilung mit dem Stand von Heute
+        # Eigener Tag: ersetzt nicht die To-do-Mitteilung
         "tag": "quarto-login",
     }
 

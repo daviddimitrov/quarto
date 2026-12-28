@@ -46,7 +46,7 @@ def test_schickt_an_alle_geraete(profile, db, no_network):
 
     assert out == {"ok": True}
     assert len(no_network) == 2
-    assert no_network[0]["title"] == "Neue Anmeldung bei Quarto"
+    assert no_network[0]["title"].startswith("Neue Anmeldung um ")
     assert no_network[0]["tag"] == "quarto-login"
 
 
@@ -64,4 +64,4 @@ def test_unbekannter_name_und_fehler_bleiben_still(profile, db, no_network, monk
 
 def test_nachricht_nennt_uhrzeit():
     message = login_notice.login_message(datetime(2026, 12, 3, 21, 14))
-    assert "21:14 Uhr" in message["body"]
+    assert message["title"] == "Neue Anmeldung um 21:14"

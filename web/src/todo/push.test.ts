@@ -1,42 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { currentSubscription, DEVICE_KEY, deviceId, pushStatusText, pushSupported, rememberDevice, storedDevice, testText, updateBadge, urlB64ToUint8Array } from "./push";
-
-class MemoryStorage {
-  data = new Map<string, string>();
-  getItem = (k: string) => this.data.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.data.set(k, v);
-  removeItem = (k: string) => void this.data.delete(k);
-}
+import { currentSubscription, pushStatusText, pushSupported, testText, updateBadge, urlB64ToUint8Array } from "./push";
 
 describe("push", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("decodes the VAPID key and hashes the endpoint like the backend", async () => {
+  it("decodes the VAPID key", () => {
     expect(Array.from(urlB64ToUint8Array("AQID-_8"))).toEqual([1, 2, 3, 251, 255]);
-    // sha256("abc")
-    expect(await deviceId("abc")).toBe("ba7816bf8f01cfea414140de5dae2223");
-  });
-
-  it("remembers and forgets the device", async () => {
-    const store = new MemoryStorage();
-    vi.stubGlobal("window", { localStorage: store });
-    expect(storedDevice()).toBeNull();
-    await rememberDevice("abc");
-    expect(store.getItem(DEVICE_KEY)).toBe("ba7816bf8f01cfea414140de5dae2223");
-    expect(storedDevice()).toBe("ba7816bf8f01cfea414140de5dae2223");
-    await rememberDevice(null);
-    expect(storedDevice()).toBeNull();
-    vi.stubGlobal("window", {
-      get localStorage(): Storage {
-        throw new Error("blockiert");
-      },
-    });
-    expect(storedDevice()).toBeNull();
-    await expect(rememberDevice("abc")).resolves.toBeUndefined();
-    vi.stubGlobal("window", { localStorage: { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("voll"); } } });
-    expect(storedDevice()).toBeNull();
-    await expect(rememberDevice("abc")).resolves.toBeUndefined();
   });
 
   it("knows whether push works here", () => {

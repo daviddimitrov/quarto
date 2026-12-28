@@ -64,7 +64,7 @@ Apple / Google Push-Dienst ──► Service Worker (sw.js) ──► Mitteilung
 - **Backend:** AWS CDK Stack in eu-central-1 mit HTTP API, zwei Python-Lambdas, einer DynamoDB-Tabelle und einem Cognito User Pool.
 - **Nachtlauf:** Der Collector stellt jede Nacht die Heute-Liste neu zusammen, und berechnet das Budget. Per Evergreen angelegte To-dos bleiben stehen, bis sie erledigt sind.
 - **Tagesgrenze 2 Uhr:** Bis 2 Uhr nachts gilt noch der Vortag. Wer um 0:30 die Zahnseide abhakt, erledigt sie für den Vortag: Sie zählt dort, und die nächste Fälligkeit wird ab dem Vortag berechnet. Backend (`api.today()`, Collector) und Frontend (Datum oben, „morgen“/„-1d“) nutzen dieselbe Grenze.
-- **Benachrichtigungen:** `push.py` schickt zu den eingestellten Uhrzeiten per Web Push eine Mitteilung, morgens etwa mit ASAP-Aufgaben und Deadlines, abends mit dem, was noch offen ist.
+- **Benachrichtigungen:** `push.py` schickt per Web Push kurze Mitteilungen, für To-Do morgens die Zahl der wichtigen To-dos und abends, was noch offen ist.
 
 ## Repository
 
@@ -272,7 +272,8 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `done_date` | String | Datum, zu dem `done_minutes` gehört, ISO `YYYY-MM-DD` |
 | `vacation_from`, `vacation_to` | String | Urlaub (Arbeit pausiert), beide Tage inklusive |
 | `travel_from`, `travel_to` | String | Reise („nur zu Hause“ pausiert), beide Tage inklusive |
-| `notifications` | Liste | `[{time, days, kind}]`, siehe [Benachrichtigungen](#benachrichtigungen). Fehlt sie, gelten 7:30 ASAP und Deadlines und 19:00 Was noch offen ist |
+| `morgens_um` | Text | Uhrzeit der Morgenmitteilung, siehe [Benachrichtigungen](#benachrichtigungen). Fehlt sie, gilt die aus der alten Liste `notifications` (`kind = morgen`), sonst 7:30 |
+| `push_todo`, `push_freizeit`, `partner_push` | Bool | Mitteilungen von To-Do, Freizeit und Einkauf (`partner_push`), fehlt = an |
 | `quick_key_hash` | String | SHA-256 des Schlüssels für den Siri-Kurzbefehl |
 
 ### Aufgabe
@@ -425,7 +426,7 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `DELETE /user/{userId}/push` | `push_unsubscribe` | Push-Abo löschen, Body `{"endpoint": …}` |
 | `POST /user/{userId}/push/test` | `push_test` | sofort an alle Geräte senden: Morgennachricht oder ein Testtext |
 | `POST /user/{userId}/redistribute` | `redistribute` | überfällige private Aufgaben auf die kommenden Tage verteilen |
-| `PUT /user/{userId}/notifications` | `put_notifications` | Benachrichtigungen speichern, Body `{"notifications": [...]}` |
+| `GET/PUT /user/{userId}/push/settings` | `push_settings_get/put` | Mitteilungen: `todo`, `einkauf`, `freizeit` (Bool), `morgens` (HH:MM, volle Viertelstunde). `PUT` ändert nur, was mitkommt |
 | `GET /user/{userId}/tasks?kontext=` | `list_tasks` | alle nicht langfristigen Aufgaben, nach Fälligkeit |
 | `GET /user/{userId}/tasks/today?kontext=` | `list_tasks` | Aufgaben mit `today = 1`, nach Ordnung |
 | `GET /user/{userId}/tasks/long?kontext=` | `list_tasks` | langfristige ohne `today`, nach Ordnung |
@@ -638,16 +639,20 @@ In den Einstellungen führt „Urlaub oder Reise planen“ Seite für Seite durc
 
 ### Benachrichtigungen
 
-Auf der Konto-Seite stellt man bis zu zehn Benachrichtigungen ein. Jede hat:
+Jeder Bereich meldet sich selbst, immer nur mit einem kurzen Titel ohne weiteren Text und nie mit Emojis. Gibt es nichts zu sagen, kommt nichts.
 
-- **Uhrzeit** in 15-Minuten-Schritten. Andere Minuten rundet die API ab.
-- **Tage:** `taeglich`, `werktags` (Mo–Fr) oder `wochenende` (Sa–So)
-- **Inhalt:**
-  - `morgen` („ASAP und Deadlines“): private ASAP-Aufgaben, die heute auf der Liste stehen oder fällig sind, einmalige Aufgaben mit Deadline heute und solche mit verpasster Deadline
-  - `offen` („Was noch offen ist“): alle offenen privaten Aufgaben von heute, ASAP zuerst, mit Summe der Minuten, etwa „Noch 3 Aufgaben · 12 min“
-  - `aufwand` („Aufwand heute“): nur die Summe der Minuten der offenen privaten Aufgaben von heute, etwa „Heute 95 min“
+| Bereich | Wann | Titel |
+|---|---|---|
+| To-Do morgens | `morgens_um`, Standard 7:30 | „3 wichtige To-dos“: ASAP auf heute und Deadlines bis heute, Arbeit nur werktags |
+| To-Do abends | `abend_ab`, Standard 18:00, auch der Beginn der Abend-To-dos | „Noch 4 To-dos · 25 min“: alles offene Private von heute |
+| Freizeit, Dates | 18:00 am 1., 7., 14., 17., 20. und ab dem 23. täglich, solange Dates offen sind | „Noch 3 Dates · 14 Tage“ |
+| Freizeit, Events und Gutscheine | 18:00, 7 und 1 Tag vorher, Gutscheine auch 30 | „Morgen: Lesung“, „Massage: noch 7 Tage“ |
+| Freizeit, Kino & TV | 9:00 | „Heute neu: Severance“, bei mehreren die Zahl |
+| Einkauf | gesammelt 30 Minuten, nachdem der andere Essen plant oder kocht | „Judith: 2 Essen geplant“, bei beidem „Judith: 3 Neuigkeiten“ |
+| Freizeit, Aktionen des anderen | ebenso bei gemeinsamen Filmen und geplanten Dates | „Judith: Date geplant“ |
+| Anmeldung, AWS-Kosten | sofort, nicht abschaltbar | „Neue Anmeldung um 14:05“, „AWS-Kosten zu hoch“ |
 
-Die Einstellungen gelten für alle Geräte, Push selbst wird pro Gerät aktiviert. Es kommt nur eine Mitteilung, wenn es etwas zu sagen gibt. Was wegen Urlaub oder Reise pausiert, fehlt darin. Die erste Zeile ist der Titel, der Rest der Text. iOS zeigt den App-Namen selbst an („… from Quarto“), deshalb steht im Titel nicht noch einmal „Quarto“. Ein Tipp auf die Mitteilung öffnet Quarto.
+Jeder Bereich hat genau einen Schalter, er steht in den Einstellungen dieses Bereichs. Schalter und Uhrzeiten gelten für alle Geräte, Push selbst wird pro Gerät aktiviert. Abhaken am Mac oder per Siri löst keine Mitteilung aus. Was wegen Urlaub oder Reise pausiert, fehlt in den Zahlen. iOS zeigt den App-Namen selbst an („… from Quarto“), deshalb steht im Titel nicht noch einmal „Quarto“. Ein Tipp öffnet die passende Seite.
 
 ### Kino & TV
 
@@ -661,8 +666,8 @@ Eigene Seite für Filme und Serien, die man sehen will. Sie ist bewusst getrennt
 - **Geschaut** steht als Jahre unten; die Jahresseite zeigt das Regal nach Herzen (plus „Noch ohne Herzen“), gemeinsam Geschautes mit Paar-Symbol. Ab Januar des Folgejahres gibt es den Jahresrückblick als Story (`Rueckblick` in `Rueckblick.tsx`): Filme und Staffeln, davon gemeinsam, dann je Herzen-Stufe die Poster. Abgebrochenes zählt nicht als geschaut.
 - Vorschläge gibt es nicht mehr (David wollte sie nicht).
 - **Automatische Prüfung** (`scheduled_handler`, täglich 9 Uhr):
-  - Jeden Tag kommt eine Mitteilung für alles Ungeschaute, das heute erscheint, etwa „Heute neu: Severance Staffel 3 bei Apple TV“. Die gemeinsame Liste meldet sich bei allen mit Kino-Recht, die eigene nur bei ihrer Person.
-  - Freitags werden zusätzlich alle ungeschauten Einträge neu bei TMDB abgefragt. Hat sich ein Termin verschoben, ist ein angekündigter Termin dazugekommen oder läuft etwas jetzt bei einem Dienst, steht das mit in der Mitteilung („Neuer Termin: House of the Dragon Staffel 4 ab 14.6.“, „Jetzt verfügbar: … bei Netflix“).
+  - Jeden Tag kommt eine Mitteilung für alles Ungeschaute, das heute erscheint, etwa „Heute neu: Severance“. Die gemeinsame Liste meldet sich bei allen mit Kino-Recht, die eigene nur bei ihrer Person.
+  - Freitags werden zusätzlich alle ungeschauten Einträge neu bei TMDB abgefragt. Hat sich ein Termin verschoben, ist ein angekündigter Termin dazugekommen oder läuft etwas jetzt bei einem Dienst, steht das mit in der Mitteilung („Neuer Termin: House of the Dragon“, „Jetzt verfügbar: …“, bei mehreren nur die Zahl).
   - Gibt es nichts zu melden, kommt nichts. Ein Tipp auf die Mitteilung öffnet Kino & TV.
 
 ### Fortschritt
@@ -877,7 +882,7 @@ Das Icon auf dem Homescreen bzw. im Dock zeigt die Zahl offener Aufgaben von Heu
 
 - **App offen:** Bei jeder Änderung der Heute-Liste setzt `updateBadge` die Zahl per `navigator.setAppBadge`, bei 0 verschwindet sie.
 - **App zu:** Jede Push-Nachricht enthält `badge` mit der aktuellen Zahl, der Service Worker setzt sie beim Empfang. iOS erlaubt Web-Apps keine stillen Updates, deshalb geht das nur zusammen mit einer sichtbaren Mitteilung.
-- **Änderung von außen:** Ändert eine Aktion die Zahl offener Aufgaben von Heute, etwa Abhaken am Mac oder per Siri, schickt die API eine Mitteilung mit dem neuen Stand („Noch 2 Aufgaben · 5 min“ bzw. „Heute alles erledigt“) an alle anderen Geräte. Jede neue ersetzt die vorige (`tag: quarto-status`). Das Gerät, von dem die Änderung kam, schickt seine Kennung im Header `X-Quarto-Device` mit (die ersten 32 Zeichen des SHA-256 seines Push-Endpoints, wie im SK des Abos) und bekommt nichts, dort ist die App ja offen. Siri schickt keine Kennung, also kommt die Mitteilung auf allen Geräten an.
+- **Änderung von außen:** Abhaken am Mac oder per Siri schickt bewusst keine Mitteilung. Die Zahl auf den anderen Geräten stimmt erst wieder mit der nächsten Mitteilung oder beim Öffnen.
 - Nach dem Nachtlauf stimmt die Zahl erst mit der ersten Benachrichtigung oder beim Öffnen der App.
 
 ### Neue Versionen
@@ -950,7 +955,7 @@ Die Python-Tests (`todo/backend/tests`) laufen gegen DynamoDB aus moto, Push, Pl
 
 `web/` ist die neue React-App für alle Bereiche. Eine Shell zeigt die Bereiche links in der Seitenleiste und am iPhone als Tab-Leiste unten; der Bereich steht im Hash (`#todo`, `#finanzen`). Login über den Quarto-Pool wie in Finanzen.
 
-To-Do liegt in `web/src/todo/`. Heute: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Kino & TV (`#/freizeit/kino`) und Geschenke stehen seit Dezember 2026 im vierten Bereich **Freizeit** (türkis, Sternchen, Startseite Date Nights); alte Links auf `#/todo/kino` usw. landen dort (`parseArea`). Der fünfte Bereich **Kinder** (`#/kinder`, koralle) hat den Steckbrief (Antippen zeigt nur an, geändert wird erst über „Bearbeiten“ im Blatt, bei Nummern über den Stift) und eigene Einstellungen (`#/kinder/einstellungen`: Kinder anlegen, umbenennen, Geburtsdatum, löschen). In To-Do bleiben Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel). Die App startet in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät, die Gerätekennung (`quarto.todo.device`) geht als `X-Quarto-Device` mit, damit eigene Änderungen keine Mitteilung an dasselbe Gerät auslösen. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
+To-Do liegt in `web/src/todo/`. Heute: Abhaken, Unteraufgaben, Fortschritt, Erledigt-Liste, 5 Sekunden Rückgängig (auch `⌘Z`) mit „Stattdessen“-Vorschlägen, Einmalig mit Schnelleingabe und Deadline, Evergreen-Chips, Zeilenmenü (am iPhone per Wischen), Details-Dialog, Ziehen mit SortableJS (DOM wird nach dem Ziehen zurückgesetzt, die Reihenfolge kommt aus dem Store), Aufbruch-Leiste und Sync alle 60 Sekunden. Alle (`#/todo/alle`) ist ebenfalls umgezogen: Liste je Kontext mit Umschalter Privat/Arbeit (gemerkt unter `quarto.todo.<name>.allKontext`, Cache je Kontext), Dialog Neu/Bearbeiten mit Priorität, Dauer, Rhythmus, Fälligkeit und Unteraufgaben (`N` am Mac), Menü mit Auf heute/Nicht heute, Morgen, Nächste Woche und Löschen sowie die Evergreens mit eigenem Eingabefeld. Aktionen in Alle lassen die Zeile stehen (Erledigt wird bis zum Senden durchgestrichen). Kino & TV (`#/freizeit/kino`) und Geschenke stehen seit Dezember 2026 im vierten Bereich **Freizeit** (türkis, Sternchen, Startseite Date Nights); alte Links auf `#/todo/kino` usw. landen dort (`parseArea`). Der fünfte Bereich **Kinder** (`#/kinder`, koralle) hat den Steckbrief (Antippen zeigt nur an, geändert wird erst über „Bearbeiten“ im Blatt, bei Nummern über den Stift) und eigene Einstellungen (`#/kinder/einstellungen`: Kinder anlegen, umbenennen, Geburtsdatum, löschen). In To-Do bleiben Aufbruch (`#/todo/aufbruch`) und Einstellungen (`#/todo/konto`, mit Bedarf, Benachrichtigungszeiten, Planta und Siri-Schlüssel). Die App startet in To-Do Heute. Navigation wie in Finanzen: am iPhone Burger-Menü mit Heute, Alle, Aufbruch und Einstellungen, am Mac Seitenleiste mit Einstellungen unten. Mitteilungen laufen über `web/public/sw.js` (Mitteilung anzeigen, Zahl am App-Icon setzen, Tipp öffnet die App); Konto aktiviert, testet und beendet das Abo für dieses Gerät. Die Zahl am App-Icon zeigt die offenen Aufgaben von heute. Mitteilungs-Links zeigen auf `APP_URL` (Standard `https://quarto.daviddimitrov.de/`). Die To-Do-API bekommt das ID-Token (`api.py` liest `cognito:username`), die Nutzer-ID merkt sich die App unter `quarto.todo.user`, den Cache unter `quarto.todo.<name>.*`.
 
 **Offline (To-Do):** Die App startet ohne Netz aus dem Service Worker und zeigt den letzten Stand. Änderungen kommen in eine Warteschlange (`quarto.todo.<name>.queue` im `localStorage`) und gehen der Reihe nach raus, sobald wieder Netz da ist: alle 20 Sekunden ein Versuch, sofort beim Zurückkommen in die App und beim Ereignis `online`. Solange etwas wartet, überschreibt der Stand vom Server die Anzeige nicht, und oben steht ein gedämpfter Hinweis „Keine Verbindung. N Änderungen warten“. Beim Schließen der App wird die Warteschlange zuerst gespeichert und dann per `keepalive` gesendet; beim nächsten Start geht sie noch einmal raus. Doppeltes Senden schadet nicht: Jede Änderung trägt eine Kennung `op` (32 Hex-Zeichen). `PATCH …/done` merkt sich die letzte Kennung (`last_op`) und tut beim zweiten Mal nichts, `POST /task` gibt bei bekannter Kennung die schon angelegte Aufgabe zurück, `PATCH …/today` bekommt mit `{"today": 0|1}` das Ziel statt umzuschalten, Morgen/Nächste Woche, Bearbeiten und Löschen sind ohnehin wiederholbar. Antwortet der Server mit 404 (Aufgabe schon weg), wird die Änderung still verworfen, andere Fehler zeigen einen Hinweis. Neu angelegte To-dos behalten ihre vorläufige ID `tmp-…`, bis sie beim Server sind, und lassen sich bis dahin nicht abhaken.
 
