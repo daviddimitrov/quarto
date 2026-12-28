@@ -1,12 +1,14 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { viewHash } from "./alle";
-import { errorText, type TodoApi } from "./api";
+import type { TodoApi } from "./api";
 import { parseIso } from "./dates";
-import { Dialog } from "./dialogs";
+import { Dialog, Formular } from "./dialogs";
 import { aenderungen, allergieWarnung, alter, anzeige, FELDER, GRUPPEN, kartenLink, ROLLEN, standText, telLink, tierzeichen, veraltet, type Feld, type Gruppe, type Tier } from "./kinder";
 import type { TodoStore } from "./store";
 import type { Kind, KindKontakt, KindPatch, KinderData } from "./types";
+import { Neu, Seite, useUnterseite } from "../Einstellungsliste";
+import { Anmeldung, AnmeldungGruppe } from "../Sicherheit";
 import { EmptyState } from "../ui";
 import "./kinder.css";
 
@@ -293,27 +295,39 @@ function KindName({ kind, heute, kurz = false }: { kind: Kind; heute: string; /*
 /** Einstellungen von Kinder: Kinder anlegen, umbenennen, Geburtsdatum ändern und löschen. */
 export function KinderEinstellungen({ api, store }: { api: TodoApi; store: TodoStore }) {
   const { data, message, load } = useKinder(api, store);
+  const seite = useUnterseite();
+  const basis = viewHash("einstellungen");
   /** "neu" oder das Kind, dessen Dialog offen ist */
   const [offen, setOffen] = useState<Kind | "neu" | null>(null);
-  if (!data) return <div className="empty">{message || "Wird geladen …"}</div>;
+  if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={basis} />;
 
   const kind = offen === "neu" ? null : offen;
   const close = () => setOffen(null);
   const fertig = (arbeit: Promise<unknown>) => arbeit.then(load).then(close);
   return (
-    <section className="kinder">
-      {message && <p className="small muted gift-msg">{message}</p>}
-      {data.kinder.map((k) => (
-        <button key={k.id} type="button" className="panel kind-kopf" aria-label={`${k.name} bearbeiten`} onClick={() => setOffen(k)}>
-          <KindName kind={k} heute={data.heute} />
-          <i className="bi bi-pencil" />
-        </button>
-      ))}
-      <Hinzu text="Kind anlegen" onClick={() => setOffen("neu")} />
+    <Seite fehler={message}>
+      {!data && !message && <div className="empty">Wird geladen …</div>}
+      {data && (
+        <div className="es-gruppe">
+          <h2>Kinder</h2>
+          {data.kinder.length > 0 && (
+            <div className="es-karte">
+              {data.kinder.map((k) => (
+                <button key={k.id} type="button" className="es-zeile es-kind" aria-label={`${k.name} bearbeiten`} onClick={() => setOffen(k)}>
+                  <KindName kind={k} heute={data.heute} />
+                  <i className="bi bi-chevron-right" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+          <Neu text="Kind anlegen" onClick={() => setOffen("neu")} />
+        </div>
+      )}
+      <AnmeldungGruppe basis={basis} />
       {offen && (
         <KindDialog kind={kind} onClose={close} onSave={(fields) => fertig(kind ? api.updateKind(kind.id, fields) : api.addKind(fields))} onDelete={(k) => fertig(api.deleteKind(k.id))} />
       )}
-    </section>
+    </Seite>
   );
 }
 
@@ -385,51 +399,6 @@ function Kopierbar({ label, text }: { label: string; text: string }) {
       <b>{done ? "Kopiert" : text}</b>
       <i className={`bi ${done ? "bi-check2" : "bi-copy"}`} />
     </button>
-  );
-}
-
-/** Rahmen aller Formulare hier: speichert, zeigt Fehler im Dialog und sperrt so lange die Knöpfe. */
-function Formular({ title, frage, onSave, onDelete, onClose, children }: { title: string; /** Rückfrage vor dem Löschen. */ frage?: string; onSave: () => Promise<unknown>; onDelete?: () => Promise<unknown>; onClose: () => void; children: ReactNode }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const run = (arbeit: () => Promise<unknown>) => {
-    setBusy(true);
-    setError("");
-    arbeit().catch((e: unknown) => {
-      setError(errorText(e, "Konnte nicht gespeichert werden. Bitte noch einmal versuchen."));
-      setBusy(false);
-    });
-  };
-  return (
-    <Dialog title={title} onClose={onClose}>
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          run(onSave);
-        }}
-      >
-        {children}
-        {error && (
-          <p className="small" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          {onDelete && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => window.confirm(frage) && run(onDelete)}>
-              Löschen
-            </button>
-          )}
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
-          <button type="submit" className="btn primary" disabled={busy}>
-            Speichern
-          </button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 

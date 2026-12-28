@@ -451,7 +451,7 @@ a:is(.topbar-title, .brand):active > * { transition: none; filter: drop-shadow(0
   .statusbar-fill { position: fixed; top: 0; left: 0; right: 0; height: 24px; z-index: 29; pointer-events: none; background-color: #140826; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 }
 
-/* Schalter „Aktionen des anderen“ in den Einstellungen */
+/* Schalter */
 .switch-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; padding: 10px 0; cursor: pointer; }
 .switch-row b:has(+ input) { grid-row: 1 / span 2; }
 .switch-row input.switch { grid-column: 2; grid-row: 1 / span 2; }
@@ -462,5 +462,4 @@ input.switch:checked::after { transform: translateX(22px); }
 input.switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* Sparziele sortieren */
-.edit-row.goal-row > .icon-btn { width: 100%; }
 .goal-grip { height: 38px; font-size: 20px; color: var(--muted); cursor: grab; touch-action: none; }

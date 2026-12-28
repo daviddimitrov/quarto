@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 
 import { AuthenticatorSetup } from "./Authenticator";
+import { Gruppe, Seite, Zeile } from "./Einstellungsliste";
 import {
   addPasskey,
   deletePasskey,
   finishAuthenticatorSetup,
   hasAuthenticator,
   listPasskeys,
+  logout,
   signOutEverywhere,
   startAuthenticatorSetup,
   userName,
@@ -61,12 +63,12 @@ function ZweiFaktor({ config }: { config: AppConfig }) {
 
   return (
     <>
-      <div className="muted small">
-        {active === null && "Zwei-Faktor: Stand wird geladen …"}
-        {active === true && (done ? "Eingerichtet. Ab der nächsten Anmeldung fragt Quarto nach dem Code." : "Zwei-Faktor ist eingerichtet: Beim Anmelden fragt Quarto nach dem Code aus deiner Authenticator-App.")}
+      <p>
+        {active === null && "Stand wird geladen …"}
+        {active === true && (done ? "Eingerichtet. Ab der nächsten Anmeldung fragt Quarto nach dem Code." : "Eingerichtet. Beim Anmelden mit Passwort fragt Quarto nach dem Code aus deiner Authenticator-App.")}
         {active === false &&
-          "Zwei-Faktor ist noch nicht eingerichtet. Quarto verlangt bei der nächsten Anmeldung einen Code aus einer Authenticator-App. Richte sie am besten jetzt ein."}
-      </div>
+          "Noch nicht eingerichtet. Quarto verlangt bei der nächsten Anmeldung einen Code aus einer Authenticator-App. Richte sie am besten jetzt ein."}
+      </p>
       {secret ? (
         <AuthenticatorSetup username={userName() ?? "quarto"} secret={secret} busy={busy} onConfirm={(c) => void confirm(c)} />
       ) : (
@@ -112,11 +114,11 @@ function Passkeys({ config }: { config: AppConfig }) {
 
   return (
     <>
-      <div className="muted small">
-        {keys === null && "Passkeys: Stand wird geladen …"}
-        {keys?.length === 0 && "Mit einem Passkey meldest du dich per Face ID an, ohne Passwort und ohne Code. Er liegt im iCloud-Schlüsselbund und gilt damit auch auf deinem Mac."}
-        {keys && keys.length > 0 && "Anmelden geht mit Face ID. Passwort und Code funktionieren weiter als Rückfallweg."}
-      </div>
+      <p>
+        {keys === null && "Stand wird geladen …"}
+        {keys?.length === 0 && "Anmelden ohne Passwort und ohne Code. Der Passkey liegt im iCloud-Schlüsselbund und gilt damit auch auf deinem Mac."}
+        {keys && keys.length > 0 && "Eingerichtet. Passwort und Code funktionieren weiter als Rückfallweg."}
+      </p>
       {keys && keys.length > 0 && (
         <div className="passkey-list">
           {keys.map((k) => (
@@ -145,8 +147,17 @@ function Passkeys({ config }: { config: AppConfig }) {
   );
 }
 
-/** Einstellungen rund um den Login: Zwei-Faktor und „Überall abmelden“, wenn ein Gerät verloren gegangen ist. */
-export function Sicherheit({ config }: { config: AppConfig }) {
+/** Zeile in den Einstellungen jedes Bereichs, öffnet die Seite Anmeldung unter `basis`. */
+export function AnmeldungGruppe({ basis }: { basis: string }) {
+  return (
+    <Gruppe titel="Quarto">
+      <Zeile icon="bi-shield-lock" titel="Konto und Anmeldung" text="Face ID, Zwei-Faktor, Abmelden" href={`${basis}/anmeldung`} />
+    </Gruppe>
+  );
+}
+
+/** Alles rund um den Login: Passkeys, Zwei-Faktor, Abmelden und „Überall abmelden“, wenn ein Gerät verloren gegangen ist. */
+export function Anmeldung({ config, zurueck }: { config: AppConfig; zurueck: string }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -163,36 +174,36 @@ export function Sicherheit({ config }: { config: AppConfig }) {
   }
 
   return (
-    <div className="panel">
-      <div className="demand-head">
-        <i className="bi bi-shield-lock" />
-        <span>Sicherheit</span>
-      </div>
-      <Passkeys config={config} />
-      <hr className="sep" />
-      <ZweiFaktor config={config} />
-      <hr className="sep" />
-      <div className="muted small">
-        Damit meldest du dich auf allen Geräten ab, auch auf diesem. Andere Geräte fliegen spätestens nach einer Stunde raus. Gedacht für ein verlorenes
-        Handy. Siri-Kurzbefehle laufen mit eigenem Schlüssel weiter, den erneuerst du beim Siri-Kurzbefehl.
-      </div>
-      {error && <div className="error small">{error}</div>}
-      <div className="actions start">
+    <Seite titel="Anmeldung" zurueck={zurueck}>
+      <Gruppe titel="Face ID">
+        <div className="es-inhalt">
+          <Passkeys config={config} />
+        </div>
+      </Gruppe>
+      <Gruppe titel="Zwei-Faktor">
+        <div className="es-inhalt">
+          <ZweiFaktor config={config} />
+        </div>
+      </Gruppe>
+      <Gruppe titel="Abmelden">
+        <Zeile icon="bi-box-arrow-right" titel="Hier abmelden" text={`Angemeldet als ${userName() ?? "unbekannt"}`} onClick={() => logout()} />
         {asking ? (
-          <>
-            <button type="button" className="btn danger" disabled={busy} onClick={() => void everywhere()}>
-              {busy ? "Melde ab …" : "Ja, überall abmelden"}
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setAsking(false)}>
-              Abbrechen
-            </button>
-          </>
+          <div className="es-inhalt">
+            <p>Meldet dich auf allen Geräten ab, auch auf diesem. Andere Geräte fliegen spätestens nach einer Stunde raus. Siri-Kurzbefehle laufen weiter, bis du unter Siri einen neuen Schlüssel erzeugst.</p>
+            {error && <div className="error small">{error}</div>}
+            <div className="actions">
+              <button type="button" className="btn danger" disabled={busy} onClick={() => void everywhere()}>
+                {busy ? "Melde ab …" : "Ja, überall abmelden"}
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => setAsking(false)}>
+                Abbrechen
+              </button>
+            </div>
+          </div>
         ) : (
-          <button type="button" className="btn" onClick={() => setAsking(true)}>
-            <i className="bi bi-box-arrow-right" /> Auf allen Geräten abmelden
-          </button>
+          <Zeile icon="bi-phone" titel="Überall abmelden" text="Zum Beispiel, wenn ein Handy weg ist" onClick={() => setAsking(true)} />
         )}
-      </div>
-    </div>
+      </Gruppe>
+    </Seite>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { PRIORITIES, formFields, formProblem, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
+import { errorText } from "./api";
 import { isWork } from "./logic";
 import type { Kontext, Tageszeit, Task } from "./types";
 import "./auszeit.css";
@@ -27,6 +28,51 @@ export function Dialog({ title, small, action, onClose, children }: { title: str
       </div>
       {children}
     </dialog>
+  );
+}
+
+/** Rahmen für Formulare im Dialog: speichert, zeigt Fehler im Dialog und sperrt so lange die Knöpfe. */
+export function Formular({ title, frage, gesperrt = false, onSave, onDelete, onClose, children }: { title: string; /** Rückfrage vor dem Löschen. */ frage?: string; /** Speichern erst möglich, wenn die Eingaben passen. */ gesperrt?: boolean; onSave: () => Promise<unknown>; onDelete?: () => Promise<unknown>; onClose: () => void; children: ReactNode }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = (arbeit: () => Promise<unknown>) => {
+    setBusy(true);
+    setError("");
+    arbeit().catch((e: unknown) => {
+      setError(errorText(e, "Konnte nicht gespeichert werden. Bitte noch einmal versuchen."));
+      setBusy(false);
+    });
+  };
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          run(onSave);
+        }}
+      >
+        {children}
+        {error && (
+          <p className="small" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="actions">
+          {onDelete && (
+            <button type="button" className="btn danger" disabled={busy} onClick={() => window.confirm(frage) && run(onDelete)}>
+              Löschen
+            </button>
+          )}
+          <span className="spacer" />
+          <button type="button" className="btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button type="submit" className="btn primary" disabled={busy || gesperrt}>
+            Speichern
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

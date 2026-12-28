@@ -1,5 +1,4 @@
-/* Urlaub und Reisen: Karte in den Einstellungen und Wizard im Vollbild */
-.konto .az-start { margin: 0 0 18px; padding: 16px; }
+/* Urlaub und Reisen: Unterseite der Einstellungen und Wizard im Vollbild */
 .az-eintrag { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .az-eintrag > i { font-size: 22px; color: var(--glow); }
 .az-eintrag span { flex: 1; min-width: 0; }

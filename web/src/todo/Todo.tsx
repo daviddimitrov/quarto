@@ -383,9 +383,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const freizeit = area === "freizeit";
   const bereich = (v: TodoView) => (v === "kinder" ? "kinder" : FREIZEIT_VIEWS.includes(v) ? "freizeit" : "todo");
   const VIEWS = ALL_VIEWS.filter((v) => allowedViews().includes(v.view) && bereich(v.view) === area && !ausgeschaltet(v.view));
-  // Einstellungen im To-Do-Menü, ohne To-Do-Recht in Freizeit. Kinder hat eigene
-  const settings = area === "kinder" ? KINDER_SETTINGS : freizeit === !darf("todo") ? SETTINGS : null;
-  const MENU = settings ? [...VIEWS, settings] : VIEWS;
+  // Jeder Bereich hat eigene Einstellungen
+  const settings = area === "kinder" ? KINDER_SETTINGS : SETTINGS;
+  const settingsHash = `#/${area}/${settings.view}`;
+  const MENU = [...VIEWS, settings];
   const alle = view === "alle";
   const heute = view === "heute";
   // Wie bisher: Zahl der verfügbaren Filme und Serien neben Kino & TV
@@ -454,12 +455,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
             </a>
           ))}
         </nav>
-        {settings && (
-          <a className={`side-link side-account${view === settings.view ? " active" : ""}`} href={viewHash(settings.view)}>
-            <i className={`bi ${settings.icon}`} />
-            <span>{settings.label}</span>
-          </a>
-        )}
+        <a className={`side-link side-account${view === settings.view ? " active" : ""}`} href={settingsHash}>
+          <i className={`bi ${settings.icon}`} />
+          <span>{settings.label}</span>
+        </a>
       </aside>
 
       <main className="main">
@@ -475,7 +474,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
               <button type="button" className="menu-backdrop" aria-label="Menü schließen" onClick={() => setNavOpen(false)} />
               <nav className="menu">
                 {MENU.map((v) => (
-                  <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={viewHash(v.view)} onClick={() => setNavOpen(false)}>
+                  <a key={v.view} className={`side-link${view === v.view ? " active" : ""}`} href={v === settings ? settingsHash : viewHash(v.view)} onClick={() => setNavOpen(false)}>
                     <i className={`bi ${v.icon}`} />
                     <span>{v.label}</span>
                     <span className="count mono">{counts[v.view] || ""}</span>
@@ -485,13 +484,16 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
             </>
           )}
 
-          <div className="page-head">
-            <h1>{TITLES[view]}</h1>
-            <span className="mono muted">
-              {formatDay(startOfToday())}
-              {heute && state.today !== null && ` · ${tasks.length} offen · ${doneCount} erledigt`}
-            </span>
-          </div>
+          {/* Einstellungen haben je Unterseite einen eigenen Titel */}
+          {view !== "konto" && view !== "einstellungen" && (
+            <div className="page-head">
+              <h1>{TITLES[view]}</h1>
+              <span className="mono muted">
+                {formatDay(startOfToday())}
+                {heute && state.today !== null && ` · ${tasks.length} offen · ${doneCount} erledigt`}
+              </span>
+            </div>
+          )}
 
           {heute &&
             (["vacation", "travel"] as const).map((art) => {
@@ -527,7 +529,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "tagebuch" && state.tagebuch && <TagebuchSeite tagebuch={state.tagebuch} api={api} store={store} />}
           {view === "bauchtagebuch" && state.bauch && <BauchSeite bauch={state.bauch} api={api} store={store} />}
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
-          {view === "konto" && (darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} />)}
+          {view === "konto" && (area === "todo" && darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} basis={settingsHash} />)}
           {alle && (
             <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
           )}

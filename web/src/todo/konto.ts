@@ -20,6 +20,20 @@ export function formatMinutes(value: number): string {
   return value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
 }
 
+export interface Limits {
+  dailyLimit: number;
+  maxLimit: number;
+}
+
+/** Ein Limit ändern: Das Maximum bleibt mindestens so groß wie das tägliche Limit, das andere zieht mit. */
+export function limits(alt: Limits, patch: Partial<Limits>): Limits {
+  const next = { ...alt, ...patch };
+  return patch.maxLimit === undefined ? { ...next, maxLimit: Math.max(next.maxLimit, next.dailyLimit) } : { ...next, dailyLimit: Math.min(next.dailyLimit, next.maxLimit) };
+}
+
+/** Auswahl für „Abend ab“: volle Viertelstunden, wie die API sie annimmt (02:00 bis 23:45). */
+export const ABEND_ZEITEN = Array.from({ length: 88 }, (_, i) => `${String(2 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+
 export interface DemandItem {
   task: Task;
   perDay: number;

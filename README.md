@@ -198,7 +198,7 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 - Antwortet die API mit 401, wird einmal erneuert und neu geladen, höchstens einmal pro Minute, damit keine Schleife entsteht.
 - Lehnt Cognito den Refresh-Token ab (HTTP 400), wird ausgeloggt. Bei Netzfehlern nicht, damit ein Funkloch niemanden rauswirft.
 - Gleichzeitige Erneuerungen teilen sich ein Promise, es gibt nie zwei parallele Refresh-Aufrufe.
-- **Auf allen Geräten abmelden** (Einstellungen → Sicherheit): ruft Cognito `GlobalSignOut` mit einem frischen Access-Token auf. Danach sind alle Refresh-Tokens des Nutzers ungültig, andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Token abläuft. Der Siri-Schlüssel ist davon unabhängig und wird bei Bedarf über „Schlüssel erzeugen“ ersetzt.
+- **Auf allen Geräten abmelden** (Einstellungen → Konto und Anmeldung): ruft Cognito `GlobalSignOut` mit einem frischen Access-Token auf. Danach sind alle Refresh-Tokens des Nutzers ungültig, andere Geräte fliegen spätestens nach einer Stunde raus, wenn ihr Token abläuft. Der Siri-Schlüssel ist davon unabhängig und wird bei Bedarf über „Schlüssel erzeugen“ ersetzt.
 
 
 **Refresh-Token im Cookie:** Nach jeder Anmeldung gibt die App den Refresh-Token einmal an `POST /api/auth/session` ab (Lambda `web-infra/auth/session.py` hinter CloudFront). Er liegt danach in einem HttpOnly-, Secure-, SameSite=Strict-Cookie für `/api/auth`, das kein Script lesen kann, und verschwindet aus dem localStorage. Erneuert wird über `POST /api/auth/refresh`, Abmelden widerruft den Token über `POST /api/auth/logout`. Alle drei verlangen den Header `X-Quarto-Auth: 1`. Alte Anmeldungen ziehen beim nächsten Erneuern um. Ist `/api/auth` nicht erreichbar, bleibt der Token wie bisher im localStorage.
@@ -225,13 +225,13 @@ Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
 - To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch`, `geschenke`, `dates` oder `kinder` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Bei Geschenken sehen Konten mit Rolle keine `mitglieder` und keine `hiddenFrom`-Listen und können die Sichtbarkeit nicht ändern (`person_body`), vor ihnen verborgene Personen fehlen wie bei allen. „Privat“ (`privat`) an einer Person: Nur `owner` (wer sie angelegt hat) sieht sie, das gilt für jedes Konto. Alte Personen ohne `owner` darf nur ein Konto ohne Rolle privat schalten. Kino & TV: Jedes Konto hat seine eigene Liste, dazu gibt es die gemeinsame Liste (`PK = KINO`).
 - Einkauf-API: Jede Route nennt ihren Bereich in `@route`. `GET /state` und alle Antworten mit dem Stand leeren Felder ohne Recht (`staples` ohne `vorrat`, `recipes` und `meals` ohne `dinner`, `list` ohne `einkauf`).
 - Finanzen: wie bisher nur `FINANZEN_USERS`.
-- App (`web/src/rechte.ts`): Navigation nach denselben Regeln. Ohne `todo` fehlt der To-Do-Bereich, die App startet in der Einkaufsliste, und Einstellungen (nur Sicherheit und Abmelden) stehen im Menü von Freizeit. Gesperrt wird trotzdem auf dem Server.
+- App (`web/src/rechte.ts`): Navigation nach denselben Regeln. Ohne `todo` fehlt der To-Do-Bereich, die App startet in der Einkaufsliste, und die Einstellungen zeigen in Einkauf und Freizeit nur Mitteilungen und Anmeldung. Gesperrt wird trotzdem auf dem Server.
 
 ### Zwei-Faktor
 
 Nach Name und Passwort fragt die App nach dem 6-stelligen Code aus einer Authenticator-App (`SOFTWARE_TOKEN_MFA`, `web/src/Login.tsx`). Wer noch keine App eingerichtet hat, bekommt von Cognito `MFA_SETUP`: Die App zeigt einen QR-Code, einen Link `otpauth://…` (auf dem iPhone übernimmt die Passwörter-App den Code direkt) und das Geheimnis zum Abtippen, danach bestätigt man den ersten Code (`AssociateSoftwareToken`, `VerifySoftwareToken`, `RespondToAuthChallenge`).
 
-In den Einstellungen unter Sicherheit steht, ob Zwei-Faktor eingerichtet ist. Dort lässt sich die App auch im angemeldeten Zustand einrichten oder auf ein neues Handy umziehen (`SetUserMFAPreference`). Der alte Code gilt dann nicht mehr.
+In den Einstellungen unter „Konto und Anmeldung“ steht, ob Zwei-Faktor eingerichtet ist. Dort lässt sich die App auch im angemeldeten Zustand einrichten oder auf ein neues Handy umziehen (`SetUserMFAPreference`). Der alte Code gilt dann nicht mehr.
 
 Bestehende Anmeldungen bleiben gültig, der Code kommt erst bei der nächsten Anmeldung mit Passwort. Der Siri-Kurzbefehl läuft mit eigenem Schlüssel und braucht keinen Code.
 
@@ -248,7 +248,7 @@ Wer eine Authenticator-App mit Cloud-Backup nutzt (Passwörter-App von iOS, 1Pas
 
 ### Passkeys
 
-Statt Passwort und Code geht die Anmeldung auch mit einem Passkey (Face ID, Touch ID). Angelegt wird er in To-Do → Einstellungen → Sicherheit, er liegt danach im iCloud-Schlüsselbund und gilt damit auch auf dem Mac. Beim Login füllt die App den zuletzt benutzten Namen vor, „Mit Face ID anmelden“ braucht dann nur einen Tipp. Passwort und Code bleiben als Rückfallweg.
+Statt Passwort und Code geht die Anmeldung auch mit einem Passkey (Face ID, Touch ID). Angelegt wird er in jedem Bereich unter Einstellungen → Konto und Anmeldung, er liegt danach im iCloud-Schlüsselbund und gilt damit auch auf dem Mac. Beim Login füllt die App den zuletzt benutzten Namen vor, „Mit Face ID anmelden“ braucht dann nur einen Tipp. Passwort und Code bleiben als Rückfallweg.
 
 - Pool: Feature-Plan Essentials, `AllowedFirstAuthFactors` PASSWORD und WEB_AUTHN, Relying Party `quarto.daviddimitrov.de`, User Verification `required`, `WebAuthnFactorConfiguration` `MULTI_FACTOR_WITH_USER_VERIFICATION`. Ein Passkey mit Face ID erfüllt damit die Zwei-Faktor-Pflicht.
 - Client: zusätzlich `ALLOW_USER_AUTH`.
@@ -265,8 +265,8 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | Attribut | Typ | Bedeutung |
 |---|---|---|
 | `name` | String | Login-Name, muss zum Cognito-User passen |
-| `default_duration` | Zahl | tägliches Zeitlimit in Minuten (Konto: „Tägliches Zeitlimit“) |
-| `max_duration` | Zahl | Obergrenze inklusive Übertrag (Konto: „Maximal mit Übertrag“) |
+| `default_duration` | Zahl | tägliches Zeitlimit in Minuten (Einstellungen: „Zeit pro Tag“) |
+| `max_duration` | Zahl | Obergrenze inklusive Übertrag (Einstellungen: „Höchstens“) |
 | `budget` | Zahl | heutiges Budget, vom Collector jede Nacht berechnet |
 | `done_minutes` | Zahl | heute erledigte private Minuten |
 | `done_date` | String | Datum, zu dem `done_minutes` gehört, ISO `YYYY-MM-DD` |
@@ -740,7 +740,7 @@ Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do b
 
 - **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit gedämpft blauem Text, darunter bzw. daneben Einmalig ebenso, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
 - **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt, gruppiert in Überfällig, Heute, Zukünftig (startet eingeklappt, enthält auch Aufgaben ohne Termin) und Pausiert. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
-- **Konto:** Limits, heutiges Budget und Bedarf. „Abmelden“ steht ganz unten.
+- **Einstellungen:** in jedem Bereich eine kurze Liste mit dem aktuellen Wert je Zeile, jedes Thema auf eigener Unterseite (`#/todo/konto/zeit`). Bausteine in `web/src/Einstellungsliste.tsx`. Änderungen speichern sofort und der Reihe nach (`SofortSpeicher`), scheitert das Speichern, steht wieder der alte Wert da.
 
 Die Ansicht steht im URL-Hash (`#heute`, `#arbeit`, `#alle`, `#konto`), ein Reload bleibt also auf derselben Seite.
 
