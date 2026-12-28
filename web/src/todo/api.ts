@@ -5,7 +5,7 @@ import type { AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
 import type { Bauchtagebuch } from "./bauchtagebuch";
 import type { Tagebuch, Werte } from "./tagebuch";
-import type { Plan } from "./morgen";
+import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
 import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
@@ -329,6 +329,11 @@ export class TodoApi {
 
   async savePlan(datum: string, drin: string[]): Promise<Plan> {
     return this.request<Plan>("PUT", await this.userPath("/morgen"), { datum, drin });
+  }
+
+  /** Google-Termine des Tages, den „Morgen planen“ zeigt. */
+  async termine(): Promise<Termine> {
+    return this.request<Termine>("GET", await this.userPath("/morgen/termine"));
   }
 
   // ---------- Tickets ----------

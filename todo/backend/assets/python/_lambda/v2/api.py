@@ -16,6 +16,7 @@ import bauchtagebuch
 import dates
 import geschenke
 import gluecksmomente
+import kalender
 import kinder
 import media
 import morgen
@@ -1207,6 +1208,13 @@ def morgen_put(p, body):
         return 400, {"message": str(e)}
 
 
+def termine_get(p, body):
+    """Google-Termine für „Morgen planen“. Die Kalender gehören dem Hauptkonto, andere bekommen nichts."""
+    if p["userId"] != user_id_for(os.environ.get("HAUSHALT_USER", "")):
+        return 200, {"termine": [], "fehler": False}
+    return 200, kalender.termine(morgen.morgen())
+
+
 def dates_get(p, body):
     return 200, dates.load()
 
@@ -1368,6 +1376,7 @@ ROUTES = {
     "PUT /user/{userId}/bauchtagebuch/{datum}": bauchtagebuch_put,
     "GET /user/{userId}/morgen": morgen_get,
     "PUT /user/{userId}/morgen": morgen_put,
+    "GET /user/{userId}/morgen/termine": termine_get,
     "GET /user/{userId}/dates": dates_get,
     "PUT /user/{userId}/dates/punkte/{punkt}": dates_put,
     "POST /user/{userId}/dates/events": event_save,

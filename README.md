@@ -159,6 +159,17 @@ Der Token steht damit im Klartext in der Lambda-Konfiguration und im CloudFormat
 
 Wichtig beim lokalen Deploy: vorher `export TMDB_TOKEN=…` setzen, sonst wird die Variable leer deployt. Dann fällt `media.py` auf den SecureString `/quarto/tmdb` in SSM zurück, falls es ihn gibt, und ohne ihn funktioniert die Suche nicht. Der saubere Weg ist, nur noch über den Workflow zu deployen.
 
+### Google-Kalender
+
+„Morgen planen“ zeigt Termine aus Google-Kalendern, nur lesend (`kalender.py`). Zugriff hat ein Google-Dienstkonto, für dessen Adresse jeder Kalender einmal freigegeben wird („Alle Termindetails sehen“). Eine normale Google-Anmeldung ginge auch, ihr Zugang läuft bei einer App im Testmodus aber nach 7 Tagen ab.
+
+Zwei SecureStrings in SSM (eu-central-1), von Hand angelegt, damit weder Schlüssel noch Adressen im Repo oder im CloudFormation-Template landen:
+
+- `/quarto/google-kalender`: Inhalt der JSON-Schlüsseldatei des Dienstkontos
+- `/quarto/google-kalender-ids`: Kalender-IDs mit Komma, optional mit Name dahinter, etwa `ich@example.org,sie@example.org=Judith`. Der Name steht klein am Termin.
+
+Fehlt einer der beiden, zeigt die App keine Termine. Nur `ApiFn` darf sie lesen, und nur für das Hauptkonto (`HAUSHALT_USER`). Termine werden nicht gespeichert.
+
 ### Cognito
 
 - User Pool `quarto`, Selbstregistrierung aus, Login nur per Benutzername, Groß- und Kleinschreibung egal
@@ -453,6 +464,7 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PUT /user/{userId}/bauchtagebuch/{datum}` | `bauchtagebuch_put` | Tag eintragen oder ersetzen |
 | `GET /user/{userId}/morgen` | `morgen_get` | Vorschlag oder Plan für morgen, mit allem zum Dazuholen |
 | `PUT /user/{userId}/morgen` | `morgen_put` | Plan speichern (`datum`, `drin`) |
+| `GET /user/{userId}/morgen/termine` | `termine_get` | Google-Termine für morgen, `fehler` wenn ein Kalender nicht lesbar war |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
 | `PUT /user/{userId}/aufbruch` | `aufbruch_put` | Plan speichern, aktualisiert den Verlauf |
 | `DELETE /user/{userId}/aufbruch` | `aufbruch_delete` | Plan verwerfen |
@@ -773,7 +785,7 @@ Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächs
 
 ### Morgen planen
 
-Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest Phasenwechsel, Tagebuch, Bauchtagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt, man darf darüber planen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
+Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest Phasenwechsel, Tagebuch, Bauchtagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt (große Minutenzahl mit „noch 5 min Platz“), man darf darüber planen. Unter der Karte stehen die Google-Termine des Tages, ganztägige zuerst, nur zum Ansehen und ohne Einfluss aufs Budget; gibt es keine, fehlt der Abschnitt. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
 
 Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, Pflanzen aus Planta kommen immer von selbst dazu, und rund um einen Urlaub entfällt das To-do.
 
