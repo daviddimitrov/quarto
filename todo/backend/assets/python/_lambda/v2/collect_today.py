@@ -14,6 +14,7 @@ AWS_CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"max_attempts":
 table = boto3.resource("dynamodb", config=AWS_CONFIG).Table(os.environ.get("TABLE_NAME", "quarto"))
 NO_VALUE = 10**9  # wie NULLS LAST in Postgres
 PLAN = "PLAN#"  # Plan für einen Tag, siehe morgen.py
+AUSZEITEN = ("vacation", "travel")  # Urlaub und Verreist, im Profil je mit _from und _to
 
 
 def query_all(pk):
@@ -56,34 +57,62 @@ def is_starving(t, today_date):
     return overdue_days(t, today_date) >= limit
 
 
-def shift_after_vacation(pk, tasks, vac_from, vac_to):
-    """Schiebt alles, was bis Urlaubsende fällig war, um die Urlaubstage nach hinten.
+def pausierbar(t, art):
+    """Was eine Auszeit anhält: Urlaub die Arbeit, eine Reise „nur zu Hause“ und Planta-Pflanzen."""
+    if t.get("evergreen"):
+        return False
+    if art == "vacation":
+        return kontext(t) == "arbeit"
+    return kontext(t) == "privat" and bool(t.get("zuhause") or t.get("planta_key"))
 
-    Intervalle um genau die Urlaubstage, Wochentage um volle Wochen, damit der Tag
+
+def pausiert(t, profile, tag):
+    """Ruht die Aufgabe an diesem Tag (ISO)? Beide Tage der Auszeit gehören dazu."""
+    return any(
+        pausierbar(t, art)
+        and bool(profile.get(f"{art}_from"))
+        and profile[f"{art}_from"] <= tag <= profile[f"{art}_to"]
+        for art in AUSZEITEN
+    )
+
+
+def verschoben(tasks, art, von, bis):
+    """(Aufgabe, neue Fälligkeit) für alles Pausierte, was bis zum Ende der Auszeit fällig war.
+
+    Intervalle rücken um genau die freien Tage, Wochentage um volle Wochen, damit der Tag
     stimmt. Monatsregeln bleiben, sie stehen danach höchstens einmal überfällig da.
     Deadlines einmaliger Aufgaben bleiben, sie sind echte Termine.
     """
-    days = (date.fromisoformat(vac_to) - date.fromisoformat(vac_from)).days + 1
+    days = (date.fromisoformat(bis) - date.fromisoformat(von)).days + 1
     weeks = -(-days // 7) * 7
-    shifted = 0
+    result = []
     for t in tasks:
         due = t.get("due_date")
         regel = t.get("regel") or ""
-        if not due or due > vac_to or t.get("long_term") or t.get("spontan") or regel.startswith("mon"):
+        if not pausierbar(t, art) or not due or due > bis:
+            continue
+        if t.get("long_term") or t.get("spontan") or regel.startswith("mon"):
             continue
         step = weeks if regel.startswith("woche:") else days
-        t["due_date"] = (date.fromisoformat(due) + timedelta(days=step)).isoformat()
+        result.append((t, (date.fromisoformat(due) + timedelta(days=step)).isoformat()))
+    return result
+
+
+def auszeit_beenden(pk, tasks, art, von, bis):
+    """Schiebt das Pausierte nach hinten und löscht die Auszeit aus dem Profil."""
+    moved = verschoben(tasks, art, von, bis)
+    for t, due in moved:
+        t["due_date"] = due
         table.update_item(
             Key={"PK": pk, "SK": t["SK"]},
             UpdateExpression="SET due_date = :d",
-            ExpressionAttributeValues={":d": t["due_date"]},
+            ExpressionAttributeValues={":d": due},
         )
-        shifted += 1
     table.update_item(
         Key={"PK": pk, "SK": "PROFILE"},
-        UpdateExpression="REMOVE vacation_from, vacation_to",
+        UpdateExpression=f"REMOVE {art}_from, {art}_to",
     )
-    return shifted
+    return len(moved)
 
 
 def renumber_today(pk):
@@ -213,12 +242,12 @@ def collect_for_user(user_id, nightly):
     today = now.date().isoformat()
     tasks = [i for i in items if i["SK"].startswith("TASK#")]
 
-    # Urlaub: währenddessen bleiben die Listen leer, danach rücken die Fälligkeiten
-    vac_from, vac_to = profile.get("vacation_from"), profile.get("vacation_to")
-    on_vacation = bool(vac_from and vac_to and vac_from <= today <= vac_to)
+    # Auszeit: Währenddessen ruht das Pausierte, danach rücken seine Fälligkeiten
     shifted = 0
-    if nightly and vac_from and vac_to and today > vac_to:
-        shifted = shift_after_vacation(pk, tasks, vac_from, vac_to)
+    for art in AUSZEITEN:
+        von, bis = profile.get(f"{art}_from"), profile.get(f"{art}_to")
+        if nightly and von and bis and today > bis:
+            shifted += auszeit_beenden(pk, tasks, art, von, bis)
 
     base = int(profile.get("default_duration", 15))
     maximum = int(profile.get("max_duration", 30))
@@ -236,7 +265,7 @@ def collect_for_user(user_id, nightly):
         for t in reste:
             table.delete_item(Key={"PK": pk, "SK": t["SK"]})
         tasks = [t for t in tasks if t not in reste]
-        budget = base if on_vacation else tomorrow_budget(profile, tasks)
+        budget = tomorrow_budget(profile, [t for t in tasks if not pausiert(t, profile, today)])
         table.update_item(
             Key={"PK": pk, "SK": "PROFILE"},
             UpdateExpression="SET budget = :b",
@@ -246,9 +275,8 @@ def collect_for_user(user_id, nightly):
         budget = min(maximum, max(base, int(profile.get("budget", base))))
 
     plan = next((i for i in items if i["SK"] == PLAN + today), None)
-    chosen, total, work, deadline_tasks = auswahl(plan, tasks, now.date(), budget)
-    if on_vacation:
-        chosen, total, work, deadline_tasks = set(), 0, [], []
+    aktiv = [t for t in tasks if not pausiert(t, profile, today)]
+    chosen, total, work, deadline_tasks = auswahl(plan, aktiv, now.date(), budget)
 
     for t in tasks:
         # Pflanzenaufgaben aus Planta stehen immer auf heute, darum kümmert sich planta.py
@@ -263,25 +291,24 @@ def collect_for_user(user_id, nightly):
             )
     # Per Morgen / Nächste Woche verschobene Evergreen-Kopien kommen am Zieltag zurück,
     # Arbeit nur werktags. Erledigte Unteraufgaben bleiben abgehakt.
-    if not on_vacation:
-        for t in tasks:
-            if not t.get("spontan"):
-                continue
-            if t["SK"] in chosen and t.get("today") != 1:
-                table.update_item(
-                    Key={"PK": pk, "SK": t["SK"]},
-                    UpdateExpression="SET today = :v REMOVE due_date",
-                    ExpressionAttributeValues={":v": 1},
-                )
-            elif t["SK"] not in chosen and t.get("today") == 1 and im_plan(plan, t):
-                # Aus dem Plan genommen: kommt am Tag danach wieder
-                table.update_item(
-                    Key={"PK": pk, "SK": t["SK"]},
-                    UpdateExpression="SET today = :v, due_date = :d",
-                    ExpressionAttributeValues={":v": 0, ":d": (now.date() + timedelta(days=1)).isoformat()},
-                )
+    for t in aktiv:
+        if not t.get("spontan"):
+            continue
+        if t["SK"] in chosen and t.get("today") != 1:
+            table.update_item(
+                Key={"PK": pk, "SK": t["SK"]},
+                UpdateExpression="SET today = :v REMOVE due_date",
+                ExpressionAttributeValues={":v": 1},
+            )
+        elif t["SK"] not in chosen and t.get("today") == 1 and im_plan(plan, t):
+            # Aus dem Plan genommen: kommt am Tag danach wieder
+            table.update_item(
+                Key={"PK": pk, "SK": t["SK"]},
+                UpdateExpression="SET today = :v, due_date = :d",
+                ExpressionAttributeValues={":v": 0, ":d": (now.date() + timedelta(days=1)).isoformat()},
+            )
     # Morgens Standardreihenfolge: Evergreens oben, Serien in der Mitte, Einmaliges unten
-    if nightly and not on_vacation:
+    if nightly:
         renumber_today(pk)
     return {
         "selected": sum(1 for t in tasks if t["SK"] in chosen and not t.get("spontan")),
@@ -289,7 +316,7 @@ def collect_for_user(user_id, nightly):
         "budget": budget,
         "arbeit": len(work),
         "deadline": len(deadline_tasks),
-        "urlaub": on_vacation,
+        "pausiert": len(tasks) - len(aktiv),
         "verschoben": shifted,
     }
 
