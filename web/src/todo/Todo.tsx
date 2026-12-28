@@ -16,7 +16,8 @@ import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
-import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, vacationText, type MenuAction } from "./logic";
+import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
+import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Geschenke } from "./Geschenke";
@@ -390,7 +391,6 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   // Wie bisher: Zahl der verfügbaren Filme und Serien neben Kino & TV
   const mediaCount = (store.cached<Media[]>("media") ?? []).filter((m) => m.available).length;
   const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
-  const vacation = vacationText(state.profile);
   const chips = evergreenChips(state.evergreens, state.today ?? []);
   const doneCount = done.length;
   const todayRow = (t: Task) => {
@@ -493,12 +493,18 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
             </span>
           </div>
 
-          {heute && vacation && (
-            <div className="banner">
-              <i className="bi bi-sun" />
-              <span>{vacation}</span>
-            </div>
-          )}
+          {heute &&
+            (["vacation", "travel"] as const).map((art) => {
+              const zeit = auszeitVon(state.profile, art);
+              return (
+                zeit && (
+                  <div key={art} className="banner">
+                    <i className={`bi ${ART_ICON[art]}`} />
+                    <span>{auszeitText(art, zeit)}</span>
+                  </div>
+                )
+              );
+            })}
           {state.offline && state.queued > 0 && (
             <div className="banner offline">
               <i className="bi bi-wifi-off" />
@@ -682,8 +688,8 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
         <DetailsDialog
           task={dialogTask}
           onClose={() => setDialog(null)}
-          onSave={(subs, notiz, tageszeit) => {
-            store.saveDetails(dialog.id, subs, notiz, tageszeit);
+          onSave={(subs, notiz, tageszeit, zuhause) => {
+            store.saveDetails(dialog.id, subs, notiz, tageszeit, zuhause);
             if (subs.trim() || notiz.trim()) setOpen((prev) => new Set(prev).add(dialog.id));
             setDialog(null);
           }}

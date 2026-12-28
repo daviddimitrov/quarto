@@ -102,6 +102,7 @@ export interface TaskForm {
   notiz: string;
   tageszeit: Tageszeit | null;
   inaktiv?: boolean;
+  zuhause?: boolean;
 }
 
 export function emptyForm(): TaskForm {
@@ -120,6 +121,7 @@ export function formOf(t: Task): TaskForm {
     notiz: t.notiz ?? "",
     tageszeit: t.tageszeit ?? null,
     inaktiv: t.inaktiv,
+    zuhause: t.zuhause,
   };
 }
 
@@ -157,6 +159,7 @@ export function editBody(form: TaskForm, task: Task, kontext: Kontext, subtasks:
     dueDate: form.dueDate,
     rhythm: form.rhythm.trim(),
     today: 0,
+    zuhause: !work && !!form.zuhause,
     // Nur beim Umschalten: Einschalten zieht im Backend einen abgelaufenen Termin auf heute
     ...(!!form.inaktiv === !!task.inaktiv ? {} : { inaktiv: form.inaktiv }),
   };
@@ -176,6 +179,7 @@ export function createBody(form: TaskForm, kontext: Kontext, subtasks: Subtask[]
     rhythm: form.rhythm.trim(),
     today: 0,
     kontext,
+    zuhause: !work && !!form.zuhause,
   };
 }
 

@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNo
 import { logout } from "../auth";
 import { Sicherheit } from "../Sicherheit";
 import { errorText, type TodoApi } from "./api";
+import { Auszeit } from "./Auszeit";
 import { currentSubscription, pushStatusText, pushSupported, rememberDevice, testText, urlB64ToUint8Array, type PushState } from "./push";
 import { backlog, cleanNotification, demand, formatMinutes, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText } from "./konto";
 import type { TodoStore } from "./store";
@@ -169,9 +170,9 @@ function Tagebuecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   );
 }
 
-/** Konto: Zeitlimits, Urlaub, Bedarf, Tagebücher, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
+/** Konto: Zeitlimits, Bedarf, Urlaub und Reisen, Tagebücher, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
 export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
-  const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "", abendAb: "18:00" });
+  const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", abendAb: "18:00" });
   const [budget, setBudget] = useState<number | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<Msg>(null);
@@ -197,8 +198,6 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         setForm({
           dailyLimit: String(p.dailyLimit ?? ""),
           maxLimit: String(p.maxLimit ?? ""),
-          vacationFrom: p.vacationFrom ?? "",
-          vacationTo: p.vacationTo ?? "",
           abendAb: p.abendAb ?? "18:00",
         });
         setBudget(p.budgetToday ?? null);
@@ -216,8 +215,6 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
       .putProfile({
         dailyLimit: Number.parseInt(f.dailyLimit, 10),
         maxLimit: Number.parseInt(f.maxLimit, 10),
-        vacationFrom: f.vacationFrom || null,
-        vacationTo: f.vacationTo || null,
         abendAb: f.abendAb,
       })
       .then((p) => {
@@ -320,20 +317,6 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           </div>
         </label>
         <p className="muted small">Vorher stehen sie eingeklappt unter „Abends“ und zählen nicht am App-Icon. Um diese Uhrzeit kommt eine Mitteilung. Nur volle Viertelstunden.</p>
-        <div className="grid2">
-          <label className="field">
-            <span>Urlaub von</span>
-            <input type="date" {...field("vacationFrom")} />
-          </label>
-          <label className="field">
-            <span>Urlaub bis</span>
-            <input type="date" {...field("vacationTo")} />
-          </label>
-        </div>
-        <p className="muted small vacation-help">
-          Im Urlaub bleibt Heute leer. In der ersten Nacht danach rücken alle Fälligkeiten um die Urlaubstage nach hinten, Wochentage um volle Wochen.
-          Monatsregeln und Deadlines bleiben. Früher zurück? Enddatum auf gestern setzen.
-        </p>
         <p className="muted small">
           Heutiges Budget: <span className="mono">{budget ?? "–"}</span> min
         </p>
@@ -393,6 +376,8 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         )}
       </form>
 
+      <Auszeit api={api} store={store} />
+
       <Tagebuecher api={api} store={store} />
 
       <div className="panel">
@@ -404,7 +389,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
             <br />
             <b>Was noch offen ist</b>: offene Aufgaben von Heute mit Minuten
             <br />
-            Es kommt nur etwas, wenn es etwas zu sagen gibt, und im Urlaub nie.
+            Es kommt nur etwas, wenn es etwas zu sagen gibt. Was wegen Urlaub oder Reise pausiert, fehlt darin.
             <br />
             Uhrzeiten in 15-Minuten-Schritten, sie gelten für alle Geräte.
           </Info>

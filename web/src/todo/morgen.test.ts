@@ -9,7 +9,6 @@ const task = (id: string, p: Partial<Task> = {}): Task => ({ id, name: id, ...p 
 const PLAN: Plan = {
   datum: "2026-12-29",
   geplant: false,
-  urlaub: false,
   budget: 30,
   drin: ["keller", "bad", "waesche", "outlook"],
   aufgaben: [
@@ -32,11 +31,10 @@ describe("Morgen planen", () => {
     expect([uhr("09:05"), uhr("00:00"), uhr("18:30")]).toEqual(["9:05", "0:00", "18:30"]);
   });
 
-  it("gilt nur für den nächsten Tag, bis 2 Uhr nachts, und nicht im Urlaub", () => {
+  it("gilt nur für den nächsten Tag, bis 2 Uhr nachts", () => {
     expect(planFor(PLAN, NOW)).toBe(PLAN);
     expect(planFor(PLAN, new Date(2026, 11, 29, 1).getTime())).toBe(PLAN);
     expect(planFor(PLAN, new Date(2026, 11, 29, 2).getTime())).toBeNull();
-    expect(planFor({ ...PLAN, urlaub: true }, NOW)).toBeNull();
     expect(planFor(null, NOW)).toBeNull();
   });
 

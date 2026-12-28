@@ -40,7 +40,7 @@ function fakeApi() {
     glueck: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: true, wahl: null })),
     tagebuch: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", eintraege: [], aus: false, offen: true })),
     bauch: vi.fn(async () => ({ heute: "2026-12-28", start: "2026-12-28", eintraege: [], aus: false, offen: true, plan: "", phasen: [], wechsel: [] })),
-    plan: vi.fn(async () => ({ datum: "2026-12-29", geplant: false, urlaub: false, budget: 15, drin: [], aufgaben: [], evergreens: [] })),
+    plan: vi.fn(async () => ({ datum: "2026-12-29", geplant: false, budget: 15, drin: [], aufgaben: [], evergreens: [] })),
     aufbruch: vi.fn(async () => ({ plan: { date: "2026-12-03", arrival: "09:00", steps: [] } })),
     replacements: vi.fn(async (): Promise<Task[]> => []),
     action: vi.fn(async () => undefined),
@@ -276,11 +276,11 @@ describe("TodoStore", () => {
     expect(api.putTask).toHaveBeenCalledWith("b", { subtaskDone: { id: "s1", done: true } });
     store.toggleSubtask("nope", "s1");
 
-    store.saveDetails("b", "Spiegel\nWanne", "  Glasreiniger  ", "morgens");
-    expect(store.find("b")).toMatchObject({ notiz: "Glasreiniger", tageszeit: "morgens", subtasks: [{ id: "s1", done: true }, { name: "Wanne", done: false }] });
-    store.saveDetails("l1", "", "", null);
+    store.saveDetails("b", "Spiegel\nWanne", "  Glasreiniger  ", "morgens", true);
+    expect(store.find("b")).toMatchObject({ notiz: "Glasreiniger", tageszeit: "morgens", zuhause: true, subtasks: [{ id: "s1", done: true }, { name: "Wanne", done: false }] });
+    store.saveDetails("l1", "", "", null, false);
     expect(store.find("l1")?.notiz).toBeNull();
-    store.saveDetails("nope", "x", "y", null);
+    store.saveDetails("nope", "x", "y", null, false);
 
     store.setDeadline("l1", "2026-12-24");
     await vi.advanceTimersByTimeAsync(0);
@@ -422,7 +422,7 @@ describe("TodoStore", () => {
     expect(store.getState().aufbruch).toBeNull();
     store.setGlueck({ heute: "2026-12-28", start: "2026-12-28", momente: [], offen: false, wahl: null });
     expect(new TodoStore(api, "t", storage as unknown as Storage).getState().glueck?.offen).toBe(false);
-    store.setPlan({ datum: "2026-12-29", geplant: true, urlaub: false, budget: 15, drin: ["b"], aufgaben: [], evergreens: [] });
+    store.setPlan({ datum: "2026-12-29", geplant: true, budget: 15, drin: ["b"], aufgaben: [], evergreens: [] });
     expect(new TodoStore(api, "t", storage as unknown as Storage).getState().plan?.drin).toEqual(["b"]);
     store.setView("kino");
     expect(store.getState().view).toBe("kino");

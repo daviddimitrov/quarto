@@ -16,7 +16,6 @@ import {
   subProgress,
   toDoneItem,
   todayMeta,
-  vacationText,
 } from "./logic";
 import type { Task } from "./types";
 
@@ -79,13 +78,6 @@ describe("logic", () => {
       total: 3,
       pct: 33,
     });
-  });
-
-  it("explains vacations", () => {
-    expect(vacationText(null, NOW)).toBeNull();
-    expect(vacationText({ vacationFrom: "2026-11-01", vacationTo: "2026-11-10" }, NOW)).toBeNull();
-    expect(vacationText({ vacationFrom: "2026-12-01", vacationTo: "2026-12-05" }, NOW)).toMatch(/^Urlaub bis .*5\. Dez.*um 5 Tage$/);
-    expect(vacationText({ vacationFrom: "2026-12-20", vacationTo: "2026-12-27" }, NOW)).toMatch(/^Urlaub ab .*20\. Dez.* bis .*27\. Dez/);
   });
 
   it("asks before finishing a task with open steps", () => {
