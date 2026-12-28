@@ -633,7 +633,7 @@ In den Einstellungen führt „Urlaub oder Reise planen“ Seite für Seite durc
 
 - **Urlaub** (`vacation`) pausiert die Arbeit, **Reise** (`travel`) pausiert Privates mit `zuhause` und die Pflanzen aus Planta. Alles andere läuft normal weiter, auch unterwegs Angelegtes.
 - **Währenddessen** (`pausiert` in `collect_today.py`) fehlt Pausiertes sofort in Heute, Planen, Morgen planen, Siri, Mitteilungen und Icon-Zahl. In „Alle“ bleibt es sichtbar. Heute zeigt einen Hinweis, auch schon vor dem Start.
-- **In der ersten Nacht danach** rückt `auszeit_beenden` das Pausierte nach hinten, das bis zum letzten Tag fällig war. Intervall-Aufgaben rücken um die freien Tage, Wochentagsregeln um volle Wochen, damit der Wochentag stimmt. Monatsregeln bleiben und stehen danach höchstens einmal überfällig da. Deadlines einmaliger Aufgaben bleiben, das sind echte Termine. Danach wird die Auszeit aus dem Profil gelöscht.
+- **In der ersten Nacht danach** rückt `auszeit_beenden` das Pausierte nach hinten, das bis zum letzten Tag fällig war. Intervall-Aufgaben rücken um die freien Tage, Wochentagsregeln auf den ersten passenden Wochentag danach. Monatsregeln bleiben und stehen danach höchstens einmal überfällig da. Deadlines einmaliger Aufgaben bleiben, das sind echte Termine. Danach wird die Auszeit aus dem Profil gelöscht.
 - **Früher zurück:** „Beenden“ verschiebt sofort um die wirklich freien Tage. Vor oder am ersten Tag wird die Auszeit nur gelöscht.
 
 ### Benachrichtigungen
