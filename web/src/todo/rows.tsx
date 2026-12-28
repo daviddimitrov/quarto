@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 
 import { allMeta } from "./alle";
+import { ART_ICON, ART_NAME } from "./auszeit";
 import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction, type MenuKind, type Meta } from "./logic";
 import type { DoneItem, Task } from "./types";
 
@@ -56,8 +57,10 @@ function RowMeta({ task, kind }: { task: Task; kind: RowKind }) {
     );
   }
   const { date, rhythm, duration, prio } = allMeta(task);
+  const art = isWork(task) ? "vacation" : "travel";
   return (
     <div className="meta">
+      {task.pausiert && !task.inaktiv && <i className={`bi ${ART_ICON[art]}`} role="img" aria-label={`Pausiert, ${ART_NAME[art]}`} />}
       {date && <MetaSpan m={date} />}
       {rhythm && <span className="mono muted rhythm">{rhythm}</span>}
       {duration && <span className="mono muted">{duration}</span>}
@@ -108,6 +111,7 @@ export function TaskRow({
     pendingDone ? "pending-done" : "",
     dx > 50 ? "swipe-today" : "",
     task.inaktiv ? "inaktiv" : "",
+    task.pausiert ? "pausiert" : "",
     kind === "today" && task.tageszeit ? `tz-${task.tageszeit}` : "",
   ];
   const menu = (anchor: DOMRect): MenuState => ({ id, kind: task.inaktiv ? "inaktiv" : kind, onToday: task.today === 1, serie: !!task.rhythm && !task.spontan, anchor });
@@ -171,7 +175,8 @@ export function TaskRow({
           className={`plan-btn${task.today === 1 ? " on" : ""}`}
           aria-label={task.today === 1 ? "Nicht heute" : "Auf heute"}
           aria-pressed={task.today === 1}
-          disabled={tmp}
+          // Pausiertes blendet Heute aus, der Tipp hätte keine sichtbare Wirkung
+          disabled={tmp || task.pausiert}
           onClick={() => h.onSwipeToday(id)}
         >
           <i className="bi bi-plus-lg" />

@@ -373,10 +373,10 @@ input, select, textarea { border-radius: 12px !important; }
 .plan-btn i { font-size: 17px; line-height: 1; }
 .plan-btn.on { background: linear-gradient(120deg,#5B8CFF,#7B6CF6,#B37BFF); border-color: transparent; color: #fff; box-shadow: 0 0 14px -2px #9D8CFF; }
 .plan-btn:disabled { opacity: .35; }
-/* Inaktive Serie in Alle: ruht, also kein Leuchten */
-.row.inaktiv { --gr: linear-gradient(120deg,#5B4A78,#4A3A66); --glow: transparent; box-shadow: none; }
-.row.inaktiv .name, .row.inaktiv .meta { opacity: .6; }
-.row.inaktiv .plan-btn { border-color: #8F7BB8; color: #D9C9F5; box-shadow: none; }
+/* Inaktive oder pausierte Serie in Alle: ruht, also kein Leuchten */
+.row:is(.inaktiv, .pausiert) { --gr: linear-gradient(120deg,#5B4A78,#4A3A66); --glow: transparent; box-shadow: none; }
+.row:is(.inaktiv, .pausiert) :is(.name, .meta) { opacity: .6; }
+.row:is(.inaktiv, .pausiert) .plan-btn { border-color: #8F7BB8; color: #D9C9F5; box-shadow: none; }
 /* Fenster Bearbeiten: Aktiv/Inaktiv neben dem Titel */
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .dialog .dialog-head h2 { margin: 0; }

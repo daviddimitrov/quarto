@@ -73,15 +73,15 @@ export function allMeta(t: Task, now: number = Date.now()): AllMeta {
   };
 }
 
-export type Gruppe = "Überfällig" | "Heute" | "Zukünftig";
+export type Gruppe = "Überfällig" | "Heute" | "Zukünftig" | "Pausiert";
 
-/** Aktive Serien nach dem Datum, das die Zeile zeigt. Ohne Termin zählt als zukünftig, leere Gruppen fallen weg. */
+/** Aktive Serien nach dem Datum, das die Zeile zeigt, wegen Urlaub oder Reise Pausiertes für sich. Ohne Termin zählt als zukünftig, leere Gruppen fallen weg. */
 export function dueGroups(tasks: Task[], now: number = Date.now()): { name: Gruppe; tasks: Task[] }[] {
-  const groups: Record<Gruppe, Task[]> = { Überfällig: [], Heute: [], Zukünftig: [] };
+  const groups: Record<Gruppe, Task[]> = { Überfällig: [], Heute: [], Zukünftig: [], Pausiert: [] };
   for (const t of tasks) {
     const date = t.deadline || t.dueDate;
     const days = date ? daysUntil(date, now) : 1;
-    groups[days < 0 ? "Überfällig" : days === 0 ? "Heute" : "Zukünftig"].push(t);
+    groups[t.pausiert ? "Pausiert" : days < 0 ? "Überfällig" : days === 0 ? "Heute" : "Zukünftig"].push(t);
   }
   return (Object.keys(groups) as Gruppe[]).map((name) => ({ name, tasks: groups[name] })).filter((g) => g.tasks.length > 0);
 }

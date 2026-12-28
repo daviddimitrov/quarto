@@ -36,6 +36,8 @@ export interface Task {
   inaktiv?: boolean;
   /** Geht nur zu Hause: ruht, solange man verreist ist. */
   zuhause?: boolean;
+  /** Ruht heute wegen Urlaub oder Reise, rechnet die API (`pausiert` in collect_today.py). */
+  pausiert?: boolean;
   notiz?: string | null;
   subtasks?: Subtask[];
   priorityLevel?: { id?: number | null; name?: string | null } | null;
