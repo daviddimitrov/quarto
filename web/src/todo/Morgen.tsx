@@ -99,11 +99,7 @@ function Tageszeiten({ teile }: { teile: Teil[] }) {
 }
 
 /** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. */
-function TerminListe({ api }: { api: TodoApi }) {
-  const [daten, setDaten] = useState<Termine | null>(null);
-  useEffect(() => {
-    api.termine().then(setDaten, () => setDaten({ termine: [], fehler: true }));
-  }, [api]);
+function TerminListe({ daten }: { daten: Termine | null }) {
   if (!daten || (!daten.termine.length && !daten.fehler)) return null;
   return (
     <section>
@@ -135,6 +131,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   const [error, setError] = useState<{ text: string; at: "add" | "save" } | null>(null);
   const [finished, setFinished] = useState(false);
   const [wetter, setWetter] = useState<Wetter | null>(null);
+  const [termine, setTermine] = useState<Termine | null>(null);
   const drin = own ?? plan.drin;
   const tasks = chosen(plan, drin);
   const rest = groups(plan, drin);
@@ -147,6 +144,10 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   useEffect(() => {
     if (ort) wetterAm(ort, plan.datum).then(setWetter, () => setWetter(null));
   }, [ort, plan.datum]);
+
+  useEffect(() => {
+    api.termine().then(setTermine, () => setTermine({ termine: [], fehler: true }));
+  }, [api]);
 
   // Beim Dazuholen wächst die Karte oben: mitscrollen, damit die Liste unter dem Finger stehen bleibt
   useLayoutEffect(() => {
@@ -213,7 +214,10 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   if (finished) {
     return (
       <Sheet label="Morgen planen" className="mp-sheet mp-finished" onClose={onClose}>
-        <Sky hello={`Alles bereit, ${name}`} title={`Dein ${day} steht`} />
+        <Sky hello={`Alles bereit, ${name}`} title={`Dein ${day} steht`} art={wetter?.art} />
+        {wetter && <Tageszeiten teile={wetter.teile} />}
+        <TerminListe daten={termine} />
+        {tasks.length > 0 && <Head title="To-dos" count={tasks.length} />}
         <ul className="mp-list">{list(false)}</ul>
         <button type="button" className="mp-go" onClick={onClose}>
           Gute Nacht
@@ -248,7 +252,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         <ul className="mp-list">{list(true)}</ul>
       </div>
       {wetter && <Tageszeiten teile={wetter.teile} />}
-      <TerminListe api={api} />
+      <TerminListe daten={termine} />
       <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
         <i className="bi bi-plus-lg" />
         <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
