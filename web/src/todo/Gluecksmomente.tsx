@@ -10,8 +10,6 @@ import { Skeleton } from "../ui";
 const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 /** So lange sieht man den Stern an seinen Platz fliegen, bevor die Karte verschwindet. */
 const FLUG_MS = 3000;
-/** Platz fürs Sternbild auf der Karte in Heute, wie .gm-frage > .gm-body in der CSS. */
-const HIMMEL_PX = 180;
 
 /** Bewegter Sternenhimmel. ort: im Flug die Woche, an der man gerade ist; Wischen meldet die nächste über onOrt. */
 function Sterne({ szene, label, className = "", ort = 0, onOrt, onTippe }: { szene: Szene; label: string; className?: string; ort?: number; onOrt?: (i: number) => void; onTippe?: (key: string) => void }) {
@@ -104,7 +102,7 @@ function Sterne({ szene, label, className = "", ort = 0, onOrt, onTippe }: { sze
   return <canvas ref={ref} className={`gm-himmel ${className}`} role="img" aria-label={label} />;
 }
 
-/** Karte mit der Frage. In Heute für heute, mit Knöpfen für verpasste Tage der Woche; auf der Seite für einen festen Tag. */
+/** Zeile in Heute, die beim Antippen zur Karte mit der Frage aufklappt. In Heute für heute, mit Knöpfen für verpasste Tage der Woche; auf der Seite für einen festen Tag. */
 export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glueck; api: TodoApi; store: TodoStore; tag?: string; onDone?: () => void }) {
   const [datum, setDatum] = useState(tag ?? glueck.heute);
   const days = weekDays(glueck);
@@ -114,6 +112,7 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
   const [error, setError] = useState<string | null>(null);
   // Nach dem Speichern: Stand mit dem neuen Stern, solange er fliegt
   const [saved, setSaved] = useState<Glueck | null>(null);
+  const [auf, setAuf] = useState(!!tag);
   const missed = tag ? [] : days.filter((d) => !d.moment && d.datum < glueck.heute);
   const today = datum === glueck.heute;
 
@@ -145,9 +144,21 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
   };
   const woche = wochen(saved ?? glueck).find((w) => w.sonntag === sunday(datum)) ?? { sonntag: sunday(datum), momente: [] };
 
+  if (!auf)
+    return (
+      <button type="button" className="mp-card" aria-expanded={false} onClick={() => setAuf(true)}>
+        <Sterne szene={{ modus: "woche", wochen: [woche], ohneText: true }} label="Sternbild dieser Woche" className="punkt" />
+        <span className="mp-text">
+          <strong>Glücksmoment</strong>
+          <small>Was war heute schön?</small>
+        </span>
+        <i className="bi bi-chevron-right" />
+      </button>
+    );
   return (
     <section className="gm-card gm-frage">
-      <Sterne szene={{ modus: "woche", wochen: [woche], neu: saved ? datum : undefined, ohneText: true, hoehe: HIMMEL_PX }} label="Sternbild dieser Woche" />
+      {/* Das Sternbild erscheint erst mit dem neuen Stern, vorher steht dort das Eingabefeld */}
+      <Sterne szene={{ modus: "woche", wochen: saved ? [woche] : [], neu: saved ? datum : undefined, ohneText: true, mitte: 0.78 }} label="Sternbild dieser Woche" />
       <div className="gm-body">
         {saved ? (
           <div className="gm-saved" role="status">
@@ -156,29 +167,33 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
           </div>
         ) : (
           <>
-            <label className="gm-q" htmlFor="gm-text">
-              {today ? "Was war heute dein Glücksmoment?" : `Was war am ${weekday(datum)} dein Glücksmoment?`}
-            </label>
-            <form className="gm-in" autoComplete="off" onSubmit={submit}>
-              <input id="gm-text" type="text" maxLength={200} enterKeyHint="done" placeholder="Etwas Kleines reicht" value={text} onChange={(e) => setText(e.target.value)} />
-              <button type="submit" aria-label="Speichern" disabled={!text.trim() || busy}>
-                <i className="bi bi-arrow-up" />
-              </button>
-            </form>
-            {error && <p className="gm-error" role="alert">{error}</p>}
-            <div className="gm-links">
-              {missed.length > 0 && <span className="muted">Nachtragen:</span>}
-              {missed.map((d) => (
-                <button key={d.datum} type="button" className={datum === d.datum ? "on" : ""} aria-label={`${weekday(d.datum)} nachtragen`} aria-pressed={datum === d.datum} onClick={() => setDatum(datum === d.datum ? glueck.heute : d.datum)}>
-                  {weekdayShort(d.datum)}
-                </button>
-              ))}
+            <div className="gm-kopf">
+              <label className="gm-q" htmlFor="gm-text">
+                {today ? "Dein Glücksmoment heute?" : `Dein Glücksmoment am ${weekday(datum)}?`}
+              </label>
               {today && !old && (
                 <button type="button" className="gm-skip" disabled={busy} onClick={() => void save("")}>
                   Heute nicht
                 </button>
               )}
             </div>
+            <form className="gm-in" autoComplete="off" onSubmit={submit}>
+              <input id="gm-text" type="text" autoFocus maxLength={200} enterKeyHint="done" placeholder="Etwas Kleines reicht" value={text} onChange={(e) => setText(e.target.value)} />
+              <button type="submit" aria-label="Speichern" disabled={!text.trim() || busy}>
+                <i className="bi bi-arrow-up" />
+              </button>
+            </form>
+            {error && <p className="gm-error" role="alert">{error}</p>}
+            {missed.length > 0 && (
+              <div className="gm-links">
+                <span className="muted">Nachtragen:</span>
+                {missed.map((d) => (
+                  <button key={d.datum} type="button" className={datum === d.datum ? "on" : ""} aria-label={`${weekday(d.datum)} nachtragen`} aria-pressed={datum === d.datum} onClick={() => setDatum(datum === d.datum ? glueck.heute : d.datum)}>
+                    {weekdayShort(d.datum)}
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>

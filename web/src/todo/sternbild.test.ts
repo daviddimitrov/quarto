@@ -77,6 +77,12 @@ describe("Sternenhimmel", () => {
     expect(mitRing).toBe(linienZahl + 1);
   });
 
+  it("Neben Text rückt das Sternbild nach rechts", () => {
+    const [w] = bilder(momente(7));
+    const xs = (mitte?: number) => zeichne({ modus: "woche", wochen: [w], ohneText: true, mitte }, { ruhig: true }).map((p) => p.x);
+    expect(xs(0.6).map((x, i) => Math.round(x - xs()[i]))).toEqual(Array(7).fill(36));
+  });
+
   it("Leere Woche und ruhige Anzeige gehen auch", () => {
     expect(zeichne({ modus: "woche", wochen: [{ sonntag: "2027-01-10", momente: [] }] }, { ruhig: true })).toEqual([]);
     expect(zeichne({ modus: "woche", wochen: [] })).toEqual([]);

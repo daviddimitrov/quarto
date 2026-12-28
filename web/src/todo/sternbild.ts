@@ -96,8 +96,8 @@ export type Szene = {
   /** Datum eines gerade gespeicherten Moments, sein Stern fliegt herein. */
   neu?: string;
   ohneText?: boolean;
-  /** So viele Pixel von oben gehören dem Sternbild, darunter steht Text auf dem Himmel. */
-  hoehe?: number;
+  /** Mitte des Sternbilds als Anteil der Breite, sonst 0.5. Auf der flachen Karte steht links Text. */
+  mitte?: number;
 };
 export type Treffer = { x: number; y: number; r: number; key: string };
 type Lage = { x: number; y: number; s: number; alpha: number; dreh: number; linie: number };
@@ -161,10 +161,9 @@ export class Himmel {
     if (!w) return;
     const { c } = this;
     const flug = sz.neu ? smooth(alter / 1.3) : 1;
-    const hoch = sz.hoehe ?? H;
-    const s = min(W * 0.36, hoch * (sz.ohneText ? 0.33 : 0.27));
-    const y = hoch * (sz.ohneText ? 0.5 : 0.54);
-    const lage = { x: W / 2, y, s, alpha: 1, dreh: 0.5 * sin(zeit * 0.45) + dreh, linie: sz.neu ? 1 : smooth((alter - 0.2) / 1.9) };
+    const s = min(W * 0.36, H * (sz.ohneText ? 0.33 : 0.27));
+    const y = H * (sz.ohneText ? 0.5 : 0.54);
+    const lage = { x: W * (sz.mitte ?? 0.5), y, s, alpha: 1, dreh: 0.5 * sin(zeit * 0.45) + dreh, linie: sz.neu ? 1 : smooth((alter - 0.2) / 1.9) };
     const alle = this.punkte(w, lage);
     const fertig = { ...w, momente: w.momente.filter((m) => flug === 1 || m.datum !== sz.neu) };
     this.bild(fertig, lage, zeit, sz.auswahl);
