@@ -128,6 +128,8 @@ export interface Suggestion {
   name: string;
   unit: string;
   category?: string;
+  /** ID des Ladens, fehlt beim Supermarkt. */
+  store?: string;
 }
 
 /**
@@ -164,6 +166,8 @@ export interface IngredientForm {
   qty: string;
   unit: string;
   pantry: boolean;
+  /** Neu gewählter Laden, fehlt solange niemand etwas ändert. */
+  store?: string;
 }
 
 let formKey = 0;
@@ -283,12 +287,35 @@ export function groupRecipes<T extends { group?: string }>(recipes: T[], groups:
     .filter((g) => g.recipes.length > 0);
 }
 
+/** Standard für jeden Artikel, steht nicht in der Liste der Läden. */
+export const SUPERMARKET = "Supermarkt";
+
 export const OTHER_CATEGORY = "sonstiges";
 
 /** Kategorie eines Namens aus dem Katalog, sonst „Sonstiges“ (offline hinzugefügt, der Server rät beim nächsten Stand). */
 export function categoryFor(name: string, suggestions: Suggestion[]): string {
   const key = norm(name);
   return suggestions.find((s) => norm(s.name) === key)?.category ?? OTHER_CATEGORY;
+}
+
+/** Laden eines Artikelnamens, leer heißt Supermarkt. `fallback` gilt für noch unbekannte Namen. */
+export function storeFor(name: string, known: { name: string; store?: string }[], fallback = ""): string {
+  const key = norm(name);
+  const found = known.find((s) => norm(s.name) === key);
+  return found ? (found.store ?? "") : fallback;
+}
+
+/** Nur die Artikel, deren gewählter Laden vom gemerkten abweicht. */
+export function storeChanges(rows: { name: string; store?: string }[], suggestions: Suggestion[]): { name: string; store: string }[] {
+  return rows.flatMap(({ name, store }) => (name.trim() && store !== undefined && store !== storeFor(name, suggestions) ? [{ name: name.trim(), store }] : []));
+}
+
+/** Offene Zeilen je Laden: erst Supermarkt (leere ID), dann die anderen in ihrer Reihenfolge. Läden ohne Zeilen fallen weg. */
+export function groupByStore<T extends { store?: string }>(items: T[], stores: { id: string; name: string }[]): { id: string; name: string; items: T[] }[] {
+  const known = new Set(stores.map((s) => s.id));
+  return [{ id: "", name: SUPERMARKET }, ...stores]
+    .map((s) => ({ ...s, items: items.filter((i) => (i.store && known.has(i.store) ? i.store : "") === s.id) }))
+    .filter((s) => s.items.length > 0);
 }
 
 export interface CategorySection<T> {

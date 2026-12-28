@@ -20,6 +20,10 @@ MEAL = "MEAL#"
 CATEGORY = "CAT#"
 # Rezept-Kategorien für Family Dinner, ein Eintrag mit der ganzen Liste
 DINNER_GROUPS = "DGROUPS#"
+# Läden neben dem Supermarkt, ein Eintrag mit der ganzen Liste
+STORES = "STORES#"
+# Laden eines Artikels, ID aus dem normalisierten Namen. Ohne Eintrag gilt der Supermarkt
+ITEM_STORE = "ISTORE#"
 
 
 class Repo:
@@ -62,6 +66,8 @@ class Repo:
             MEAL: "meals",
             CATEGORY: "categories",
             DINNER_GROUPS: "dinner_groups",
+            STORES: "stores",
+            ITEM_STORE: "item_stores",
         }
         state: dict[str, Any] = {name: [] for name in buckets.values()}
         for item in self.all_items():

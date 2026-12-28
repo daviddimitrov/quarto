@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from einkauf import categories, ki, logic, news, quick, rechte, rezept_import
-from einkauf.repo import CATEGORY, DINNER_GROUPS, LINE, MEAL, RECIPE, STAPLE, Repo
+from einkauf.repo import CATEGORY, DINNER_GROUPS, ITEM_STORE, LINE, MEAL, RECIPE, STAPLE, STORES, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
 PREFIX = "/api/einkauf"
@@ -118,10 +118,13 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
         {**m, "name": names.get(m["recipe"], m.get("label", "")), "bought": m["id"] not in on_list}
         for m in sorted(state["meals"], key=lambda m: m.get("created", ""))
     ]
+    stores = logic.store_map(state)
+    lines = logic.group_lines(state["lines"], names, logic.category_map(state))
     return {
         "units": logic.UNITS,
         "categories": [{"key": key, "label": label} for key, label in categories.CATEGORIES],
-        "list": logic.group_lines(state["lines"], names, logic.category_map(state)),
+        "stores": logic.store_list(state),
+        "list": [{**g, "store": stores.get(logic.norm(g["name"]), "")} for g in lines],
         "staples": staples,
         "recipes": recipes,
         "meals": meals,
@@ -275,6 +278,39 @@ def finish(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
     lines = [x for x in repo.state()["lines"] if x.get("done") and (only is None or x["id"] in only)]
     repo.delete_many([(LINE, x["id"]) for x in lines])
     return fresh(repo)
+
+
+# --------------------------------------------------------------------------- #
+# Läden
+# --------------------------------------------------------------------------- #
+
+
+@route("POST", "/stores", "einkauf")
+def save_store(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Laden anlegen, mit bekannter `id` umbenennen."""
+    body = parse_body(event)
+    store_id = logic.clean_store_id(body.get("id") or new_id())
+    stores = logic.upsert_store(logic.store_list(repo.state()), store_id, logic.clean_name(body.get("name")))
+    repo.put(STORES, {"id": "all", "stores": stores})
+    return quick_view(repo)
+
+
+@route("DELETE", "/stores/{id}", "einkauf")
+def delete_store(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Laden löschen. Für seine Artikel gilt wieder der Supermarkt."""
+    state = repo.state()
+    repo.put(STORES, {"id": "all", "stores": [s for s in logic.store_list(state) if s["id"] != params["id"]]})
+    repo.delete_many([(ITEM_STORE, i["id"]) for i in state["item_stores"] if i["store"] == params["id"]])
+    return quick_view(repo)
+
+
+@route("PUT", "/item-stores", "einkauf")
+def save_item_stores(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
+    """Laden je Artikel merken. Gilt überall, wo der Artikel vorkommt."""
+    items = logic.clean_item_stores(parse_body(event).get("items"))
+    repo.put_many([(ITEM_STORE, i) for i in items if i["store"]])
+    repo.delete_many([(ITEM_STORE, i["id"]) for i in items if not i["store"]])
+    return quick_view(repo)
 
 
 # --------------------------------------------------------------------------- #

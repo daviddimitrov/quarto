@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -13,14 +14,17 @@ import type {
   ListKind,
   Staple,
   State,
+  Store,
 } from "./api";
 import {
   byName,
   categoryFor,
   einkaufRoute,
   formatQty,
+  groupByStore,
   routeHash,
   sectionsByCategory,
+  storeChanges,
   type EinkaufView,
   type Route,
 } from "./logic";
@@ -33,7 +37,8 @@ import {
   SwipeView,
 } from "./dinner";
 import { EinkaufStore, newId } from "./offline";
-import { AmountDialog, ItemDialog, QuickAdd } from "./parts";
+import { StoreSettings } from "./laeden";
+import { AmountDialog, ItemDialog, QuickAdd, StoreSelect } from "./parts";
 import "./einkauf.css";
 import { EmptyState, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
@@ -137,13 +142,19 @@ function partIcon(p: Part): string {
 function GroupRow({
   group,
   done,
+  stores,
   onCheck,
   onEdit,
+  onStore,
+  onNewStore,
 }: {
   group: Group;
   done: boolean;
+  stores: Store[];
   onCheck: () => void;
   onEdit: () => void;
+  onStore: (id: string) => void;
+  onNewStore: (store: Store) => void;
 }) {
   const [open, setOpen] = useState(false);
   const qty = formatQty(group.qty, group.unit);
@@ -187,9 +198,17 @@ function GroupRow({
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn" onClick={onEdit}>
-              <i className="bi bi-pencil" /> Menge ändern
-            </button>
+            <div className="parts-actions">
+              <StoreSelect
+                value={group.store ?? ""}
+                stores={stores}
+                onChange={onStore}
+                onNew={onNewStore}
+              />
+              <button type="button" className="btn" onClick={onEdit}>
+                <i className="bi bi-pencil" /> Menge ändern
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -306,13 +325,22 @@ function UndoBar({ undo, onUndo, onClose }: { undo: Undo | null; onUndo: () => v
   );
 }
 
-function ListView({ state, store }: { state: State; store: EinkaufStore }) {
+function ListView({
+  state,
+  store,
+  api,
+}: {
+  state: State;
+  store: EinkaufStore;
+  api: EinkaufApi;
+}) {
   const [editing, setEditing] = useState<Group | null>(null);
   const undo = useUndo(store);
   const categories = state.categories ?? [];
-  const sections = sectionsByCategory(
+  const stores = state.stores ?? [];
+  const byStore = groupByStore(
     state.list.filter((g) => !g.done),
-    categories,
+    stores,
   );
   // Während „Einkauf abschließen“ noch zurückgenommen werden kann, ist der Wagen schon leer
   const done = state.list
@@ -320,6 +348,20 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
     .sort(byName);
 
   const check = (g: Group) => undo.check(g);
+  const row = (g: Group, done = false) => (
+    <GroupRow
+      key={g.key}
+      group={g}
+      done={done}
+      stores={stores}
+      onCheck={() => check(g)}
+      onEdit={() => setEditing(g)}
+      onStore={(id) =>
+        void store.run(() => api.saveItemStores([{ name: g.name, store: id }]))
+      }
+      onNewStore={(s) => void store.run(() => api.saveStore(s))}
+    />
+  );
 
   return (
     <>
@@ -358,29 +400,36 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
           </EmptyState>
         )}
       </div>
-      {sections.map((section) => (
-        <section
-          key={section.key}
-          className="category"
-          aria-label={section.label}
-        >
-          <div className="section-head category-head">
-            <span>{section.label}</span>
-            <span className="mono muted">{section.items.length}</span>
-            <span className="rule" />
-          </div>
-          <div className="list">
-            {section.items.map((g) => (
-              <GroupRow
-                key={g.key}
-                group={g}
-                done={false}
-                onCheck={() => check(g)}
-                onEdit={() => setEditing(g)}
-              />
-            ))}
-          </div>
-        </section>
+      {byStore.map((shop) => (
+        <Fragment key={shop.id}>
+          {/* Nur Supermarkt: die Liste sieht aus wie ohne Läden */}
+          {(shop.id || byStore.length > 1) && (
+            <h2 className="store-head">
+              <i className="bi bi-shop" />
+              {shop.name}
+            </h2>
+          )}
+          {shop.id ? (
+            <div className="list">
+              {[...shop.items].sort(byName).map((g) => row(g))}
+            </div>
+          ) : (
+            sectionsByCategory(shop.items, categories).map((section) => (
+              <section
+                key={section.key}
+                className="category"
+                aria-label={section.label}
+              >
+                <div className="section-head category-head">
+                  <span>{section.label}</span>
+                  <span className="mono muted">{section.items.length}</span>
+                  <span className="rule" />
+                </div>
+                <div className="list">{section.items.map((g) => row(g))}</div>
+              </section>
+            ))
+          )}
+        </Fragment>
       ))}
       {done.length > 0 && (
         <>
@@ -390,15 +439,7 @@ function ListView({ state, store }: { state: State; store: EinkaufStore }) {
             <span className="rule" />
           </div>
           <div className="list">
-            {done.map((g) => (
-              <GroupRow
-                key={g.key}
-                group={g}
-                done
-                onCheck={() => check(g)}
-                onEdit={() => setEditing(g)}
-              />
-            ))}
+            {done.map((g) => row(g, true))}
           </div>
           <button
             type="button"
@@ -519,10 +560,19 @@ function StapleView({
           item={editing}
           nameEditable
           suggestions={state.suggestions}
+          stores={state.stores ?? []}
+          onNewStore={(s) => void run(() => api.saveStore(s))}
           onClose={() => setEditing(null)}
-          onSave={(item) => {
+          onSave={(item, storeId) => {
             setEditing(null);
-            void run(() => api.editStaple(editing.id, kind, item));
+            const changes = storeChanges(
+              [{ name: item.name, store: storeId }],
+              state.suggestions,
+            );
+            void run(async () => {
+              if (changes.length) await api.saveItemStores(changes);
+              return api.editStaple(editing.id, kind, item);
+            });
           }}
           onDelete={() => {
             setEditing(null);
@@ -657,11 +707,19 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
             </button>
           )}
           {einstellungen && (
-            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} bereich="einkauf" />
+            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} bereich="einkauf">
+              {state && darf("einkauf") && (
+                <StoreSettings
+                  stores={state.stores ?? []}
+                  run={run}
+                  api={api}
+                />
+              )}
+            </KontoEinfach>
           )}
           {!state && !error && !einstellungen && <Skeleton rows={6} />}
           {state && route.view === "liste" && (
-            <ListView state={state} store={store} />
+            <ListView state={state} store={store} api={api} />
           )}
           {state && route.view === "dinner" && (
             <DinnerView state={state} run={run} api={api} />

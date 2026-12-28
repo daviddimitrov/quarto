@@ -21,7 +21,11 @@
 .parts li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border-soft); font-size: 14px; }
 .parts li > i { color: var(--faint); }
 .parts li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: break-word; }
-.parts .btn { display: flex; gap: 6px; margin-left: auto; }
+.parts .btn { display: flex; flex: none; gap: 6px; }
+.parts-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.parts-actions .inline-input { flex: 1 1 100%; min-height: 44px; }
+.store-head { display: flex; align-items: center; gap: 10px; margin: 26px 0 10px; font-size: 19px; font-weight: 700; }
+.store-head i { color: var(--glow); }
 .item-row.checked .qty, .item-row.checked .origin { color: var(--faint); }
 /* In Haushalt und Lebensmittel heißt abgehakt „steht auf der Liste“, nicht durchgestrichen */
 .row.item-row.staple-on:not(.open) .name { color: var(--text); text-decoration: none; }
@@ -83,15 +87,19 @@
 .ing-row .name-field input { padding: 9px 10px; }
 @media (min-width: 900px) { .ing-row .name-field input, .ing-row .ing-qty, .ing-row .ing-unit { font-size: 14px; } }
 
+@media (min-width: 900px) { .ing-row:has(.ing-store) { grid-template-columns: minmax(0, 1fr) 64px 84px 150px auto auto; } }
+.ing-store .inline-input { width: 100%; }
+
 /* Handy: je Zutat zwei Zeilen, damit der Name nicht abgeschnitten wird */
 @media (max-width: 899px) {
   .recipe-form .ing-list { padding: 0 12px; }
   .ing-list { gap: 0; }
-  .ing-row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "name name remove" "qty unit pantry"; gap: 8px; padding: 14px 0; }
+  .ing-row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "name name remove" "qty unit pantry" "store store store"; gap: 8px; padding: 14px 0; }
   .ing-row + .ing-row { border-top: 1px solid rgba(255, 255, 255, 0.1); }
   .ing-row .name-field { grid-area: name; }
   .ing-row .ing-qty { grid-area: qty; }
   .ing-row .ing-unit { grid-area: unit; }
+  .ing-row .ing-store { grid-area: store; }
   .ing-row input, .ing-row select { min-height: 46px; }
   .ing-row .name-field input { font-weight: 700; }
   .ing-row .icon-btn.small { grid-area: remove; justify-self: end; width: 46px; height: 46px; border-color: transparent; }

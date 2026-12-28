@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 
 import { Dialog } from "../todo/dialogs";
-import type { ItemInput } from "./api";
-import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, type Suggestion } from "./logic";
+import type { ItemInput, Store } from "./api";
+import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, storeFor, SUPERMARKET, type Suggestion } from "./logic";
+import { newId } from "./offline";
 
 /** Vorschläge unter einem Eingabefeld. onMouseDown statt onClick, damit das Feld den Fokus behält. */
 function SuggestionList({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
@@ -158,6 +159,58 @@ export function QtyFields({
   );
 }
 
+/** Laden wählen. „+ Neuer Laden …“ legt ihn beim Verlassen des Felds an und wählt ihn gleich aus. */
+export function StoreSelect({ value, stores, onChange, onNew }: { value: string; stores: Store[]; onChange: (id: string) => void; onNew: (store: Store) => void }) {
+  // Name, der gerade getippt wird, null = Auswahl
+  const [typed, setTyped] = useState<string | null>(null);
+  // Bis der Server geantwortet hat, steht der neue Laden noch nicht in `stores`
+  const [added, setAdded] = useState<Store | null>(null);
+  const all = added && !stores.some((s) => s.id === added.id) ? [...stores, added] : stores;
+  const finish = () => {
+    const name = typed?.replace(/\s+/g, " ").trim() ?? "";
+    setTyped(null);
+    if (!name) return;
+    const same = [{ id: "", name: SUPERMARKET }, ...all].find((s) => s.name.toLowerCase() === name.toLowerCase());
+    const store = same ?? { id: newId(), name };
+    if (!same) {
+      setAdded(store);
+      onNew(store);
+    }
+    onChange(store.id);
+  };
+  if (typed !== null)
+    return (
+      <input
+        className="inline-input"
+        aria-label="Name des neuen Ladens"
+        placeholder="Name des Ladens"
+        maxLength={80}
+        autoFocus
+        autoCapitalize="words"
+        enterKeyHint="done"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={finish}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          e.currentTarget.blur();
+        }}
+      />
+    );
+  return (
+    <select className="inline-input" aria-label="Laden" value={all.some((s) => s.id === value) ? value : ""} onChange={(e) => (e.target.value === "+neu" ? setTyped("") : onChange(e.target.value))}>
+      <option value="">{SUPERMARKET}</option>
+      {all.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+      <option value="+neu">+ Neuer Laden …</option>
+    </select>
+  );
+}
+
 const qtyText = (qty: number | null | undefined) => (qty === null || qty === undefined ? "" : String(qty).replace(".", ","));
 
 /**
@@ -169,6 +222,8 @@ export function ItemDialog({
   item,
   nameEditable,
   suggestions,
+  stores,
+  onNewStore,
   onSave,
   onDelete,
   onClose,
@@ -177,18 +232,23 @@ export function ItemDialog({
   item: { name: string; qty?: number | null; unit?: string };
   nameEditable: boolean;
   suggestions: Suggestion[];
-  onSave: (item: ItemInput) => void;
+  stores: Store[];
+  onNewStore: (store: Store) => void;
+  onSave: (item: ItemInput, store: string) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(qtyText(item.qty));
   const [unit, setUnit] = useState(item.unit ?? "");
+  const [picked, setPicked] = useState<string | null>(null);
+  // Beim Umbenennen behält der Artikel seinen Laden, außer der neue Name hat schon einen
+  const store = picked ?? storeFor(name, suggestions, storeFor(item.name, suggestions));
   const parsed = parseQty(qty);
   const valid = name.trim() !== "" && !Number.isNaN(parsed);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit });
+    if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit }, store);
   };
   return (
     <Dialog title={title} small onClose={onClose}>
@@ -205,6 +265,10 @@ export function ItemDialog({
           </label>
         )}
         <QtyFields qty={qty} unit={unit} onQty={setQty} onUnit={setUnit} />
+        <div className="field">
+          <span>Laden</span>
+          <StoreSelect value={store} stores={stores} onChange={setPicked} onNew={onNewStore} />
+        </div>
         <div className="actions">
           {onDelete && (
             <button type="button" className="btn danger" onClick={onDelete} style={{ marginRight: "auto" }}>

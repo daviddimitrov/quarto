@@ -56,9 +56,10 @@ describe("applyOp", () => {
   });
 
   it("files a line added offline under its known category, unknown ones under Sonstiges", () => {
-    const s = state([], { suggestions: [{ name: "Äpfel", unit: "Stück", category: "obst-gemuese" }] });
+    const s = state([], { suggestions: [{ name: "Äpfel", unit: "Stück", category: "obst-gemuese", store: "dm" }] });
     const added = applyOp(s, { type: "add", id: "x", item: { name: "äpfel", qty: 3, unit: "Stück" } });
     expect(added.list[0].category).toBe("obst-gemuese");
+    expect(added.list[0].store).toBe("dm");
     const other = applyOp(s, { type: "add", id: "y", item: { name: "Geschenkband", qty: null, unit: "" } });
     expect(other.list[0].category).toBe("sonstiges");
   });
