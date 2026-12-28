@@ -408,6 +408,7 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/tagebuch', [M.GET, M.PUT]],
       ['/user/{userId}/tagebuch/{datum}', [M.PUT]],
       ['/user/{userId}/bauchtagebuch', [M.GET, M.PUT]],
+      ['/user/{userId}/auszeit', [M.PUT]],
       ['/user/{userId}/bauchtagebuch/{datum}', [M.PUT]],
       ['/user/{userId}/morgen', [M.GET, M.PUT]],
       ['/user/{userId}/morgen/termine', [M.GET]],

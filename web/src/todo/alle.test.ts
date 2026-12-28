@@ -75,6 +75,7 @@ describe("Alle", () => {
       rhythm: "do",
       today: 0,
       tageszeit: null,
+      zuhause: false,
     });
     expect(editBody({ ...form, duration: "" }, t, "arbeit", [])).toMatchObject({ priorityLevel: { id: null }, duration: null });
     expect(editBody(form, task({ evergreen: true }), "privat", [])).toEqual({ name: "Fenster", notiz: "n", subtasks: [], tageszeit: null });

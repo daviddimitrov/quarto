@@ -1,5 +1,6 @@
 /** Zugriff auf die To-Do-API über CloudFront (`/api/todo/…`, das Präfix schneidet CloudFront ab). */
 
+import type { AuszeitBody } from "./auszeit";
 import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../auth";
 import type { AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
@@ -172,9 +173,9 @@ export class TodoApi {
     return this.request<Task[]>("GET", await this.userPath("/tasks/today?kontext=alle"));
   }
 
-  /** Einmaliges ohne Heute-Markierung (Einmalig), Privat und Arbeit. */
-  async long(): Promise<Task[]> {
-    return this.request<Task[]>("GET", await this.userPath("/tasks/long?kontext=alle"));
+  /** Einmaliges ohne Heute-Markierung (Einmalig). „alle“ lässt gerade Pausiertes weg. */
+  async long(kontext: Kontext | "alle" = "alle"): Promise<Task[]> {
+    return this.request<Task[]>("GET", await this.userPath(`/tasks/long?kontext=${kontext}`));
   }
 
   /** Alle Aufgaben, hier nur für die Evergreens gebraucht. Arbeitsvorlagen liefert „alle“ nur werktags. */
@@ -223,8 +224,13 @@ export class TodoApi {
 
   // ---------- Konto ----------
 
-  async putProfile(body: { dailyLimit: number; maxLimit: number; vacationFrom: string | null; vacationTo: string | null; abendAb?: string; ort?: Ort | null }): Promise<Profile> {
+  async putProfile(body: { dailyLimit: number; maxLimit: number; abendAb?: string; ort?: Ort | null }): Promise<Profile> {
     return this.request<Profile>("PUT", await this.userPath("/profile"), body);
+  }
+
+  /** Setzt oder beendet (null) Urlaub und Reise. Was fehlt, bleibt. */
+  async setAuszeit(body: AuszeitBody): Promise<Profile> {
+    return this.request<Profile>("PUT", await this.userPath("/auszeit"), body);
   }
 
   async putNotifications(notifications: Notification[]): Promise<{ notifications: Notification[] }> {

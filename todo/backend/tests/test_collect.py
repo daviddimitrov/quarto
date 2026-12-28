@@ -49,16 +49,41 @@ def test_nacht_vergisst_gezogenes(profile, db):
     assert "nach" not in get(db, "gezogen")
 
 
-def test_urlaub_haelt_listen_leer_und_verschiebt_danach(profile, db):
+def auszeit(db, art, von, bis):
     db.update_item(
         Key={"PK": f"USER#{USER}", "SK": "PROFILE"},
-        UpdateExpression="SET vacation_from = :f, vacation_to = :t",
-        ExpressionAttributeValues={":f": iso(-5), ":t": iso(-1)},
+        UpdateExpression=f"SET {art}_from = :f, {art}_to = :t",
+        ExpressionAttributeValues={":f": von, ":t": bis},
     )
-    add_task(db, "t", due_date=iso(-3), duration=5, rhythm=7)
-    result = collect_today.collect_for_user(USER, nightly=True)
-    assert result["verschoben"] == 1
-    assert get(db, "t")["due_date"] == iso(2)
+
+
+def aufgaben_fuer_auszeit(db):
+    add_task(db, "arbeit", kontext="arbeit", due_date="2026-11-30", rhythm=7)
+    add_task(db, "bad", zuhause=True, due_date="2026-11-30", duration=5, rhythm=7)
+    add_task(db, "medizin", due_date="2026-11-30", duration=0, rhythm=1)
+    add_task(db, "paket", zuhause=True, long_term=True, deadline="2026-11-30")
+
+
+def test_urlaub_pausiert_nur_arbeit(profile, db, monkeypatch):
+    at(monkeypatch, 2026, 11, 30)  # Montag
+    aufgaben_fuer_auszeit(db)
+    auszeit(db, "vacation", "2026-11-28", "2026-12-01")
+    collect_today.collect_for_user(USER, nightly=True)
+    assert [get(db, t)["today"] for t in ("arbeit", "bad", "medizin", "paket")] == [0, 1, 1, 1]
+
+
+def test_reise_pausiert_nur_zuhause_und_verschiebt_danach(profile, db, monkeypatch):
+    at(monkeypatch, 2026, 11, 30)
+    aufgaben_fuer_auszeit(db)
+    auszeit(db, "travel", "2026-11-28", "2026-12-01")
+    collect_today.collect_for_user(USER, nightly=True)
+    assert [get(db, t)["today"] for t in ("arbeit", "bad", "medizin", "paket")] == [1, 0, 1, 0]
+    at(monkeypatch, 2026, 12, 2)
+    assert collect_today.collect_for_user(USER, nightly=True)["verschoben"] == 1
+    assert get(db, "bad")["due_date"] == "2026-12-04"
+    assert get(db, "medizin")["due_date"] == "2026-11-30"
+    assert get(db, "paket")["today"] == 1
+    assert "travel_from" not in db.get_item(Key={"PK": f"USER#{USER}", "SK": "PROFILE"})["Item"]
 
 
 def test_lambda_handler_nacht_und_manuell(profile, db, monkeypatch):

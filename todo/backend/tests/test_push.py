@@ -123,7 +123,7 @@ def test_lambda_handler_schickt_zur_eingestellten_zeit(profile, db, no_network, 
     assert no_network[-1]["title"] == "ASAP: Ofen"
 
 
-def test_lambda_handler_im_urlaub_still(profile, db, no_network, monkeypatch):
+def test_lambda_handler_im_urlaub_nur_ohne_arbeit(profile, db, no_network, monkeypatch):
     monkeypatch.setattr(push, "datetime", Saturday730)
     db.update_item(
         Key={"PK": f"USER#{USER}", "SK": "PROFILE"},
@@ -131,9 +131,12 @@ def test_lambda_handler_im_urlaub_still(profile, db, no_network, monkeypatch):
         ExpressionAttributeValues={":f": "2026-11-27", ":t": "2026-11-30"},
     )
     push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
-    add_task(db, "a", name="Ofen", priority=1, today=1)
+    add_task(db, "a", name="Folien", priority=1, today=1, kontext="arbeit")
     push.lambda_handler({}, None)
     assert not no_network
+    add_task(db, "b", name="Ofen", priority=1, today=1)
+    push.lambda_handler({}, None)
+    assert no_network[-1]["title"] == "ASAP: Ofen"
 
 
 class Monday(datetime):

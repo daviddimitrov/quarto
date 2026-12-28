@@ -535,13 +535,13 @@ export class TodoStore {
     if (done !== undefined) this.save(taskId, { subtaskDone: { id: subId, done } });
   }
 
-  /** Details-Dialog: Unteraufgaben (eine pro Zeile), Notiz und Tageszeit. */
-  saveDetails(id: string, subtasksText: string, notiz: string, tageszeit: Tageszeit | null): void {
+  /** Details-Dialog: Unteraufgaben (eine pro Zeile), Notiz, Tageszeit und „Nur zu Hause“. */
+  saveDetails(id: string, subtasksText: string, notiz: string, tageszeit: Tageszeit | null, zuhause: boolean): void {
     const old = this.find(id)?.subtasks;
     const subtasks = linesToSubtasks(subtasksText, old);
     const note = notiz.trim();
-    if (!this.update(id, (t) => ({ ...t, notiz: note || null, subtasks, tageszeit }))) return;
-    this.save(id, { notiz: note, subtasks, tageszeit });
+    if (!this.update(id, (t) => ({ ...t, notiz: note || null, subtasks, tageszeit, zuhause }))) return;
+    this.save(id, { notiz: note, subtasks, tageszeit, zuhause });
   }
 
   setDeadline(id: string, value: string): void {

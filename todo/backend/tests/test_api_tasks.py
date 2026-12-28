@@ -128,16 +128,12 @@ def test_profil_lesen_und_schreiben(profile):
     status, body = call("GET /user/{userId}/profile")
     assert body["dailyLimit"] == 15
     assert body["plantaConnected"] is False
-    ok = {"dailyLimit": 20, "maxLimit": 40, "vacationFrom": iso(1), "vacationTo": iso(3)}
+    ok = {"dailyLimit": 20, "maxLimit": 40}
     status, body = call("PUT /user/{userId}/profile", ok)
     assert status == 200
-    assert body["vacationTo"] == iso(3)
+    assert body["maxLimit"] == 40
     assert call("PUT /user/{userId}/profile", {"dailyLimit": "x", "maxLimit": 1})[0] == 400
     assert call("PUT /user/{userId}/profile", {"dailyLimit": 50, "maxLimit": 40})[0] == 400
-    assert call("PUT /user/{userId}/profile", {**ok, "vacationTo": None})[0] == 400
-    assert call("PUT /user/{userId}/profile", {**ok, "vacationTo": iso(-5)})[0] == 400
-    assert call("PUT /user/{userId}/profile", {**ok, "vacationTo": "kaputt"})[0] == 400
-    assert call("PUT /user/{userId}/profile", {"dailyLimit": 20, "maxLimit": 40})[1]["vacationFrom"] is None
     assert call("GET /user/{userId}/profile")[1]["abendAb"] == "18:00"
     assert call("PUT /user/{userId}/profile", {**ok, "abendAb": "17:30"})[1]["abendAb"] == "17:30"
     assert call("PUT /user/{userId}/profile", {**ok, "abendAb": "17:10"})[0] == 400
@@ -327,3 +323,30 @@ def test_einzelner_unteraufgaben_haken_laesst_andere_stehen(profile, db):
     )
     assert status == 200
     assert [(s["name"], s["done"]) for s in body["subtasks"]] == [("Morgens", True), ("Rosa", True)]
+
+
+def test_auszeit_planen_und_beenden(profile, db):
+    route = "PUT /user/{userId}/auszeit"
+    heute = lambda: {t["id"] for t in call("GET /user/{userId}/tasks/today", query={"kontext": "alle"})[1]}  # noqa: E731
+    add_task(db, "bad", today=1, due_date=iso(-3), rhythm=7)
+    add_task(db, "medizin", today=1, due_date=iso(), rhythm=1)
+    add_task(db, "pflanze", today=1, planta_key="p:w")
+    zeit = {"von": iso(-3), "bis": iso(3)}
+    status, body = call(route, {"travel": zeit, "zuhause": {"bad": True}})
+    assert (status, body["travelTo"], body["vacationTo"]) == (200, iso(3), None)
+    assert heute() == {"medizin"}
+    # Unterwegs Angelegtes kommt ohne Zutun
+    add_task(db, "neu", today=1, spontan=True)
+    assert heute() == {"medizin", "neu"}
+    # Die Zeitlimits lassen die Auszeit in Ruhe
+    assert call("PUT /user/{userId}/profile", {"dailyLimit": 20, "maxLimit": 40})[1]["travelTo"] == iso(3)
+    # Früher zurück: drei freie Tage, nur Pausiertes rückt
+    assert call(route, {"travel": None})[1]["travelTo"] is None
+    assert api.get_item(USER, "bad")["due_date"] == iso()
+    assert api.get_item(USER, "medizin")["due_date"] == iso()
+    # Vor dem Start abgesagt: nichts rückt
+    call(route, {"travel": {"von": iso(1), "bis": iso(3)}})
+    call(route, {"travel": None})
+    assert api.get_item(USER, "bad")["due_date"] == iso()
+    for kaputt in ({"von": iso(3), "bis": iso()}, {"von": iso()}, {"von": "x", "bis": "y"}, "x"):
+        assert call(route, {"vacation": kaputt})[0] == 400

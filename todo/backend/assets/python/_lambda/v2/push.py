@@ -30,7 +30,7 @@ import gluecksmomente
 import morgen
 import rechte
 import tagebuch
-from collect_today import AWS_CONFIG, query_all, table
+from collect_today import AWS_CONFIG, pausiert, query_all, table
 
 VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
 VAPID_SUB = os.environ.get("VAPID_SUB", "mailto:d.taureck@gmail.com")
@@ -156,9 +156,16 @@ def waits_for_evening(task, now, start):
     return task.get("tageszeit") == "abends" and "02:00" <= hhmm < start
 
 
+def ohne_auszeit(items):
+    """Aufgaben, die heute nicht wegen Urlaub oder Reise ruhen."""
+    profile = next((i for i in items if i["SK"] == "PROFILE"), {})
+    day = (datetime.now(ZoneInfo("Europe/Berlin")) - timedelta(hours=2)).date().isoformat()
+    return [i for i in items if i["SK"].startswith("TASK#") and not pausiert(i, profile, day)]
+
+
 def all_today(items):
     """Alles auf Heute, mit Tagebüchern, Glücksmomenten und „Morgen planen“, die nicht als Aufgabe gespeichert sind."""
-    tasks = [i for i in items if i["SK"].startswith("TASK#") and i.get("today") == 1]
+    tasks = [i for i in ohne_auszeit(items) if i.get("today") == 1]
     return (
         tasks + tagebuch.todos(items) + bauchtagebuch.todos(items) + gluecksmomente.todos(items) + morgen.todos(items)
     )
@@ -312,11 +319,7 @@ def morning_message(items, today):
     """ASAP-Aufgaben auf heute und Deadlines bis heute. None, wenn nichts ansteht."""
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     start = abend_ab(items)
-    tasks = [
-        i
-        for i in items
-        if i["SK"].startswith("TASK#") and not i.get("inaktiv") and not waits_for_evening(i, now, start)
-    ]
+    tasks = [i for i in ohne_auszeit(items) if not i.get("inaktiv") and not waits_for_evening(i, now, start)]
     asap = [
         t["name"]
         for t in tasks
@@ -422,13 +425,6 @@ def lambda_handler(event, context):
         ]
         evening = slot == (profile.get("abend_ab") or ABEND_AB)
         if not due and not evening:
-            continue
-        if (
-            profile.get("vacation_from")
-            and profile.get("vacation_to")
-            and profile["vacation_from"] <= today <= profile["vacation_to"]
-        ):
-            results[user_id] = "urlaub"
             continue
         items = query_all(profile["PK"])
         sent = []

@@ -246,10 +246,18 @@ describe("TodoApi", () => {
     ]);
   });
 
+  it("setzt und beendet Auszeiten", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.setAuszeit({ travel: null, zuhause: { a: true } });
+    const [, init] = fetch.mock.calls.find(([url]) => String(url).endsWith("/user/7/auszeit")) as unknown as [string, RequestInit];
+    expect([init.method, JSON.parse(String(init.body))]).toEqual(["PUT", { travel: null, zuhause: { a: true } }]);
+  });
+
   it("talks to Konto, Aufbruch and Kino & TV", async () => {
     const fetch = mockFetch();
     const api = new TodoApi(config, () => "david");
-    await api.putProfile({ dailyLimit: 30, maxLimit: 60, vacationFrom: null, vacationTo: null });
+    await api.putProfile({ dailyLimit: 30, maxLimit: 60 });
     await api.putNotifications([{ time: "07:30", days: "taeglich", kind: "morgen" }]);
     await api.redistribute();
     await api.planta("connect", "abc");

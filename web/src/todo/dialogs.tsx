@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { PRIORITIES, formFields, formProblem, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
+import { isWork } from "./logic";
 import type { Kontext, Tageszeit, Task } from "./types";
+import "./auszeit.css";
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
 export function Dialog({ title, small, action, onClose, children }: { title: string; small?: boolean; /** Knopf rechts neben dem Titel. */ action?: ReactNode; onClose: () => void; children: ReactNode }) {
@@ -51,19 +53,32 @@ function TageszeitPicker({ value, onChange }: { value: Tageszeit | null; onChang
   );
 }
 
+/** Ausgeschaltet kommt die Aufgabe auch auf Reisen. */
+function ZuhauseSchalter({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="switch-row az-schalter">
+      <b>Nur zu Hause</b>
+      <span className="muted small">Pausiert, wenn du verreist bist</span>
+      <input type="checkbox" role="switch" className="switch" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
 /** Details: Unteraufgaben (eine pro Zeile) und Notiz, für Heute und Einmalig. */
-export function DetailsDialog({ task, onSave, onClose }: { task: Task; onSave: (subtasks: string, notiz: string, tageszeit: Tageszeit | null) => void; onClose: () => void }) {
+export function DetailsDialog({ task, onSave, onClose }: { task: Task; onSave: (subtasks: string, notiz: string, tageszeit: Tageszeit | null, zuhause: boolean) => void; onClose: () => void }) {
   const [subtasks, setSubtasks] = useState((task.subtasks ?? []).map((s) => s.name).join("\n"));
   const [notiz, setNotiz] = useState(task.notiz ?? "");
   const [tageszeit, setTageszeit] = useState(task.tageszeit ?? null);
+  const [zuhause, setZuhause] = useState(!!task.zuhause);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSave(subtasks, notiz, tageszeit);
+    onSave(subtasks, notiz, tageszeit, zuhause);
   };
   return (
     <Dialog title={task.name} onClose={onClose}>
       <form onSubmit={submit}>
         <TageszeitPicker value={tageszeit} onChange={setTageszeit} />
+        {!isWork(task) && <ZuhauseSchalter value={zuhause} onChange={setZuhause} />}
         <label className="field">
           <span>Unteraufgaben, eine pro Zeile</span>
           <textarea rows={5} value={subtasks} onChange={(e) => setSubtasks(e.target.value)} />
@@ -169,7 +184,7 @@ export function TaskDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const fields = formFields(!!task?.evergreen, kontext);
   const { privateOnly, schedule } = fields;
-  const field = (key: Exclude<keyof TaskForm, "tageszeit" | "inaktiv">) => ({
+  const field = (key: Exclude<keyof TaskForm, "tageszeit" | "inaktiv" | "zuhause">) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
   });
@@ -241,6 +256,7 @@ export function TaskDialog({
           </div>
         )}
         <TageszeitPicker value={form.tageszeit} onChange={(tageszeit) => setForm((f) => ({ ...f, tageszeit }))} />
+        {privateOnly && <ZuhauseSchalter value={!!form.zuhause} onChange={(zuhause) => setForm((f) => ({ ...f, zuhause }))} />}
         <label className="field">
           <span>Unteraufgaben, eine pro Zeile</span>
           <textarea rows={3} {...field("subtasks")} />

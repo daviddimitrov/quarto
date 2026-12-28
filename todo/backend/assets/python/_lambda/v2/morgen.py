@@ -10,7 +10,18 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import rechte
-from collect_today import PLAN, auswahl, kennung, kontext, query_all, table, tomorrow_budget
+from collect_today import (
+    AUSZEITEN,
+    PLAN,
+    auswahl,
+    kennung,
+    kontext,
+    pausiert,
+    query_all,
+    table,
+    tomorrow_budget,
+    verschoben,
+)
 
 
 def morgen():
@@ -23,18 +34,18 @@ def copy_id(evergreen_id, tag):
     return f"ev-{evergreen_id}-{tag}"
 
 
-def im_urlaub(profile, tag):
-    """Urlaub heute oder morgen: Die Listen bleiben leer oder die Fälligkeiten rücken nachts, ein Plan hielte nicht."""
-    start, ende = profile.get("vacation_from"), profile.get("vacation_to")
-    return bool(start and ende and start <= tag.isoformat() and (tag - timedelta(days=1)).isoformat() <= ende)
-
-
 def stand(items, tag=None):
     """Vorschlag oder gespeicherter Plan für morgen. `aufgaben` sind rohe Aufgaben, api.py formt sie um."""
     tag = tag or morgen()
     iso = tag.isoformat()
     profile = next(i for i in items if i["SK"] == "PROFILE")
     plan = next((i for i in items if i["SK"] == PLAN + iso), None)
+    # Endet eine Auszeit heute, rückt der Nachtlauf das Pausierte. Der Plan rechnet schon mit den neuen Terminen
+    for art in AUSZEITEN:
+        von, bis = profile.get(f"{art}_from"), profile.get(f"{art}_to")
+        if von and bis and iso > bis:
+            for t, due in verschoben([i for i in items if i["SK"].startswith("TASK#")], art, von, bis):
+                t["due_date"] = due
     # Pflanzen aus Planta stehen immer auf Heute, die plant niemand
     tasks = [
         i
@@ -42,6 +53,7 @@ def stand(items, tag=None):
         if i["SK"].startswith("TASK#")
         and not i.get("planta_key")
         and not i.get("inaktiv")
+        and not pausiert(i, profile, iso)
         and (kontext(i) == "privat" or tag.weekday() < 5)
     ]
     evergreens = [t for t in tasks if t.get("evergreen")]
@@ -59,7 +71,6 @@ def stand(items, tag=None):
     return {
         "datum": iso,
         "geplant": plan is not None,
-        "urlaub": im_urlaub(profile, tag),
         "budget": budget,
         "drin": [t["id"] for t in aufgaben if t["SK"] in chosen]
         + [kopien[t["id"]] for t in tasks if t["id"] in kopien],
@@ -74,7 +85,7 @@ def todos(items):
     if profile is None or not rechte.darf(rechte.bereiche({"cognito:groups": profile.get("rolle")}), "todo"):
         return []
     tag = morgen()
-    if im_urlaub(profile, tag) or any(i["SK"] == PLAN + tag.isoformat() for i in items):
+    if any(i["SK"] == PLAN + tag.isoformat() for i in items):
         return []
     return [{"SK": PLAN, "name": "Morgen planen", "today": 1, "tageszeit": "abends"}]
 
