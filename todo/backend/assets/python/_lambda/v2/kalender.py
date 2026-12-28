@@ -6,6 +6,7 @@ geheim und liegt in SSM (siehe README). Termine werden nie gespeichert, sondern 
 
 import json
 import os
+import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -17,6 +18,9 @@ from collect_today import AWS_CONFIG
 
 URL_PARAM = os.environ.get("KALENDER_PARAM", "/quarto/google-kalender")
 BERLIN = ZoneInfo("Europe/Berlin")
+# Apps Script antwortet ab und zu mit 404 oder einer HTML-Seite, der nächste Versuch klappt meist.
+# Sekunden je Versuch, zusammen unter dem Lambda-Limit von 25 s
+VERSUCHE = (9, 6, 5)
 
 
 def adresse():
@@ -26,10 +30,10 @@ def adresse():
     return params[0]["Value"].strip() if params else None
 
 
-def anfrage(url):
+def anfrage(url, sekunden):
     if not url.startswith("https://script.google.com/"):
         raise ValueError("Keine Apps-Script-Adresse")
-    with urllib.request.urlopen(url, timeout=20) as response:  # noqa: S310 - oben auf https geprüft
+    with urllib.request.urlopen(url, timeout=sekunden) as response:  # noqa: S310 - oben auf https geprüft
         return json.loads(response.read())
 
 
@@ -58,12 +62,19 @@ def termine(tag: date):
     if url is None:
         return {"termine": [], "fehler": False}
     von, bis = (g.isoformat() for g in grenzen(tag))
-    try:
-        daten = anfrage(f"{url}?{urllib.parse.urlencode({'von': von, 'bis': bis})}")
-    except Exception as e:  # Google weg oder Zugang entzogen: Planen muss trotzdem gehen
-        # Ohne Meldungstext, darin könnte die geheime Adresse stehen
-        print(f"Google-Kalender nicht lesbar: {type(e).__name__} {getattr(e, 'code', '')}")
+    for nummer, sekunden in enumerate(VERSUCHE):
+        if nummer:
+            time.sleep(1)
+        try:
+            daten = anfrage(f"{url}?{urllib.parse.urlencode({'von': von, 'bis': bis})}", sekunden)
+            break
+        except Exception as e:  # Google weg oder Zugang entzogen: Planen muss trotzdem gehen
+            # Ohne Meldungstext, darin könnte die geheime Adresse stehen
+            print(f"Google-Kalender nicht lesbar, Versuch {nummer + 1}: {type(e).__name__} {getattr(e, 'code', '')}")
+    else:
         return {"termine": [], "fehler": True}
+    if daten["fehlt"]:
+        print(f"Google-Kalender: {len(daten['fehlt'])} nicht gefunden")
     gefunden = {}
     for event in daten["events"]:
         t = termin(event, tag)
