@@ -141,7 +141,8 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   const [own, setOwn] = useState<string[] | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Der Fehler steht dort, wo getippt wurde: „Fertig“ ist am Seitenende, das Eingabefeld weit darüber
+  const [error, setError] = useState<{ text: string; at: "add" | "save" } | null>(null);
   const [finished, setFinished] = useState(false);
   const [wetter, setWetter] = useState<Wetter | null>(null);
   const drin = own ?? plan.drin;
@@ -170,13 +171,13 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     setOwn(ids.some((i) => drin.includes(i)) ? drin.filter((d) => !ids.includes(d)) : [...drin, id]);
   };
 
-  const attempt = async (run: () => Promise<void>) => {
+  const attempt = async (at: "add" | "save", run: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
       await run();
     } catch (e) {
-      setError(errorText(e, NO_NET));
+      setError({ text: errorText(e, NO_NET), at });
     }
     setBusy(false);
   };
@@ -185,20 +186,20 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     e.preventDefault();
     const entries = parseQuick(text);
     if (!entries.length || busy) return;
-    void attempt(async () => {
+    void attempt("add", async () => {
       const made: string[] = [];
       for (const entry of entries) made.push(String((await api.createTask({ ...entry, longTerm: true, spontan: false })).task.id));
       setOwn([...drin, ...made]);
       setText("");
       const next = await api.plan();
       store.setPlan(next);
-      if (made.some((id) => !next.aufgaben.some((t) => String(t.id) === id))) setError(`Arbeit steht am ${day} nicht an und liegt jetzt unter Planen.`);
+      if (made.some((id) => !next.aufgaben.some((t) => String(t.id) === id))) setError({ text: `Arbeit steht am ${day} nicht an und liegt jetzt unter Planen.`, at: "add" });
       void store.load();
     });
   };
 
   const save = () =>
-    void attempt(async () => {
+    void attempt("save", async () => {
       store.setPlan(await api.savePlan(plan.datum, drin));
       setFinished(true);
       card.current?.closest("dialog")?.scrollTo(0, 0);
@@ -231,6 +232,13 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     );
   }
 
+  const errorAt = (at: "add" | "save") =>
+    error?.at === at && (
+      <p className="gm-error" role="alert">
+        {error.text}
+      </p>
+    );
+
   const hour = new Date().getHours();
   return (
     <Sheet label="Morgen planen" className="mp-sheet" onClose={onClose}>
@@ -255,6 +263,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         <i className="bi bi-plus-lg" />
         <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
       </form>
+      {errorAt("add")}
       <Group title="Von heute offen" tasks={rest.heute} onAdd={(id) => toggle(id)} />
       <Group title="Diese Woche" tasks={rest.woche} onAdd={(id) => toggle(id)} />
       {plan.evergreens.length > 0 && (
@@ -280,11 +289,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
       <Group title="Irgendwann" tasks={rest.irgendwann} onAdd={(id) => toggle(id)} />
       <Group title="Fällig, passt nicht in die Zeit" tasks={rest.serien} onAdd={(id) => toggle(id)} />
       <div className="mp-foot">
-        {error && (
-          <p className="gm-error" role="alert">
-            {error}
-          </p>
-        )}
+        {errorAt("save")}
         <button type="button" className="mp-go" disabled={busy} onClick={save}>
           Fertig <small>{countText(tasks.length)}</small>
         </button>

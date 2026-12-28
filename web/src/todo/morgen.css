@@ -15,7 +15,7 @@
 .mp-sky { text-align: center; padding-bottom: 88px; }
 .mp-sky p { margin: 0; font-size: 16px; font-weight: 500; color: var(--muted); }
 .gm-sheet .mp-sky h2 { margin: 2px 0 0; font-size: clamp(27px, 8.6vw, 36px); }
-.mp-sky p, .mp-sky h2, .mp-sheet > :not(.mp-sky):not(.gm-x):not(.mp-foot):not(.mp-go) { position: relative; }
+.mp-sky p, .mp-sky h2, .mp-sheet > :not(.mp-sky):not(.gm-x):not(.mp-go) { position: relative; }
 .mp-sky > svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(env(safe-area-inset-top) + 180px); }
 /* Nur der obere Bogen eines großen Kreises, der Rest ist abgeschnitten, damit nichts seitlich scrollt */
 .mp-horizon { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 40px); height: 260px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); }
@@ -60,9 +60,8 @@
 .mp-chips button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 15px; border-radius: 22px; font-size: 15px; font-weight: 500; color: var(--text); background: rgba(27, 11, 48, .75); border: 1.5px solid rgba(157, 140, 255, .38); }
 .mp-chips .on { background: var(--gr); border-color: transparent; color: #fff; font-weight: 600; box-shadow: 0 0 22px -4px var(--glow); }
 
-.mp-foot, .mp-finished > .mp-go { position: sticky; bottom: 0; margin-top: auto; }
-.mp-foot { z-index: 1; margin-inline: -20px; padding: 44px 16px calc(env(safe-area-inset-bottom) + 16px); background: linear-gradient(transparent, #33103C 60%); pointer-events: none; }
-.mp-foot > * { pointer-events: auto; }
+.mp-finished > .mp-go { position: sticky; bottom: 0; margin-top: auto; }
+.mp-foot { margin: auto -4px 0; padding: 24px 0 calc(env(safe-area-inset-bottom) + 16px); }
 .mp-go { width: 100%; height: 58px; border-radius: 999px; font-size: 17px; font-weight: 700; color: #fff; background: var(--gr); box-shadow: 0 0 34px -4px var(--glow); }
 .mp-go small { margin-left: 6px; font-size: 14px; font-weight: 500; }
 .gm-sheet.mp-finished { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
