@@ -161,14 +161,14 @@ Wichtig beim lokalen Deploy: vorher `export TMDB_TOKEN=…` setzen, sonst wird d
 
 ### Google-Kalender
 
-„Morgen planen“ zeigt Termine aus Google-Kalendern, nur lesend (`kalender.py`). Zugriff hat ein Google-Dienstkonto, für dessen Adresse jeder Kalender einmal freigegeben wird („Alle Termindetails sehen“). Eine normale Google-Anmeldung ginge auch, ihr Zugang läuft bei einer App im Testmodus aber nach 7 Tagen ab.
+„Morgen planen“ zeigt Termine aus Google-Kalendern, nur lesend (`kalender.py`). Sie kommen von einem kleinen Apps Script im eigenen Google-Konto ([`google-kalender.gs`](todo/backend/google-kalender.gs)). Es sieht alles, was das Konto sieht, auch Kalender, die andere freigegeben haben. Einrichten:
 
-Zwei SecureStrings in SSM (eu-central-1), von Hand angelegt, damit weder Schlüssel noch Adressen im Repo oder im CloudFormation-Template landen:
+1. Auf script.google.com ein neues Projekt anlegen, den Inhalt von `google-kalender.gs` einfügen und oben unter `KALENDER` die eigenen Kalendernamen eintragen. Die echten Namen gehören nicht ins Repo.
+2. Funktion `testen` ausführen und den Zugriff erlauben. Das Protokoll zeigt, ob alle Kalender gefunden werden.
+3. Bereitstellen → Neue Bereitstellung → Web-App, ausführen als „Ich“, Zugriff „Jeder“.
+4. Die Adresse (`https://script.google.com/macros/s/…/exec`) als SecureString `/quarto/google-kalender` in SSM (eu-central-1) speichern.
 
-- `/quarto/google-kalender`: Inhalt der JSON-Schlüsseldatei des Dienstkontos
-- `/quarto/google-kalender-ids`: Kalender-IDs mit Komma, optional mit Name dahinter, etwa `ich@example.org,sie@example.org=Judith`. Der Name steht klein am Termin.
-
-Fehlt einer der beiden, zeigt die App keine Termine. Nur `ApiFn` darf sie lesen, und nur für das Hauptkonto (`HAUSHALT_USER`). Termine werden nicht gespeichert.
+Wer die Adresse kennt, kann die Termine lesen, deshalb steht sie nur in SSM. Ist sie doch bekannt geworden: Bereitstellung in Apps Script archivieren, neu anlegen, Parameter ändern. Fehlt der Parameter, zeigt die App keine Termine. Abgefragt wird nur für das Hauptkonto (`HAUSHALT_USER`), gespeichert wird nichts.
 
 ### Cognito
 

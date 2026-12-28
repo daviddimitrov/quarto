@@ -93,10 +93,10 @@ export class ElevenMinutesStack extends cdk.Stack {
       parameterName: '/quarto/vapid',
     });
 
-    // Google-Kalender: Dienstkonto-Schlüssel und Kalender-IDs, einmalig von Hand angelegt (siehe README)
-    const kalender = ['/quarto/google-kalender', '/quarto/google-kalender-ids'].map((parameterName, i) =>
-      ssm.StringParameter.fromSecureStringParameterAttributes(this, `Kalender${i}`, { parameterName }),
-    );
+    // Adresse des Apps Scripts für Google-Termine, einmalig von Hand angelegt (siehe README)
+    const kalender = ssm.StringParameter.fromSecureStringParameterAttributes(this, 'GoogleKalender', {
+      parameterName: '/quarto/google-kalender',
+    });
 
     const common = {
       runtime: lambda.Runtime.PYTHON_3_13,
@@ -158,7 +158,7 @@ export class ElevenMinutesStack extends cdk.Stack {
     });
     table.grantReadWriteData(mediaFn);
     vapid.grantRead(apiFn);
-    kalender.forEach((p) => p.grantRead(apiFn));
+    kalender.grantRead(apiFn);
     tmdbToken.grantRead(apiFn);
     tmdbToken.grantRead(pushFn);
     vapid.grantRead(pushFn);
