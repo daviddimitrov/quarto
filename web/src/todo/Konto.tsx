@@ -7,6 +7,7 @@ import { currentSubscription, pushStatusText, pushSupported, rememberDevice, tes
 import { backlog, cleanNotification, demand, formatMinutes, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText } from "./konto";
 import type { TodoStore } from "./store";
 import type { Notification as NotifTime, Task } from "./types";
+import { orteSuchen, type Ort } from "./wetter";
 
 type Msg = { text: string; ok: boolean } | null;
 
@@ -169,9 +170,76 @@ function Tagebuecher({ api, store }: { api: TodoApi; store: TodoStore }) {
   );
 }
 
+/** Ort für das Wetter: tippen, Treffer wählen. `ort` ist undefined, solange zum Text kein Treffer gewählt ist. */
+function OrtFeld({ ort, onChange }: { ort: Ort | null | undefined; onChange: (ort: Ort | null | undefined) => void }) {
+  const [text, setText] = useState(ort?.name ?? "");
+  const [treffer, setTreffer] = useState<Ort[] | null>(null);
+  const [fehler, setFehler] = useState(false);
+  const suche = ort === undefined ? text.trim() : "";
+
+  useEffect(() => {
+    setTreffer(null);
+    setFehler(false);
+    if (suche.length < 2) return;
+    let aktuell = true;
+    const timer = setTimeout(() => {
+      orteSuchen(suche).then(
+        (t) => aktuell && setTreffer(t),
+        () => aktuell && setFehler(true),
+      );
+    }, 300);
+    return () => {
+      aktuell = false;
+      clearTimeout(timer);
+    };
+  }, [suche]);
+
+  return (
+    <>
+      <label className="field">
+        <span>Ort für das Wetter</span>
+        <input
+          type="search"
+          autoComplete="off"
+          placeholder="Ort suchen"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            onChange(e.target.value.trim() ? undefined : null);
+          }}
+        />
+      </label>
+      <div className="ort-treffer" role="status">
+        {treffer?.map((o) => (
+          <button
+            key={`${o.lat},${o.lon}`}
+            type="button"
+            onClick={() => {
+              setText(o.name);
+              onChange(o);
+            }}
+          >
+            {o.name}
+          </button>
+        ))}
+        {treffer?.length === 0 && <p className="muted small">Kein Ort gefunden.</p>}
+        {fehler && <p className="muted small">Die Ortssuche ist gerade nicht erreichbar.</p>}
+      </div>
+      <p className="muted small">
+        Das Wetter steht abends in „Morgen planen“. Ohne Ort erscheint keins. Daten:{" "}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>
+      </p>
+    </>
+  );
+}
+
 /** Konto: Zeitlimits, Urlaub, Bedarf, Tagebücher, Benachrichtigungen, Planta, Siri-Kurzbefehl, Sicherheit, Logout. */
 export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [form, setForm] = useState({ dailyLimit: "", maxLimit: "", vacationFrom: "", vacationTo: "", abendAb: "18:00" });
+  const [ort, setOrt] = useState<Ort | null | undefined>(null);
+  const [geladen, setGeladen] = useState(false);
   const [budget, setBudget] = useState<number | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<Msg>(null);
@@ -201,6 +269,8 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           vacationTo: p.vacationTo ?? "",
           abendAb: p.abendAb ?? "18:00",
         });
+        setOrt(p.ort ?? null);
+        setGeladen(true);
         setBudget(p.budgetToday ?? null);
         setNotifs((p.notifications ?? []).map(cleanNotification));
         setPlanta(!!p.plantaConnected);
@@ -211,6 +281,10 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   }, [api]);
 
   const save = (override?: Partial<typeof form>) => {
+    if (ort === undefined) {
+      setMsg({ text: "Bitte einen Ort aus der Liste wählen oder das Feld leeren.", ok: false });
+      return;
+    }
     const f = { ...form, ...override };
     api
       .putProfile({
@@ -219,6 +293,8 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         vacationFrom: f.vacationFrom || null,
         vacationTo: f.vacationTo || null,
         abendAb: f.abendAb,
+        // Vor dem Laden nichts mitschicken, sonst wäre der gespeicherte Ort weg
+        ...(geladen ? { ort } : {}),
       })
       .then((p) => {
         setBudget(p.budgetToday ?? null);
@@ -320,6 +396,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
           </div>
         </label>
         <p className="muted small">Vorher stehen sie eingeklappt unter „Abends“ und zählen nicht am App-Icon. Um diese Uhrzeit kommt eine Mitteilung. Nur volle Viertelstunden.</p>
+        {geladen && <OrtFeld ort={ort} onChange={setOrt} />}
         <div className="grid2">
           <label className="field">
             <span>Urlaub von</span>

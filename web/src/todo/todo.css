@@ -181,6 +181,8 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .konto-msg.ok { color: var(--accent); }
 .konto-msg.error { color: var(--danger); }
 .konto .vacation-help { margin: -6px 0 10px; line-height: 1.5; }
+.ort-treffer { margin: -4px 0 10px; }
+.ort-treffer button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; color: var(--text); border-bottom: 1px solid var(--border-soft); }
 .konto-pop { margin: 6px 0 10px; font-weight: 400; }
 .notif-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
 .notif-row { display: grid; grid-template-columns: 120px 1fr 32px; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }

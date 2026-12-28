@@ -1,5 +1,7 @@
 /** Datenformen der To-Do-API (todo/backend, api.py). */
 
+import type { Ort } from "./wetter";
+
 export type Kontext = "privat" | "arbeit";
 
 export type Tageszeit = "morgens" | "abends";
@@ -58,6 +60,8 @@ export interface Profile {
   vacationTo?: string | null;
   /** Ab wann Abend-To-dos auf Heute groß stehen, "HH:MM". */
   abendAb?: string;
+  /** Ort für das Wetter in „Morgen planen“ */
+  ort?: Ort | null;
   doneToday?: number;
   dailyLimit?: number;
   maxLimit?: number;

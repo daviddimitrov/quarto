@@ -16,6 +16,11 @@
 .mp-sky p { margin: 0; font-size: 16px; font-weight: 500; color: var(--muted); }
 .gm-sheet .mp-sky h2 { margin: 2px 0 0; font-size: clamp(27px, 8.6vw, 36px); }
 .mp-sky p, .mp-sky h2, .mp-sheet > :not(.mp-sky):not(.gm-x):not(.mp-foot):not(.mp-go) { position: relative; }
+/* Zusammen so hoch wie der Abstand ohne Wetter, damit beim Laden nichts springt */
+.mp-sky:has(.mp-wetter) { padding-bottom: 24px; }
+.mp-sky .mp-wetter { margin-top: 40px; line-height: 24px; color: var(--text); }
+.mp-wetter .bi { margin-right: 6px; font-size: 20px; vertical-align: -2px; color: #8FB8FF; }
+.mp-wetter b { margin-right: 6px; font-weight: 700; }
 .mp-sky svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(env(safe-area-inset-top) + 180px); }
 /* Nur der obere Bogen eines großen Kreises, der Rest ist abgeschnitten, damit nichts seitlich scrollt */
 .mp-horizon { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 40px); height: 260px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); }

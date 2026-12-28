@@ -144,6 +144,18 @@ def test_profil_lesen_und_schreiben(profile):
     assert call("PUT /user/{userId}/profile", {**ok, "abendAb": "01:00"})[0] == 400
 
 
+def test_ort_fuer_das_wetter(profile):
+    put, ok = "PUT /user/{userId}/profile", {"dailyLimit": 20, "maxLimit": 40}
+    assert call("GET /user/{userId}/profile")[1]["ort"] is None
+    ort = {"name": "Musterstadt, Hessen", "lat": 50.12345, "lon": 8.0}
+    gespeichert = {"name": "Musterstadt, Hessen", "lat": 50.12, "lon": 8}
+    assert call(put, {**ok, "ort": ort})[1]["ort"] == gespeichert
+    assert call(put, ok)[1]["ort"] == gespeichert
+    for falsch in ("Musterstadt", {"name": "X"}, {**ort, "lat": 91}, {**ort, "lon": float("nan")}, {**ort, "name": ""}):
+        assert call(put, {**ok, "ort": falsch})[0] == 400
+    assert call(put, {**ok, "ort": None})[1]["ort"] is None
+
+
 def test_benachrichtigungen_speichern(profile):
     good = [{"time": "7:37", "days": "taeglich", "kind": "aufwand"}]
     status, body = call("PUT /user/{userId}/notifications", {"notifications": good})
