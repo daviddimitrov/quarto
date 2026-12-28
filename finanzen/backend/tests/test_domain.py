@@ -101,13 +101,22 @@ def test_hohe_kante_goals_and_etf():
     assert dm.etf_transfer(s, {"hohe_kante": D("16000")}) == D("500.00")
 
 
-def test_only_first_goal_per_account_counts():
-    akku, rad = ("quatschgeld", "Akku", D("1000")), ("quatschgeld", "Rad", D("3000"))
+def test_balance_fills_goals_in_order():
+    thule, wasch = ("quatschgeld", "Thule", D("300")), ("quatschgeld", "Waschmaschine", D("600"))
     japan = ("urlaub", "Japan", D("6000"))
-    assert [g.name for g in dm.goals(settings(goals=(akku, japan, rad)), {})] == ["Hohe Kante", "Akku", "Japan"]
-    assert [g.name for g in dm.goals(settings(goals=(rad, akku, japan)), {})] == ["Hohe Kante", "Rad", "Japan"]
-    # Ein volles Ziel bleibt stehen, bis es gelöscht oder verschoben wird
-    assert dm.goals(settings(goals=(akku, rad)), {"quatschgeld": D("2000")})[1].name == "Akku"
+
+    def filled(goals, **balances):
+        return [(g.name, g.haben, g.missing, g.ahead) for g in dm.goals(settings(goals=goals), balances)[1:]]
+
+    # 500 € auf Quatschgeld: Thule voll, der Rest geht in die Waschmaschine; Urlaub zählt für sich
+    assert filled((thule, japan, wasch), quatschgeld=D("500"), urlaub=D("100")) == [
+        ("Thule", 300, 0, 0),
+        ("Japan", 100, 5900, 0),
+        ("Waschmaschine", 200, 400, 0),
+    ]
+    assert filled((wasch, thule), quatschgeld=D("500")) == [("Waschmaschine", 500, 100, 0), ("Thule", 0, 300, 100)]
+    assert filled((thule,), quatschgeld=D("-50")) == [("Thule", 0, 300, 0)]
+    assert filled((thule,), quatschgeld=D("900")) == [("Thule", 300, 0, 0)]
 
 
 def test_ending_soon():

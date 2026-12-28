@@ -99,12 +99,14 @@ export function DeltaList({ deltas, balances = {} }: { deltas: Record<string, nu
 export function GoalRings({ goals }: { goals: Goal[] }) {
   const R = 26;
   const C = 2 * Math.PI * R;
+  // Jede Reihe ist voll: drei je Reihe, der Rest zu zweit (4 = 2+2, 5 = 3+2, 7 = 3+2+2)
+  const wide = [0, 4, 2][goals.length % 3];
   return (
     <div className="goals">
-      {goals.map((g) => {
+      {goals.map((g, i) => {
         const share = Math.max(0, Math.min(1, g.soll ? g.haben / g.soll : 1));
         return (
-          <div key={g.account + g.name} className={`goal${g.missing > 0 ? "" : " full"}`}>
+          <div key={i} className={`goal${g.missing > 0 ? "" : " full"}${i >= goals.length - wide ? " wide" : ""}`}>
             <svg viewBox="0 0 64 64" className="goal-ring" role="img" aria-label={`${g.name}: ${Math.round(share * 100)} %`}>
               <circle cx="32" cy="32" r={R} className="ring-track" />
               <circle cx="32" cy="32" r={R} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - share)} />

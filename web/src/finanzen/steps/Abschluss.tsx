@@ -307,8 +307,8 @@ function Spareinlagen(props: StepProps) {
       <table className="kv">
         <thead><tr><th>Ziel</th><th>Soll</th><th>Haben</th><th>Fehlt</th></tr></thead>
         <tbody>
-          {view.goals.map((g) => (
-            <tr key={g.account}>
+          {view.goals.map((g, i) => (
+            <tr key={i}>
               <td>{g.name}</td>
               <td><Money value={g.soll} round /></td>
               <td><Money value={g.haben} round /></td>
