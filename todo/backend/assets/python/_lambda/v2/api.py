@@ -235,6 +235,7 @@ def to_dto(t, user_id, profile):
         "nach": t.get("nach"),
         "inaktiv": bool(t.get("inaktiv", False)),
         "zuhause": bool(t.get("zuhause", False)),
+        "pausiert": pausiert(t, profile, today().isoformat()),
     }
 
 

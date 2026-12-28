@@ -335,6 +335,8 @@ def test_auszeit_planen_und_beenden(profile, db):
     status, body = call(route, {"travel": zeit, "zuhause": {"bad": True}})
     assert (status, body["travelTo"], body["vacationTo"]) == (200, iso(3), None)
     assert heute() == {"medizin"}
+    alle = call("GET /user/{userId}/tasks", query={"kontext": "privat"})[1]
+    assert {t["id"] for t in alle if t["pausiert"]} == {"bad", "pflanze"}
     # Unterwegs Angelegtes kommt ohne Zutun
     add_task(db, "neu", today=1, spontan=True)
     assert heute() == {"medizin", "neu"}

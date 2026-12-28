@@ -632,7 +632,7 @@ Nichts gilt als erledigt, nur die Fälligkeiten rücken. Bei Wochentags- und Mon
 In den Einstellungen führt „Urlaub oder Reise planen“ Seite für Seite durch (`Auszeit.tsx`): Urlaub, Reise oder beides, je ein eigener Zeitraum im Kalender, bei Reisen je To-do die Frage „Geht das nur zu Hause?“, dann speichern. Gefragt wird nur nach privaten Serien und Deadlines, die bis zum Reiseende anstehen; die Antwort bleibt an der Aufgabe (auch im Bearbeiten-Fenster als „Nur zu Hause“). Der Start darf in der Vergangenheit liegen.
 
 - **Urlaub** (`vacation`) pausiert die Arbeit, **Reise** (`travel`) pausiert Privates mit `zuhause` und die Pflanzen aus Planta. Alles andere läuft normal weiter, auch unterwegs Angelegtes.
-- **Währenddessen** (`pausiert` in `collect_today.py`) fehlt Pausiertes sofort in Heute, Planen, Morgen planen, Siri, Mitteilungen und Icon-Zahl. In „Alle“ bleibt es sichtbar. Heute zeigt einen Hinweis, auch schon vor dem Start.
+- **Währenddessen** (`pausiert` in `collect_today.py`) fehlt Pausiertes sofort in Heute, Planen, Morgen planen, Siri, Mitteilungen und Icon-Zahl. In „Alle“ steht es gedimmt in der Gruppe „Pausiert“ (Feld `pausiert` der API), mit Koffer für Urlaub oder Flugzeug für Reise. Heute zeigt einen Hinweis, auch schon vor dem Start.
 - **In der ersten Nacht danach** rückt `auszeit_beenden` das Pausierte nach hinten, das bis zum letzten Tag fällig war. Intervall-Aufgaben rücken um die freien Tage, Wochentagsregeln auf den ersten passenden Wochentag danach. Monatsregeln bleiben und stehen danach höchstens einmal überfällig da. Deadlines einmaliger Aufgaben bleiben, das sind echte Termine. Danach wird die Auszeit aus dem Profil gelöscht.
 - **Früher zurück:** „Beenden“ verschiebt sofort um die wirklich freien Tage. Vor oder am ersten Tag wird die Auszeit nur gelöscht.
 
@@ -739,7 +739,7 @@ Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do b
 ### Ansichten
 
 - **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit gedämpft blauem Text, darunter bzw. daneben Einmalig ebenso, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
-- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt, gruppiert in Überfällig, Heute und Zukünftig (startet eingeklappt, enthält auch Aufgaben ohne Termin). Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
+- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt, gruppiert in Überfällig, Heute, Zukünftig (startet eingeklappt, enthält auch Aufgaben ohne Termin) und Pausiert. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
 - **Konto:** Limits, heutiges Budget und Bedarf. „Abmelden“ steht ganz unten.
 
 Die Ansicht steht im URL-Hash (`#heute`, `#arbeit`, `#alle`, `#konto`), ein Reload bleibt also auf derselben Seite.

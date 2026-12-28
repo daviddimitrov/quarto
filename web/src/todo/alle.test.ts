@@ -43,11 +43,13 @@ describe("Alle", () => {
         task({ id: "morgen", dueDate: "2026-12-04" }),
         task({ id: "frist", dueDate: "2026-12-20", deadline: "2026-12-01" }),
         task({ id: "ohne" }),
+        task({ id: "pause", dueDate: "2026-12-02", pausiert: true }),
       ]),
     ).toEqual([
       ["Überfällig", ["alt", "frist"]],
       ["Heute", ["heute"]],
       ["Zukünftig", ["morgen", "ohne"]],
+      ["Pausiert", ["pause"]],
     ]);
     expect(names([task({ id: "heute", dueDate: "2026-12-03" })])).toEqual([["Heute", ["heute"]]]);
     expect(names([])).toEqual([]);

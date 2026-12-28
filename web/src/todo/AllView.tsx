@@ -28,7 +28,7 @@ const KONTEXTE: { key: Kontext; label: string }[] = [
 
 /**
  * Alle: wiederkehrende Aufgaben eines Kontexts in der Reihenfolge des Servers (Fälligkeit, Priorität),
- * gruppiert in Überfällig, Heute und Zukünftig (eingeklappt), darunter „Neue Aufgabe“, inaktive Serien und die Evergreens mit eigenem Eingabefeld.
+ * gruppiert in Überfällig, Heute, Zukünftig (eingeklappt) und Pausiert (Urlaub, Reise), darunter „Neue Aufgabe“, inaktive Serien und die Evergreens mit eigenem Eingabefeld.
  */
 export function AllView({
   store,
