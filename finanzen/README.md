@@ -38,7 +38,7 @@ noch im Stack, wird aber nicht mehr benutzt.
 
 ## Anzeige
 
-- Sparziele erscheinen als Ringe (Prozent und Restbetrag, mittig) auf der Übersicht und im Check Up des Abschlusses. Je Konto zählt nur das oberste Ziel; die Reihenfolge lässt sich in den Einstellungen am Griff ziehen.
+- Sparziele erscheinen als Ringe (Prozent und Restbetrag, mittig) auf der Übersicht und im Check Up des Abschlusses. Der Kontostand füllt die Ziele eines Kontos der Reihe nach; die Reihenfolge lässt sich in den Einstellungen am Griff ziehen.
 - Signalfarbe (über Budget, Hinweise, Abos) ist wie überall in Quarto die Farbe des Bereichs, hier pink.
 - Beträge ab 1.000 € stehen standardmäßig kurz da („68,5 k €“). Ein Tipp auf einen Betrag schaltet für alle um, gemerkt pro Gerät
   (`quarto.finanzen.kurz`). Im Abschluss und in den Einstellungen sind Beträge immer genau.

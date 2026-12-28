@@ -177,7 +177,7 @@ def goal_json(goal: domain.Goal, history: dict[str, dict[str, Decimal]], month: 
         "haben": goal.haben,
         "missing": goal.missing,
         "per_month": rate,
-        "eta": domain.goal_eta(goal.missing, rate, month),
+        "eta": domain.goal_eta(goal.missing and goal.ahead + goal.missing, rate, month),
     }
 
 
