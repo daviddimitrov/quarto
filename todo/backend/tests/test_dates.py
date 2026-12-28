@@ -137,7 +137,7 @@ def test_sammelnachricht_mit_dates():
     message = push.news_message("Judith", news)
     assert (message["title"], message["body"]) == ("Judith: Date geplant", "")
     assert message["url"].endswith("#/freizeit/dates")
-    meal = {"SK": "meal#1", "kind": "meal", "name": "Curry", "at": 1}
-    beides = push.news_message("Judith", [*news, meal])
+    film = {"SK": "media#1", "kind": "media", "name": "Dune", "at": 1}
+    beides = push.news_message("Judith", [*news, film])
     assert beides["title"] == "Judith: 2 Neuigkeiten"
-    assert beides["url"].endswith("#/einkauf/dinner")
+    assert beides["url"].endswith("#/freizeit/dates")

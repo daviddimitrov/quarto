@@ -155,7 +155,7 @@ def test_ort_fuer_das_wetter(profile):
 def test_mitteilungen_einstellen(profile, db):
     get, put = "GET /user/{userId}/push/settings", "PUT /user/{userId}/push/settings"
     db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "judith"})
-    an = {"todo": True, "freizeit": True, "partner": True, "morgens": "07:30", "name": "Judith"}
+    an = {"todo": True, "einkauf": True, "freizeit": True, "morgens": "07:30", "name": "Judith"}
     assert call(get) == (200, an)
     assert call(put, {"freizeit": False}) == (200, {**an, "freizeit": False})
     assert call(put, {"morgens": "06:45"})[1]["morgens"] == "06:45"

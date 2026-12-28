@@ -274,21 +274,23 @@ def test_sammelnachricht_an_den_anderen(profile, db, no_network, monkeypatch):
     later = push.time.time() + 31 * 60
     monkeypatch.setattr(push.time, "time", lambda: later)
     assert list(push.send_news(profiles)) == [USER]
-    assert no_network[-1]["title"] == "Judith: 3 Neuigkeiten"
-    assert no_network[-1]["body"] == ""
-    assert no_network[-1]["url"].endswith("#/einkauf/dinner")
+    assert [(m["title"], m["body"], m["tag"], m["url"].split("#")[1]) for m in no_network] == [
+        ("Judith: 2 Essen geplant", "", "quarto-partner-einkauf", "/einkauf/dinner"),
+        ("Judith: Neu in Kino & TV", "", "quarto-partner-freizeit", "/freizeit/kino"),
+    ]
     assert push.query_all(push.NEWS) == []
 
 
 def test_sammelnachricht_abgeschaltet(profile, db, no_network, monkeypatch):
     db.update_item(
         Key={"PK": f"USER#{USER}", "SK": "PROFILE"},
-        UpdateExpression="SET partner_push = :f",
+        UpdateExpression="SET push_freizeit = :f",
         ExpressionAttributeValues={":f": False},
     )
     push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
     push.add_news("judith", "media", "movie-7", "Dune")
     later = push.time.time() + 31 * 60
     monkeypatch.setattr(push.time, "time", lambda: later)
-    assert push.send_news([p for p in db.scan()["Items"] if p["SK"] == "PROFILE"]) == {}
-    assert not no_network
+    push.add_news("judith", "cooked", "4", "Curry")
+    push.send_news([p for p in db.scan()["Items"] if p["SK"] == "PROFILE"])
+    assert [m["title"] for m in no_network] == ["Judith: Essen gekocht"]

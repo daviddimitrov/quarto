@@ -273,7 +273,7 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `vacation_from`, `vacation_to` | String | Urlaub (Arbeit pausiert), beide Tage inklusive |
 | `travel_from`, `travel_to` | String | Reise („nur zu Hause“ pausiert), beide Tage inklusive |
 | `morgens_um` | Text | Uhrzeit der Morgenmitteilung, siehe [Benachrichtigungen](#benachrichtigungen). Fehlt sie, gilt die aus der alten Liste `notifications` (`kind = morgen`), sonst 7:30 |
-| `push_todo`, `push_freizeit`, `partner_push` | Bool | Mitteilungen je Bereich, fehlt = an |
+| `push_todo`, `push_freizeit`, `partner_push` | Bool | Mitteilungen von To-Do, Freizeit und Einkauf (`partner_push`), fehlt = an |
 | `quick_key_hash` | String | SHA-256 des Schlüssels für den Siri-Kurzbefehl |
 
 ### Aufgabe
@@ -426,7 +426,7 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `DELETE /user/{userId}/push` | `push_unsubscribe` | Push-Abo löschen, Body `{"endpoint": …}` |
 | `POST /user/{userId}/push/test` | `push_test` | sofort an alle Geräte senden: Morgennachricht oder ein Testtext |
 | `POST /user/{userId}/redistribute` | `redistribute` | überfällige private Aufgaben auf die kommenden Tage verteilen |
-| `GET/PUT /user/{userId}/push/settings` | `push_settings_get/put` | Mitteilungen: `todo`, `freizeit`, `partner` (Bool), `morgens` (HH:MM, volle Viertelstunde). `PUT` ändert nur, was mitkommt |
+| `GET/PUT /user/{userId}/push/settings` | `push_settings_get/put` | Mitteilungen: `todo`, `einkauf`, `freizeit` (Bool), `morgens` (HH:MM, volle Viertelstunde). `PUT` ändert nur, was mitkommt |
 | `GET /user/{userId}/tasks?kontext=` | `list_tasks` | alle nicht langfristigen Aufgaben, nach Fälligkeit |
 | `GET /user/{userId}/tasks/today?kontext=` | `list_tasks` | Aufgaben mit `today = 1`, nach Ordnung |
 | `GET /user/{userId}/tasks/long?kontext=` | `list_tasks` | langfristige ohne `today`, nach Ordnung |
@@ -648,10 +648,11 @@ Jeder Bereich meldet sich selbst, immer nur mit einem kurzen Titel ohne weiteren
 | Freizeit, Dates | 18:00 am 1., 7., 14., 17., 20. und ab dem 23. täglich, solange Dates offen sind | „Noch 3 Dates · 14 Tage“ |
 | Freizeit, Events und Gutscheine | 18:00, 7 und 1 Tag vorher, Gutscheine auch 30 | „Morgen: Lesung“, „Massage: noch 7 Tage“ |
 | Freizeit, Kino & TV | 9:00 | „Heute neu: Severance“, bei mehreren die Zahl |
-| Aktionen des anderen | gesammelt nach 30 Minuten | „Judith: 2 Essen geplant“, bei mehreren Arten „Judith: 3 Neuigkeiten“ |
+| Einkauf | gesammelt 30 Minuten, nachdem der andere Essen plant oder kocht | „Judith: 2 Essen geplant“, bei beidem „Judith: 3 Neuigkeiten“ |
+| Freizeit, Aktionen des anderen | ebenso bei gemeinsamen Filmen und geplanten Dates | „Judith: Date geplant“ |
 | Anmeldung, AWS-Kosten | sofort, nicht abschaltbar | „Neue Anmeldung um 14:05“, „AWS-Kosten zu hoch“ |
 
-Die Schalter je Bereich (To-Do, Freizeit, Aktionen des anderen) und die Uhrzeiten gelten für alle Geräte, Push selbst wird pro Gerät aktiviert. Konten ohne To-Do sehen nur Freizeit und die Aktionen des anderen. Abhaken am Mac oder per Siri löst keine Mitteilung aus. Was wegen Urlaub oder Reise pausiert, fehlt in den Zahlen. iOS zeigt den App-Namen selbst an („… from Quarto“), deshalb steht im Titel nicht noch einmal „Quarto“. Ein Tipp öffnet die passende Seite.
+Jeder Bereich hat genau einen Schalter, er steht in den Einstellungen dieses Bereichs. Schalter und Uhrzeiten gelten für alle Geräte, Push selbst wird pro Gerät aktiviert. Abhaken am Mac oder per Siri löst keine Mitteilung aus. Was wegen Urlaub oder Reise pausiert, fehlt in den Zahlen. iOS zeigt den App-Namen selbst an („… from Quarto“), deshalb steht im Titel nicht noch einmal „Quarto“. Ein Tipp öffnet die passende Seite.
 
 ### Kino & TV
 

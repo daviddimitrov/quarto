@@ -1036,7 +1036,8 @@ def redistribute(p, body):
     return 200, {"moved": len(overdue), "until": last.isoformat() if overdue else None}
 
 
-PUSH_SCHALTER = {"todo": "push_todo", "freizeit": "push_freizeit", "partner": "partner_push"}
+# partner_push heißt noch so, weil der Schalter früher alle Aktionen des anderen umfasste
+PUSH_SCHALTER = {"todo": "push_todo", "einkauf": "partner_push", "freizeit": "push_freizeit"}
 
 
 def push_settings_get(p, body):

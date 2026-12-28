@@ -259,7 +259,7 @@ describe("TodoApi", () => {
     const api = new TodoApi(config, () => "david");
     await api.putProfile({ dailyLimit: 30, maxLimit: 60 });
     await api.pushSettings();
-    await api.putPushSettings({ todo: true, freizeit: false, partner: true, morgens: "07:30", name: "Judith" });
+    await api.putPushSettings({ todo: true, einkauf: true, freizeit: false, morgens: "07:30", name: "Judith" });
     await api.redistribute();
     await api.planta("connect", "abc");
     await api.planta("sync");

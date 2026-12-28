@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Feldzeile, Gruppe, Schalter, Schritte, Seite, useSofort, useUnterseite, Zeile } from "../Einstellungsliste";
 import { Anmeldung, AnmeldungGruppe } from "../Sicherheit";
@@ -94,32 +94,28 @@ function PushDevice({ api }: { api: TodoApi }) {
   );
 }
 
-/** Welche Bereiche sich melden, für alle eigenen Geräte. `abend` gibt es nur mit To-Do. */
-function PushBereiche({ api, abend }: { api: TodoApi; abend?: { ab: string; onChange: (ab: string) => void } }) {
+/** Mitteilungen des Bereichs, in dessen Einstellungen man ist. Gilt für alle eigenen Geräte. */
+function PushBereich({ api, bereich, children }: { api: TodoApi; bereich: "todo" | "einkauf" | "freizeit"; children?: (wert: PushEinstellungen, setzen: (patch: Partial<PushEinstellungen>) => void) => ReactNode }) {
   const [fehler, setFehler] = useState<string | null>(null);
   const { wert, ladefehler, aendern } = useSofort<PushEinstellungen>(
     () => api.pushSettings(),
     (w) => api.putPushSettings(w),
   );
-  if (!wert) return ladefehler ? <p className="es-fehler">Die Schalter konnten nicht geladen werden.</p> : null;
+  if (!wert) return ladefehler ? <p className="es-fehler">Die Mitteilungen konnten nicht geladen werden.</p> : null;
   const setzen = (patch: Partial<PushEinstellungen>) => {
     setFehler(null);
     aendern(patch).catch((e: unknown) => setFehler(errorText(e, FEHLER)));
   };
+  const text = {
+    todo: "Morgens Wichtiges, abends was offen ist",
+    einkauf: `Wenn ${wert.name || "jemand"} Essen plant oder kocht`,
+    freizeit: "Dates, Events, Gutscheine, Kino & TV",
+  }[bereich];
   return (
-    <>
-      <Gruppe titel={abend ? "Bereiche" : "Mitteilungen"} hinweis={fehler ? <span role="alert">{fehler}</span> : `${abend ? "Anmeldungen und zu hohe AWS-Kosten" : "Neue Anmeldungen"} meldet Quarto immer.`}>
-        {abend && <Schalter icon="bi-check2-square" titel="To-Do" text="morgens und abends" an={wert.todo} onChange={(todo) => setzen({ todo })} />}
-        <Schalter icon="bi-stars" titel="Freizeit" text="Dates, Events, Gutscheine, Kino & TV" an={wert.freizeit} onChange={(freizeit) => setzen({ freizeit })} />
-        {wert.name && <Schalter icon="bi-people" titel={`Aktionen von ${wert.name}`} text="Essen, Filme und Dates" an={wert.partner} onChange={(partner) => setzen({ partner })} />}
-      </Gruppe>
-      {abend && (
-        <Gruppe titel="Uhrzeiten für To-Do" hinweis="Morgens nur Wichtiges, abends alles Private, was noch offen ist. Dann beginnen auch deine Abend-To-dos.">
-          <Uhrzeit titel="Morgens" wert={wert.morgens} onChange={(morgens) => setzen({ morgens })} />
-          <Uhrzeit titel="Abends" wert={abend.ab} onChange={abend.onChange} />
-        </Gruppe>
-      )}
-    </>
+    <Gruppe titel={bereich === "todo" ? undefined : "Mitteilungen"} hinweis={fehler && <span role="alert">{fehler}</span>}>
+      <Schalter icon="bi-bell" titel="Mitteilungen" text={text} an={wert[bereich]} onChange={(an) => setzen({ [bereich]: an })} />
+      {children?.(wert, setzen)}
+    </Gruppe>
   );
 }
 
@@ -487,7 +483,14 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   if (seite === "mitteilungen")
     return (
       <Seite titel="Mitteilungen" zurueck={BASIS} fehler={fehler}>
-        <PushBereiche api={api} abend={{ ab: wert.abendAb, onChange: (abendAb) => speichern({ abendAb }) }} />
+        <PushBereich api={api} bereich="todo">
+          {(push, setzen) => (
+            <>
+              <Uhrzeit titel="Morgens" wert={push.morgens} onChange={(morgens) => setzen({ morgens })} />
+              <Uhrzeit titel="Abends" wert={wert.abendAb} onChange={(abendAb) => speichern({ abendAb })} />
+            </>
+          )}
+        </PushBereich>
         <PushDevice api={api} />
       </Seite>
     );
@@ -534,7 +537,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
       </Gruppe>
       <Tagebuecher api={api} store={store} />
       <Gruppe titel="Erinnern und verbinden">
-        <Zeile icon="bi-bell" titel="Mitteilungen" text="Bereiche und Uhrzeiten" href={`${BASIS}/mitteilungen`} />
+        <Zeile icon="bi-bell" titel="Mitteilungen" text="Morgens und abends" href={`${BASIS}/mitteilungen`} />
         <Zeile icon="bi-flower1" titel="Planta" text={planta ? "Verbunden" : "Nicht verbunden"} href={`${BASIS}/planta`} />
         <Zeile icon="bi-mic" titel="Siri" text="„Hey Siri, Quarto“" href={`${BASIS}/siri`} />
       </Gruppe>
@@ -544,12 +547,12 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
 }
 
 /** Einstellungen in Einkauf und Freizeit, auch für Konten mit Rolle: Mitteilungen und Anmeldung. */
-export function KontoEinfach({ api, basis }: { api: TodoApi; basis: string }) {
+export function KontoEinfach({ api, basis, bereich }: { api: TodoApi; basis: string; bereich: "einkauf" | "freizeit" }) {
   const seite = useUnterseite();
   if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={basis} />;
   return (
     <Seite>
-      <PushBereiche api={api} />
+      <PushBereich api={api} bereich={bereich} />
       <PushDevice api={api} />
       <AnmeldungGruppe basis={basis} />
     </Seite>

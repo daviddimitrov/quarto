@@ -235,7 +235,7 @@ def remove_news(kind, item_id):
 
 
 def news_message(who, news):
-    """Eine kurze Nachricht aus allem, was eine Person gesammelt hat: nur die Zahl, Namen stehen in der App."""
+    """Eine kurze Nachricht zu einem Bereich: nur die Zahl, Namen stehen in der App."""
     labels = {
         "meal": ("Essen geplant", "{} Essen geplant"),
         "cooked": ("Essen gekocht", "{} Essen gekocht"),
@@ -243,19 +243,21 @@ def news_message(who, news):
         "date": ("Date geplant", "{} Dates geplant"),
     }
     kinds = {n["kind"] for n in news}
-    kind = kinds.pop() if len(kinds) == 1 else None
-    one, many = labels.get(kind, ("Neues", "{} Neuigkeiten"))
-    view = {"media": "#/freizeit/kino", "date": "#/freizeit/dates"}.get(kind, "#/einkauf/dinner")
+    one, many = labels[min(kinds)] if len(kinds) == 1 else ("", "{} Neuigkeiten")
+    view = "#/freizeit/dates" if "date" in kinds else "#/einkauf/dinner"
+    if kinds == {"media"}:
+        view = "#/freizeit/kino"
     return {
         "title": f"{who}: {one if len(news) == 1 else many.format(len(news))}",
         "body": "",
         "url": APP_URL + view,
-        "tag": "quarto-partner",
+        # Je Bereich eigener Tag, sonst ersetzt Freizeit die Mitteilung vom Einkauf
+        "tag": "quarto-partner-" + view.split("/")[1],
     }
 
 
 def send_news(profiles):
-    """Schickt je Person, deren älteste Aktion 30 Minuten her ist, eine Nachricht an alle anderen."""
+    """Schickt je Person, deren älteste Aktion 30 Minuten her ist, eine Nachricht je Bereich an alle anderen."""
     by_login = {}
     for item in query_all(NEWS):
         by_login.setdefault(item["by"], []).append(item)
@@ -265,15 +267,20 @@ def send_news(profiles):
             continue
         for profile in profiles:
             name = str(profile.get("name", ""))
-            if name.lower() == login or not profile.get("partner_push", True):
+            if name.lower() == login:
                 continue
             erlaubt = rechte.bereiche({"cognito:groups": profile.get("rolle")})
-            visible = [
-                n for n in news if rechte.darf(erlaubt, {"media": "kino", "date": "dates"}.get(n["kind"], "dinner"))
-            ]
-            if visible:
-                user_id = profile["PK"].removeprefix("USER#")
-                results[user_id] = send_to_user(user_id, news_message(login.capitalize(), visible))
+            user_id = profile["PK"].removeprefix("USER#")
+            for schalter, rechte_je_art in (
+                ("partner_push", {"meal": "dinner", "cooked": "dinner"}),
+                ("push_freizeit", {"media": "kino", "date": "dates"}),
+            ):
+                visible = [
+                    n for n in news if n["kind"] in rechte_je_art and rechte.darf(erlaubt, rechte_je_art[n["kind"]])
+                ]
+                if visible and profile.get(schalter, True):
+                    message = news_message(login.capitalize(), visible)
+                    results[user_id] = results.get(user_id, 0) + send_to_user(user_id, message)
         for n in news:
             table.delete_item(Key={"PK": NEWS, "SK": n["SK"]})
     return results

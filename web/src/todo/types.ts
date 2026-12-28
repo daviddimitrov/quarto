@@ -56,8 +56,8 @@ export interface DoneItem {
 /** Mitteilungen: Schalter je Bereich, Uhrzeit am Morgen ("HH:MM") und Name des anderen. */
 export interface PushEinstellungen {
   todo: boolean;
+  einkauf: boolean;
   freizeit: boolean;
-  partner: boolean;
   morgens: string;
   name: string;
 }

@@ -525,7 +525,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "tagebuch" && state.tagebuch && <TagebuchSeite tagebuch={state.tagebuch} api={api} store={store} />}
           {view === "bauchtagebuch" && state.bauch && <BauchSeite bauch={state.bauch} api={api} store={store} />}
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
-          {view === "konto" && (area === "todo" && darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} basis={settingsHash} />)}
+          {view === "konto" && (area === "todo" && darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} basis={settingsHash} bereich="freizeit" />)}
           {alle && (
             <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
           )}
