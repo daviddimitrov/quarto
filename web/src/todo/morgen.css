@@ -16,12 +16,7 @@
 .mp-sky p { margin: 0; font-size: 16px; font-weight: 500; color: var(--muted); }
 .gm-sheet .mp-sky h2 { margin: 2px 0 0; font-size: clamp(27px, 8.6vw, 36px); }
 .mp-sky p, .mp-sky h2, .mp-sheet > :not(.mp-sky):not(.gm-x):not(.mp-foot):not(.mp-go) { position: relative; }
-/* Zusammen so hoch wie der Abstand ohne Wetter, damit beim Laden nichts springt */
-.mp-sky:has(.mp-wetter) { padding-bottom: 24px; }
-.mp-sky .mp-wetter { margin-top: 40px; line-height: 24px; color: var(--text); }
-.mp-wetter .bi { margin-right: 6px; font-size: 20px; vertical-align: -2px; color: #8FB8FF; }
-.mp-wetter b { margin-right: 6px; font-weight: 700; }
-.mp-sky svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(env(safe-area-inset-top) + 180px); }
+.mp-sky > svg { position: absolute; top: 0; left: 0; width: 100%; height: calc(env(safe-area-inset-top) + 180px); }
 /* Nur der obere Bogen eines großen Kreises, der Rest ist abgeschnitten, damit nichts seitlich scrollt */
 .mp-horizon { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 40px); height: 260px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); }
 .mp-horizon::before { content: ""; position: absolute; top: 112px; left: 50%; width: max(900px, 230vw); aspect-ratio: 1; box-sizing: border-box; transform: translateX(-50%); border-radius: 50%; border: 2.5px solid transparent; background: linear-gradient(#180830, #180830) padding-box, linear-gradient(120deg, #5B8CFF, #B37BFF 45%, #EC4FA8 58%, #FFA84D) border-box; box-shadow: 0 -14px 70px -6px rgba(236, 79, 168, .75), 0 -4px 24px rgba(255, 168, 77, .5); }
@@ -46,6 +41,14 @@
 .mp-termine small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
 .mp-termin-fehler { margin: 0; padding: 0 16px; font-size: 14px; color: var(--muted); }
 
+.mp-teile { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0 4px; }
+.mp-teile li { display: grid; justify-items: center; gap: 5px; }
+.mp-teile li + li { border-left: 1px solid var(--border-soft); }
+.mp-teile small, .mp-teile span { font-size: 14px; color: var(--muted); }
+.mp-teile li > .bi { font-size: 30px; line-height: 1.2; color: #8FB8FF; }
+.mp-teile b { font-size: 22px; }
+.mp-teile span .bi { margin-right: 4px; font-size: 12px; }
+
 .gm-sheet .quick.mp-new { margin: 16px 0 0; }
 .gm-sheet h3.section-head { margin: 22px 0 10px; }
 .mp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-bottom: 8px; padding: 6px 8px 6px 14px; border-radius: 20px; font-size: 16px; font-weight: 500; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; }
@@ -65,15 +68,5 @@
 .gm-sheet.mp-finished { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .mp-finished .mp-sky { padding-top: 16vh; }
 .mp-finished .mp-horizon { top: calc(env(safe-area-inset-top) + 34px + 16vh); }
-.mp-finished .mp-sky svg { height: calc(env(safe-area-inset-top) + 16vh + 140px); }
+.mp-finished .mp-sky > svg { height: calc(env(safe-area-inset-top) + 16vh + 140px); }
 .mp-finished .mp-list { margin-bottom: 24px; }
-
-.mp-sky .mp-himmel { height: 200px; top: env(safe-area-inset-top); }
-.mp-teile { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 4px; }
-.mp-teile div { display: grid; justify-items: center; gap: 5px; }
-.mp-teile div + div { border-left: 1px solid var(--border-soft); }
-.mp-teile small { font-size: 14px; color: var(--muted); }
-.mp-teile div > .bi { font-size: 30px; line-height: 1.2; color: #8FB8FF; }
-.mp-teile b { font-size: 22px; }
-.mp-teile span { font-size: 14px; color: var(--muted); }
-.mp-teile span .bi { margin-right: 4px; font-size: 12px; }

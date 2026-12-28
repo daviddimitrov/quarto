@@ -2,15 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
+import { Himmel } from "./Himmel";
 import { deadlineKind, isWork, parseQuick } from "./logic";
 import { chosen, countText, evergreenIds, groups, minutesOf, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
 import type { TodoStore } from "./store";
 import type { Task } from "./types";
-import { gradText, wetterAm, type Ort, type Wetter } from "./wetter";
+import { ARTEN, wetterAm, type Art, type Ort, type Teil, type Wetter } from "./wetter";
 import { daysUntil, shortDays } from "./dates";
 import "./morgen.css";
-import { Himmel, Teile } from "./Himmel";
-const V = localStorage.getItem("V") ?? "";
 
 const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 
@@ -33,7 +32,7 @@ export function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
 }
 
 /** Sternenhimmel mit Horizont, dahinter die Ansprache. */
-function Sky({ hello, title, wetter }: { hello: string; title: string; wetter?: Wetter | null }) {
+function Sky({ hello, title, art }: { hello: string; title: string; art?: Art }) {
   return (
     <header className="mp-sky">
       <svg aria-hidden="true">
@@ -44,15 +43,10 @@ function Sky({ hello, title, wetter }: { hello: string; title: string; wetter?: 
         </pattern>
         <rect width="100%" height="100%" fill="url(#mp-stars)" />
       </svg>
-      <Himmel v={V} />
+      {art && <Himmel art={art} />}
       <span className="mp-horizon" />
       <p>{hello}</p>
       <h2>{title}</h2>
-      {wetter && (
-        <p className="mp-wetter">
-          <i className={`bi ${wetter.icon}`} /> <b>{gradText(wetter)}</b> {wetter.text}
-        </p>
-      )}
     </header>
   );
 }
@@ -88,6 +82,28 @@ function Group({ title, tasks, onAdd }: { title: string; tasks: Task[]; onAdd: (
           </button>
         );
       })}
+    </section>
+  );
+}
+
+/** Wetter von morgen: morgens, mittags, abends mit Grad und Regenwahrscheinlichkeit. */
+function Tageszeiten({ teile }: { teile: Teil[] }) {
+  return (
+    <section>
+      <Head title="Wetter" />
+      <ul className="mp-teile">
+        {teile.map((t) => (
+          <li key={t.name}>
+            <small>{t.name}</small>
+            <i className={`bi ${ARTEN[t.art][1]}`} role="img" aria-label={ARTEN[t.art][0]} />
+            <b>{t.grad}°</b>
+            <span>
+              <i className="bi bi-droplet" role="img" aria-label="Niederschlag" />
+              {t.prozent} %
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -136,7 +152,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   const card = useRef<HTMLDivElement>(null);
   const height = useRef<number | null>(null);
 
-  // Ohne Ort oder Verbindung fehlt die Zeile einfach
+  // Ohne Ort oder Verbindung fehlt das Wetter einfach
   useEffect(() => {
     if (ort) wetterAm(ort, plan.datum).then(setWetter, () => setWetter(null));
   }, [ort, plan.datum]);
@@ -218,7 +234,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   const hour = new Date().getHours();
   return (
     <Sheet label="Morgen planen" className="mp-sheet" onClose={onClose}>
-      <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} wetter={wetter} />
+      <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} art={wetter?.art} />
       <div className="mp-day" ref={card}>
         <div className="mp-zeit" role="status">
           <strong>
@@ -233,7 +249,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         </div>
         <ul className="mp-list">{list(true)}</ul>
       </div>
-      <section><Head title="Wetter" /><Teile v={V} /></section>
+      {wetter && <Tageszeiten teile={wetter.teile} />}
       <TerminListe api={api} />
       <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
         <i className="bi bi-plus-lg" />
