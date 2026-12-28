@@ -48,7 +48,7 @@ function artVon(stunden: Stunde[]): Art {
   if (nass.length) return (["gewitter", "schnee"] as const).find((a) => nass.includes(a)) ?? "regen";
   const arten = stunden.map((s) => himmel(s.code));
   const anzahl = (art: Art) => arten.filter((a) => a === art).length;
-  return arten.reduce((a, b) => (anzahl(b) > anzahl(a) ? b : a));
+  return arten.reduce((a, b) => (anzahl(b) > anzahl(a) ? b : a), arten[0]);
 }
 
 export function zusammenfassen(s: Stunden): Wetter {
