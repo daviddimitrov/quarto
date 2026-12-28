@@ -707,7 +707,7 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
             </button>
           )}
           {einstellungen && (
-            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })}>
+            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} bereich="einkauf">
               {state && darf("einkauf") && (
                 <StoreSettings
                   stores={state.stores ?? []}

@@ -152,16 +152,16 @@ def test_ort_fuer_das_wetter(profile):
     assert call(put, {**ok, "ort": None})[1]["ort"] is None
 
 
-def test_benachrichtigungen_speichern(profile):
-    good = [{"time": "7:37", "days": "taeglich", "kind": "aufwand"}]
-    status, body = call("PUT /user/{userId}/notifications", {"notifications": good})
-    assert status == 200
-    assert body["notifications"][0]["time"] == "07:30"
-    assert call("PUT /user/{userId}/notifications", {"notifications": "x"})[0] == 400
-    bad_time = [{"time": "25:00", "days": "taeglich", "kind": "morgen"}]
-    assert call("PUT /user/{userId}/notifications", {"notifications": bad_time})[0] == 400
-    bad_kind = [{"time": "07:00", "days": "taeglich", "kind": "nix"}]
-    assert call("PUT /user/{userId}/notifications", {"notifications": bad_kind})[0] == 400
+def test_mitteilungen_einstellen(profile, db):
+    get, put = "GET /user/{userId}/push/settings", "PUT /user/{userId}/push/settings"
+    db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "judith"})
+    an = {"todo": True, "einkauf": True, "freizeit": True, "morgens": "07:30", "name": "Judith"}
+    assert call(get) == (200, an)
+    assert call(put, {"freizeit": False}) == (200, {**an, "freizeit": False})
+    assert call(put, {"morgens": "06:45"})[1]["morgens"] == "06:45"
+    assert call(get)[1]["freizeit"] is False
+    for bad in ({}, {"todo": "ja"}, {"morgens": "07:10"}, {"morgens": "24:00"}):
+        assert call(put, bad)[0] == 400
 
 
 def test_push_abo_und_test(profile, no_network, db):
@@ -173,12 +173,10 @@ def test_push_abo_und_test(profile, no_network, db):
     assert call("DELETE /user/{userId}/push", {"endpoint": sub["endpoint"]})[0] == 200
 
 
-def test_aenderung_schickt_status_an_andere_geraete(profile, no_network, db):
-    sub = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "k", "auth": "a"}}
-    call("POST /user/{userId}/push", {"subscription": sub})
-    no_network.clear()
+def test_abhaken_schickt_keine_mitteilung(profile, no_network, db):
+    call("POST /user/{userId}/push", {"subscription": {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}}})
     call("POST /task", {"name": "Neu", "today": 1, "duration": 5})
-    assert no_network
+    assert not no_network
 
 
 def test_fehler_im_handler_wird_500(profile, monkeypatch):

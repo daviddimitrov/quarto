@@ -179,9 +179,6 @@ def test_uebernahme_einmalig(profile, db, monkeypatch):
 def test_texte():
     item = {"title": "Serie", "kind": "tv", "season": 2, "providers": ["HBO Max"]}
     assert media.label(item) == "Serie Staffel 2"
-    assert media.where_short(item) == " bei HBO Max"
-    assert media.where_short({"where": "kino"}) == " im Kino"
-    assert media.short_date("2026-12-03") == "3.12."
 
 
 def test_taeglicher_lauf_meldet_heutige_starts(profile, db, no_network):
@@ -192,8 +189,14 @@ def test_taeglicher_lauf_meldet_heutige_starts(profile, db, no_network):
     push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
     media.scheduled_handler({"weekly": True}, None)
     titles = [m["title"] for m in no_network]
-    assert titles == ["Heute neu: Heute im Kino"]
-    assert "Neuer Termin: Serie Staffel 2" in no_network[0]["body"]
+    assert titles == ["2 Neuigkeiten in Kino & TV"]
+    db.update_item(
+        Key={"PK": f"USER#{USER}", "SK": "PROFILE"},
+        UpdateExpression="SET push_freizeit = :f",
+        ExpressionAttributeValues={":f": False},
+    )
+    media.scheduled_handler({}, None)
+    assert len(no_network) == 1
 
 
 def test_gemeinsame_liste_meldet_sich_bei_allen_mit_kino(profile, db, no_network, monkeypatch):
@@ -206,10 +209,5 @@ def test_gemeinsame_liste_meldet_sich_bei_allen_mit_kino(profile, db, no_network
     for uid in (USER, "u2", "u3"):
         push.save_subscription(uid, {"endpoint": f"https://{uid}", "keys": {"p256dh": "k", "auth": "a"}})
     result = media.scheduled_handler({}, None)
-    assert [m["title"] for m in no_network] == ["Heute neu: Zusammen im Kino"] * 2
+    assert [m["title"] for m in no_network] == ["Heute neu: Zusammen"] * 2
     assert "u3" not in result
-
-
-def test_kurzdatum_kaputt():
-    assert media.short_date("kaputt") == "kaputt"
-    assert media.short_date(None) == ""

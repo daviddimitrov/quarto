@@ -17,7 +17,7 @@ import {
   tomorrowIso,
 } from "./aufbruch";
 import { todoView, viewHash } from "./alle";
-import { ABEND_ZEITEN, backlog, cleanNotification, demand, formatMinutes, intervalDays, limits, plantaText, redistributeText } from "./konto";
+import { backlog, demand, formatMinutes, intervalDays, limits, plantaText, redistributeText, ZEITEN } from "./konto";
 import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, reviewYear, toRate, toggledWatched } from "./media";
 import type { AufbruchData, AufbruchPlan, Media, Task } from "./types";
 
@@ -40,7 +40,7 @@ describe("Konto", () => {
       { dailyLimit: 20, maxLimit: 30 },
       { dailyLimit: 10, maxLimit: 10 },
     ]);
-    expect([ABEND_ZEITEN[0], ABEND_ZEITEN.at(-1)]).toEqual(["02:00", "23:45"]);
+    expect([ZEITEN[0], ZEITEN.at(-1)]).toEqual(["02:00", "23:45"]);
   });
 
   const t = (extra: Partial<Task>): Task => ({ id: "1", name: "x", ...extra });
@@ -86,12 +86,6 @@ describe("Konto", () => {
     expect(plantaText({ faellig: 0 })).toBe("Heute ist nichts zu gießen oder zu düngen.");
     expect(plantaText({ faellig: 2, neu: 1, entfernt: 0 })).toBe("2 Pflanzenaufgaben auf heute (1 neu, 0 entfernt).");
     expect(plantaText({ faellig: 2 })).toBe("2 Pflanzenaufgaben auf heute (0 neu, 0 entfernt).");
-  });
-
-  it("cleans notifications", () => {
-    expect(cleanNotification({ time: "07:52", days: "werktags", kind: "offen" })).toEqual({ time: "07:45", days: "werktags", kind: "offen" });
-    expect(cleanNotification({ time: "7 Uhr", days: "nie", kind: "x" })).toEqual({ time: "07:30", days: "taeglich", kind: "morgen" });
-    expect(cleanNotification({})).toEqual({ time: "07:30", days: "taeglich", kind: "morgen" });
   });
 });
 

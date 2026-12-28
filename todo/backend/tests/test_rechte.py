@@ -106,7 +106,6 @@ def test_ohne_gruppe_kein_profil_und_kein_zugriff(db):
         "POST /user/{userId}/quick-key",
         "GET /user/{userId}/aufbruch",
         "PUT /user/{userId}/aufbruch",
-        "PUT /user/{userId}/notifications",
         "POST /user/{userId}/planta",
     ],
 )

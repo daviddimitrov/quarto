@@ -24,7 +24,7 @@ import { Geschenke } from "./Geschenke";
 import { Kinder, KinderEinstellungen } from "./Kinder";
 import { Kino } from "./Kino";
 import { Konto, KontoEinfach } from "./Konto";
-import { currentSubscription, pushSupported, rememberDevice, updateBadge } from "./push";
+import { updateBadge } from "./push";
 import type { TodoStore } from "./store";
 import type { Media, Task } from "./types";
 import "./todo.css";
@@ -298,10 +298,6 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   // Zahl am App-Icon: offene Aufgaben von heute ohne wartende Abend-To-dos, erst wenn Heute geladen ist
   const badge = state.today === null ? null : tasks.length;
   useEffect(() => updateBadge(badge), [badge]);
-  // Gerätekennung beim Start auffrischen, falls das Abo inzwischen anders ist
-  useEffect(() => {
-    if (pushSupported()) void currentSubscription().then((sub) => rememberDevice(sub?.endpoint ?? null), () => undefined);
-  }, []);
   const long = sortLong(state.long ?? []);
   const week = long.filter((t) => isThisWeek(t));
   const later = long.filter((t) => !isThisWeek(t) && hasDue(t));
@@ -529,7 +525,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "tagebuch" && state.tagebuch && <TagebuchSeite tagebuch={state.tagebuch} api={api} store={store} />}
           {view === "bauchtagebuch" && state.bauch && <BauchSeite bauch={state.bauch} api={api} store={store} />}
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
-          {view === "konto" && (area === "todo" && darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} basis={settingsHash} />)}
+          {view === "konto" && (area === "todo" && darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} basis={settingsHash} bereich="freizeit" />)}
           {alle && (
             <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
           )}

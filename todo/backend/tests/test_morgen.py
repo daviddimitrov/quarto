@@ -119,7 +119,7 @@ def test_falsche_eingaben(liste):
 
 def test_todo_zaehlt_bis_geplant_ist(profile, db, uhr):
     items = lambda: collect_today.query_all(f"USER#{USER}")  # noqa: E731
-    assert push.evening_message(items())["body"] == "Morgen planen"
+    assert push.evening_message(items())["title"] == "Noch 1 To-do"
     assert morgen.todos([{**profile, "rolle": "familie"}]) == []
     assert morgen.todos([]) == []
     call(PUT, {"datum": MORGEN, "drin": []})

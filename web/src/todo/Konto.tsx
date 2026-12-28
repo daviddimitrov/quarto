@@ -1,15 +1,14 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { Feldzeile, Gruppe, Neu, Schalter, Schritte, Seite, useSofort, useUnterseite, Zeile } from "../Einstellungsliste";
+import { Feldzeile, Gruppe, Schalter, Schritte, Seite, useSofort, useUnterseite, Zeile } from "../Einstellungsliste";
 import { Anmeldung, AnmeldungGruppe } from "../Sicherheit";
 import { errorText, type TodoApi } from "./api";
 import { Auszeit } from "./Auszeit";
 import { ART_NAME, auszeitVon, zeitText } from "./auszeit";
-import { Formular } from "./dialogs";
-import { currentSubscription, pushStatusText, pushSupported, rememberDevice, testText, urlB64ToUint8Array, type PushState } from "./push";
-import { ABEND_ZEITEN, backlog, cleanNotification, demand, formatMinutes, limits, NOTIF_DAYS, NOTIF_KINDS, plantaText, redistributeText, type Limits } from "./konto";
+import { currentSubscription, pushStatusText, pushSupported, testText, urlB64ToUint8Array, type PushState } from "./push";
+import { backlog, demand, formatMinutes, limits, plantaText, redistributeText, ZEITEN, type Limits } from "./konto";
 import type { TodoStore } from "./store";
-import type { Notification as NotifTime, Task } from "./types";
+import type { PushEinstellungen, Task } from "./types";
 import { orteSuchen, type Ort } from "./wetter";
 
 const BASIS = "#/todo/konto";
@@ -45,7 +44,6 @@ function PushDevice({ api }: { api: TodoApi }) {
       await navigator.serviceWorker.ready;
       const { publicKey } = await api.pushKey();
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(publicKey) });
-      await rememberDevice(sub.endpoint);
       await api.subscribePush(sub.toJSON());
       await refresh("Aktiv. Mit „Test senden“ kannst du es gleich ausprobieren.");
     } catch {
@@ -59,7 +57,6 @@ function PushDevice({ api }: { api: TodoApi }) {
       api.unsubscribePush(sub.endpoint).catch(() => undefined);
       await sub.unsubscribe().catch(() => false);
     }
-    await rememberDevice(null);
     await refresh("Auf diesem Gerät aus.");
   };
 
@@ -97,25 +94,43 @@ function PushDevice({ api }: { api: TodoApi }) {
   );
 }
 
-/** Schalter für die Sammelnachricht über Essen, Filme und Dates des anderen. Gilt für alle eigenen Geräte. */
-function PartnerSwitch({ api }: { api: TodoApi }) {
-  const [partner, setPartner] = useState<{ on: boolean; name: string } | null>(null);
-  useEffect(() => {
-    api
-      .partnerPush()
-      .then(setPartner)
-      .catch(() => undefined);
-  }, [api]);
-
-  if (!partner?.name) return null;
-  const toggle = (on: boolean) => {
-    setPartner({ ...partner, on });
-    api.setPartnerPush(on).catch(() => setPartner({ ...partner, on: !on }));
+/** Mitteilungen des Bereichs, in dessen Einstellungen man ist. Gilt für alle eigenen Geräte. */
+function PushBereich({ api, bereich, children }: { api: TodoApi; bereich: "todo" | "einkauf" | "freizeit"; children?: (wert: PushEinstellungen, setzen: (patch: Partial<PushEinstellungen>) => void) => ReactNode }) {
+  const [fehler, setFehler] = useState<string | null>(null);
+  const { wert, ladefehler, aendern } = useSofort<PushEinstellungen>(
+    () => api.pushSettings(),
+    (w) => api.putPushSettings(w),
+  );
+  if (!wert) return ladefehler ? <p className="es-fehler">Die Mitteilungen konnten nicht geladen werden.</p> : null;
+  const setzen = (patch: Partial<PushEinstellungen>) => {
+    setFehler(null);
+    aendern(patch).catch((e: unknown) => setFehler(errorText(e, FEHLER)));
   };
+  const text = {
+    todo: "Morgens Wichtiges, abends was offen ist",
+    einkauf: `Wenn ${wert.name || "jemand"} Essen plant oder kocht`,
+    freizeit: "Dates, Events, Gutscheine, Kino & TV",
+  }[bereich];
   return (
-    <Gruppe titel={partner.name}>
-      <Schalter icon="bi-people" titel={`Aktionen von ${partner.name}`} text="Essen, Filme und Dates, gesammelt alle 30 Minuten" an={partner.on} onChange={toggle} />
+    <Gruppe titel={bereich === "todo" ? undefined : "Mitteilungen"} hinweis={fehler && <span role="alert">{fehler}</span>}>
+      <Schalter icon="bi-bell" titel="Mitteilungen" text={text} an={wert[bereich]} onChange={(an) => setzen({ [bereich]: an })} />
+      {children?.(wert, setzen)}
     </Gruppe>
+  );
+}
+
+function Uhrzeit({ titel, wert, onChange }: { titel: string; wert: string; onChange: (zeit: string) => void }) {
+  return (
+    <label className="es-zeile">
+      <span className="es-text">
+        <b>{titel}</b>
+      </span>
+      <select value={wert} onChange={(e) => onChange(e.target.value)}>
+        {ZEITEN.map((z) => (
+          <option key={z}>{z}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -286,65 +301,6 @@ function ZeitSeite({ api, profil, budget, onChange, fehler }: { api: TodoApi; pr
   );
 }
 
-function ErinnerungDialog({ start, onSave, onDelete, onClose }: { start: NotifTime; onSave: (n: NotifTime) => Promise<void>; onDelete?: () => Promise<void>; onClose: () => void }) {
-  const [n, setN] = useState(start);
-  const auswahl = (label: string, key: "days" | "kind", werte: Record<string, string>) => (
-    <label className="field">
-      <span>{label}</span>
-      <select value={n[key]} onChange={(e) => setN({ ...n, [key]: e.target.value })}>
-        {Object.entries(werte).map(([k, v]) => (
-          <option key={k} value={k}>
-            {v}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-  return (
-    <Formular title="Erinnerung" frage="Diese Erinnerung löschen?" onClose={onClose} onSave={() => onSave(cleanNotification(n)).then(onClose)} onDelete={onDelete && (() => onDelete().then(onClose))}>
-      <label className="field">
-        <span>Uhrzeit, in 15-Minuten-Schritten</span>
-        <input type="time" step="900" required value={n.time} onChange={(e) => setN({ ...n, time: e.target.value })} />
-      </label>
-      {auswahl("Tage", "days", NOTIF_DAYS)}
-      {auswahl("Inhalt", "kind", NOTIF_KINDS)}
-    </Formular>
-  );
-}
-
-/** Uhrzeiten für alle Geräte, Aktionen des anderen und Push auf diesem Gerät. */
-function MitteilungenSeite({ api, notifs, onChange }: { api: TodoApi; notifs: NotifTime[]; onChange: (n: NotifTime[]) => void }) {
-  /** Index im Bearbeiten-Dialog, notifs.length für eine neue */
-  const [offen, setOffen] = useState<number | null>(null);
-  const speichern = (list: NotifTime[]) => api.putNotifications(list).then((r) => onChange(r.notifications.map(cleanNotification)));
-  return (
-    <Seite titel="Mitteilungen" zurueck={BASIS}>
-      <div className="es-gruppe">
-        <h2>Erinnerungen</h2>
-        {notifs.length > 0 && (
-          <div className="es-karte">
-            {notifs.map((n, i) => (
-              <Zeile key={i} icon="bi-bell" titel={`${n.time} Uhr`} text={`${NOTIF_DAYS[n.days]}, ${NOTIF_KINDS[n.kind]}`} onClick={() => setOffen(i)} />
-            ))}
-          </div>
-        )}
-        {notifs.length < 10 && <Neu text="Erinnerung" onClick={() => setOffen(notifs.length)} />}
-        <p className="es-hinweis">Gelten für alle Geräte und kommen nur, wenn es etwas zu sagen gibt. Was wegen Urlaub oder Reise pausiert, fehlt darin.</p>
-      </div>
-      <PartnerSwitch api={api} />
-      <PushDevice api={api} />
-      {offen !== null && (
-        <ErinnerungDialog
-          start={notifs[offen] ?? { time: "19:00", days: "taeglich", kind: "offen" }}
-          onClose={() => setOffen(null)}
-          onSave={(n) => speichern(offen < notifs.length ? notifs.map((x, i) => (i === offen ? n : x)) : [...notifs, n])}
-          onDelete={offen < notifs.length ? () => speichern(notifs.filter((_, i) => i !== offen)) : undefined}
-        />
-      )}
-    </Seite>
-  );
-}
-
 function PlantaSeite({ api, planta, setPlanta }: { api: TodoApi; planta: boolean; setPlanta: (an: boolean) => void }) {
   const [plantaMsg, setPlantaMsg] = useState("");
   const [code, setCode] = useState("");
@@ -487,14 +443,12 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   const seite = useUnterseite();
   const { profile } = useSyncExternalStore(store.subscribe, store.getState);
   const [budget, setBudget] = useState<number | null>(null);
-  const [notifs, setNotifs] = useState<NotifTime[]>([]);
   const [planta, setPlanta] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const { wert, ladefehler, aendern } = useSofort<Profil>(
     async () => {
       const p = await api.profile();
       setBudget(p.budgetToday ?? null);
-      setNotifs((p.notifications ?? []).map(cleanNotification));
       setPlanta(!!p.plantaConnected);
       return { dailyLimit: p.dailyLimit ?? 15, maxLimit: p.maxLimit ?? 30, abendAb: p.abendAb ?? "18:00", ort: p.ort ?? null };
     },
@@ -526,22 +480,26 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
       </Seite>
     );
   if (seite === "zeit") return <ZeitSeite api={api} profil={wert} budget={budget} fehler={fehler} onChange={(patch) => speichern(limits(wert, patch))} />;
-  if (seite === "mitteilungen") return <MitteilungenSeite api={api} notifs={notifs} onChange={setNotifs} />;
+  if (seite === "mitteilungen")
+    return (
+      <Seite titel="Mitteilungen" zurueck={BASIS} fehler={fehler}>
+        <PushBereich api={api} bereich="todo">
+          {(push, setzen) => (
+            <>
+              <Uhrzeit titel="Morgens" wert={push.morgens} onChange={(morgens) => setzen({ morgens })} />
+              <Uhrzeit titel="Abends" wert={wert.abendAb} onChange={(abendAb) => speichern({ abendAb })} />
+            </>
+          )}
+        </PushBereich>
+        <PushDevice api={api} />
+      </Seite>
+    );
   if (seite === "planta") return <PlantaSeite api={api} planta={planta} setPlanta={setPlanta} />;
   if (seite === "abend")
     return (
       <Seite titel="Abend" zurueck={BASIS} fehler={fehler}>
         <Gruppe hinweis="Vorher stehen Abend-To-dos eingeklappt unter „Abends“ und zählen nicht am App-Icon. Um diese Uhrzeit kommt eine Mitteilung.">
-          <label className="es-zeile">
-            <span className="es-text">
-              <b>Abend-To-dos ab</b>
-            </span>
-            <select value={wert.abendAb} onChange={(e) => speichern({ abendAb: e.target.value })}>
-              {ABEND_ZEITEN.map((z) => (
-                <option key={z}>{z}</option>
-              ))}
-            </select>
-          </label>
+          <Uhrzeit titel="Abend-To-dos ab" wert={wert.abendAb} onChange={(abendAb) => speichern({ abendAb })} />
         </Gruppe>
       </Seite>
     );
@@ -579,7 +537,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
       </Gruppe>
       <Tagebuecher api={api} store={store} />
       <Gruppe titel="Erinnern und verbinden">
-        <Zeile icon="bi-bell" titel="Mitteilungen" text={notifs.length ? `${notifs.map((n) => n.time).join(", ")} Uhr` : "Keine Erinnerungen"} href={`${BASIS}/mitteilungen`} />
+        <Zeile icon="bi-bell" titel="Mitteilungen" text="Morgens und abends" href={`${BASIS}/mitteilungen`} />
         <Zeile icon="bi-flower1" titel="Planta" text={planta ? "Verbunden" : "Nicht verbunden"} href={`${BASIS}/planta`} />
         <Zeile icon="bi-mic" titel="Siri" text="„Hey Siri, Quarto“" href={`${BASIS}/siri`} />
       </Gruppe>
@@ -589,13 +547,13 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
 }
 
 /** Einstellungen in Einkauf und Freizeit, auch für Konten mit Rolle: Mitteilungen und Anmeldung. */
-export function KontoEinfach({ api, basis, children }: { api: TodoApi; basis: string; /** Eigene Gruppen des Bereichs, stehen oben. */ children?: ReactNode }) {
+export function KontoEinfach({ api, basis, bereich, children }: { api: TodoApi; basis: string; bereich: "einkauf" | "freizeit"; /** Eigene Gruppen des Bereichs, stehen oben. */ children?: ReactNode }) {
   const seite = useUnterseite();
   if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={basis} />;
   return (
     <Seite>
       {children}
-      <PartnerSwitch api={api} />
+      <PushBereich api={api} bereich={bereich} />
       <PushDevice api={api} />
       <AnmeldungGruppe basis={basis} />
     </Seite>

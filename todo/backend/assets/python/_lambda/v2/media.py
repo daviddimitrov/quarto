@@ -6,7 +6,6 @@ Umgebungsvariable. Fehlt sie, wird der SecureString /quarto/tmdb aus SSM gelesen
 """
 
 import functools
-import itertools
 import json
 import os
 import urllib.parse
@@ -420,28 +419,13 @@ def label(item):
     return item["title"] + (f" Staffel {int(season)}" if item.get("kind") == "tv" and season is not None else "")
 
 
-def where_short(item):
-    providers = list(itertools.islice(item.get("providers") or [], 2))
-    if providers:
-        return " bei " + ", ".join(providers)
-    return " im Kino" if item.get("where") == "kino" else ""
-
-
-def short_date(iso):
-    parts = str(iso or "").split("-")
-    if len(parts) != 3 or not all(p.isdigit() for p in parts):
-        return str(iso or "")
-    return f"{int(parts[2])}.{int(parts[1])}."
-
-
 def change_lines(changes, now):
     lines = []
     for c in changes:
-        name = c["title"] + (f" Staffel {int(c['season'])}" if c.get("season") is not None else "")
         if c["after"] and c["after"] != c["before"] and c["after"] > now:
-            lines.append(f"Neuer Termin: {name} ab {short_date(c['after'])}")
+            lines.append(f"Neuer Termin: {c['title']}")
         elif c["providers"] and (not c["after"] or c["after"] <= now):
-            lines.append(f"Jetzt verfügbar: {name} bei {', '.join(c['providers'][:2])}")
+            lines.append(f"Jetzt verfügbar: {c['title']}")
     return lines
 
 
@@ -467,13 +451,13 @@ def scheduled_handler(event, context):
         lines = (change_lines(refresh_user(user_id), now) if weekly else []) + shared_lines
         for item in items + shared_items:
             if item["SK"].startswith("MEDIA#") and not item.get("watched") and item.get("release_date") == now:
-                line = f"Heute neu: {label(item)}{where_short(item)}"
+                line = f"Heute neu: {item['title']}"
                 if line not in lines:
                     lines.insert(0, line)
-        if lines:
+        if lines and profile.get("push_freizeit", True):
             message = {
-                "title": lines[0],
-                "body": "\n".join(lines[1:]),
+                "title": lines[0] if len(lines) == 1 else f"{len(lines)} Neuigkeiten in Kino & TV",
+                "body": "",
                 "url": push.APP_URL + "#/freizeit/kino",
                 "tag": "quarto-kino",
             }
