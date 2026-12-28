@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Feldzeile, Gruppe, Neu, Schalter, Schritte, Seite, useSofort, useUnterseite, Zeile } from "../Einstellungsliste";
 import { Anmeldung, AnmeldungGruppe } from "../Sicherheit";
@@ -589,11 +589,12 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
 }
 
 /** Einstellungen in Einkauf und Freizeit, auch für Konten mit Rolle: Mitteilungen und Anmeldung. */
-export function KontoEinfach({ api, basis }: { api: TodoApi; basis: string }) {
+export function KontoEinfach({ api, basis, children }: { api: TodoApi; basis: string; /** Eigene Gruppen des Bereichs, stehen oben. */ children?: ReactNode }) {
   const seite = useUnterseite();
   if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={basis} />;
   return (
     <Seite>
+      {children}
       <PartnerSwitch api={api} />
       <PushDevice api={api} />
       <AnmeldungGruppe basis={basis} />

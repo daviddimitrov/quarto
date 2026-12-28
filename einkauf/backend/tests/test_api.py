@@ -427,3 +427,58 @@ def test_parts_per_source_and_extra(repo):
 
     state = call(repo, "POST", "/lines", {"name": "Mehl", "qty": 200, "unit": "g"})
     assert group(state, "Mehl")["parts"] == [{"kind": "manual", "label": "Selbst hinzugefügt", "qty": 200, "times": 1}]
+
+
+def test_stores_per_article_apply_everywhere(repo):
+    state = call(repo, "GET", "/state")
+    assert [s["name"] for s in state["stores"]] == ["dm", "Rossmann"]
+    call(repo, "POST", "/staples", {"list": "haushalt", "name": "Zahnpasta"})
+    call(repo, "POST", "/stores", {"id": "f" * 32, "name": "Feinkost"})
+    items = [
+        {"name": "zahnpasta ", "store": "dm"},
+        {"name": "Quark", "store": "dm"},
+        {"name": "Quark", "store": "f" * 32},
+    ]
+    call(repo, "PUT", "/item-stores", {"items": items})
+    call(repo, "POST", "/lines", {"name": "Brot"})
+    call(repo, "POST", "/lines", {"name": "Zahnpasta"})
+    recipe = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    state = call(repo, "POST", "/meals", {"recipe": recipe})
+    assert [group(state, n)["store"] for n in ("Brot", "Zahnpasta", "Quark")] == ["", "dm", "f" * 32]
+    assert next(s for s in state["suggestions"] if s["name"] == "Zahnpasta")["store"] == "dm"
+
+    # Umbenennen behält die Zuordnung, leer heißt wieder Supermarkt, Löschen ebenso
+    state = call(repo, "POST", "/stores", {"id": "dm", "name": "dm Mitte"})
+    assert [s["name"] for s in state["stores"]] == ["dm Mitte", "Rossmann", "Feinkost"]
+    assert group(state, "Zahnpasta")["store"] == "dm"
+    state = call(repo, "PUT", "/item-stores", {"items": [{"name": "Zahnpasta", "store": ""}]})
+    assert group(state, "Zahnpasta")["store"] == ""
+    state = call(repo, "DELETE", "/stores/" + "f" * 32)
+    assert group(state, "Quark")["store"] == ""
+    assert repo.state()["item_stores"] == []
+
+
+def test_store_of_an_article_not_listed_anywhere_is_known(repo):
+    state = call(repo, "PUT", "/item-stores", {"items": [{"name": "Windeln", "store": "dm"}]})
+    assert [(s["name"], s["store"]) for s in state["suggestions"]] == [("Windeln", "dm")]
+
+
+def test_deleted_default_stores_stay_deleted(repo):
+    call(repo, "DELETE", "/stores/dm")
+    assert call(repo, "DELETE", "/stores/rossmann")["stores"] == []
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "/stores", {"name": " DM "}),
+        ("POST", "/stores", {"name": "supermarkt"}),
+        ("POST", "/stores", {"name": ""}),
+        ("POST", "/stores", {"id": "../x", "name": "Hofladen"}),
+        ("PUT", "/item-stores", {"items": []}),
+        ("PUT", "/item-stores", {"items": ["Brot"]}),
+        ("PUT", "/item-stores", {"items": [{"name": "Brot", "store": 1}]}),
+    ],
+)
+def test_invalid_stores(repo, method, path, body):
+    call(repo, method, path, body, status=400)

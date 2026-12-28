@@ -6,7 +6,7 @@
  */
 
 import { ApiError, OfflineError, type EinkaufApi, type Group, type ItemInput, type ListKind, type State } from "./api";
-import { categoryFor, largeUnit, norm } from "./logic";
+import { categoryFor, largeUnit, norm, storeFor } from "./logic";
 
 export type Op =
   | { type: "check"; ids: string[]; done: boolean }
@@ -57,8 +57,10 @@ function merge(list: Group[]): Group[] {
 
 function addGroup(state: State, id: string, item: ItemInput, origins: string[]): Group[] {
   const key = `${norm(item.name)}|${item.unit}|0`;
-  const category = categoryFor(item.name, [...state.list, ...state.suggestions]);
-  const group = { key, name: item.name, unit: item.unit, qty: item.qty, done: false, ids: [id], origins, editable: origins.length === 0, category };
+  const known = [...state.list, ...state.suggestions];
+  const category = categoryFor(item.name, known);
+  const store = storeFor(item.name, known);
+  const group = { key, name: item.name, unit: item.unit, qty: item.qty, done: false, ids: [id], origins, editable: origins.length === 0, category, store };
   return merge([...state.list, group]);
 }
 

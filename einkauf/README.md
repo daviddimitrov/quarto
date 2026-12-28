@@ -25,6 +25,8 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 | `STAPLE#<id>` | Artikel der Liste Haushalt oder Lebensmittel mit Standardmenge |
 | `LINE#<id>` | Zeile der Einkaufsliste, Herkunft `manual`, `staple`, `meal` oder `extra` (von Hand erhöht) |
 | `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein |
+| `STORES#all` | Läden neben dem Supermarkt `{id, name}`. Fehlt der Eintrag, gelten dm und Rossmann |
+| `ISTORE#<hash>` | Laden eines Artikelnamens (ID aus dem normalisierten Namen). Ohne Eintrag gilt der Supermarkt |
 | `CAT#<hash>` | Ladenkategorie eines Artikelnamens (ID aus dem normalisierten Namen), `source` = `ki` oder `schaetzung` |
 
 ## Regeln
@@ -37,10 +39,11 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 - Menge anpassen (z. B. nach dem Blick in den Vorrat): Tippen auf eine Zeile öffnet Minus/Plus (50 g, 0,1 kg/l, sonst 1) und das Zahlenfeld, bei 0 wird sie entfernt. Das geht auch bei Sammelzeilen aus Rezepten: die älteste Zeile behält ihre Menge, spätere werden kleiner oder fallen weg, mehr kommt auf die letzte. Die Einheit lässt sich nur bei einer einzelnen Zeile ändern.
 - Die Vorschläge beim Tippen kommen aus allen Namen in Rezepten, Listen und Einkaufsliste.
 - Die Einkaufsliste ist nach Ladenkategorie gruppiert, in der Reihenfolge eines typischen Supermarkts (Obst & Gemüse zuerst, Tiefkühl zuletzt), darin alphabetisch. Die Kategorien sind fest (`categories.py`). Jeden neuen Artikelnamen ordnet der KI-Assistent einmal zu (Lambda `quarto-assistent`, Claude Haiku über Bedrock, Monatsdeckel 1 $), bis zu 50 Namen pro Anfrage, das Ergebnis wird gemerkt. Antwortet er nicht (noch nicht deployt, Deckel erreicht, Fehler), gilt eine Stichwort-Schätzung und der Container fragt 10 Minuten nicht nach. Von Hand legt niemand Kategorien fest. Offline Hinzugefügtes bekommt die Kategorie aus dem Katalog, sonst bis zum nächsten Stand „Sonstiges“.
+- Laden: Jeder Artikel gehört zum Supermarkt, außer man wählt einen anderen Laden (Einkaufsliste, Haushalt, Lebensmittel, Zutaten). Die Wahl gilt für den Artikelnamen überall. Auf der Einkaufsliste stehen andere Läden in eigenen Abschnitten unter dem Supermarkt, ohne Ladenkategorien. Neue Läden legt man in der Auswahl an, umbenennen und löschen geht in den Einstellungen. Beim Löschen gehen die Artikel zurück zum Supermarkt. Den Laden ändern geht nur mit Netz.
 
 ## API
 
-Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, `suggestions`, `units`, `categories`).
+Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, `suggestions`, `units`, `categories`, `stores`).
 
 | Methode | Pfad | Zweck |
 |---|---|---|
@@ -50,6 +53,9 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | PATCH/DELETE | `/api/einkauf/lines/{id}` | Menge ändern, löschen |
 | POST | `/api/einkauf/lines/adjust` | Gesamtmenge einer Sammelzeile setzen `{ids, qty, unit}`, `qty` null oder 0 entfernt sie |
 | POST | `/api/einkauf/finish` | Einkauf abschließen, mit `{ids}` nur diese Zeilen |
+| POST | `/api/einkauf/stores` | Laden anlegen oder umbenennen `{id?, name}` |
+| DELETE | `/api/einkauf/stores/{id}` | Laden löschen |
+| PUT | `/api/einkauf/item-stores` | Laden je Artikel `{items: [{name, store}]}`, `store` leer heißt Supermarkt |
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |
 | POST | `/api/einkauf/staples/{id}/toggle` | auf die Einkaufsliste setzen oder herunternehmen, mit `{open, line?}` genau diesen Zustand |

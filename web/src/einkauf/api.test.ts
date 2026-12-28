@@ -87,6 +87,19 @@ describe("EinkaufApi", () => {
     ]);
   });
 
+  it("saves stores", async () => {
+    const fetch = mockFetch([200, {}], [200, {}], [200, {}]);
+    const api = new EinkaufApi(config);
+    await api.saveStore({ id: "x", name: "Hofladen" });
+    await api.deleteStore("x");
+    await api.saveItemStores([{ name: "Eier", store: "x" }]);
+    expect(sent(fetch)).toEqual([
+      ["POST", "/api/einkauf/stores", { id: "x", name: "Hofladen" }],
+      ["DELETE", "/api/einkauf/stores/x", undefined],
+      ["PUT", "/api/einkauf/item-stores", { items: [{ name: "Eier", store: "x" }] }],
+    ]);
+  });
+
   it("reports missing network as offline", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Load failed"))));
     await expect(new EinkaufApi(config).state()).rejects.toBeInstanceOf(OfflineError);

@@ -24,6 +24,9 @@ import {
   urlHost,
   routeHash,
   sectionsByCategory,
+  storeChanges,
+  storeFor,
+  groupByStore,
   splitPlanned,
   groupRecipes,
 } from "./logic";
@@ -278,5 +281,27 @@ describe("cookedAgo", () => {
     expect(cookedAgo("2026-12-15", now)).toBe("vor 5 Tagen gekocht");
     expect(cookedAgo("2026-11-29", now)).toBe("vor 3 Wochen gekocht");
     expect(cookedAgo("2026-07-01", now)).toBe("vor 5 Monaten gekocht");
+  });
+});
+
+describe("stores", () => {
+  const known = [{ name: "Zahnpasta", unit: "", store: "dm" }, { name: "Brot", unit: "" }];
+
+  it("finds the store of an article and only sends changes", () => {
+    expect(storeFor("zahnpasta ", known)).toBe("dm");
+    expect(storeFor("Brot", known, "dm")).toBe("");
+    expect(storeFor("Zahncreme", known, "dm")).toBe("dm");
+    const rows = [{ name: "Zahnpasta", store: "dm" }, { name: "Brot" }, { name: " ", store: "dm" }, { name: "Neu", store: "" }, { name: "Brot ", store: "dm" }];
+    expect(storeChanges(rows, known)).toEqual([{ name: "Brot", store: "dm" }]);
+    expect(storeChanges([{ name: "Zahnpasta", store: "" }], known)).toEqual([{ name: "Zahnpasta", store: "" }]);
+  });
+
+  it("lists the supermarket first and treats deleted stores as supermarket", () => {
+    const items = [{ store: "dm" }, { store: "weg" }, {}];
+    const stores = [{ id: "rossmann", name: "Rossmann" }, { id: "dm", name: "dm" }];
+    expect(groupByStore(items, stores)).toEqual([
+      { id: "", name: "Supermarkt", items: [{ store: "weg" }, {}] },
+      { id: "dm", name: "dm", items: [{ store: "dm" }] },
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { accessToken, logout, type AppConfig } from "../auth";
-import type { RecipeInput } from "./logic";
+import type { RecipeInput, Suggestion } from "./logic";
 
 export type ListKind = "haushalt" | "lebensmittel";
 
@@ -19,6 +19,14 @@ export interface Group {
   editable: boolean;
   /** Ladenkategorie, z. B. „obst-gemuese“. Fehlt bei einem Stand aus der Zeit vor den Kategorien. */
   category?: string;
+  /** ID des Ladens, leer oder fehlend heißt Supermarkt. */
+  store?: string;
+}
+
+/** Laden neben dem Supermarkt, vom Haushalt selbst angelegt. */
+export interface Store {
+  id: string;
+  name: string;
 }
 
 export interface Category {
@@ -101,12 +109,13 @@ export interface State {
   units: string[];
   /** Ladenkategorien in der Reihenfolge wie im Supermarkt. */
   categories?: Category[];
+  stores?: Store[];
   list: Group[];
   staples: Staple[];
   recipes: Recipe[];
   meals: Meal[];
   dinnerGroups?: DinnerGroup[];
-  suggestions: { name: string; unit: string; category?: string }[];
+  suggestions: Suggestion[];
 }
 
 export interface ItemInput {
@@ -196,6 +205,12 @@ export class EinkaufApi {
   adjustLines = (ids: string[], qty: number | null, unit: string) => this.request("POST", "/lines/adjust", { ids, qty, unit });
   /** Ohne IDs alle abgehakten Zeilen, sonst nur diese. */
   finish = (ids?: string[]) => this.request("POST", "/finish", ids ? { ids } : undefined);
+
+  /** Laden anlegen, mit bekannter ID umbenennen. */
+  saveStore = (store: Store) => this.request("POST", "/stores", store);
+  deleteStore = (id: string) => this.request("DELETE", `/stores/${encodeURIComponent(id)}`);
+  /** Laden je Artikelname, gilt überall. `store` leer heißt Supermarkt. */
+  saveItemStores = (items: { name: string; store: string }[]) => this.request("PUT", "/item-stores", { items });
 
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${encodeURIComponent(id)}`, { list, ...item });

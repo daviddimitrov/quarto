@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
+import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State, type Store } from "./api";
 import { shrinkImage } from "./foto";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, UNITS, urlHost, type IngredientForm } from "./logic";
-import { NameField } from "./parts";
+import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, storeChanges, storeFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { NameField, StoreSelect } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
 
@@ -217,12 +217,16 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
 function IngredientRow({
   row,
   suggestions,
+  stores,
+  onNewStore,
   onChange,
   onRemove,
   autoFocus,
 }: {
   row: IngredientForm;
   suggestions: State["suggestions"];
+  stores: Store[];
+  onNewStore: (store: Store) => void;
   onChange: (row: IngredientForm) => void;
   onRemove: () => void;
   autoFocus: boolean;
@@ -247,6 +251,9 @@ function IngredientRow({
           </option>
         ))}
       </select>
+      <div className="ing-store">
+        <StoreSelect value={row.store ?? storeFor(row.name, suggestions)} stores={stores} onChange={(store) => onChange({ ...row, store })} onNew={onNewStore} />
+      </div>
       <button
         type="button"
         className={`icon-btn small pantry${row.pantry ? " active" : ""}`}
@@ -301,9 +308,11 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
     // Neue Kategorie zuerst anlegen, vor „Sonstiges“
     const other = groups.filter((g) => g.id === "sonstiges");
     const addGroup = newGroup !== null && !same ? () => api.saveDinnerGroups([...groups.filter((g) => g.id !== "sonstiges"), { id: newGroupId, name: typed }, ...other]) : null;
+    const itemStores = storeChanges(rows, state.suggestions);
     const saveRecipe = () => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe, newRecipeId));
     void run(async () => {
       if (addGroup) await addGroup();
+      if (itemStores.length) await api.saveItemStores(itemStores);
       return saveRecipe();
     })
       .then(() => go(routeHash({ view: "dinner" })))
@@ -375,6 +384,8 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
             row={row}
             autoFocus={row.key === focusKey}
             suggestions={state.suggestions}
+            stores={state.stores ?? []}
+            onNewStore={(store) => void run(() => api.saveStore(store))}
             onChange={(next) => setRows(rows.map((r) => (r.key === row.key ? next : r)))}
             onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
           />
