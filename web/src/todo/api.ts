@@ -9,6 +9,7 @@ import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
 import { storedDevice } from "./push";
+import type { Ort } from "./wetter";
 import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
@@ -223,7 +224,7 @@ export class TodoApi {
 
   // ---------- Konto ----------
 
-  async putProfile(body: { dailyLimit: number; maxLimit: number; abendAb?: string }): Promise<Profile> {
+  async putProfile(body: { dailyLimit: number; maxLimit: number; abendAb?: string; ort?: Ort | null }): Promise<Profile> {
     return this.request<Profile>("PUT", await this.userPath("/profile"), body);
   }
 

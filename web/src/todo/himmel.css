@@ -1,0 +1,40 @@
+/* Wetter im Himmel von „Morgen planen“. Bewegt werden nur transform und opacity, das kostet das Handy fast nichts. */
+.mp-himmel { --oben: env(safe-area-inset-top); position: absolute; top: 0; left: 0; right: 0; height: calc(var(--oben) + 200px); overflow: hidden; pointer-events: none; animation: hi-ein .8s ease-out; }
+.mp-sky .hi { position: absolute; top: var(--oben); left: 0; width: 393px; height: 200px; overflow: visible; }
+.mp-sky .hi.rechts { left: auto; right: 0; }
+
+.hi-wolke { filter: blur(2.2px); animation: hi-zug 16s ease-in-out infinite alternate; }
+.hi-wolke.rechts { animation-direction: alternate-reverse; animation-duration: 21s; }
+
+/* Oben und unten höher als die Ebene, sonst hätte der Schein eine Kante */
+.mp-sky .hi-schein, .mp-sky .hi-blitzlicht { top: calc(var(--oben) - 80px); height: 400px; }
+.hi-schein { background: radial-gradient(circle 170px at 356px 226px, rgba(255, 168, 77, .75), rgba(236, 79, 168, .28) 45%, transparent); animation: hi-puls 6s ease-in-out infinite alternate; }
+
+/* Eine Kachel (200 px) höher, damit oben immer etwas nachkommt */
+.mp-sky .hi-fall { top: -200px; width: calc(100% + 50px); height: calc(100% + 200px); }
+.hi-regen { animation: hi-regen 1.4s linear infinite; }
+.hi-schnee { animation: hi-schnee 16s linear infinite; }
+
+.mp-sky .hi-nebel { left: -12%; width: 124%; filter: blur(9px); background: radial-gradient(150px 9px at 18% 60px, rgba(201, 184, 240, .4), transparent), radial-gradient(190px 14px at 24% 112px, rgba(201, 184, 240, .52), transparent), radial-gradient(240px 22px at 20% 160px, rgba(201, 184, 240, .7), transparent); animation: hi-nebel 18s ease-in-out infinite alternate; }
+.mp-sky .hi-nebel.zurueck { background: radial-gradient(150px 11px at 84% 84px, rgba(201, 184, 240, .46), transparent), radial-gradient(200px 18px at 76% 136px, rgba(201, 184, 240, .65), transparent), radial-gradient(220px 22px at 84% 176px, rgba(201, 184, 240, .7), transparent); animation-direction: alternate-reverse; animation-duration: 23s; }
+
+/* Ein weicher Blitz alle 7 Sekunden, bewusst kein Flackern */
+.hi-blitzlicht { background: radial-gradient(circle 150px at 346px 160px, rgba(207, 194, 255, .7), rgba(123, 108, 246, .3) 50%, transparent); animation: hi-blitz 7s ease-out infinite; }
+.hi-blitz { filter: drop-shadow(0 0 5px #CFC2FF); animation: hi-blitz 7s ease-out infinite; }
+
+/* Auf dem Mac fällt der Horizont zum Rand hin tiefer ab */
+@media (min-width: 700px) {
+  .mp-himmel { height: 290px; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+}
+
+@keyframes hi-ein { from { opacity: 0; } }
+@keyframes hi-zug { from { transform: translateX(-8px); } to { transform: translateX(10px); } }
+@keyframes hi-puls { from { opacity: .75; } }
+@keyframes hi-regen { to { transform: translate(-50px, 200px); } }
+@keyframes hi-schnee { to { transform: translateY(200px); } }
+@keyframes hi-nebel { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+@keyframes hi-blitz { 0%, 100% { opacity: .35; } 6% { opacity: 1; } 40% { opacity: .35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-himmel, .mp-sky .hi { animation: none; }
+}

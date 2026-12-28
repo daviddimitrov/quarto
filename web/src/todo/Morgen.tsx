@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
+import { Himmel } from "./Himmel";
 import { deadlineKind, isWork, parseQuick } from "./logic";
 import { chosen, countText, evergreenIds, groups, minutesOf, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
 import type { TodoStore } from "./store";
 import type { Task } from "./types";
+import { ARTEN, wetterAm, type Art, type Ort, type Teil, type Wetter } from "./wetter";
 import { daysUntil, shortDays } from "./dates";
 import "./morgen.css";
 
@@ -30,7 +32,7 @@ export function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
 }
 
 /** Sternenhimmel mit Horizont, dahinter die Ansprache. */
-function Sky({ hello, title }: { hello: string; title: string }) {
+function Sky({ hello, title, art }: { hello: string; title: string; art?: Art }) {
   return (
     <header className="mp-sky">
       <svg aria-hidden="true">
@@ -41,6 +43,7 @@ function Sky({ hello, title }: { hello: string; title: string }) {
         </pattern>
         <rect width="100%" height="100%" fill="url(#mp-stars)" />
       </svg>
+      {art && <Himmel art={art} />}
       <span className="mp-horizon" />
       <p>{hello}</p>
       <h2>{title}</h2>
@@ -83,6 +86,28 @@ function Group({ title, tasks, onAdd }: { title: string; tasks: Task[]; onAdd: (
   );
 }
 
+/** Wetter von morgen: morgens, mittags, abends mit Grad und Regenwahrscheinlichkeit. */
+function Tageszeiten({ teile }: { teile: Teil[] }) {
+  return (
+    <section>
+      <Head title="Wetter" />
+      <ul className="mp-teile">
+        {teile.map((t) => (
+          <li key={t.name}>
+            <small>{t.name}</small>
+            <i className={`bi ${ARTEN[t.art][1]}`} role="img" aria-label={ARTEN[t.art][0]} />
+            <b>{t.grad}°</b>
+            <span>
+              <i className="bi bi-droplet" role="img" aria-label="Niederschlag" />
+              {t.prozent} %
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. */
 function TerminListe({ api }: { api: TodoApi }) {
   const [daten, setDaten] = useState<Termine | null>(null);
@@ -111,7 +136,7 @@ function TerminListe({ api }: { api: TodoApi }) {
 }
 
 /** Den nächsten Tag zusammenstellen: oben die Tageskarte, darunter alles zum Dazuholen. */
-export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api: TodoApi; store: TodoStore; name: string; onClose: () => void }) {
+export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan; api: TodoApi; store: TodoStore; name: string; ort?: Ort | null; onClose: () => void }) {
   // Bis zum ersten Tipp gilt der Vorschlag der API, danach die eigene Auswahl
   const [own, setOwn] = useState<string[] | null>(null);
   const [text, setText] = useState("");
@@ -119,6 +144,7 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
   // Der Fehler steht dort, wo getippt wurde: „Fertig“ ist am Seitenende, das Eingabefeld weit darüber
   const [error, setError] = useState<{ text: string; at: "add" | "save" } | null>(null);
   const [finished, setFinished] = useState(false);
+  const [wetter, setWetter] = useState<Wetter | null>(null);
   const drin = own ?? plan.drin;
   const tasks = chosen(plan, drin);
   const rest = groups(plan, drin);
@@ -126,6 +152,11 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
   const day = planDay(plan);
   const card = useRef<HTMLDivElement>(null);
   const height = useRef<number | null>(null);
+
+  // Ohne Ort oder Verbindung fehlt das Wetter einfach
+  useEffect(() => {
+    if (ort) wetterAm(ort, plan.datum).then(setWetter, () => setWetter(null));
+  }, [ort, plan.datum]);
 
   // Beim Dazuholen wächst die Karte oben: mitscrollen, damit die Liste unter dem Finger stehen bleibt
   useLayoutEffect(() => {
@@ -211,7 +242,7 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
   const hour = new Date().getHours();
   return (
     <Sheet label="Morgen planen" className="mp-sheet" onClose={onClose}>
-      <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} />
+      <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} art={wetter?.art} />
       <div className="mp-day" ref={card}>
         <div className="mp-zeit" role="status">
           <strong>
@@ -226,6 +257,7 @@ export function PlanSheet({ plan, api, store, name, onClose }: { plan: Plan; api
         </div>
         <ul className="mp-list">{list(true)}</ul>
       </div>
+      {wetter && <Tageszeiten teile={wetter.teile} />}
       <TerminListe api={api} />
       <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
         <i className="bi bi-plus-lg" />

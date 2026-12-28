@@ -682,7 +682,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
       {tagebuchOpen && state.tagebuch && <TagebuchSheet tagebuch={state.tagebuch} datum={state.tagebuch.heute} api={api} store={store} onClose={() => setTagebuchOpen(false)} />}
       {bauchOpen && state.bauch && <BauchSheet bauch={state.bauch} datum={state.bauch.heute} api={api} store={store} onClose={() => setBauchOpen(false)} />}
-      {planOpen && plan && <PlanSheet plan={plan} api={api} store={store} name={cap(String(state.profile?.name ?? ""))} onClose={() => setPlanOpen(false)} />}
+      {planOpen && plan && <PlanSheet plan={plan} api={api} store={store} name={cap(String(state.profile?.name ?? ""))} ort={state.profile?.ort} onClose={() => setPlanOpen(false)} />}
       {menu && <RowMenu menu={menu} onPick={pick} onClose={closeMenu} />}
       {dialog?.kind === "details" && dialogTask && (
         <DetailsDialog

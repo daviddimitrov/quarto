@@ -797,9 +797,20 @@ def get_profile_route(p, body):
         "travelFrom": prof.get("travel_from"),
         "travelTo": prof.get("travel_to"),
         "abendAb": prof.get("abend_ab") or push.ABEND_AB,
+        "ort": prof.get("ort"),
         "notifications": push.notifications_of(prof),
         "plantaConnected": planta.is_connected(p["userId"]),
     }
+
+
+def ort_item(ort):
+    """Zwei Nachkommastellen (rund 1 km) reichen fürs Wetter und verraten keine Adresse."""
+    if ort is None:
+        return None
+    name, lat, lon = ort["name"], float(ort["lat"]), float(ort["lon"])
+    if not (isinstance(name, str) and 0 < len(name) <= 200 and abs(lat) <= 90 and abs(lon) <= 180):
+        raise ValueError("Ort ungültig")
+    return {"name": name, "lat": Decimal(f"{lat:.2f}"), "lon": Decimal(f"{lon:.2f}")}
 
 
 def put_profile_route(p, body):
@@ -820,6 +831,13 @@ def put_profile_route(p, body):
             return 400, {"message": "Abend-Uhrzeit als volle Viertelstunde zwischen 02:00 und 23:45"}
         expr = expr.replace("SET ", "SET abend_ab = :ab, ", 1)
         values[":ab"] = abend
+    # Ort für das Wetter in „Morgen planen“, null löscht ihn. Alte App-Stände schicken ihn nicht mit.
+    if "ort" in body:
+        try:
+            values[":ort"] = ort_item(body["ort"])
+        except (TypeError, KeyError, ValueError):
+            return 400, {"message": "Ort ungültig"}
+        expr = expr.replace("SET ", "SET ort = :ort, ", 1)
     table.update_item(
         Key={"PK": f"USER#{p['userId']}", "SK": "PROFILE"},
         UpdateExpression=expr,
