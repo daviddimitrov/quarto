@@ -166,7 +166,6 @@ input, select, textarea { border-radius: 12px !important; }
 .tiles > .tile:first-child .tile-value { font-size: 46px; }
 .tile-value { font-size: 26px; font-weight: 800; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tile { padding: 14px !important; }
-.goal { width: 150px; padding: 14px 8px; }
 .goal-ring { width: 84px; height: 84px; filter: drop-shadow(0 0 8px var(--glow)); }
 .action-card { padding: 16px !important; box-shadow: 0 0 30px -8px var(--glow); }
 .action-card strong { font-size: 17px; }
@@ -302,8 +301,15 @@ input, select, textarea { border-radius: 12px !important; }
 .swipe { --swipe-h: min(520px, calc(100dvh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); }
 .swipe-card { min-height: var(--swipe-h) !important; }
 .swipe::before, .swipe::after { height: var(--swipe-h); }
-/* Sparziel-Ringe passen zu zweit nebeneinander, Konto-Namen ganz */
-.goal { width: min(150px, calc(50% - 5px)); }
+/* Sparziel-Ringe füllen jede Reihe: drei schmale oder zwei breite (.wide) Kästen */
+.goals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.goal { width: auto; grid-column: span 2; padding: 12px 4px; }
+.goal.wide { grid-column: span 3; }
+.goal:only-child { grid-column: 1 / -1; }
+.goal-name { white-space: normal; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
+.goal:not(.wide) .goal-name { font-size: 12px; }
+.goal:not(.wide) .goal-sub { font-size: 10px; }
+/* Konto-Namen ganz */
 .deltas { gap: 0 12px; }
 .delta-row { font-size: 12px; }
 .delta-row span:first-child { white-space: normal; overflow: visible; }
@@ -456,8 +462,6 @@ input.switch:checked { background: linear-gradient(120deg, #7b6cf6, #ec4fa8, #ff
 input.switch:checked::after { transform: translateX(22px); }
 input.switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* Sparziele sortieren: das oberste je Konto ist das aktuelle */
+/* Sparziele sortieren */
 .edit-row.goal-row > .icon-btn { width: 100%; }
 .goal-grip { height: 38px; font-size: 20px; color: var(--muted); cursor: grab; touch-action: none; }
-.goal-row.current { border: 1.5px solid var(--accent); border-radius: 16px; padding: 16px 10px 12px; margin: 16px -10px 8px; box-shadow: 0 0 20px -6px var(--glow); }
-.goal-pill { position: absolute; top: -9px; left: 14px; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #1b0b30; background: linear-gradient(120deg, #ff8ccb, #ec4fa8); }
