@@ -9,6 +9,8 @@ import type { Task } from "./types";
 import { gradText, wetterAm, type Ort, type Wetter } from "./wetter";
 import { daysUntil, shortDays } from "./dates";
 import "./morgen.css";
+import { Himmel, Teile } from "./Himmel";
+const V = localStorage.getItem("V") ?? "";
 
 const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 
@@ -42,6 +44,7 @@ function Sky({ hello, title, wetter }: { hello: string; title: string; wetter?: 
         </pattern>
         <rect width="100%" height="100%" fill="url(#mp-stars)" />
       </svg>
+      <Himmel v={V} />
       <span className="mp-horizon" />
       <p>{hello}</p>
       <h2>{title}</h2>
@@ -230,6 +233,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         </div>
         <ul className="mp-list">{list(true)}</ul>
       </div>
+      <section><Head title="Wetter" /><Teile v={V} /></section>
       <TerminListe api={api} />
       <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
         <i className="bi bi-plus-lg" />

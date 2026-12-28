@@ -67,3 +67,13 @@
 .mp-finished .mp-horizon { top: calc(env(safe-area-inset-top) + 34px + 16vh); }
 .mp-finished .mp-sky svg { height: calc(env(safe-area-inset-top) + 16vh + 140px); }
 .mp-finished .mp-list { margin-bottom: 24px; }
+
+.mp-sky .mp-himmel { height: 200px; top: env(safe-area-inset-top); }
+.mp-teile { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 4px; }
+.mp-teile div { display: grid; justify-items: center; gap: 5px; }
+.mp-teile div + div { border-left: 1px solid var(--border-soft); }
+.mp-teile small { font-size: 14px; color: var(--muted); }
+.mp-teile div > .bi { font-size: 30px; line-height: 1.2; color: #8FB8FF; }
+.mp-teile b { font-size: 22px; }
+.mp-teile span { font-size: 14px; color: var(--muted); }
+.mp-teile span .bi { margin-right: 4px; font-size: 12px; }
