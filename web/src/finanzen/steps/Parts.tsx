@@ -95,7 +95,7 @@ export function DeltaList({ deltas, balances = {} }: { deltas: Record<string, nu
   );
 }
 
-/** Sparziele als Ringe: oben das Konto, Prozent in der Mitte, darunter Name und Betrag. */
+/** Sparziele als Ringe, mittig: Prozent in der Mitte, darunter Name und Restbetrag. */
 export function GoalRings({ goals }: { goals: Goal[] }) {
   const R = 26;
   const C = 2 * Math.PI * R;
@@ -107,7 +107,6 @@ export function GoalRings({ goals }: { goals: Goal[] }) {
         const share = Math.max(0, Math.min(1, g.soll ? g.haben / g.soll : 1));
         return (
           <div key={i} className={`goal${g.missing > 0 ? "" : " full"}${i >= goals.length - wide ? " wide" : ""}`}>
-            <div className="goal-sub">{g.account === "hohe_kante" ? "Rücklage" : accountLabel(g.account)}</div>
             <svg viewBox="0 0 64 64" className="goal-ring" role="img" aria-label={`${g.name}: ${Math.round(share * 100)} %`}>
               <circle cx="32" cy="32" r={R} className="ring-track" />
               <circle cx="32" cy="32" r={R} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - share)} />
@@ -117,7 +116,7 @@ export function GoalRings({ goals }: { goals: Goal[] }) {
             </svg>
             <div className="goal-name">{g.name}</div>
             <div className="goal-sub mono">
-              {eur(Math.min(g.haben, g.soll), true)} / {eur(g.soll, true)}
+              {g.missing > 0 ? `noch ${eur(g.missing, true)}` : "voll"}
             </div>
           </div>
         );

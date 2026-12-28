@@ -303,12 +303,11 @@ input, select, textarea { border-radius: 12px !important; }
 .swipe::before, .swipe::after { height: var(--swipe-h); }
 /* Sparziel-Ringe füllen jede Reihe: drei schmale oder zwei breite (.wide) Kästen */
 .goals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.goal { width: auto; grid-column: span 2; padding: 12px 4px; }
+.goal { width: auto; grid-column: span 2; padding: 14px 4px; }
 .goal.wide { grid-column: span 3; }
 .goal:only-child { grid-column: 1 / -1; }
 .goal-name { white-space: normal; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
 .goal:not(.wide) .goal-name { font-size: 12px; }
-.goal:not(.wide) .goal-sub { font-size: 10px; }
 /* Konto-Namen ganz */
 .deltas { gap: 0 12px; }
 .delta-row { font-size: 12px; }
