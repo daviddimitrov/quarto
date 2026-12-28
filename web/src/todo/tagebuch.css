@@ -1,6 +1,5 @@
-/* Tagebuch: Karte in Heute, Frage für Frage im Vollbild, Seite mit Auswertung */
+/* Tagebuch: Karte für den Phasenwechsel in Heute, Frage für Frage im Vollbild, Seite mit Auswertung */
 .tb-karte { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 66px; margin: 0 0 12px; padding: 10px 14px; border-radius: 24px; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -10px var(--glow); }
-.tb-karte > i:first-child { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--gr); color: #fff; font-size: 17px; }
 .tb-karte span { flex: 1; min-width: 0; }
 .tb-karte strong { display: block; font-size: 17px; }
 .tb-karte small { font-size: 13.5px; color: var(--muted); }

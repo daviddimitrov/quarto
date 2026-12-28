@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { AbendZeile } from "./AbendZeile";
 import { errorText, type TodoApi } from "./api";
 import { kandidatLabel, monthName, sunday, wahlTitel, WAHL_NAMEN, weekday, weekdayShort, weekDays, wochen, wochenTitel, type Glueck, type Moment, type Wahl } from "./gluecksmomente";
 import { Himmel, naechste, type Szene } from "./sternbild";
@@ -144,17 +145,7 @@ export function GlueckEintrag({ glueck, api, store, tag, onDone }: { glueck: Glu
   };
   const woche = wochen(saved ?? glueck).find((w) => w.sonntag === sunday(datum)) ?? { sonntag: sunday(datum), momente: [] };
 
-  if (!auf)
-    return (
-      <button type="button" className="mp-card" aria-expanded={false} onClick={() => setAuf(true)}>
-        <Sterne szene={{ modus: "woche", wochen: [woche], ohneText: true }} label="Sternbild dieser Woche" className="punkt" />
-        <span className="mp-text">
-          <strong>Glücksmoment</strong>
-          <small>Was war heute schön?</small>
-        </span>
-        <i className="bi bi-chevron-right" />
-      </button>
-    );
+  if (!auf) return <AbendZeile art="glueck" name="Glücksmoment" text="Was war heute schön?" onOpen={() => setAuf(true)} />;
   return (
     <section className="gm-card gm-frage">
       {/* Das Sternbild erscheint erst mit dem neuen Stern, vorher steht dort das Eingabefeld */}

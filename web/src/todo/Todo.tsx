@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Sortable from "sortablejs";
 
+import { AbendZeile } from "./AbendZeile";
 import { AllView } from "./AllView";
 import type { TodoApi } from "./api";
 import { Aufbruch } from "./Aufbruch";
@@ -11,7 +12,7 @@ import { chosen, PLAN_ID, planDay, planDone, planFor, planTasks, planText } from
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
 import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
 import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wechselId } from "./bauchtagebuch";
-import { TagebuchKarte, TagebuchSeite, TagebuchSheet } from "./Tagebuch";
+import { TagebuchSeite, TagebuchSheet } from "./Tagebuch";
 import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
@@ -392,8 +393,8 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const doneCount = done.length;
   const todayRow = (t: Task) => {
     if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
-    if (t.id === TAGEBUCH_ID) return <TagebuchKarte key={t.id} onOpen={() => setTagebuchOpen(true)} />;
-    if (state.bauch && t.id === BAUCH_ID) return <TagebuchKarte key={t.id} name="Bauchtagebuch" text={phaseText(phaseAm(state.bauch.phasen, state.bauch.heute), state.bauch.heute) ?? undefined} icon="bi-journal-check" onOpen={() => setBauchOpen(true)} />;
+    if (t.id === TAGEBUCH_ID) return <AbendZeile key={t.id} art="tag" name="Tagebuch" text="Wie war dein Tag?" onOpen={() => setTagebuchOpen(true)} />;
+    if (state.bauch && t.id === BAUCH_ID) return <AbendZeile key={t.id} art="bauch" name="Bauchtagebuch" text={phaseText(phaseAm(state.bauch.phasen, state.bauch.heute), state.bauch.heute) ?? "Wie geht es deinem Bauch?"} onOpen={() => setBauchOpen(true)} />;
     const wechsel = state.bauch?.wechsel.find((w) => wechselId(w) === t.id);
     if (wechsel) return <WechselKarte key={t.id} wechsel={wechsel} api={api} store={store} />;
     if (state.glueck && t.id === GLUECK_TAG) return <GlueckEintrag key={t.id} glueck={state.glueck} api={api} store={store} />;
