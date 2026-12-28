@@ -27,13 +27,17 @@ def google(profile, monkeypatch):
     """Adresse in SSM und die Antwort des Apps Scripts. Eine Exception als `fehler` wird geworfen."""
     ssm = boto3.client("ssm")
     ssm.put_parameter(Name=kalender.URL_PARAM, Value="https://script.google.com/macros/s/x/exec\n", Type="SecureString")
-    antwort = {"events": [], "fehlt": [], "urls": [], "fehler": None}
+    antwort = {"events": [], "fehlt": [], "urls": [], "fehler": None, "aussetzer": []}
 
-    def anfrage(url):
+    def anfrage(url, sekunden):
         antwort["urls"].append(url)
         if antwort["fehler"]:
             raise antwort["fehler"]
+        if antwort["aussetzer"]:
+            raise antwort["aussetzer"].pop()
         return antwort
+
+    monkeypatch.setattr(kalender.time, "sleep", lambda s: None)
 
     monkeypatch.setattr(kalender, "anfrage", anfrage)
     monkeypatch.setattr(morgen, "morgen", lambda: TAG)
@@ -82,6 +86,16 @@ def test_fehlender_kalender_und_ausfall_werden_gemeldet(google, capsys):
     assert "macros" not in capsys.readouterr().out
 
 
+def test_aussetzer_von_google_werden_wiederholt(google):
+    google["events"] = [zeit("2026-12-29T08:00:00.000Z", "2026-12-29T09:00:00.000Z")]
+    html_statt_json = ValueError("Expecting value")
+    google["aussetzer"] = [html_statt_json, urllib.error.HTTPError("x", 404, "weg", {}, None)]
+    body = call(GET)[1]
+    assert len(body["termine"]) == 1
+    assert body["fehler"] is False
+    assert len(google["urls"]) == 3
+
+
 def test_ueber_mitternacht_und_mehrtaegig():
     def zeiten(start, ende):
         t = kalender.termin(zeit(start, ende), TAG)
@@ -96,7 +110,7 @@ def test_ueber_mitternacht_und_mehrtaegig():
 
 def test_nur_apps_script_adressen():
     with pytest.raises(ValueError, match="Apps-Script"):
-        kalender.anfrage("http://example.org/")
+        kalender.anfrage("http://example.org/", 1)
 
 
 def test_ohne_einrichtung_und_fuer_andere_konten_leer(profile, monkeypatch):
