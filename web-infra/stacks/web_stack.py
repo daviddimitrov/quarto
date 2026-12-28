@@ -52,7 +52,7 @@ function handler(event) {
 # Was die App laden darf. Eingeschleustes Script könnte sonst Tokens aus dem localStorage lesen (der Refresh-Token
 # liegt im HttpOnly-Cookie, siehe auth/session.py, Access- und ID-Token gelten nur eine Stunde).
 # - connect-src: eigene APIs, Cognito-Login und S3 für Dokumente der Finanzen (vorsignierte Upload-URLs),
-#   Poster-Host, weil der Service Worker die Bilder selbst lädt und speichert
+#   Poster-Host, weil der Service Worker die Bilder selbst lädt und speichert, Wetter und Ortssuche von Open-Meteo
 # - img-src: Poster von TMDB, data:/blob: für Icons und den Finanz-Schnappschuss (modern-screenshot)
 # - style-src 'unsafe-inline': modern-screenshot setzt Inline-Styles; Styles können keine Tokens lesen
 CONTENT_SECURITY_POLICY = "; ".join(
@@ -69,6 +69,8 @@ CONTENT_SECURITY_POLICY = "; ".join(
                 "https://*.s3.amazonaws.com",
                 "https://*.s3.eu-central-1.amazonaws.com",
                 "https://image.tmdb.org",
+                "https://api.open-meteo.com",
+                "https://geocoding-api.open-meteo.com",
             ]
         ),
         "worker-src 'self' blob:",
