@@ -63,7 +63,7 @@ def liste(profile, db, uhr):
 def test_ohne_plan_trifft_der_vorschlag_den_nachtlauf(liste, uhr):
     status, s = call(GET)
     assert status == 200
-    assert (s["datum"], s["geplant"], s["urlaub"], s["budget"]) == (MORGEN, False, False, 15)
+    assert (s["datum"], s["geplant"], s["budget"]) == (MORGEN, False, 15)
     assert set(s["drin"]) == {"bad", "outlook", "steuer", "rest"}
     assert {t["id"] for t in s["aufgaben"]} == {"bad", "kueche", "outlook", "steuer", "keller", "rest"}
     assert [e["id"] for e in s["evergreens"]] == ["waesche"]
@@ -122,8 +122,24 @@ def test_todo_zaehlt_bis_geplant_ist(profile, db, uhr):
     assert push.evening_message(items())["body"] == "Morgen planen"
     assert morgen.todos([{**profile, "rolle": "familie"}]) == []
     assert morgen.todos([]) == []
-    assert morgen.todos([{**profile, "vacation_from": MORGEN, "vacation_to": "2027-01-05"}]) == []
-    assert morgen.todos([{**profile, "vacation_from": "2026-12-20", "vacation_to": HEUTE}]) == []
-    assert morgen.todos([{**profile, "vacation_from": "2027-02-01", "vacation_to": "2027-02-05"}])
     call(PUT, {"datum": MORGEN, "drin": []})
     assert push.evening_message(items()) is None
+
+
+def test_auszeit_im_vorschlag_wie_im_nachtlauf(liste, db, uhr):
+    """Pausiertes fehlt. Am letzten Abend rechnet der Plan schon mit den Terminen, die der Nachtlauf setzt."""
+    auszeit = "PUT /user/{userId}/auszeit"
+    call(auszeit, {"vacation": {"von": MORGEN, "bis": MORGEN}})
+    assert {t["id"] for t in call(GET)[1]["aufgaben"]} == {"bad", "kueche", "steuer", "keller", "rest"}
+    call(auszeit, {"vacation": {"von": "2026-12-27", "bis": HEUTE}, "zuhause": {"bad": True}})
+    call(auszeit, {"travel": {"von": "2026-12-27", "bis": HEUTE}})
+    db.update_item(
+        Key={"PK": f"USER#{USER}", "SK": "TASK#bad"},
+        UpdateExpression="SET due_date = :d",
+        ExpressionAttributeValues={":d": "2026-12-27"},
+    )
+    s = call(PUT, {"datum": MORGEN, "drin": ["bad"]})[1]
+    assert next(t for t in s["aufgaben"] if t["id"] == "bad")["dueDate"] == MORGEN
+    nacht(uhr)
+    assert auf_heute() == {"bad", "pflanze"}
+    assert item("bad")["due_date"] == MORGEN

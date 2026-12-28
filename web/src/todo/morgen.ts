@@ -5,7 +5,7 @@ import { hasDue, isThisWeek, isWork, sortLong, sortToday } from "./logic";
 import type { DoneItem, Task } from "./types";
 
 /** `drin`: IDs der Aufgaben und Evergreens, die morgen kommen. */
-export type Plan = { datum: string; geplant: boolean; urlaub: boolean; budget: number; drin: string[]; aufgaben: Task[]; evergreens: Task[] };
+export type Plan = { datum: string; geplant: boolean; budget: number; drin: string[]; aufgaben: Task[]; evergreens: Task[] };
 
 /** Google-Termin am Zieltag, ganztägig ohne `von` und `bis`. `wer` steht nur bei Terminen anderer. */
 export type Termin = { name: string; wer: string | null; von: string | null; bis: string | null };
@@ -15,7 +15,7 @@ export const PLAN_ID = "morgen-planen";
 
 /** Der gespeicherte Stand gilt nur, solange er wirklich von morgen handelt. */
 export function planFor(plan: Plan | null, now: number = Date.now()): Plan | null {
-  return plan && !plan.urlaub && plan.datum === isoDate(addDays(startOfToday(now), 1)) ? plan : null;
+  return plan && plan.datum === isoDate(addDays(startOfToday(now), 1)) ? plan : null;
 }
 
 /** Das To-do in Heute, wartet wie andere Abend-To-dos. */

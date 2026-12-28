@@ -270,7 +270,8 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `budget` | Zahl | heutiges Budget, vom Collector jede Nacht berechnet |
 | `done_minutes` | Zahl | heute erledigte private Minuten |
 | `done_date` | String | Datum, zu dem `done_minutes` gehört, ISO `YYYY-MM-DD` |
-| `vacation_from`, `vacation_to` | String | geplanter Urlaub, beide Tage inklusive |
+| `vacation_from`, `vacation_to` | String | Urlaub (Arbeit pausiert), beide Tage inklusive |
+| `travel_from`, `travel_to` | String | Reise („nur zu Hause“ pausiert), beide Tage inklusive |
 | `notifications` | Liste | `[{time, days, kind}]`, siehe [Benachrichtigungen](#benachrichtigungen). Fehlt sie, gelten 7:30 ASAP und Deadlines und 19:00 Was noch offen ist |
 | `quick_key_hash` | String | SHA-256 des Schlüssels für den Siri-Kurzbefehl |
 
@@ -296,6 +297,7 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `notiz` | String | Freitext, Links werden im Frontend klickbar |
 | `subtasks` | Liste | `[{id, name, done}]` |
 | `inaktiv` | Bool | Serie ruht, kommt nicht auf Heute |
+| `zuhause` | Bool | geht nur zu Hause, ruht auf Reisen; fehlt = kommt überall |
 | `evergreen` | Bool | Vorlage für immer wieder anfallende Kleinigkeiten |
 
 ### Kino & TV
@@ -407,7 +409,8 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 |---|---|---|
 | `GET /user?user_name=` | `list_users` | Profil zum Namen, liefert die Nutzer-ID |
 | `GET /user/{userId}/profile` | `get_profile_route` | Limits, heutiges Budget, heute erledigte Minuten |
-| `PUT /user/{userId}/profile` | `put_profile_route` | Limits und Urlaub setzen |
+| `PUT /user/{userId}/profile` | `put_profile_route` | Limits und Abend-Uhrzeit setzen |
+| `PUT /user/{userId}/auszeit` | `auszeit_put` | Urlaub und Reise setzen oder beenden, `zuhause` je Aufgabe |
 | `POST /user/{userId}/quick-key` | `create_quick_key` | neuen Schlüssel für den Siri-Kurzbefehl erzeugen |
 | `POST /quick` | `quick_add` | Siri-Kurzbefehl, ohne Cognito, siehe unten |
 | `GET /media/search?q=` | `media_search` | Filme und Serien bei TMDB suchen |
@@ -504,10 +507,17 @@ Ein PUT ändert nur die mitgeschickten Felder. Das Frontend schickt beim Abhaken
 
 ```json
 { "name": "david", "dailyLimit": 15, "maxLimit": 30, "budgetToday": 18, "doneToday": 4,
-  "vacationFrom": "2026-12-20", "vacationTo": "2027-01-03" }
+  "vacationFrom": "2026-12-20", "vacationTo": "2027-01-10",
+  "travelFrom": "2026-12-20", "travelTo": "2027-01-03" }
 ```
 
-`PUT` prüft: beide Limits zwischen 1 und 240, Maximum mindestens so groß wie das Tageslimit. Urlaub braucht beide Daten oder keins, das Ende darf nicht vor dem Start liegen; ohne Daten wird ein bestehender Urlaub entfernt. Sonst gibt es 400 mit deutscher Fehlermeldung.
+`PUT` prüft: beide Limits zwischen 1 und 240, Maximum mindestens so groß wie das Tageslimit. Sonst gibt es 400 mit deutscher Fehlermeldung. Urlaub und Reise setzt `PUT /auszeit`:
+
+```json
+{ "vacation": { "von": "2026-12-20", "bis": "2027-01-10" }, "travel": null, "zuhause": { "<taskId>": true } }
+```
+
+`null` beendet, was fehlt, bleibt unverändert.
 
 ### Siri-Kurzbefehl
 
@@ -617,13 +627,14 @@ Liegt mehr überfällig, als der Puffer zwischen Bedarf und Limit in absehbarer 
 
 Nichts gilt als erledigt, nur die Fälligkeiten rücken. Bei Wochentags- und Monatsregeln stimmt der Tag dadurch einmal nicht, nach dem nächsten Erledigen wieder. Der Knopf lässt sich jederzeit erneut drücken, zum Beispiel nach Krankheit.
 
-### Urlaub
+### Urlaub und Reisen
 
-Auf der Konto-Seite trägt man Urlaub von–bis ein. Er gilt für Privat und Arbeit.
+In den Einstellungen führt „Urlaub oder Reise planen“ Seite für Seite durch (`Auszeit.tsx`): Urlaub, Reise oder beides, je ein eigener Zeitraum im Kalender, bei Reisen je To-do die Frage „Geht das nur zu Hause?“, dann speichern. Gefragt wird nur nach privaten Serien und Deadlines, die bis zum Reiseende anstehen; die Antwort bleibt an der Aufgabe (auch im Bearbeiten-Fenster als „Nur zu Hause“). Der Start darf in der Vergangenheit liegen.
 
-- **Während des Urlaubs** setzt der Collector jede Nacht alle Aufgaben auf `today = 0`. Heute bleibt leer, Deadlines werden nicht hochgeholt, es gibt keinen Übertrag. Heute zeigt einen Hinweis mit dem Enddatum, schon vor dem Urlaub einen mit dem Zeitraum.
-- **In der ersten Nacht danach** rückt `shift_after_vacation` alles nach hinten, was bis zum letzten Urlaubstag fällig war. Intervall-Aufgaben rücken um die Urlaubstage, Wochentagsregeln um volle Wochen, damit der Wochentag stimmt. Monatsregeln bleiben und stehen danach höchstens einmal überfällig da. Deadlines einmaliger Aufgaben bleiben, das sind echte Termine. Danach wird der Urlaub aus dem Profil gelöscht.
-- **Früher zurück:** Enddatum auf gestern setzen, dann wird in der nächsten Nacht um die tatsächlichen Tage verschoben. Wird der Urlaub ganz gelöscht, wird nichts verschoben.
+- **Urlaub** (`vacation`) pausiert die Arbeit, **Reise** (`travel`) pausiert Privates mit `zuhause` und die Pflanzen aus Planta. Alles andere läuft normal weiter, auch unterwegs Angelegtes.
+- **Währenddessen** (`pausiert` in `collect_today.py`) fehlt Pausiertes sofort in Heute, Planen, Morgen planen, Siri, Mitteilungen und Icon-Zahl. In „Alle“ bleibt es sichtbar. Heute zeigt einen Hinweis, auch schon vor dem Start.
+- **In der ersten Nacht danach** rückt `auszeit_beenden` das Pausierte nach hinten, das bis zum letzten Tag fällig war. Intervall-Aufgaben rücken um die freien Tage, Wochentagsregeln um volle Wochen, damit der Wochentag stimmt. Monatsregeln bleiben und stehen danach höchstens einmal überfällig da. Deadlines einmaliger Aufgaben bleiben, das sind echte Termine. Danach wird die Auszeit aus dem Profil gelöscht.
+- **Früher zurück:** „Beenden“ verschiebt sofort um die wirklich freien Tage. Vor oder am ersten Tag wird die Auszeit nur gelöscht.
 
 ### Benachrichtigungen
 
@@ -636,7 +647,7 @@ Auf der Konto-Seite stellt man bis zu zehn Benachrichtigungen ein. Jede hat:
   - `offen` („Was noch offen ist“): alle offenen privaten Aufgaben von heute, ASAP zuerst, mit Summe der Minuten, etwa „Noch 3 Aufgaben · 12 min“
   - `aufwand` („Aufwand heute“): nur die Summe der Minuten der offenen privaten Aufgaben von heute, etwa „Heute 95 min“
 
-Die Einstellungen gelten für alle Geräte, Push selbst wird pro Gerät aktiviert. Es kommt nur eine Mitteilung, wenn es etwas zu sagen gibt, und im Urlaub nie. Die erste Zeile ist der Titel, der Rest der Text. iOS zeigt den App-Namen selbst an („… from Quarto“), deshalb steht im Titel nicht noch einmal „Quarto“. Ein Tipp auf die Mitteilung öffnet Quarto.
+Die Einstellungen gelten für alle Geräte, Push selbst wird pro Gerät aktiviert. Es kommt nur eine Mitteilung, wenn es etwas zu sagen gibt. Was wegen Urlaub oder Reise pausiert, fehlt darin. Die erste Zeile ist der Titel, der Rest der Text. iOS zeigt den App-Namen selbst an („… from Quarto“), deshalb steht im Titel nicht noch einmal „Quarto“. Ein Tipp auf die Mitteilung öffnet Quarto.
 
 ### Kino & TV
 
@@ -673,13 +684,13 @@ Liegt der Bedarf über dem Tageslimit, wächst der Rückstand zwangsläufig. Dan
 ### Ablauf
 
 1. **Budget:** Nachts werden die offenen privaten Minuten von gestern gezählt: `today = 1`, nicht spontan, nicht langfristig. Daraus wird das neue Budget berechnet und gespeichert. Tagsüber wird das gespeicherte Budget nur gelesen.
-2. **Aufräumen:** Nachts werden Kopien von Evergreens gelöscht, die per „Nicht heute“ ohne Termin von Heute genommen wurden. Ist ein Urlaub vorbei, werden die Fälligkeiten verschoben, siehe [Urlaub](#urlaub).
+2. **Aufräumen:** Nachts werden Kopien von Evergreens gelöscht, die per „Nicht heute“ ohne Termin von Heute genommen wurden. Ist ein Urlaub oder eine Reise vorbei, rückt das Pausierte, siehe [Urlaub und Reisen](#urlaub-und-reisen).
 3. **Fällige private Aufgaben:** nicht spontan, nicht langfristig, mit `due_date <= heute`.
 4. **Auswahl privat**, in zwei Durchgängen:
    - **Festhängende zuerst:** Eine Aufgabe hängt fest, wenn sie um ihren eigenen Rhythmus überfällig ist, höchstens aber 7 Tage. Bei „alle 2 Tage“ reichen also 2 Tage, bei „alle 21 Tage“ 7 Tage. Sie werden nach relativem Rückstand sortiert (überfällige Tage geteilt durch Rhythmus). Die erste kommt immer rein, auch wenn sie allein das Budget füllt, die weiteren nur, wenn sie noch passen. Ohne diesen Durchgang kämen große Aufgaben mit niedriger Priorität nie dran, weil kleinere oder wichtigere fast immer vorher das Budget belegen.
    - **Dauer 0:** Fällige Aufgaben mit Dauer 0 kommen immer auf Heute, auch wenn das Budget schon voll ist. Das ist für Dinge gedacht, die am Fälligkeitstag auf jeden Fall dran sein sollen, aber keine Zeit im Budget brauchen.
    - **Dann der Rest:** sortiert nach Priorität, Fälligkeit und Rhythmus (kurzer Rhythmus zuerst). Jede Aufgabe, die noch ins Budget passt, kommt rein. Danach wird weitergesucht, sodass kleine Aufgaben übrige Minuten auffüllen.
-5. **Urlaub:** Läuft ein Urlaub, bleibt die Auswahl für Privat, Arbeit und Deadlines leer.
+5. **Urlaub und Reisen:** Was gerade pausiert, wird nicht ausgewählt.
 6. **Arbeit:** an Werktagen alle fälligen Arbeitsaufgaben, ohne Budget.
 7. **Deadlines:** einmalige Aufgaben am Tag der Deadline oder danach. Private immer, Arbeit nur an Werktagen (freitags auch fürs Wochenende), beide ohne Budget.
 8. **Schreiben:** Für jede nicht spontane Aufgabe wird `today` auf 1 oder 0 gesetzt, aber nur wenn sich der Wert ändert. Spontane behalten ihr `today`.
@@ -787,7 +798,7 @@ Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächs
 
 Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest Phasenwechsel, Tagebuch, Bauchtagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt (große Minutenzahl mit „noch 5 min Platz“), man darf darüber planen. Unter der Karte stehen die Google-Termine des Tages, ganztägige zuerst, nur zum Ansehen und ohne Einfluss aufs Budget; gibt es keine, fehlt der Abschnitt. „Fertig“ steht ganz am Ende der Seite und schwebt nicht über den Listen. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
 
-Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, Pflanzen aus Planta kommen immer von selbst dazu, und rund um einen Urlaub entfällt das To-do.
+Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, und Pflanzen aus Planta kommen von selbst dazu. Was am Zieltag wegen Urlaub oder Reise pausiert, fehlt; am letzten Abend rechnet der Vorschlag schon mit den verschobenen Terminen.
 
 ### Tagebuch
 

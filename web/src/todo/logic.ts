@@ -1,7 +1,7 @@
 /** Reine Fachlogik der Heute-Ansicht, ohne React. Übernommen aus todo/frontend/js/main.js. */
 
-import { daysUntil, formatDay, parseDeadline, parseIso, shortDays, spanText } from "./dates";
-import type { AufbruchPlan, AufbruchStep, DoneItem, Profile, Subtask, Task } from "./types";
+import { daysUntil, parseDeadline, shortDays, spanText } from "./dates";
+import type { AufbruchPlan, AufbruchStep, DoneItem, Subtask, Task } from "./types";
 
 /** Standardreihenfolge wie im Backend (ordering.py): Spontanes oben, Serien in der Mitte, Einmaliges unten. */
 export function orderGroup(t: Task): number {
@@ -129,17 +129,6 @@ export function subProgress(subs: Subtask[] = []): { done: number; total: number
 }
 
 export const hasDetail = (t: Task) => (t.subtasks?.length ?? 0) > 0 || !!t.notiz;
-
-/** Hinweis in Heute, solange ein Urlaub ansteht oder läuft. */
-export function vacationText(p: Profile | null, now: number = Date.now()): string | null {
-  if (!p?.vacationFrom || !p.vacationTo || daysUntil(p.vacationTo, now) < 0) return null;
-  const from = p.vacationFrom;
-  const to = p.vacationTo;
-  const days = daysUntil(to, now) - daysUntil(from, now) + 1;
-  return daysUntil(from, now) <= 0
-    ? `Urlaub bis ${formatDay(parseIso(to))}, danach rücken die Fälligkeiten um ${days} Tage`
-    : `Urlaub ab ${formatDay(parseIso(from))} bis ${formatDay(parseIso(to))}`;
-}
 
 /** Nachfrage vor dem Abhaken, wenn noch Unteraufgaben offen sind. Null = keine Nachfrage nötig. */
 export function openStepsQuestion(t: Task): string | null {

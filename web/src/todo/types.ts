@@ -32,6 +32,8 @@ export interface Task {
   nach?: string | null;
   /** Serie ruht: nur in Alle unter „Inaktiv“, der Nachtlauf lässt sie aus. */
   inaktiv?: boolean;
+  /** Geht nur zu Hause: ruht, solange man verreist ist. */
+  zuhause?: boolean;
   notiz?: string | null;
   subtasks?: Subtask[];
   priorityLevel?: { id?: number | null; name?: string | null } | null;
@@ -56,6 +58,8 @@ export interface Notification {
 export interface Profile {
   vacationFrom?: string | null;
   vacationTo?: string | null;
+  travelFrom?: string | null;
+  travelTo?: string | null;
   /** Ab wann Abend-To-dos auf Heute groß stehen, "HH:MM". */
   abendAb?: string;
   doneToday?: number;

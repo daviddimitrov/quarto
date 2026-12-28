@@ -25,7 +25,16 @@ import push
 import rechte
 import tagebuch
 import tickets
-from collect_today import NO_VALUE, collect_for_user, interval_days, query_all, table
+from collect_today import (
+    AUSZEITEN,
+    NO_VALUE,
+    auszeit_beenden,
+    collect_for_user,
+    interval_days,
+    pausiert,
+    query_all,
+    table,
+)
 from ordering import group, slot
 
 PRIORITIES = {1: "ASAP", 2: "HIGH", 3: "MEDIUM", 4: "LOW"}
@@ -55,6 +64,8 @@ FIELDS = {
     "nach": "nach",
     # Serie ruht: kommt nicht auf Heute, bis sie von Hand wieder eingeschaltet wird
     "inaktiv": "inaktiv",
+    # Geht nur zu Hause: ruht, solange man verreist ist
+    "zuhause": "zuhause",
 }
 
 # „mittags“ gibt es nicht mehr, alte Werte zählen als jederzeit
@@ -223,6 +234,7 @@ def to_dto(t, user_id, profile):
         "tageszeit": t.get("tageszeit") if t.get("tageszeit") in TAGESZEITEN else None,
         "nach": t.get("nach"),
         "inaktiv": bool(t.get("inaktiv", False)),
+        "zuhause": bool(t.get("zuhause", False)),
     }
 
 
@@ -249,9 +261,9 @@ def list_tasks(p, body, mode="all"):
     tasks = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith("TASK#")]
     wanted = p.get("kontext") or "privat"
     if wanted == "alle":
-        # Heute und Einmalig zeigen beides, Arbeit nur werktags
+        # Heute und Einmalig zeigen beides, Arbeit nur werktags, Pausiertes nicht
         day = today()
-        tasks = [t for t in tasks if visible_today(t, day)]
+        tasks = [t for t in tasks if visible_today(t, day) and not pausiert(t, profile, day.isoformat())]
     else:
         tasks = [t for t in tasks if t.get("kontext", "privat") == wanted]
     if mode == "today":
@@ -293,6 +305,7 @@ def replacements(p, body):
         and not t.get("long_term")
         and not t.get("evergreen")
         and not t.get("inaktiv")
+        and not pausiert(t, profile, now)
         and t.get("due_date")
         and t["due_date"] <= now
         and str(t["id"]) != str(p.get("exclude"))
@@ -514,7 +527,7 @@ def quick_add(event):
     if not text:
         return 400, "Ich habe nichts verstanden."
     plain = normalize(text)
-    tasks = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith("TASK#")]
+    tasks = push.ohne_auszeit(query_all(f"USER#{user_id}"))
 
     # Was steht an?
     if re.search(LIST_PATTERN, plain):
@@ -781,6 +794,8 @@ def get_profile_route(p, body):
         "doneToday": int(prof.get("done_minutes", 0)) if prof.get("done_date") == today().isoformat() else 0,
         "vacationFrom": prof.get("vacation_from"),
         "vacationTo": prof.get("vacation_to"),
+        "travelFrom": prof.get("travel_from"),
+        "travelTo": prof.get("travel_to"),
         "abendAb": prof.get("abend_ab") or push.ABEND_AB,
         "notifications": push.notifications_of(prof),
         "plantaConnected": planta.is_connected(p["userId"]),
@@ -796,22 +811,8 @@ def put_profile_route(p, body):
     if not (1 <= daily <= 240 and daily <= maximum <= 240):
         return 400, {"message": "Limits zwischen 1 und 240, Maximum mindestens so groß wie das tägliche Limit"}
 
-    # Urlaub: beide Daten oder keins, leer heißt kein Urlaub
-    vac_from = body.get("vacationFrom") or None
-    vac_to = body.get("vacationTo") or None
-    if bool(vac_from) != bool(vac_to):
-        return 400, {"message": "Urlaub braucht Start- und Enddatum"}
-    if vac_from:
-        try:
-            if datetime.fromisoformat(vac_from).date() > datetime.fromisoformat(vac_to).date():
-                return 400, {"message": "Urlaubsende liegt vor dem Start"}
-        except ValueError:
-            return 400, {"message": "Urlaubsdaten im Format JJJJ-MM-TT"}
-        expr = "SET default_duration = :d, max_duration = :m, vacation_from = :vf, vacation_to = :vt"
-        values = {":d": daily, ":m": maximum, ":vf": vac_from, ":vt": vac_to}
-    else:
-        expr = "SET default_duration = :d, max_duration = :m REMOVE vacation_from, vacation_to"
-        values = {":d": daily, ":m": maximum}
+    expr = "SET default_duration = :d, max_duration = :m"
+    values = {":d": daily, ":m": maximum}
     # Abend-Uhrzeit: volle Viertelstunde, weil die Mitteilungen im 15-Minuten-Takt laufen
     abend = body.get("abendAb")
     if abend is not None:
@@ -825,6 +826,56 @@ def put_profile_route(p, body):
         ExpressionAttributeValues=values,
         ConditionExpression="attribute_exists(PK)",
     )
+    return get_profile_route(p, body)
+
+
+def auszeit_put(p, body):
+    """Urlaub („vacation“) und Verreist („travel“): {"von", "bis"} setzt, null beendet, was fehlt, bleibt.
+    `zuhause` setzt je Aufgabe, ob sie nur zu Hause geht."""
+    user_id = p["userId"]
+    pk = f"USER#{user_id}"
+    items = query_all(pk)
+    profile = next((i for i in items if i["SK"] == "PROFILE"), None)
+    if profile is None:
+        return 404, {"message": "User not found"}
+    zeiten = {art: body[art] for art in AUSZEITEN if art in body}
+    for zeit in zeiten.values():
+        if zeit is None:
+            continue
+        try:
+            if date.fromisoformat(zeit["von"]) > date.fromisoformat(zeit["bis"]):
+                return 400, {"message": "Das Ende liegt vor dem Start"}
+            if len(zeit["von"]) != 10 or len(zeit["bis"]) != 10:
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            return 400, {"message": "Start und Ende als Datum JJJJ-MM-TT"}
+    zuhause = body.get("zuhause") or {}
+    if not isinstance(zuhause, dict):
+        return 400, {"message": "zuhause muss ein Objekt sein"}
+
+    tasks = [i for i in items if i["SK"].startswith("TASK#")]
+    for t in tasks:
+        if t["id"] in zuhause:
+            t["zuhause"] = bool(zuhause[t["id"]])
+            table.update_item(
+                Key=key(user_id, t["id"]),
+                UpdateExpression="SET zuhause = :z",
+                ExpressionAttributeValues={":z": t["zuhause"]},
+            )
+    gestern = (today() - timedelta(days=1)).isoformat()
+    for art, zeit in zeiten.items():
+        von = profile.get(f"{art}_from")
+        if zeit:
+            table.update_item(
+                Key={"PK": pk, "SK": "PROFILE"},
+                UpdateExpression=f"SET {art}_from = :v, {art}_to = :b",
+                ExpressionAttributeValues={":v": zeit["von"], ":b": zeit["bis"]},
+            )
+        elif von and von <= gestern:
+            # Früher zurück: um die wirklich freien Tage verschieben
+            auszeit_beenden(pk, tasks, art, von, min(profile[f"{art}_to"], gestern))
+        else:
+            table.update_item(Key={"PK": pk, "SK": "PROFILE"}, UpdateExpression=f"REMOVE {art}_from, {art}_to")
     return get_profile_route(p, body)
 
 
@@ -1373,6 +1424,7 @@ ROUTES = {
     "PUT /user/{userId}/tagebuch/{datum}": tagebuch_put,
     "GET /user/{userId}/bauchtagebuch": bauchtagebuch_get,
     "PUT /user/{userId}/bauchtagebuch": bauchtagebuch_aendern,
+    "PUT /user/{userId}/auszeit": auszeit_put,
     "PUT /user/{userId}/bauchtagebuch/{datum}": bauchtagebuch_put,
     "GET /user/{userId}/morgen": morgen_get,
     "PUT /user/{userId}/morgen": morgen_put,
@@ -1474,7 +1526,9 @@ def lambda_handler(event, context):
                 if isinstance(body, dict):
                     body["user_id"] = uid
                 # Ändert sich die Zahl offener Aufgaben von Heute, bekommen die anderen Geräte eine Mitteilung
-                watch = re.search("^(?!GET).*/(task|gluecksmomente|tagebuch|bauchtagebuch|morgen)", event["routeKey"])
+                watch = re.search(
+                    "^(?!GET).*/(task|gluecksmomente|tagebuch|bauchtagebuch|morgen|auszeit)", event["routeKey"]
+                )
                 before = push.open_today_count(query_all(f"USER#{uid}")) if watch else None
                 status, payload = handler(params, body)
                 if watch and status < 300:
