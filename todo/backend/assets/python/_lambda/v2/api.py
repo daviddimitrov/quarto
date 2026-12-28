@@ -546,7 +546,6 @@ def quick_add(event):
         if other is not None:
             return 200, f"Meinst du {match['name']} oder {other['name']}? Sag es bitte genauer."
         set_done({"userId": user_id, "taskId": match["id"]}, {})
-        notify_others(user_id, {})
         remaining = [t for t in tasks if t["id"] != match["id"]]
         return 200, say_open(remaining, prefix=f"{match['name']} ist erledigt. ")
 
@@ -559,7 +558,6 @@ def quick_add(event):
         if any(t.get("today") == 1 and normalize(t["name"]) == normalize(match["name"]) for t in tasks):
             return 200, f"{match['name']} steht schon auf heute."
         create_task({}, evergreen_copy(user_id, match))
-        notify_others(user_id, {})
         return 201, f"{match['name']} steht jetzt auf heute."
 
     # Sonst: einmalige Aufgabe
@@ -799,7 +797,6 @@ def get_profile_route(p, body):
         "travelTo": prof.get("travel_to"),
         "abendAb": prof.get("abend_ab") or push.ABEND_AB,
         "ort": prof.get("ort"),
-        "notifications": push.notifications_of(prof),
         "plantaConnected": planta.is_connected(p["userId"]),
     }
 
@@ -949,8 +946,8 @@ ROUTE_AREAS = {
     "POST /user/{userId}/push": None,
     "DELETE /user/{userId}/push": None,
     "POST /user/{userId}/push/test": None,
-    "GET /user/{userId}/push/partner": None,
-    "PUT /user/{userId}/push/partner": None,
+    "GET /user/{userId}/push/settings": None,
+    "PUT /user/{userId}/push/settings": None,
 }
 
 
@@ -1039,59 +1036,44 @@ def redistribute(p, body):
     return 200, {"moved": len(overdue), "until": last.isoformat() if overdue else None}
 
 
-def put_notifications(p, body):
-    """Benachrichtigungen pro Nutzer: Uhrzeit in 15-Minuten-Schritten, Tage, Inhalt."""
-    items = body.get("notifications")
-    if not isinstance(items, list) or len(items) > 10:
-        return 400, {"message": "Höchstens 10 Benachrichtigungen"}
-    clean = []
-    for n in items:
-        m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(n.get("time") or ""))
-        if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
-            return 400, {"message": "Uhrzeit im Format HH:MM"}
-        minute = int(m.group(2)) - int(m.group(2)) % 15
-        if n.get("days") not in push.DAYS or n.get("kind") not in push.KINDS:
-            return 400, {"message": "Unbekannte Tage oder unbekannter Inhalt"}
-        clean.append({"time": f"{int(m.group(1)):02d}:{minute:02d}", "days": n["days"], "kind": n["kind"]})
-    clean.sort(key=lambda n: n["time"])
-    table.update_item(
-        Key={"PK": f"USER#{p['userId']}", "SK": "PROFILE"},
-        UpdateExpression="SET notifications = :n",
-        ExpressionAttributeValues={":n": clean},
-        ConditionExpression="attribute_exists(PK)",
-    )
-    return 200, {"notifications": clean}
+PUSH_SCHALTER = {"todo": "push_todo", "freizeit": "push_freizeit", "partner": "partner_push"}
 
 
-def partner_get(p, body):
+def push_settings_get(p, body):
+    """Schalter je Bereich, Uhrzeit am Morgen und der Name des anderen für die Beschriftung."""
     prof = get_profile(p["userId"]) or {}
     others = [n for uid, n in media.profile_names().items() if uid != p["userId"]]
-    name = " und ".join(n[:1].upper() + n[1:] for n in others)
-    return 200, {"on": bool(prof.get("partner_push", True)), "name": name}
+    return 200, {
+        **{k: bool(prof.get(feld, True)) for k, feld in PUSH_SCHALTER.items()},
+        "morgens": push.morgens_um(prof),
+        "name": " und ".join(n[:1].upper() + n[1:] for n in others),
+    }
 
 
-def partner_put(p, body):
-    if not isinstance(body.get("on"), bool):
-        return 400, {"message": "on muss true oder false sein"}
+def push_settings_put(p, body):
+    """Ändert nur, was mitkommt."""
+    werte = {feld: body[k] for k, feld in PUSH_SCHALTER.items() if k in body}
+    if not all(isinstance(w, bool) for w in werte.values()):
+        return 400, {"message": "Schalter müssen true oder false sein"}
+    if "morgens" in body:
+        # Volle Viertelstunde, weil die Mitteilungen im 15-Minuten-Takt laufen
+        if not re.fullmatch(r"([01]\d|2[0-3]):(00|15|30|45)", str(body["morgens"])):
+            return 400, {"message": "Uhrzeit als volle Viertelstunde"}
+        werte["morgens_um"] = body["morgens"]
+    if not werte:
+        return 400, {"message": "Nichts zu ändern"}
     table.update_item(
         Key={"PK": f"USER#{p['userId']}", "SK": "PROFILE"},
-        UpdateExpression="SET partner_push = :on",
-        ExpressionAttributeValues={":on": body["on"]},
+        UpdateExpression="SET " + ", ".join(f"{feld} = :{feld}" for feld in werte),
+        ExpressionAttributeValues={f":{feld}": w for feld, w in werte.items()},
         ConditionExpression="attribute_exists(PK)",
     )
-    return 200, {"on": body["on"]}
+    return push_settings_get(p, body)
 
 
 def push_test(p, body):
-    items = query_all(f"USER#{p['userId']}")
-    today_iso = today().isoformat()
-    extra = "" if p.get("eingeschraenkt") else " Heute steht nichts mit ASAP oder Deadline an."
-    message = push.morning_message(items, today_iso) or {
-        "title": "Testnachricht",
-        "body": "Funktioniert." + extra,
-        "url": push.APP_URL,
-    }
-    return 200, {"sent": push.send_to_user(p["userId"], message, items)}
+    message = {"title": "Test: Mitteilungen klappen", "body": "", "url": push.APP_URL}
+    return 200, {"sent": push.send_to_user(p["userId"], message)}
 
 
 # ---------- Kino & TV ----------
@@ -1478,9 +1460,8 @@ ROUTES = {
     "POST /user/{userId}/push": push_subscribe,
     "DELETE /user/{userId}/push": push_unsubscribe,
     "POST /user/{userId}/push/test": push_test,
-    "GET /user/{userId}/push/partner": partner_get,
-    "PUT /user/{userId}/push/partner": partner_put,
-    "PUT /user/{userId}/notifications": put_notifications,
+    "GET /user/{userId}/push/settings": push_settings_get,
+    "PUT /user/{userId}/push/settings": push_settings_put,
     "POST /user/{userId}/redistribute": redistribute,
     "GET /media/search": media_search,
     "GET /media/tv/{tmdbId}/seasons": media_seasons,
@@ -1509,15 +1490,6 @@ ROUTES = {
 }
 
 
-def notify_others(user_id, event):
-    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
-    try:
-        push.notify_status(user_id, exclude_device=headers.get("x-quarto-device"))
-    except Exception as e:
-        # Eine fehlgeschlagene Mitteilung darf die eigentliche Aktion nie scheitern lassen
-        print(f"Push nach Änderung fehlgeschlagen: {e}")
-
-
 def lambda_handler(event, context):
     if event.get("routeKey") == "POST /quick":
         try:
@@ -1544,16 +1516,7 @@ def lambda_handler(event, context):
                 params["user_name"] = login
                 if isinstance(body, dict):
                     body["user_id"] = uid
-                # Ändert sich die Zahl offener Aufgaben von Heute, bekommen die anderen Geräte eine Mitteilung
-                watch = re.search(
-                    "^(?!GET).*/(task|gluecksmomente|tagebuch|bauchtagebuch|morgen|auszeit)", event["routeKey"]
-                )
-                before = push.open_today_count(query_all(f"USER#{uid}")) if watch else None
                 status, payload = handler(params, body)
-                if watch and status < 300:
-                    after = push.open_today_count(query_all(f"USER#{uid}"))
-                    if after != before:
-                        notify_others(uid, event)
         except Exception as e:
             print(f"Error: {e}")
             status, payload = 500, {"message": "An error occurred", "error": str(e)}

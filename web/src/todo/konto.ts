@@ -1,7 +1,7 @@
 /** Fachlogik für Konto: Bedarf, Rückstand, Benachrichtigungen, Planta. Übernommen aus todo/frontend/js/main.js. */
 
 import { daysUntil } from "./dates";
-import type { Notification, Task } from "./types";
+import type { Task } from "./types";
 
 const WEEKDAYS = ["so", "mo", "di", "mi", "do", "fr", "sa"];
 
@@ -31,8 +31,8 @@ export function limits(alt: Limits, patch: Partial<Limits>): Limits {
   return patch.maxLimit === undefined ? { ...next, maxLimit: Math.max(next.maxLimit, next.dailyLimit) } : { ...next, dailyLimit: Math.min(next.dailyLimit, next.maxLimit) };
 }
 
-/** Auswahl für „Abend ab“: volle Viertelstunden, wie die API sie annimmt (02:00 bis 23:45). */
-export const ABEND_ZEITEN = Array.from({ length: 88 }, (_, i) => `${String(2 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+/** Auswahl für Uhrzeiten: volle Viertelstunden, wie die API sie annimmt (02:00 bis 23:45). */
+export const ZEITEN = Array.from({ length: 88 }, (_, i) => `${String(2 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
 
 export interface DemandItem {
   task: Task;
@@ -76,15 +76,4 @@ export function redistributeText(r: { moved: number; until: string | null }): st
 export function plantaText(r: { faellig?: number | null; neu?: number; entfernt?: number } | null): string {
   if (r?.faellig == null) return "Verbunden.";
   return r.faellig ? `${r.faellig} Pflanzenaufgaben auf heute (${r.neu ?? 0} neu, ${r.entfernt ?? 0} entfernt).` : "Heute ist nichts zu gießen oder zu düngen.";
-}
-
-export const NOTIF_DAYS: Record<string, string> = { taeglich: "Täglich", werktags: "Mo–Fr", wochenende: "Sa–So" };
-export const NOTIF_KINDS: Record<string, string> = { morgen: "ASAP und Deadlines", offen: "Was noch offen ist", aufwand: "Aufwand heute" };
-
-/** Wie die alte App: unbekannte Werte auf den ersten Eintrag, Uhrzeit auf 15 Minuten abgerundet. */
-export function cleanNotification(n: Partial<Notification>): Notification {
-  const pick = (map: Record<string, string>, v: string | undefined) => (v && Object.hasOwn(map, v) ? v : Object.keys(map)[0]);
-  const time = /^\d{2}:\d{2}$/.test(n.time ?? "") ? (n.time as string) : "07:30";
-  const [h, m] = time.split(":").map(Number);
-  return { time: `${String(h).padStart(2, "0")}:${String(m - (m % 15)).padStart(2, "0")}`, days: pick(NOTIF_DAYS, n.days), kind: pick(NOTIF_KINDS, n.kind) };
 }

@@ -36,6 +36,7 @@ VAPID_PARAM = os.environ.get("VAPID_PARAM", "/quarto/vapid")
 VAPID_SUB = os.environ.get("VAPID_SUB", "mailto:d.taureck@gmail.com")
 # Die gemeinsame App; Hash-Routen wie #/todo/kino
 APP_URL = os.environ.get("APP_URL", "https://quarto.daviddimitrov.de/")
+HEUTE_URL = APP_URL + "#/todo"
 
 
 def b64u(data):
@@ -138,7 +139,7 @@ def delete_subscription(user_id, endpoint):
 
 
 def device_id(endpoint):
-    """Kennung eines Geräts: dieselben 32 Zeichen wie im SK des Abos, das Frontend rechnet sie genauso."""
+    """Kennung eines Geräts: die 32 Zeichen im SK des Abos."""
     return hashlib.sha256(endpoint.encode()).hexdigest()[:32]
 
 
@@ -185,27 +186,13 @@ def open_today_count(items):
     return sum(1 for i in visible_today(items) if i.get("kontext", "privat") == "privat" or weekday)
 
 
-def notify_status(user_id, exclude_device=None):
-    """Nach einer Änderung von außen (Mac, Siri): Stand von Heute als Mitteilung, damit die Zahl am Icon stimmt.
-    Das Gerät, von dem die Änderung kam, bekommt nichts, dort ist die App ja offen."""
-    items = query_all(f"USER#{user_id}")
-    waiting = len(all_today(items)) > len(visible_today(items))
-    done = "Für jetzt alles erledigt" if waiting else "Heute alles erledigt"
-    message = open_message(items) or {"title": done, "body": "", "url": APP_URL}
-    return send_to_user(
-        user_id, {**message, "tag": "quarto-status"}, items, exclude_device=exclude_device, urgency="high"
-    )
-
-
-def send_to_user(user_id, message, items=None, exclude_device=None, urgency="high"):
+def send_to_user(user_id, message, items=None, urgency="high"):
     """Schickt an alle Geräte des Nutzers. Abgelaufene Abos (404, 410) werden gelöscht."""
     items = items if items is not None else query_all(f"USER#{user_id}")
     # Zahl am App-Icon: offene private Aufgaben von heute, der Service Worker setzt sie
     message = {**message, "badge": open_today_count(items)}
     sent = 0
     for sub in [i for i in items if i["SK"].startswith("PUSH#")]:
-        if exclude_device and sub["SK"] == f"PUSH#{exclude_device}":
-            continue
         status = send(sub, message, urgency)
         if status in (404, 410):
             delete_subscription(user_id, sub["endpoint"])
@@ -248,30 +235,21 @@ def remove_news(kind, item_id):
 
 
 def news_message(who, news):
-    """Eine Nachricht aus allem, was eine Person gesammelt hat."""
-    parts = []
-    for kind, one, many in (
-        ("meal", "Essen geplant", "{} Essen geplant"),
-        ("cooked", "Gekocht", "{} Essen gekocht"),
-        ("media", "Neuer Film", "{} neue Filme"),
-        ("date", "Date geplant", "{} Dates geplant"),
-    ):
-        names = [n["name"] for n in sorted(news, key=lambda n: n["at"]) if n["kind"] == kind]
-        if not names:
-            continue
-        # Serien stehen mit in der Liste, dann passt „Film“ nicht
-        if kind == "media" and any(n["SK"].startswith("media#tv-") for n in news):
-            labels = ("Neu in Kino & TV", "{} neu in Kino & TV")
-        else:
-            labels = (one, many)
-        parts.append((labels[0] if len(names) == 1 else labels[1].format(len(names)), ", ".join(names)))
-    body = " · ".join([parts[0][1], *(f"{label}: {names}" for label, names in parts[1:])])
+    """Eine kurze Nachricht aus allem, was eine Person gesammelt hat: nur die Zahl, Namen stehen in der App."""
+    labels = {
+        "meal": ("Essen geplant", "{} Essen geplant"),
+        "cooked": ("Essen gekocht", "{} Essen gekocht"),
+        "media": ("Neu in Kino & TV", "{} neu in Kino & TV"),
+        "date": ("Date geplant", "{} Dates geplant"),
+    }
     kinds = {n["kind"] for n in news}
-    view = {"media": "#/freizeit/kino", "date": "#/freizeit/dates"}.get(kinds.pop()) if len(kinds) == 1 else None
+    kind = kinds.pop() if len(kinds) == 1 else None
+    one, many = labels.get(kind, ("Neues", "{} Neuigkeiten"))
+    view = {"media": "#/freizeit/kino", "date": "#/freizeit/dates"}.get(kind, "#/einkauf/dinner")
     return {
-        "title": f"{who}: {parts[0][0]}",
-        "body": body,
-        "url": APP_URL + (view or "#/einkauf/dinner"),
+        "title": f"{who}: {one if len(news) == 1 else many.format(len(news))}",
+        "body": "",
+        "url": APP_URL + view,
         "tag": "quarto-partner",
     }
 
@@ -306,101 +284,53 @@ def send_dates(profiles):
     messages = dates.nachrichten(APP_URL + "#/freizeit/dates")
     results = {}
     for profile in profiles:
+        if not profile.get("push_freizeit", True):
+            continue
         if messages and rechte.darf(rechte.bereiche({"cognito:groups": profile.get("rolle")}), "dates"):
             user_id = profile["PK"].removeprefix("USER#")
             results[user_id] = [send_to_user(user_id, m) for m in messages]
     return results
 
 
-# ---------- Morgennachricht ----------
+# ---------- To-Do morgens und abends ----------
+
+MORGENS_UM = "07:30"
+
+
+def morgens_um(profile):
+    """Uhrzeit der Morgenmitteilung. Ohne eigene Wahl gilt die aus den früheren freien Erinnerungen."""
+    alt = (n["time"] for n in profile.get("notifications") or [] if n.get("kind") == "morgen")
+    return profile.get("morgens_um") or next(alt, MORGENS_UM)
 
 
 def morning_message(items, today):
-    """ASAP-Aufgaben auf heute und Deadlines bis heute. None, wenn nichts ansteht."""
+    """Zahl der ASAP-Aufgaben auf heute und Deadlines bis heute, Arbeit nur werktags. None, wenn nichts ansteht."""
     now = datetime.now(ZoneInfo("Europe/Berlin"))
     start = abend_ab(items)
-    tasks = [i for i in ohne_auszeit(items) if not i.get("inaktiv") and not waits_for_evening(i, now, start)]
-    asap = [
-        t["name"]
-        for t in tasks
-        if int(t.get("priority") or 0) == 1
-        and not t.get("long_term")
-        and (t.get("today") == 1 or (t.get("due_date") and t["due_date"] <= today))
-    ]
-    due = [t for t in tasks if t.get("long_term") and t.get("deadline") and t["deadline"] <= today]
-    lines = []
-    if asap:
-        lines.append("ASAP: " + ", ".join(asap))
-    if due:
-        today_names = [t["name"] for t in due if t["deadline"] == today]
-        late_names = [t["name"] for t in due if t["deadline"] < today]
-        if today_names:
-            lines.append("Deadline heute: " + ", ".join(today_names))
-        if late_names:
-            lines.append("Deadline verpasst: " + ", ".join(late_names))
-    if not lines:
+    count = 0
+    for t in ohne_auszeit(items):
+        if t.get("inaktiv") or waits_for_evening(t, now, start):
+            continue
+        if t.get("kontext", "privat") != "privat" and now.weekday() >= 5:
+            continue
+        if t.get("long_term"):
+            count += bool(t.get("deadline") and t["deadline"] <= today)
+        elif int(t.get("priority") or 0) == 1:
+            count += bool(t.get("today") == 1 or (t.get("due_date") and t["due_date"] <= today))
+    if not count:
         return None
-    # iOS hängt den App-Namen selbst an ("… from Quarto"), deshalb steht der wichtigste Punkt im Titel
-    return {"title": lines[0], "body": "\n".join(lines[1:]), "url": APP_URL}
-
-
-DEFAULT_NOTIFICATIONS = [
-    {"time": "07:30", "days": "taeglich", "kind": "morgen"},
-    {"time": "19:00", "days": "taeglich", "kind": "offen"},
-]
-DAYS = {"taeglich": range(7), "werktags": range(5), "wochenende": (5, 6)}
-KINDS = ("morgen", "offen", "aufwand")
-
-
-def notifications_of(profile):
-    return profile.get("notifications") or DEFAULT_NOTIFICATIONS
-
-
-def open_message(items):
-    """Offene private Aufgaben von heute. None, wenn alles erledigt ist."""
-    open_tasks = sorted(
-        [i for i in visible_today(items) if i.get("kontext", "privat") == "privat"],
-        key=lambda t: (int(t.get("priority") or 99), t.get("ordnung", 0)),
-    )
-    if not open_tasks:
-        return None
-    minutes = sum(int(t.get("duration") or 0) for t in open_tasks)
-    count = "Noch eine Aufgabe" if len(open_tasks) == 1 else f"Noch {len(open_tasks)} Aufgaben"
-    title = count + (f" · {minutes} min" if minutes else "")
-    return {"title": title, "body": ", ".join(t["name"] for t in open_tasks), "url": APP_URL}
-
-
-def effort_message(items):
-    """Nur die Minuten der offenen privaten Aufgaben von heute. None, wenn nichts offen ist."""
-    open_tasks = [i for i in visible_today(items) if i.get("kontext", "privat") == "privat"]
-    if not open_tasks:
-        return None
-    minutes = sum(int(t.get("duration") or 0) for t in open_tasks)
-    return {"title": f"Heute {minutes} min", "body": "", "url": APP_URL}
+    title = "1 wichtiges To-do" if count == 1 else f"{count} wichtige To-dos"
+    return {"title": title, "body": "", "url": HEUTE_URL}
 
 
 def evening_message(items):
-    """Zur Abend-Uhrzeit: die Abend-To-dos von Heute. None, wenn es keine gibt."""
-    weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday() < 5
-    tasks = [
-        i
-        for i in all_today(items)
-        if i.get("tageszeit") == "abends" and (i.get("kontext", "privat") == "privat" or weekday)
-    ]
+    """Zur Abend-Uhrzeit: alles Private, was heute noch offen ist. None, wenn alles erledigt ist."""
+    tasks = [i for i in all_today(items) if i.get("kontext", "privat") == "privat"]
     if not tasks:
         return None
     minutes = sum(int(t.get("duration") or 0) for t in tasks)
-    count = "1 Aufgabe" if len(tasks) == 1 else f"{len(tasks)} Aufgaben"
-    title = f"Abends: {count}" + (f" · {minutes} min" if minutes else "")
-    return {"title": title, "body": ", ".join(t["name"] for t in tasks), "url": APP_URL}
-
-
-def build_message(kind, items, today):
-    if kind == "offen":
-        return open_message(items)
-    if kind == "aufwand":
-        return effort_message(items)
-    return morning_message(items, today)
+    title = f"Noch {len(tasks)} To-do{'s' if len(tasks) > 1 else ''}" + (f" · {minutes} min" if minutes else "")
+    return {"title": title, "body": "", "url": HEUTE_URL}
 
 
 def lambda_handler(event, context):
@@ -417,27 +347,14 @@ def lambda_handler(event, context):
         print(json.dumps({"dates": send_dates(profiles)}))
     results = {}
     for profile in profiles:
-        user_id = profile["PK"].removeprefix("USER#")
-        due = [
-            n
-            for n in notifications_of(profile)
-            if n.get("time") == slot and now.weekday() in DAYS.get(n.get("days"), ())
-        ]
+        morning = slot == morgens_um(profile)
         evening = slot == (profile.get("abend_ab") or ABEND_AB)
-        if not due and not evening:
+        if not profile.get("push_todo", True) or not (morning or evening):
             continue
+        user_id = profile["PK"].removeprefix("USER#")
         items = query_all(profile["PK"])
-        sent = []
-        for n in due:
-            message = build_message(n.get("kind"), items, today)
-            sent.append(send_to_user(user_id, message, items) if message else "nichts")
-        # Eigene Mitteilung zur selben Zeit zeigt die Abend-To-dos schon mit, sonst kämen zwei fast gleiche
-        if evening and any(s != "nichts" for s in sent):
-            sent.append("Abend in eigener Mitteilung")
-        elif evening:
-            message = evening_message(items)
-            sent.append(send_to_user(user_id, message, items) if message else "kein Abend")
-        results[user_id] = sent
+        message = evening_message(items) if evening else morning_message(items, today)
+        results[user_id] = send_to_user(user_id, message, items) if message else "nichts"
     print(json.dumps({"slot": slot, **results}))
     return results
 
@@ -459,11 +376,9 @@ def alert_handler(event, context):
     """AWS Budgets meldet über SNS, dass die Monatskosten das Limit überschreiten (oder es laut Prognose werden)."""
     sent = {}
     for record in event.get("Records", []):
-        sns = record.get("Sns", {})
-        subject = sns.get("Subject") or "AWS-Kosten über dem Limit"
-        body = (sns.get("Message") or "").strip()
-        # Budgets schickt langen Text, die Mitteilung zeigt nur den Anfang
-        message = {"title": "Quarto: " + subject[:80], "body": body[:200], "url": APP_URL, "tag": "quarto-kosten"}
+        # Der Text von Budgets ist lang und englisch, er steht nur im Log
+        print(json.dumps({"budget": record.get("Sns", {}).get("Message")}))
+        message = {"title": "AWS-Kosten zu hoch", "body": "", "url": APP_URL, "tag": "quarto-kosten"}
         for user_id in alert_users():
             sent[user_id] = sent.get(user_id, 0) + send_to_user(user_id, message, urgency="normal")
     print(json.dumps({"alert": sent}))

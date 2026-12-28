@@ -25,10 +25,6 @@ PUNKTE = {
     "judith_1": "Judith Solo 1",
     "judith_2": "Judith Solo 2",
 }
-MONATE = [
-    *("Januar", "Februar", "März", "April", "Mai", "Juni"),
-    *("Juli", "August", "September", "Oktober", "November", "Dezember"),
-]
 ERINNERN_UM = "18:00"
 FESTE_TAGE = {1, 7, 14, 17, 20}
 TAGE_VORHER = {"gutschein": {30, 7, 1}, "event": {7, 1}}
@@ -133,7 +129,7 @@ def nachrichten(url, tag=None):
     tag = tag or heute()
     s = load(tag)
     result = []
-    offen = [name for k, name in PUNKTE.items() if not s["punkte"][k]]
+    offen = [k for k in PUNKTE if not s["punkte"][k]]
     if (tag.day in FESTE_TAGE or tag.day >= 23) and offen:
         rest = calendar.monthrange(tag.year, tag.month)[1] - tag.day
         anzahl = "1 Date" if len(offen) == 1 else f"{len(offen)} Dates"
@@ -141,25 +137,17 @@ def nachrichten(url, tag=None):
             title = f"Noch {anzahl} · {tage_text(rest)}"
         else:
             title = f"Nur noch {tage_text(rest) if rest else 'heute'} · {anzahl}"
-        # iOS zeigt nur etwa zwei Zeilen Text
-        nichts = len(offen) == len(PUNKTE)
-        lines = [f"Im {MONATE[tag.month - 1]} ist noch nichts geplant" if nichts else ", ".join(offen)]
-        if not s["punkte"]["paar"]:
-            lines.append(f"{s['dran']} ist mit der Idee dran")
-        result.append({"title": title, "body": "\n".join(lines), "url": url, "tag": "quarto-dates"})
+        result.append({"title": title, "body": "", "url": url, "tag": "quarto-dates"})
     for e in s["events"]:
         if not e["datum"] or e["eingeloest"]:
             continue
-        datum = date.fromisoformat(e["datum"])
-        n = (datum - tag).days
+        n = (date.fromisoformat(e["datum"]) - tag).days
         if n not in TAGE_VORHER[e["art"]]:
             continue
-        am = f"{datum.day}. {MONATE[datum.month - 1]}"
         if e["art"] == "event":
             title = f"{'Morgen' if n == 1 else f'In {n} Tagen'}: {e['name']}"
-            body = " · ".join(filter(None, [am, e["notiz"]]))
         else:
-            title, body = f"Gutschein: noch {tage_text(n)}", f"{e['name']}, bis {am}"
+            title = f"{e['name']}: noch {tage_text(n)}"
         # Eigener tag je Eintrag, sonst ersetzt eine Mitteilung die andere
-        result.append({"title": title, "body": body, "url": url, "tag": f"quarto-event-{e['id']}"})
+        result.append({"title": title, "body": "", "url": url, "tag": f"quarto-event-{e['id']}"})
     return result

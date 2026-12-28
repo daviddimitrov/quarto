@@ -258,7 +258,8 @@ describe("TodoApi", () => {
     const fetch = mockFetch();
     const api = new TodoApi(config, () => "david");
     await api.putProfile({ dailyLimit: 30, maxLimit: 60 });
-    await api.putNotifications([{ time: "07:30", days: "taeglich", kind: "morgen" }]);
+    await api.pushSettings();
+    await api.putPushSettings({ todo: true, freizeit: false, partner: true, morgens: "07:30", name: "Judith" });
     await api.redistribute();
     await api.planta("connect", "abc");
     await api.planta("sync");
@@ -276,7 +277,8 @@ describe("TodoApi", () => {
     await api.deleteMedia("tv-42-s2");
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/profile", "PUT"],
-      ["/api/todo/user/7/notifications", "PUT"],
+      ["/api/todo/user/7/push/settings", "GET"],
+      ["/api/todo/user/7/push/settings", "PUT"],
       ["/api/todo/user/7/redistribute", "POST"],
       ["/api/todo/user/7/planta", "POST"],
       ["/api/todo/user/7/planta/sync", "POST"],
@@ -306,8 +308,7 @@ describe("TodoApi", () => {
     expect(errorText(new Error("x"), "Fehler")).toBe("Fehler");
   });
 
-  it("sends the device and handles push subscriptions", async () => {
-    store.setItem("quarto.todo.device", "dev1");
+  it("handles push subscriptions", async () => {
     const fetch = mockFetch({ status: 200, body: { publicKey: "k" } });
     const api = new TodoApi(config, () => "david");
     expect(await api.pushKey()).toEqual({ publicKey: "k" });
@@ -321,7 +322,6 @@ describe("TodoApi", () => {
       ["/api/todo/user/7/push", "DELETE"],
       ["/api/todo/user/7/push/test", "POST"],
     ]);
-    expect(fetch.mock.calls[0][1]?.headers).toMatchObject({ "x-quarto-device": "dev1" });
     expect(JSON.parse(String(fetch.mock.calls[3][1]?.body))).toEqual({ endpoint: "e" });
   });
 });

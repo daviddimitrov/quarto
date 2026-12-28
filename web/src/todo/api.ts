@@ -8,9 +8,8 @@ import type { Bauchtagebuch } from "./bauchtagebuch";
 import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
-import { storedDevice } from "./push";
 import type { Ort } from "./wetter";
-import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Notification, Profile, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Profile, PushEinstellungen, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -75,11 +74,6 @@ export interface PlantaResult {
   entfernt?: number;
 }
 
-function deviceHeader(): Record<string, string> {
-  const device = storedDevice();
-  return device ? { "x-quarto-device": device } : {};
-}
-
 function serverMessage(text: string): string | null {
   try {
     const m = (JSON.parse(text) as { message?: unknown } | null)?.message;
@@ -125,8 +119,6 @@ export class TodoApi {
         headers: {
           authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { "content-type": "application/json" }),
-          // Von diesem Gerät aus geändert: dann bekommt es selbst keine Status-Mitteilung
-          ...deviceHeader(),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -233,10 +225,6 @@ export class TodoApi {
     return this.request<Profile>("PUT", await this.userPath("/auszeit"), body);
   }
 
-  async putNotifications(notifications: Notification[]): Promise<{ notifications: Notification[] }> {
-    return this.request("PUT", await this.userPath("/notifications"), { notifications });
-  }
-
   async redistribute(): Promise<{ moved: number; until: string | null }> {
     return this.request("POST", await this.userPath("/redistribute"));
   }
@@ -265,12 +253,12 @@ export class TodoApi {
     await this.request("DELETE", await this.userPath("/push"), { endpoint });
   }
 
-  async partnerPush(): Promise<{ on: boolean; name: string }> {
-    return this.request("GET", await this.userPath("/push/partner"));
+  async pushSettings(): Promise<PushEinstellungen> {
+    return this.request("GET", await this.userPath("/push/settings"));
   }
 
-  async setPartnerPush(on: boolean): Promise<void> {
-    await this.request("PUT", await this.userPath("/push/partner"), { on });
+  async putPushSettings(body: PushEinstellungen): Promise<PushEinstellungen> {
+    return this.request("PUT", await this.userPath("/push/settings"), body);
   }
 
   async testPush(): Promise<{ sent: number }> {
@@ -482,7 +470,7 @@ export class TodoApi {
     void fetch(`${TODO_BASE}/user/${safeId(this.userId)}/task/${safeId(id)}/${ACTION_PATH[action]}`, {
       method: "PATCH",
       keepalive: true,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...deviceHeader() },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify(actionBody(action, op)),
     }).catch(() => undefined);
     return true;

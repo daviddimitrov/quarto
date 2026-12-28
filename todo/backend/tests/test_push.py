@@ -74,7 +74,6 @@ def test_abo_speichern_und_abgelaufene_loeschen(profile, db, monkeypatch):
     push.save_subscription(USER, {"endpoint": "https://b", "keys": {"p256dh": "k", "auth": "a"}})
     monkeypatch.setattr(push, "send", lambda sub, msg, urgency: 410 if sub["endpoint"] == "https://a" else 201)
     assert push.send_to_user(USER, {"title": "x"}) == 1
-    assert push.send_to_user(USER, {"title": "x"}, exclude_device=push.device_id("https://b")) == 0
     remaining = [i["endpoint"] for i in push.query_all(f"USER#{USER}") if i["SK"].startswith("PUSH#")]
     assert remaining == ["https://b"]
 
@@ -89,22 +88,19 @@ def test_nachrichten(profile, db, monkeypatch):
         add_task(db, "w", name="Bericht", today=1, kontext="arbeit"),
     ]
     morning = push.morning_message(items, today)
-    assert morning["title"] == "ASAP: Ofen"
-    assert "Deadline heute: Steuer" in morning["body"]
-    assert "Deadline verpasst: Brief" in morning["body"]
-    assert push.open_message(items)["title"] == "Noch eine Aufgabe · 10 min"
-    assert push.effort_message(items)["title"] == "Heute 10 min"
-    assert push.build_message("offen", [], today) is None
-    assert push.build_message("aufwand", [], today) is None
-    assert push.build_message("morgen", [], today) is None
+    assert (morning["title"], morning["body"]) == ("3 wichtige To-dos", "")
+    assert morning["url"].endswith("#/todo")
+    assert push.evening_message(items)["title"] == "Noch 1 To-do · 10 min"
+    assert push.evening_message([]) is None
+    assert push.morning_message([], today) is None
     assert push.open_today_count(items) == 1
-    assert push.notifications_of({}) == push.DEFAULT_NOTIFICATIONS
 
 
-def test_notify_status(profile, db, no_network):
-    push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
-    assert push.notify_status(USER) == 1
-    assert no_network[-1]["title"] == "Heute alles erledigt"
+def test_morgens_um():
+    assert push.morgens_um({}) == "07:30"
+    alt = [{"time": "19:00", "kind": "offen"}, {"time": "08:15", "kind": "morgen"}]
+    assert push.morgens_um({"notifications": alt}) == "08:15"
+    assert push.morgens_um({"notifications": alt, "morgens_um": "06:00"}) == "06:00"
 
 
 class Saturday730(datetime):
@@ -120,7 +116,7 @@ def test_lambda_handler_schickt_zur_eingestellten_zeit(profile, db, no_network, 
     out = push.lambda_handler({}, None)
     assert json.dumps(out)
     assert no_network
-    assert no_network[-1]["title"] == "ASAP: Ofen"
+    assert no_network[-1]["title"] == "1 wichtiges To-do"
 
 
 def test_lambda_handler_im_urlaub_nur_ohne_arbeit(profile, db, no_network, monkeypatch):
@@ -136,7 +132,7 @@ def test_lambda_handler_im_urlaub_nur_ohne_arbeit(profile, db, no_network, monke
     assert not no_network
     add_task(db, "b", name="Ofen", priority=1, today=1)
     push.lambda_handler({}, None)
-    assert no_network[-1]["title"] == "ASAP: Ofen"
+    assert no_network[-1]["title"] == "1 wichtiges To-do"
 
 
 class Monday(datetime):
@@ -164,8 +160,7 @@ def test_kostenwarnung_geht_an_nutzer_mit_finanzzugang(profile, db, no_network, 
     monkeypatch.setenv("ALERT_USERS", " DAVID ")
     assert push.alert_handler(budget_event(), None) == {"u1": 1}
     assert len(no_network) == 1
-    assert no_network[0]["title"].startswith("Quarto: AWS Budgets")
-    assert "$2.00" in no_network[0]["body"]
+    assert no_network[0]["title"] == "AWS-Kosten zu hoch"
     assert no_network[0]["tag"] == "quarto-kosten"
 
 
@@ -211,13 +206,11 @@ def test_abend_todos_zaehlen_erst_ab_abend(profile, db, monkeypatch):
     ]
     monkeypatch.setattr(push, "datetime", Monday1400)
     assert push.open_today_count(items) == 1
-    assert "Küche" not in push.open_message(items)["body"]
     assert push.morning_message(items, "2026-11-30") is None
-    assert push.effort_message(items)["title"] == "Heute 10 min"
     monkeypatch.setattr(push, "datetime", Monday1800)
     assert push.open_today_count(items) == 3
-    assert push.evening_message(items)["title"] == "Abends: 2 Aufgaben · 5 min"
-    assert push.morning_message(items, "2026-11-30")["title"] == "ASAP: Ofen"
+    assert push.evening_message(items)["title"] == "Noch 3 To-dos · 15 min"
+    assert push.morning_message(items, "2026-11-30")["title"] == "1 wichtiges To-do"
     # Eigene Uhrzeit aus dem Profil
     monkeypatch.setattr(push, "datetime", Monday1400)
     assert push.open_today_count([*items, {"SK": "PROFILE", "abend_ab": "13:00"}]) == 3
@@ -230,22 +223,36 @@ def test_lambda_handler_abendmitteilung(profile, db, no_network, monkeypatch):
     assert not no_network
     add_task(db, "a", name="Küche", today=1, tageszeit="abends")
     push.lambda_handler({}, None)
-    assert no_network[-1]["title"] == "Abends: 1 Aufgabe"
+    assert no_network[-1]["title"] == "Noch 1 To-do"
     assert no_network[-1]["badge"] == 1
 
 
-def test_abend_und_eigene_mitteilung_zur_selben_zeit_nur_eine(profile, db, no_network, monkeypatch):
+def test_arbeit_morgens_nur_werktags_abends_nie(profile, db, monkeypatch):
+    items = [add_task(db, "a", name="Folien", priority=1, today=1, kontext="arbeit")]
+    monkeypatch.setattr(push, "datetime", Monday)
+    assert push.morning_message(items, "2026-11-30")["title"] == "1 wichtiges To-do"
+    assert push.evening_message(items) is None
+    monkeypatch.setattr(push, "datetime", Saturday730)
+    assert push.morning_message(items, "2026-11-28") is None
+
+
+def test_todo_abgeschaltet(profile, db, no_network, monkeypatch):
     monkeypatch.setattr(push, "datetime", Monday1800)
     db.update_item(
         Key={"PK": profile["PK"], "SK": "PROFILE"},
-        UpdateExpression="SET notifications = :n",
-        ExpressionAttributeValues={":n": [{"time": "18:00", "days": "taeglich", "kind": "offen"}]},
+        UpdateExpression="SET push_todo = :f",
+        ExpressionAttributeValues={":f": False},
     )
     push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
-    add_task(db, "a", name="Küche", today=1, tageszeit="abends")
-    result = push.lambda_handler({}, None)
-    assert len(no_network) == 1
-    assert result[USER][-1] == "Abend in eigener Mitteilung"
+    add_task(db, "a", name="Küche", today=1)
+    assert push.lambda_handler({}, None) == {}
+    assert not no_network
+
+
+def test_sammelnachricht_nur_eine_art():
+    news = [{"SK": f"meal#{n}", "kind": "meal", "name": n, "at": 1} for n in ("Lasagne", "Curry")]
+    assert push.news_message("Judith", news)["title"] == "Judith: 2 Essen geplant"
+    assert push.news_message("Judith", news[:1])["title"] == "Judith: Essen geplant"
 
 
 def test_sammelnachricht_an_den_anderen(profile, db, no_network, monkeypatch):
@@ -267,8 +274,8 @@ def test_sammelnachricht_an_den_anderen(profile, db, no_network, monkeypatch):
     later = push.time.time() + 31 * 60
     monkeypatch.setattr(push.time, "time", lambda: later)
     assert list(push.send_news(profiles)) == [USER]
-    assert no_network[-1]["title"] == "Judith: 2 Essen geplant"
-    assert no_network[-1]["body"] == "Lasagne, Curry · Neuer Film: Dune"
+    assert no_network[-1]["title"] == "Judith: 3 Neuigkeiten"
+    assert no_network[-1]["body"] == ""
     assert no_network[-1]["url"].endswith("#/einkauf/dinner")
     assert push.query_all(push.NEWS) == []
 
