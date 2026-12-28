@@ -13,20 +13,6 @@ const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 /** So lange leuchtet die Antwort, bevor die nächste Frage kommt. */
 const ANTWORT_MS = 220;
 
-/** To-do in Heute. Öffnet die Fragen. */
-export function TagebuchKarte({ name = "Tagebuch", text = "Kurz antippen, wie der Tag war", icon = "bi-journal-medical", onOpen }: { name?: string; text?: string; icon?: string; onOpen: () => void }) {
-  return (
-    <button type="button" className="tb-karte" onClick={onOpen}>
-      <i className={`bi ${icon}`} />
-      <span>
-        <strong>{name}</strong>
-        <small>{text}</small>
-      </span>
-      <i className="bi bi-chevron-right" />
-    </button>
-  );
-}
-
 export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebuch: Tagebuch; datum: string; api: TodoApi; store: TodoStore; onClose: () => void }) {
   return <FragenSheet label="Tagebuch" stand={tagebuch} datum={datum} felderFuer={sichtbar} onSave={async (w) => store.setTagebuch(await api.saveTagebuch(datum, w))} onClose={onClose} />;
 }

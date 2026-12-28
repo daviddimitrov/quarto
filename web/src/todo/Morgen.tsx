@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
+import { AbendZeile } from "./AbendZeile";
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
 import { Himmel } from "./Himmel";
@@ -16,18 +17,7 @@ const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 /** To-do ganz unten in Heute. Öffnet die Planung. */
 export function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
   return (
-    <button type="button" className="mp-card" onClick={onOpen}>
-      <span className="mp-moon">
-        <i className="bi bi-moon-stars" />
-      </span>
-      <span className="mp-text">
-        <strong>Morgen planen</strong>
-        <small>
-          {planDay(plan)}: schon {planText(chosen(plan, plan.drin))}
-        </small>
-      </span>
-      <i className="bi bi-chevron-right" />
-    </button>
+    <AbendZeile art="morgen" name="Morgen planen" text={`${planDay(plan)}: ${planText(chosen(plan, plan.drin))}`} onOpen={onOpen} />
   );
 }
 
