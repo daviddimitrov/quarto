@@ -79,12 +79,11 @@ def pausiert(t, profile, tag):
 def verschoben(tasks, art, von, bis):
     """(Aufgabe, neue Fälligkeit) für alles Pausierte, was bis zum Ende der Auszeit fällig war.
 
-    Intervalle rücken um genau die freien Tage, Wochentage um volle Wochen, damit der Tag
-    stimmt. Monatsregeln bleiben, sie stehen danach höchstens einmal überfällig da.
+    Intervalle rücken um genau die freien Tage, Wochentage auf den ersten passenden Tag
+    danach. Monatsregeln bleiben, sie stehen danach höchstens einmal überfällig da.
     Deadlines einmaliger Aufgaben bleiben, sie sind echte Termine.
     """
     days = (date.fromisoformat(bis) - date.fromisoformat(von)).days + 1
-    weeks = -(-days // 7) * 7
     result = []
     for t in tasks:
         due = t.get("due_date")
@@ -93,8 +92,10 @@ def verschoben(tasks, art, von, bis):
             continue
         if t.get("long_term") or t.get("spontan") or regel.startswith("mon"):
             continue
-        step = weeks if regel.startswith("woche:") else days
-        result.append((t, (date.fromisoformat(due) + timedelta(days=step)).isoformat()))
+        faellig = date.fromisoformat(due)
+        wochen = (date.fromisoformat(bis) - faellig).days // 7 + 1
+        step = wochen * 7 if regel.startswith("woche:") else days
+        result.append((t, (faellig + timedelta(days=step)).isoformat()))
     return result
 
 

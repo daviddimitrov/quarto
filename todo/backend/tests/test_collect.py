@@ -86,6 +86,12 @@ def test_reise_pausiert_nur_zuhause_und_verschiebt_danach(profile, db, monkeypat
     assert "travel_from" not in db.get_item(Key={"PK": f"USER#{USER}", "SK": "PROFILE"})["Item"]
 
 
+def test_wochentag_rueckt_auf_den_ersten_passenden_tag_danach():
+    t = {"SK": "TASK#w", "kontext": "arbeit", "regel": "woche:0", "due_date": "2026-12-28"}
+    for von in ("2026-12-19", "2026-12-28"):
+        assert [due for _, due in collect_today.verschoben([t], "vacation", von, "2027-01-03")] == ["2027-01-04"]
+
+
 def test_lambda_handler_nacht_und_manuell(profile, db, monkeypatch):
     import planta
 
