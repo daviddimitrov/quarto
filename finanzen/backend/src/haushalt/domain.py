@@ -215,6 +215,7 @@ class Goal:
     name: str
     soll: Decimal
     haben: Decimal
+    ahead: Decimal = ZERO  # fehlt noch in wichtigeren Zielen desselben Kontos
 
     @property
     def missing(self) -> Decimal:
@@ -226,11 +227,18 @@ class Goal:
 
 
 def goals(settings: Settings, balances: dict[str, Decimal]) -> list[Goal]:
-    """Hohe Kante und je Konto das aktuelle Sparziel: das oberste in den Einstellungen."""
+    """Hohe Kante und alle Sparziele. Jeder Kontostand füllt seine Ziele in der Reihenfolge der Einstellungen."""
     result = [Goal("hohe_kante", "Hohe Kante", hohe_kante_soll(settings), balances.get("hohe_kante", ZERO))]
+    rest = {account: max(amount, ZERO) for account, amount in balances.items()}
+    ahead: dict[str, Decimal] = {}
     for account, name, amount in settings.goals:
-        if all(g.account != account for g in result):
-            result.append(Goal(account, name, amount, balances.get(account, ZERO)))
+        if account == "hohe_kante":
+            continue
+        haben = min(rest.get(account, ZERO), amount)
+        rest[account] = rest.get(account, ZERO) - haben
+        goal = Goal(account, name, amount, haben, ahead.get(account, ZERO))
+        ahead[account] = goal.ahead + goal.missing
+        result.append(goal)
     return result
 
 

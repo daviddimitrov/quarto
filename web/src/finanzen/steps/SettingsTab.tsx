@@ -199,7 +199,7 @@ function IncomeEditor({ lines, onChange }: { lines: IncomeLine[]; onChange: (lin
 
 const GOAL_ACCOUNTS = ["quatschgeld", "urlaub", "elternzeit"];
 
-/** Sachen, auf die wir sparen: Name, Preis und auf welchem Konto. Je Konto zählt das oberste Ziel (domain.goals). */
+/** Sachen, auf die wir sparen: Name, Preis und auf welchem Konto. Der Kontostand füllt sie von oben nach unten (domain.goals). */
 function GoalsEditor({ items, onChange }: { items: Settings["goals"]; onChange: (items: Settings["goals"]) => void }) {
   const set = (i: number, patch: Partial<Settings["goals"][number]>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const move = (from: number, to: number) => {
@@ -227,13 +227,11 @@ function GoalsEditor({ items, onChange }: { items: Settings["goals"]; onChange: 
     });
     return () => sortable.destroy();
   }, []);
-  const isCurrent = (i: number) => items.findIndex((x) => x.account === items[i].account) === i;
   return (
     <div className="list" ref={list}>
       {items.length === 0 && <div className="empty">Noch kein Sparziel.</div>}
       {items.map((item, i) => (
-        <div className={`edit-row goal-row${isCurrent(i) ? " current" : ""}`} key={i}>
-          {isCurrent(i) && <span className="goal-pill">Aktuell</span>}
+        <div className="edit-row goal-row" key={i}>
           <button
             type="button"
             className="goal-grip"
