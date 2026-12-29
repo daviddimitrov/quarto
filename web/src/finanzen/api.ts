@@ -34,7 +34,10 @@ export interface Debt {
   id: string;
   person: string;
   reason?: string;
+  /** Was noch offen ist. */
   amount: number;
+  /** Summe der Teilzahlungen bisher. */
+  paid?: number;
   direction: "owed_to_us" | "we_owe";
   date?: string;
   settled?: boolean;
