@@ -109,8 +109,8 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 
 /* Was essen wir?: Kartenstapel mit Tiefe */
 .swipe { perspective: 900px; }
-.swipe-card { min-height: 380px !important; border-radius: var(--r-karte) !important; justify-content: flex-end; padding: 28px !important; position: relative; z-index: 2;
-  background: radial-gradient(120% 70% at 80% 0%, color-mix(in srgb, var(--glow) 45%, transparent), transparent 60%), linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box !important;
+.swipe-card { min-height: 380px !important; border-radius: var(--r-karte) !important; justify-content: flex-end; align-items: center; text-align: center; padding: 28px 58px !important; position: relative; z-index: 2;
+  background: radial-gradient(90% 60% at 50% 30%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%), linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box !important;
   box-shadow: 0 30px 60px -20px rgba(0,0,0,.8), 0 0 40px -10px var(--glow); }
 .swipe-card h2 { font-size: 38px !important; font-weight: 800; line-height: 1.05; }
 .swipe::before, .swipe::after { content: ""; position: absolute; left: 6%; right: 6%; top: 52px; height: 380px; border-radius: var(--r-karte); background: #22103A; border: 1.5px solid color-mix(in srgb, var(--glow) 40%, transparent); z-index: 1; }
@@ -414,13 +414,17 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 .cook-done b { font-size: var(--fs-text); }
 @media (max-width: 899px) { .cook-done { bottom: calc(env(safe-area-inset-bottom) + 16px); } }
 @media (min-width: 900px) { .cook-done { bottom: 16px; } }
-/* Was essen wir?: Zutaten als Chips (Vorrat gedimmt), zuletzt gekocht */
+/* Was essen wir?: großes Kategorie-Logo, zuletzt gekocht */
 .swipe-card { overflow: hidden; }
-.swipe-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
-.swipe-chips span { padding: 6px 13px; border-radius: 99px; font-size: var(--fs-text); font-weight: 600; color: #FFE3B8; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 55%, transparent); }
-.swipe-chips span.dim { background: none; border-color: rgba(255,255,255,.18); color: rgba(255,255,255,.5); font-weight: 500; }
 .swipe-last { margin: 10px 0 0; font-size: var(--fs-text); opacity: .75; }
-.swipe-group { align-self: flex-start; padding: 5px 12px; border-radius: 99px; font-size: var(--fs-klein); font-weight: 700; letter-spacing: 0; text-transform: none; color: #FFD36B; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 55%, transparent); }
+.swipe-group { font-size: var(--fs-klein); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #FFD36B; }
+.swipe-card .group-logo { flex: 1; width: 128px; min-height: 0; stroke-width: 1.2; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--glow) 70%, transparent)); }
+/* Ränder zeigen die Wischrichtung */
+.swipe-edge { --rand: #3ecf8e; position: absolute; top: 0; bottom: 0; right: 0; width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: var(--fs-klein); color: color-mix(in srgb, var(--rand) 80%, #fff); background: linear-gradient(270deg, color-mix(in srgb, var(--rand) 34%, transparent), transparent); }
+.swipe-edge.no { --rand: #ff5a6e; right: auto; left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--rand) 34%, transparent), transparent); }
+.swipe-edge i { font-size: var(--fs-zahl); }
+.swipe-edge b { writing-mode: vertical-rl; }
+.swipe-edge.no b { transform: rotate(180deg); }
 /* Feste Kopfzeile wie Purl: Burger, Logo „QUARTO“ im Bereichsverlauf */
 .topbar-mark { width: 20px; height: 20px; flex: none; }
 .topbar-title .logo-text { font-weight: 900; font-style: italic; letter-spacing: .04em; padding-right: .1em; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
