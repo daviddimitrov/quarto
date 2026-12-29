@@ -64,23 +64,7 @@ export function SectionHead({
   );
 }
 
-export function PageHead({
-  title,
-  meta,
-  nav,
-}: {
-  title: string;
-  meta?: ReactNode;
-  nav?: ReactNode;
-}) {
-  return (
-    <div className="page-head">
-      <h1>{title}</h1>
-      {meta && <span className="mono muted">{meta}</span>}
-      {nav && <div className="nav">{nav}</div>}
-    </div>
-  );
-}
+export { PageHead } from "../ui";
 
 export function Bar({
   value,

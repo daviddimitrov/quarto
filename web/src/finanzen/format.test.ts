@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { eur, monthLabel, setShortAmounts, monthToClose, parseAmount, percent, shiftMonth, signed, slug } from "./format";
+import { eur, monthLabel, monthShort, setShortAmounts, monthToClose, parseAmount, percent, shiftMonth, signed, slug } from "./format";
 
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -24,6 +24,7 @@ describe("format", () => {
 
   it("labels and shifts months", () => {
     expect(monthLabel("2026-11")).toBe("November 2026");
+    expect(monthShort("2026-11")).toBe("Nov. 2026");
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2027-01", -1)).toBe("2026-12");
   });

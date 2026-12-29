@@ -31,6 +31,11 @@ export function monthLabel(month: string): string {
   return `${MONTHS[mon - 1]} ${year}`;
 }
 
+/** „Nov. 2026“ für die schmale Kopfzeile. */
+export function monthShort(month: string): string {
+  return new Date(`${month}-01T00:00`).toLocaleDateString("de-DE", { month: "short", year: "numeric" });
+}
+
 export function shiftMonth(month: string, delta: number): string {
   const [year, mon] = month.split("-").map(Number);
   const index = year * 12 + (mon - 1) + delta;

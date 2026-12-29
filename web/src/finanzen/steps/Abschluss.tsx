@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { accountLabel, type Api, type CloseView, type State } from "../api";
-import { eur, monthLabel, shiftMonth, signed } from "../format";
+import { eur, monthLabel, monthShort, shiftMonth, signed } from "../format";
 import { AmountInput, Banner, Bar, ShareImageButton, Money, PageHead, SectionHead, useAsync } from "../ui";
 import { AboBanners, Bullets, DeltaList, GoalRings, RestTiles } from "./Parts";
 import { ContractsEditor } from "./ContractsEditor";
@@ -55,7 +55,7 @@ export function Abschluss(props: {
   if (!view || !state) {
     return (
       <>
-        <PageHead title={monthLabel(month)} nav={nav} />
+        <PageHead title={monthShort(month)} nav={nav} />
         <p className={error ? "error" : "loading"}>{error ?? "Lade …"}</p>
       </>
     );
@@ -78,7 +78,7 @@ export function Abschluss(props: {
 
   return (
     <>
-      <PageHead title={monthLabel(month)} meta={`${doneCount}/${view.steps.length}`} nav={nav} />
+      <PageHead title={monthShort(month)} meta={`${doneCount}/${view.steps.length}`} nav={nav} />
       <Bar value={doneCount / view.steps.length} />
       {error && <p className="error">{error}</p>}
       <div className="list">

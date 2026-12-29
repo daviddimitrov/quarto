@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { schritt, SofortSpeicher, unterseite } from "./einstellungen";
+import { PageHead } from "./ui";
 import "./einstellungen.css";
 
 /** Offene Unterseite, leer für die Liste. Steht im Hash, damit Zurückwischen funktioniert. */
@@ -27,9 +28,7 @@ export function Seite({ titel = "Einstellungen", zurueck, fehler, children }: { 
           <i className="bi bi-chevron-left" /> Einstellungen
         </a>
       )}
-      <div className="page-head">
-        <h1>{titel}</h1>
-      </div>
+      <PageHead title={titel} />
       {fehler && (
         <p className="es-fehler" role="alert">
           {fehler}
@@ -132,8 +131,9 @@ export function Schritte({ titel, text, wert, min, max, weite = 5, einheit, onCh
 
 export function Neu({ text, onClick }: { text: string; onClick: () => void }) {
   return (
-    <button type="button" className="es-neu" onClick={onClick}>
-      <i className="bi bi-plus-lg" /> {text}
+    <button type="button" className="quick" onClick={onClick}>
+      <i className="bi bi-plus-lg" />
+      <span>{text}</span>
     </button>
   );
 }

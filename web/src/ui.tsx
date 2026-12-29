@@ -1,5 +1,30 @@
 /** Kleine gemeinsame Bausteine für alle Bereiche. */
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+/** Seitenkopf: am Mac über dem Inhalt, auf dem iPhone in der festen Kopfzeile (Plätze dafür in Shell.tsx). */
+export function PageHead({ title, meta, nav }: { title: string; meta?: ReactNode; nav?: ReactNode }) {
+  const [bar, setBar] = useState<{ title: HTMLElement; extra: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const titleSlot = document.getElementById("kopf-titel");
+    const extraSlot = document.getElementById("kopf-rechts");
+    if (titleSlot && extraSlot) setBar({ title: titleSlot, extra: extraSlot });
+  }, []);
+  const extra = (
+    <>
+      {meta && <span className="mono muted">{meta}</span>}
+      {nav && <div className="nav">{nav}</div>}
+    </>
+  );
+  return (
+    <div className="page-head">
+      <h1>{title}</h1>
+      {extra}
+      {bar && createPortal(<h1>{title}</h1>, bar.title)}
+      {bar && createPortal(extra, bar.extra)}
+    </div>
+  );
+}
 
 const WIDTHS = [62, 44, 78, 52, 36, 68];
 

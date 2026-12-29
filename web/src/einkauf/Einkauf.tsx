@@ -45,7 +45,7 @@ import { EinkaufStore, newId, type Op } from "./offline";
 import { AddLink, ASSIGN, ShopsView, shopTitle } from "./laeden";
 import { AmountDialog, ItemDialog, QuickAdd, StoreButton, StoreCards } from "./parts";
 import "./einkauf.css";
-import { EmptyState, Skeleton } from "../ui";
+import { EmptyState, PageHead, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
 import type { TodoApi } from "../todo/api";
 import { KontoEinfach } from "../todo/Konto";
@@ -669,6 +669,17 @@ function StapleView({
 
   return (
     <>
+      <QuickAdd
+        placeholder={
+          kind === "haushalt" ? "Neu: Klopapier 1 Packung" : "Neu: Milch 2 l"
+        }
+        suggestions={state.suggestions}
+        onAdd={(item) =>
+          storesFor(item.name, state.suggestions).length
+            ? void run(() => api.addStaple(kind, item))
+            : setAsking(item)
+        }
+      />
       <p className="hint">
         Abhaken setzt den Artikel auf die Einkaufsliste. Nach dem Einkauf ist
         das Häkchen wieder leer.
@@ -723,17 +734,6 @@ function StapleView({
           </div>
         </section>
       ))}
-      <QuickAdd
-        placeholder={
-          kind === "haushalt" ? "Neu: Klopapier 1 Packung" : "Neu: Milch 2 l"
-        }
-        suggestions={state.suggestions}
-        onAdd={(item) =>
-          storesFor(item.name, state.suggestions).length
-            ? void run(() => api.addStaple(kind, item))
-            : setAsking(item)
-        }
-      />
       {editing && (
         <ItemDialog
           title="Artikel bearbeiten"
@@ -868,12 +868,7 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
           )}
 
           {route.view !== "kochen" && !einstellungen && (
-            <div className="page-head">
-              <h1>{title}</h1>
-              {route.view !== "rezept" && headMeta() && (
-                <span className="mono muted">{headMeta()}</span>
-              )}
-            </div>
+            <PageHead title={title} meta={route.view !== "rezept" && headMeta()} />
           )}
 
           {offline && <OfflineHint pending={pending} savedAt={savedAt} />}

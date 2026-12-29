@@ -43,8 +43,9 @@ export function Back({ shop }: { shop?: Store }) {
 
 export function AddLink({ shop }: { shop: Store }) {
   return (
-    <a className="btn primary wide" href={shopHash(shop.id, "artikel")}>
-      <i className="bi bi-plus-lg" /> Artikel hinzufügen
+    <a className="quick" href={shopHash(shop.id, "artikel")}>
+      <i className="bi bi-plus-lg" />
+      <span>Artikel hinzufügen</span>
     </a>
   );
 }
@@ -71,6 +72,10 @@ function Overview({ state, store, api }: { state: State; store: EinkaufStore; ap
   const missing = unassigned(state).length;
   return (
     <>
+      <button type="button" className="quick" onClick={() => setAdding(true)}>
+        <i className="bi bi-plus-lg" />
+        <span>Neuer Laden</span>
+      </button>
       {missing > 0 && (
         <div className="shop assign">
           <b>{missing} Artikel ohne Laden</b>
@@ -95,16 +100,13 @@ function Overview({ state, store, api }: { state: State; store: EinkaufStore; ap
                 </span>
                 <i className="bi bi-pencil" />
               </a>
-              <a className="btn primary wide" href={routeHash({ view: "liste", id: s.id, sub: "hier" })}>
+              <a className="btn wide" href={routeHash({ view: "liste", id: s.id, sub: "hier" })}>
                 <i className="bi bi-geo-alt-fill" /> Ich bin hier
               </a>
             </div>
           );
         })}
       </div>
-      <button type="button" className="ghost-btn wide" onClick={() => setAdding(true)}>
-        <i className="bi bi-plus-lg" /> Neuer Laden
-      </button>
       {adding && (
         <NewStore
           stores={stores}

@@ -3,12 +3,12 @@
 .az-eintrag > i { font-size: 22px; color: var(--glow); }
 .az-eintrag span { flex: 1; min-width: 0; }
 .az-eintrag :is(b, small) { display: block; }
-.az-eintrag small { font-size: 13px; color: var(--muted); }
+.az-eintrag small { font-size: var(--fs-klein); color: var(--muted); }
 
 .gm-sheet.az-sheet { background: linear-gradient(180deg, #0E0520, #1B0A3C 30%, #4A1650 62%, #8C2F5E); overflow-x: hidden; isolation: isolate; }
 .az-sonne { position: fixed; z-index: -1; left: 50%; bottom: -150px; width: 420px; height: 420px; margin-left: -210px; border-radius: 50%; background: linear-gradient(180deg, #FFD36B, #FF7A8A 50%, #EC4FA8); opacity: .5; }
 .az-kopf { flex: none; display: flex; align-items: center; gap: 6px; height: 16px; margin-right: 52px; }
-.az-kopf button { flex: none; width: 44px; height: 44px; margin-left: -14px; font-size: 20px; }
+.az-kopf button { flex: none; width: 44px; height: 44px; margin-left: -14px; font-size: var(--fs-gross); }
 .az-kopf .tb-schritte { flex: 1; margin: 0; }
 .az-seite { flex: 1 0 auto; display: flex; flex-direction: column; animation: az-rein .28s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes az-rein { from { opacity: 0; transform: translateX(60px); } }
@@ -18,45 +18,45 @@
 .az-sheet .tb-knopf:disabled { opacity: 1; color: rgba(255, 255, 255, .6); background: #3A1B4E; box-shadow: none; }
 
 .az-arten { display: flex; flex-direction: column; gap: 12px; }
-.az-arten button { display: flex; align-items: center; gap: 16px; min-height: 78px; padding: 10px 18px; border-radius: 22px; text-align: left; color: var(--text); background: rgba(20, 8, 38, .66); border: 1px solid rgba(255, 255, 255, .14); }
+.az-arten button { display: flex; align-items: center; gap: 16px; min-height: 78px; padding: 10px 18px; border-radius: var(--r-karte); text-align: left; color: var(--text); background: rgba(20, 8, 38, .66); border: 1px solid rgba(255, 255, 255, .14); }
 .az-arten .bi { font-size: 28px; color: var(--glow); }
-.az-arten b { display: block; font-size: 19px; }
-.az-arten small { font-size: 13.5px; color: var(--muted); }
+.az-arten b { display: block; font-size: var(--fs-gross); }
+.az-arten small { font-size: var(--fs-klein); color: var(--muted); }
 .az-arten .on { background: var(--gr); border-color: transparent; box-shadow: 0 0 22px -4px var(--glow); }
 .az-arten .on :is(.bi, small) { color: #fff; }
 
-.az-kal { padding: 12px 14px 16px; border-radius: 26px; background: rgba(20, 8, 38, .66); }
-.az-monat { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; font-size: 17px; }
+.az-kal { padding: 12px 14px 16px; border-radius: var(--r-karte); background: rgba(20, 8, 38, .66); }
+.az-monat { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; font-size: var(--fs-text); }
 .az-monat button { width: 44px; height: 44px; }
 .az-gitter { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; }
-.az-gitter small { padding-bottom: 4px; font-size: 12px; color: var(--muted); }
-.az-gitter button { height: 44px; font-size: 16px; }
+.az-gitter small { padding-bottom: 4px; font-size: var(--fs-klein); color: var(--muted); }
+.az-gitter button { height: 44px; font-size: var(--fs-text); }
 .az-gitter .alt { color: var(--muted); }
 .az-gitter [aria-current] { font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
 .az-gitter .drin { background: rgba(123, 140, 255, .32); }
 .az-gitter :is(.von, .bis) { background: #6A78F0; color: #fff; font-weight: 700; }
 .az-gitter .von { border-radius: 22px 0 0 22px; }
 .az-gitter .bis { border-radius: 0 22px 22px 0; }
-.az-gitter .von.bis { border-radius: 22px; }
-.az-tage { margin: 14px 0 20px; font-size: 16px; font-weight: 700; text-align: center; }
+.az-gitter .von.bis { border-radius: var(--r-karte); }
+.az-tage { margin: 14px 0 20px; font-size: var(--fs-text); font-weight: 700; text-align: center; }
 
 .az-stapel { position: relative; height: 300px; margin: 0 10px 26px; }
-.az-stapel > div { position: absolute; inset: 0; border-radius: 32px; background: #2A1550; border: 1.5px solid rgba(255, 255, 255, .12); transform: rotate(4deg); }
+.az-stapel > div { position: absolute; inset: 0; border-radius: var(--r-karte); background: #2A1550; border: 1.5px solid rgba(255, 255, 255, .12); transform: rotate(4deg); }
 .az-stapel > div:nth-child(2):not(.vorn) { transform: rotate(-3deg); background: #241046; }
 .az-stapel > .vorn { transform: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 2px solid transparent; box-shadow: 0 20px 50px -12px #000; }
 .az-stapel .bi { font-size: 52px; color: var(--glow); }
-.az-stapel b { max-width: 100%; font-size: 25px; line-height: 1.2; overflow-wrap: anywhere; }
+.az-stapel b { max-width: 100%; font-size: var(--fs-zahl); line-height: 1.2; overflow-wrap: anywhere; }
 .az-ja { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.az-ja button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 84px; border-radius: 24px; font-size: 15px; font-weight: 700; color: #fff; background: rgba(20, 8, 38, .66); border: 1.5px solid rgba(255, 255, 255, .2); }
+.az-ja button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 84px; border-radius: var(--r-karte); font-size: var(--fs-text); font-weight: 700; color: #fff; background: rgba(20, 8, 38, .66); border: 1.5px solid rgba(255, 255, 255, .2); }
 .az-ja .bi { font-size: 24px; }
 .az-ja .on { background: var(--gr); border-color: transparent; }
-.az-rest { min-height: 44px; margin: 14px auto 0; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; background: rgba(20, 8, 38, .66); }
+.az-rest { min-height: 44px; margin: 14px auto 0; padding: 0 18px; border-radius: 999px; font-size: var(--fs-text); font-weight: 600; background: rgba(20, 8, 38, .66); }
 
 .az-fazit { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
-.az-fazit > div { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 20px; background: rgba(20, 8, 38, .66); }
+.az-fazit > div { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: var(--r-karte); background: rgba(20, 8, 38, .66); }
 .az-fazit .bi { font-size: 24px; color: var(--glow); }
-.az-fazit b { display: block; font-size: 16px; }
-.az-fazit small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.az-fazit b { display: block; font-size: var(--fs-text); }
+.az-fazit small { display: block; margin-top: 2px; font-size: var(--fs-klein); line-height: 1.4; color: var(--muted); }
 
 /* Schalter „Nur zu Hause“ im Bearbeiten-Fenster */
 .az-schalter { margin-bottom: 14px; }

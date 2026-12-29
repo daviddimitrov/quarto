@@ -82,6 +82,12 @@ export function AllView({
         ))}
       </div>
 
+      <button type="button" className="quick" onClick={onNew}>
+        <i className="bi bi-plus-lg" />
+        <span>Neue Aufgabe</span>
+        <kbd className="key-hint">N</kbd>
+      </button>
+
       <section className="col-all">
         {all === null && (
           <div className="list">
@@ -113,10 +119,6 @@ export function AllView({
             </section>
           );
         })}
-        <button type="button" className="ghost-btn" onClick={onNew}>
-          <i className="bi bi-plus-lg" /> Neue Aufgabe <kbd className="key-hint">N</kbd>
-        </button>
-
         {inaktiv.length > 0 && (
           <section className="evergreens">
             <div className="section-head static">
@@ -133,12 +135,6 @@ export function AllView({
             <span>Evergreens</span>
             <span className="mono muted">{evergreens.length || ""}</span>
             <span className="rule" />
-          </div>
-          <div className="list">
-            {all !== null && evergreens.length === 0 && <div className="empty">Noch keine Evergreens</div>}
-            {evergreens.map(({ task, used }) => (
-              <EvergreenRow key={task.id} task={task} used={used} onOpen={onEdit} onMenu={onMenu} />
-            ))}
           </div>
           <form
             className="quick dashed"
@@ -167,6 +163,12 @@ export function AllView({
               {EVERGREEN_INFO}
             </button>
           )}
+          <div className="list">
+            {all !== null && evergreens.length === 0 && <div className="empty">Noch keine Evergreens</div>}
+            {evergreens.map(({ task, used }) => (
+              <EvergreenRow key={task.id} task={task} used={used} onOpen={onEdit} onMenu={onMenu} />
+            ))}
+          </div>
         </section>
       </section>
     </>

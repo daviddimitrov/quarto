@@ -59,7 +59,7 @@ export function StatsTab({ api }: { api: Api }) {
         ))}
       </div>
 
-      <SectionHead extra={stats.accuracy_from && <span className="muted">seit {monthLabel(stats.accuracy_from)}</span>}>
+      <SectionHead extra={stats.accuracy_from && <span className="mono muted">seit {monthLabel(stats.accuracy_from)}</span>}>
         Budget-Treffsicherheit
       </SectionHead>
       <div className="tiles tiles-2">

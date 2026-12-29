@@ -28,7 +28,7 @@ export function ContractsTab({ api }: { api: Api }) {
 
   return (
     <>
-      <PageHead title="Verträge" meta={contracts ? `Fixkosten ${eur(fixed, true)} / Monat` : undefined} />
+      <PageHead title="Verträge" meta={contracts ? `${eur(fixed, true)} im Monat` : undefined} />
       {!contracts ? (
         <p className={error ? "error" : "loading"}>{error ?? "Lade …"}</p>
       ) : (

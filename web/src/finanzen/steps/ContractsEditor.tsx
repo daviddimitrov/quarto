@@ -63,6 +63,17 @@ export function ContractsEditor(props: {
   return (
     <div>
       {error && <p className="error small">{error}</p>}
+      <div className="quick">
+        <i className="bi bi-plus-lg" />
+        <input
+          aria-label="Neuer Vertrag"
+          placeholder="Neuer Vertrag"
+          value={draft}
+          enterKeyHint="done"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+        />
+      </div>
       {groups.map(([title, list]) => (
         <div key={title}>
           <SectionHead extra={<span className="mono muted">{eur(list.filter(isActive).reduce((s, c) => s + monthly(c, props.incomeTotal), 0), true)}</span>}>
@@ -90,17 +101,6 @@ export function ContractsEditor(props: {
           ))}
         </div>
       ))}
-      <div className="quick">
-        <i className="bi bi-plus-lg" />
-        <input
-          aria-label="Neuer Vertrag"
-          placeholder="Neuer Vertrag"
-          value={draft}
-          enterKeyHint="done"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-        />
-      </div>
     </div>
   );
 }

@@ -29,12 +29,11 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
     );
   }
 
-  const today = new Date(view.today);
   const a = view.action;
 
   return (
     <>
-      <PageHead title="Übersicht" meta={today.toLocaleDateString("de-DE", { day: "numeric", month: "long" })} />
+      <PageHead title="Übersicht" />
 
       {a.kind === "close" && (
         <button type="button" className="action-card" onClick={() => onGo("abschluss")}>

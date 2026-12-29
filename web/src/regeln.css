@@ -1,0 +1,73 @@
+/* Gemeinsame Design-Regeln für alle Seiten (David, 29.12.2026). Steht nach neon.css.
+   Neue Seiten nehmen diese Bausteine, keine eigenen Größen: Schrift --fs-klein/-text/-gross/-zahl, Rundung --r-karte/-feld oder Pille. */
+
+/* 1 Seitenkopf: kleiner Titel in der festen Kopfzeile, Info oder Pfeile rechts. Am Mac über dem Inhalt. */
+.page-head h1 { font-size: var(--fs-zahl); }
+.topbar-title { min-width: 0; }
+.topbar-title .logo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 800; font-style: normal; letter-spacing: -.02em; line-height: 1.4; }
+.topbar-title .logo-text:empty::before { content: "Quarto"; }
+.topbar-title h1 { display: inline; margin: 0; font: inherit; letter-spacing: inherit; }
+.topbar-extra { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: var(--fs-klein); }
+.topbar-extra .nav { display: flex; gap: 6px; }
+.topbar-extra .icon-btn { width: 40px; height: 40px; font-size: 14px; border-radius: var(--r-feld); }
+@media (max-width: 899px) {
+  .page-head { display: none; }
+  .topbar { margin-bottom: 16px; }
+  /* Glas endet knapp unter der Kopfzeile, damit es den Inhalt darunter nicht abdunkelt */
+  .main::before { height: calc(env(safe-area-inset-top) + 72px); -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+}
+
+/* 2 Zwischenüberschriften: klein, versal, graue Zahl, feine Linie. Ladennamen (.store-head) eine Stufe größer. */
+:is(.section-head, .todo .section-head, .es-gruppe > h2) { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; min-height: 24px; margin: 26px 0 10px; padding: 0 4px; font-size: var(--fs-klein); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; }
+.section-head .mono { color: var(--faint) !important; text-transform: none; letter-spacing: 0; font-size: var(--fs-klein); }
+.es-gruppe > h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--glow), transparent); opacity: .35; }
+:is(.es-gruppe, .due-group, .done-section, .category):first-child > :is(h2, .section-head):first-child { margin-top: 0; }
+.store-head { margin: 30px 0 10px; padding: 0 4px; font-weight: 800; }
+.store-head i { font-size: 19px; }
+
+/* 3 Listen: jeder Eintrag eine eigene Karte */
+.es-karte, .dinner-box { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+:is(.es-karte, .dinner-box) > * { border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; box-shadow: 0 10px 24px -16px var(--glow); }
+:is(.es-karte, .dinner-box) > * + * { margin-top: 8px; border-top: 1.5px solid transparent; }
+.row, .col-today .row, .contract-row, .es-zeile, .dinner-line, .tk-row { min-height: 55px; border-radius: var(--r-karte); margin-bottom: 8px; }
+:is(.es-karte, .dinner-box) :is(.es-zeile, .dinner-line) { margin-bottom: 0; }
+.row, .col-today .row { padding: 0 14px; }
+.row.open { background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; }
+.row-line, .col-today .row-line { min-height: 52px; }
+.contract-row { padding: 6px 14px; }
+.es-zeile { padding: 7px 14px; }
+
+/* 4 Hinzufügen: überall dasselbe Feld, immer oben */
+.quick { width: 100%; height: auto; min-height: 55px; margin: 0 0 14px; padding: 0 16px; gap: 14px; border: 1.5px dashed color-mix(in srgb, var(--glow) 55%, transparent); border-radius: var(--r-karte); background: rgba(255,255,255,.03); color: var(--muted); font-size: var(--fs-text); text-align: left; text-decoration: none; }
+.quick > i { color: var(--glow); font-size: 19px; }
+.quick > span { flex: 1; }
+.quick:focus-within { border-color: var(--glow); }
+.einkauf .quick-wrap { margin-bottom: 14px; }
+.einkauf .quick-wrap .quick { margin: 0; }
+.dates .date-neu { margin-top: 20px; }
+.quick-wrap .quick-add { color: var(--glow); }
+
+/* 5 Knöpfe: der wichtigste (.primary) mit Neon-Rand, alle anderen mit feinem Rand. Groß 52 px und volle Breite, klein 36 px. */
+.btn { justify-content: center; gap: 8px; border: 1.5px solid color-mix(in srgb, var(--glow) 50%, transparent); border-radius: 999px; background: rgba(255,255,255,.04); color: var(--text); font-weight: 600; text-decoration: none; }
+:is(.btn, .tb-knopf, .mp-go) i { color: var(--glow); }
+.btn.danger, .btn.danger i { color: var(--danger); }
+.btn.danger { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.btn:is(.primary, .wide, .finish, .import-btn, .import-cancel), .actions .btn, .cards-more .btn, .es-inhalt > .btn { width: 100%; height: auto; min-height: 52px; padding: 8px 16px; font-size: var(--fs-text); }
+.btn:is(.wide, .finish) { margin: 12px 0; }
+:is(.btn.primary, .btn.primary:hover:not(:disabled), .tb-knopf, .mp-go) { --fuell: color-mix(in srgb, var(--glow) 24%, var(--card)); background: linear-gradient(var(--fuell), var(--fuell)) padding-box, var(--gr) border-box; border: 2px solid transparent; color: #fff; font-weight: 700; box-shadow: 0 0 22px -5px var(--glow); }
+.tb-knopf, .mp-go { height: auto; min-height: 52px; }
+.actions .btn, .cards-more .btn { width: auto; flex: 1 1 auto; padding: 8px 12px; }
+.actions .spacer { display: none; }
+:is(.cook-done, .debt-inputs, .lock-screen) .btn { min-height: 44px; }
+.cook-done .btn { width: auto; }
+@media (min-width: 900px) { .btn:is(.primary, .wide, .finish, .import-btn, .import-cancel), .es-inhalt > .btn { width: auto; min-width: 220px; } .actions .btn { flex: 0 1 auto; min-width: 0; } }
+
+/* 6 Haken: überall derselbe leuchtende Ring, abgehakt mit Verlauf und dunklem Haken */
+:is(.check, .tick, .subtask .box, input[type="checkbox"]:not(.switch)) { -webkit-appearance: none; appearance: none; box-sizing: border-box; flex: none !important; width: 30px !important; height: 30px !important; margin-block: 0; padding: 0; border: 2px solid var(--glow); border-radius: 50% !important; background: none; box-shadow: 0 0 10px var(--glow); }
+:is(.check, .tick, .subtask .box) > i { display: none; }
+:is(.row.checked .check, .row.pending-done .check, .media-row.watched .check, .tk-row.closing .check, .row.pick.on .check, .date-punkt.done .check, .tb-karte .check:disabled, .done-row .tick, .gift-row.given .tick, .subtask.done .box, input[type="checkbox"]:not(.switch):checked) {
+  border-color: transparent;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231B0B30' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E") center / 22px no-repeat, var(--gr) border-box !important;
+}
+.media-row .check { background: rgba(20,8,38,.6); }
+.row.open > .check { margin-top: 12px !important; }
