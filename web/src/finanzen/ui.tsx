@@ -14,7 +14,7 @@ export function AmountInput(props: {
   const [text, setText] = useState(
     props.value === null || props.value === undefined
       ? ""
-      : String(props.value),
+      : String(props.value).replace(".", ","),
   );
   const invalid = text.trim() !== "" && parseAmount(text) === null;
   const change = (value: string) => {

@@ -1,0 +1,43 @@
+/* Abschluss: Liste der Monate und Wizard im Vollbild, dazu das Pop-up der Verträge (Sheet, az-*, tb-* aus To-Do) */
+.row.ab-monat { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.ab-monat .name { flex: 1; }
+.ab-monat > i:first-child { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--glow); box-shadow: 0 0 12px -2px var(--glow); }
+.ab-monat.fertig > i:first-child { border: 0; background: var(--gr); color: #1B0B30; font-size: var(--fs-gross); }
+.ab-monat > i:last-child { color: var(--muted); }
+
+.gm-sheet.ab-sheet { padding-bottom: 0; }
+.ab-sheet .ab-wann { margin: 36px 0 0; font-size: var(--fs-klein); color: var(--glow); font-weight: 600; }
+.gm-sheet.ab-sheet .az-seite h2 { margin: 6px 0 16px; font-size: var(--fs-zahl); }
+.ab-sheet .az-seite > p:not(.ab-wann) { margin: 0 0 20px; font-size: var(--fs-text); line-height: 1.5; color: var(--muted); }
+.ab-sheet .az-seite > p strong { color: var(--text); }
+.ab-sheet .az-unten { position: sticky; bottom: 0; z-index: 2; margin-inline: -20px; padding: 24px 20px calc(env(safe-area-inset-bottom) + 20px); background: linear-gradient(transparent, #3A1140 40%); }
+
+.ab-felder { display: grid; gap: 12px; margin-bottom: 20px; }
+.ab-felder .field { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; column-gap: 12px; min-height: 72px; margin: 0; padding: 10px 18px; border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; }
+.ab-felder .field:focus-within { box-shadow: 0 0 22px -5px var(--glow); }
+.ab-felder .field > span { font-size: var(--fs-text); font-weight: 600; color: var(--text); }
+.ab-felder .field:not(:has(small)) > span { grid-row: 1 / span 2; }
+.ab-felder .field > small { grid-column: 1; grid-row: 2; white-space: pre-line; font-size: var(--fs-klein); color: var(--muted); }
+.ab-felder .amount-row { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 6px; font-size: var(--fs-gross); }
+.ab-felder .amount-row::after { content: "€"; color: var(--muted); }
+.ab-felder input { width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; outline: none; font-size: var(--fs-gross); font-weight: 700; text-align: right; }
+.ab-felder .field > :is(input, select) { grid-column: 2; grid-row: 1 / span 2; }
+.ab-felder select { width: 100%; min-height: 44px; }
+
+/* Im Pop-up ist die Karte selbst das Feld, ohne zweiten Rahmen darin */
+.dialog .ab-felder { gap: 10px; }
+.dialog .ab-felder .field { grid-template-columns: auto minmax(0, 1fr); min-height: 58px; padding-block: 6px; }
+.dialog .ab-felder .field :is(input, select) { padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; font-size: var(--fs-text); font-weight: 600; text-align: right; }
+.dialog .ab-felder .field select { appearance: none; -webkit-appearance: none; text-align-last: right; }
+.dialog .ab-felder .field select option { background: var(--card); }
+.dialog .ab-felder .field input[type="date"]::-webkit-date-and-time-value { text-align: right; }
+
+.kv.ab-tabelle { margin-bottom: 24px; }
+.kv.ab-tabelle td, .kv.ab-tabelle td:not(:first-child) { padding: 12px 0; font-size: var(--fs-text); }
+
+.ab-abos { display: grid; gap: 12px; margin-bottom: 20px; }
+.ab-abos > div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 18px; border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; }
+.ab-abos > div > span { text-align: right; }
+.ab-abos button { min-height: 44px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .2); font-weight: 600; }
+.ab-abos .on { border-color: transparent; background: var(--gr); color: #fff; }
+.ab-sheet .upload { width: 100%; min-height: 52px; justify-content: center; font-size: var(--fs-text); }

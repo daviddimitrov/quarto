@@ -2,7 +2,10 @@ import { useState } from "react";
 
 import { CATEGORIES, type Api, type Contract } from "../api";
 import { eur, parseAmount, slug } from "../format";
-import { SectionHead, useAsync } from "../ui";
+import { Formular } from "../../todo/dialogs";
+import { AmountInput, SectionHead } from "../ui";
+import "../../todo/todo.css";
+import "../abschluss.css";
 
 const TURNUS: [number, string][] = [
   [1, "monatlich"],
@@ -23,33 +26,23 @@ export function ContractsEditor(props: {
   endingSoon: string[];
   onChange: () => Promise<void>;
 }) {
-  const { busy, error, run } = useAsync();
   const [draft, setDraft] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<Contract | null>(null);
 
   // Personen kommen aus den Daten, nicht aus dem Code.
   const who = [...new Set(["Alle", ...props.contracts.map((c) => c.who)])];
 
-  const save = (c: Contract) =>
-    run(async () => {
-      await props.api.saveContract(c);
-      await props.onChange();
-    });
-
-  const remove = (c: Contract) =>
-    run(async () => {
-      if (!window.confirm(`„${c.name}“ entfernen?`)) return;
-      await props.api.deleteContract(c.id);
-      setOpen(null);
-      await props.onChange();
-    });
+  const fertig = async () => {
+    await props.onChange();
+    setOpen(null);
+  };
 
   const add = () => {
     const name = draft.trim();
     if (!name) return;
     setDraft("");
-    setOpen(slug(name));
-    void save({ id: slug(name), name, who: "Alle", turnus: 1, amount: 0, kind: "fix" });
+    const id = slug(name);
+    setOpen(props.contracts.find((c) => c.id === id) ?? { id, name, who: "Alle", turnus: 1, amount: 0, kind: "fix" });
   };
 
   const isActive = (c: Contract) => c.active !== false;
@@ -62,7 +55,6 @@ export function ContractsEditor(props: {
 
   return (
     <div>
-      {error && <p className="error small">{error}</p>}
       <div className="quick">
         <i className="bi bi-plus-lg" />
         <input
@@ -71,7 +63,12 @@ export function ContractsEditor(props: {
           value={draft}
           enterKeyHint="done"
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            // Sonst löst derselbe Tastendruck im Pop-up schon „Speichern“ aus
+            e.preventDefault();
+            add();
+          }}
         />
       </div>
       {groups.map(([title, list]) => (
@@ -80,12 +77,12 @@ export function ContractsEditor(props: {
             {title}
           </SectionHead>
           {list.map((c) => (
-            <div key={c.id}>
               <button
+                key={c.id}
                 type="button"
                 className={`contract-row ${props.endingSoon.includes(c.id) ? "ending" : ""} ${isActive(c) ? "" : "inactive"}`}
                 style={{ width: "100%", textAlign: "left" }}
-                onClick={() => setOpen(open === c.id ? null : c.id)}
+                onClick={() => setOpen(c)}
               >
                 <span className="name">{c.name}</span>
                 <span className="mono muted small">{c.who}</span>
@@ -94,125 +91,116 @@ export function ContractsEditor(props: {
                 ) : (
                   <span className="chip">gekündigt</span>
                 )}
-                <i className={`bi bi-chevron-${open === c.id ? "up" : "down"} chevron`} />
+                <i className="bi bi-chevron-right chevron" />
               </button>
-              {open === c.id && <ContractForm contract={c} who={who} busy={busy} onSave={save} onRemove={remove} />}
-            </div>
           ))}
         </div>
       ))}
+      {open && (
+        <ContractForm
+          contract={open}
+          who={who}
+          onSave={async (c) => {
+            await props.api.saveContract(c);
+            await fertig();
+          }}
+          onRemove={
+            props.contracts.some((c) => c.id === open.id)
+              ? async () => {
+                  await props.api.deleteContract(open.id);
+                  await fertig();
+                }
+              : undefined
+          }
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }
 
+/** Pop-up zum Anlegen und Ändern, gespeichert wird erst mit „Speichern“. */
 function ContractForm(props: {
   contract: Contract;
   who: string[];
-  busy: boolean;
-  onSave: (c: Contract) => void;
-  onRemove: (c: Contract) => void;
+  onSave: (c: Contract) => Promise<void>;
+  onRemove?: () => Promise<void>;
+  onClose: () => void;
 }) {
-  const c = props.contract;
+  const [c, setC] = useState(props.contract);
+  const [amount, setAmount] = useState<number | null>(c.amount ?? 0);
+  const [percent, setPercent] = useState(String(Math.round((c.percent_of_income ?? 0) * 1000) / 10).replace(".", ","));
+  const anteil = c.percent_of_income !== undefined;
+  const wert = anteil ? parseAmount(percent) : amount;
   return (
-    <div className="contract-edit">
-      <label className="field">
-        <span>Typ</span>
-        <select value={c.kind} disabled={props.busy} onChange={(e) => props.onSave({ ...c, kind: e.target.value as Contract["kind"] })}>
-          <option value="fix">Vertrag</option>
-          <option value="abo">Abo</option>
-          <option value="saving">Sparrate</option>
-        </select>
-      </label>
-      {c.kind === "fix" && (
+    <Formular
+      title={c.name}
+      frage={`„${c.name}“ löschen?`}
+      gesperrt={wert === null}
+      onSave={() => props.onSave({ ...c, ...(anteil ? { percent_of_income: (wert ?? 0) / 100 } : { amount: wert ?? 0 }) })}
+      onDelete={props.onRemove}
+      onClose={props.onClose}
+    >
+      <div className="ab-felder">
+        {anteil ? (
+          <label className="field">
+            <span>Anteil Einkommen (%)</span>
+            <input inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} />
+          </label>
+        ) : (
+          <AmountInput label="Betrag" hint="pro Zahlung" value={amount} onChange={setAmount} />
+        )}
         <label className="field">
-          <span>Kategorie</span>
-          <select
-            value={c.category ?? ""}
-            disabled={props.busy}
-            onChange={(e) => props.onSave({ ...c, category: e.target.value || undefined })}
-          >
-            <option value="">Automatisch</option>
-            {CATEGORIES.filter((x) => x !== "Abos" && x !== "Sparraten").map((x) => (
-              <option key={x}>{x}</option>
+          <span>Turnus</span>
+          <select value={c.turnus} onChange={(e) => setC({ ...c, turnus: Number(e.target.value) })}>
+            {TURNUS.map(([t, label]) => (
+              <option key={t} value={t}>
+                {label}
+              </option>
             ))}
           </select>
         </label>
-      )}
-      <label className="field">
-        <span>Wer</span>
-        <select value={c.who} disabled={props.busy} onChange={(e) => props.onSave({ ...c, who: e.target.value })}>
-          {props.who.map((w) => (
-            <option key={w}>{w}</option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <span>Turnus</span>
-        <select value={c.turnus} disabled={props.busy} onChange={(e) => props.onSave({ ...c, turnus: Number(e.target.value) })}>
-          {TURNUS.map(([t, label]) => (
-            <option key={t} value={t}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {c.percent_of_income !== undefined ? (
         <label className="field">
-          <span>Anteil Einkommen (%)</span>
-          <input
-            inputMode="decimal"
-            defaultValue={Math.round(c.percent_of_income * 1000) / 10}
-            disabled={props.busy}
-            onBlur={(e) => {
-              const v = parseAmount(e.target.value);
-              if (v !== null && v / 100 !== c.percent_of_income) props.onSave({ ...c, percent_of_income: v / 100 });
-            }}
-          />
+          <span>Wer</span>
+          <select value={c.who} onChange={(e) => setC({ ...c, who: e.target.value })}>
+            {props.who.map((w) => (
+              <option key={w}>{w}</option>
+            ))}
+          </select>
         </label>
-      ) : (
         <label className="field">
-          <span>Betrag pro Zahlung</span>
-          <input
-            inputMode="decimal"
-            defaultValue={c.amount ?? 0}
-            disabled={props.busy}
-            onBlur={(e) => {
-              const v = parseAmount(e.target.value);
-              if (v !== null && v !== c.amount) props.onSave({ ...c, amount: v });
-            }}
-          />
+          <span>Typ</span>
+          <select value={c.kind} onChange={(e) => setC({ ...c, kind: e.target.value as Contract["kind"] })}>
+            <option value="fix">Vertrag</option>
+            <option value="abo">Abo</option>
+            <option value="saving">Sparrate</option>
+          </select>
         </label>
-      )}
-      <label className="field">
-        <span>Vertragsende</span>
-        <input
-          type="date"
-          defaultValue={c.ends ?? ""}
-          disabled={props.busy}
-          onBlur={(e) => {
-            const ends = e.target.value || undefined;
-            if (ends !== c.ends) props.onSave({ ...c, ends });
-          }}
-        />
-      </label>
-      <div className="actions start" style={{ gridColumn: "1 / -1" }}>
-        {c.kind === "abo" && (
-          <button type="button" className="btn" disabled={props.busy} onClick={() => props.onSave({ ...c, active: c.active === false })}>
-            {c.active === false ? (
-              <>
-                <i className="bi bi-play" /> Wieder aktiv
-              </>
-            ) : (
-              <>
-                <i className="bi bi-pause" /> Gekündigt
-              </>
-            )}
-          </button>
+        {c.kind === "fix" && (
+          <label className="field">
+            <span>Kategorie</span>
+            <select value={c.category ?? ""} onChange={(e) => setC({ ...c, category: e.target.value || undefined })}>
+              <option value="">Automatisch</option>
+              {CATEGORIES.filter((x) => x !== "Abos" && x !== "Sparraten").map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
         )}
-        <button type="button" className="btn danger" disabled={props.busy} onClick={() => props.onRemove(c)}>
-          <i className="bi bi-trash" /> Entfernen
-        </button>
+        <label className="field">
+          <span>Vertragsende</span>
+          <input type="date" value={c.ends ?? ""} onChange={(e) => setC({ ...c, ends: e.target.value || undefined })} />
+        </label>
+        {c.kind === "abo" && (
+          <label className="field">
+            <span>Status</span>
+            <select value={c.active === false ? "aus" : "an"} onChange={(e) => setC({ ...c, active: e.target.value === "an" })}>
+              <option value="an">läuft</option>
+              <option value="aus">gekündigt</option>
+            </select>
+          </label>
+        )}
       </div>
-    </div>
+    </Formular>
   );
 }

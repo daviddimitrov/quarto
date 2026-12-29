@@ -4,7 +4,9 @@
 > unter `finanzen/`. Stack-Name `Haushaltsgeld` und Ressourcen bleiben unverändert.
 
 Monatsabschluss fürs Haushaltsgeld als Web-App. Löst die Google Sheet ab und führt
-Schritt für Schritt durch den Abschluss:
+Schritt für Schritt durch den Abschluss. Die Seite Abschluss listet alle Monate (neuester oben, erledigt oder offen).
+Ein offener Monat öffnet den Wizard mit einer Frage pro Seite, ein erledigter das Ergebnis mit „Bearbeiten“
+(alle Antworten sind vorausgefüllt, der Monat bleibt dabei erledigt). Monate aus der alten Google Sheet ohne Schritte zählen als erledigt.
 
 1. Budgetüberschüsse eintragen – LIFE/FUN-Ausgaben aus Finanzguru, Bilanz wird berechnet
 2. Budgetüberschüsse überweisen – Aufteilung nach Regel (gültig ab Monat); bei Minus wird nichts überwiesen
