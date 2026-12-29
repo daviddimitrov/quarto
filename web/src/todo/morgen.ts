@@ -29,6 +29,12 @@ export function chosen(plan: Plan, drin: string[]): Task[] {
   return [...sortToday(plan.aufgaben.filter(has)), ...plan.evergreens.filter(has)];
 }
 
+/** Gewähltes nach Tageszeit, leere Gruppen fallen weg. Ohne Tageszeit heißt tagsüber. */
+export const nachTageszeit = (tasks: Task[]): [string, Task[]][] =>
+  ([["Morgens", "morgens"], ["Tagsüber", null], ["Abends", "abends"]] as const)
+    .map(([titel, zeit]): [string, Task[]] => [titel, tasks.filter((t) => (t.tageszeit ?? null) === zeit)])
+    .filter(([, gruppe]) => gruppe.length > 0);
+
 /** Private Minuten wie im Budget, Arbeit hat keine. */
 export const minutesOf = (tasks: Task[]) => tasks.reduce((sum, t) => sum + (isWork(t) ? 0 : (t.duration ?? 0)), 0);
 

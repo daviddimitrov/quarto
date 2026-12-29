@@ -5,7 +5,7 @@ import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
 import { Himmel } from "./Himmel";
 import { deadlineKind, isWork, parseQuick } from "./logic";
-import { chosen, countText, evergreenIds, groups, minutesOf, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
+import { chosen, countText, evergreenIds, groups, minutesOf, nachTageszeit, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
 import type { TodoStore } from "./store";
 import type { Task } from "./types";
 import { ARTEN, wetterAm, type Art, type Ort, type Teil, type Wetter } from "./wetter";
@@ -121,13 +121,13 @@ function TerminListe({ daten }: { daten: Termine | null }) {
   );
 }
 
-/** Den nächsten Tag zusammenstellen: oben die Tageskarte, darunter alles zum Dazuholen. */
+/** Den nächsten Tag zusammenstellen: oben Neues, dann die Tageskarte, darunter alles zum Dazuholen. */
 export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan; api: TodoApi; store: TodoStore; name: string; ort?: Ort | null; onClose: () => void }) {
   // Bis zum ersten Tipp gilt der Vorschlag der API, danach die eigene Auswahl
   const [own, setOwn] = useState<string[] | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  // Der Fehler steht dort, wo getippt wurde: „Fertig“ ist am Seitenende, das Eingabefeld weit darüber
+  // Der Fehler steht dort, wo getippt wurde: „Fertig“ ist am Seitenende, das Eingabefeld ganz oben
   const [error, setError] = useState<{ text: string; at: "add" | "save" } | null>(null);
   const [finished, setFinished] = useState(false);
   const [wetter, setWetter] = useState<Wetter | null>(null);
@@ -197,18 +197,25 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
       void store.load();
     });
 
+  const zeile = (t: Task, removable: boolean) => (
+    <li key={t.id} className={isWork(t) ? "work" : ""}>
+      <i className={`bi ${icon(t)}`} />
+      <span className="mp-name">{t.name}</span>
+      {!isWork(t) && t.duration ? <span className="mono muted">{t.duration}m</span> : null}
+      {removable && (
+        <button type="button" aria-label={`${t.name} rausnehmen`} onClick={() => toggle(String(t.id), false)}>
+          <i className="bi bi-x-lg" />
+        </button>
+      )}
+    </li>
+  );
+
   const list = (removable: boolean) =>
-    tasks.map((t) => (
-      <li key={t.id} className={isWork(t) ? "work" : ""}>
-        <i className={`bi ${icon(t)}`} />
-        <span className="mp-name">{t.name}</span>
-        {!isWork(t) && t.duration ? <span className="mono muted">{t.duration}m</span> : null}
-        {removable && (
-          <button type="button" aria-label={`${t.name} rausnehmen`} onClick={() => toggle(String(t.id), false)}>
-            <i className="bi bi-x-lg" />
-          </button>
-        )}
-      </li>
+    nachTageszeit(tasks).map(([titel, gruppe]) => (
+      <section key={titel} className="mp-tageszeit">
+        <Head title={titel} count={gruppe.length} />
+        <ul className="mp-list">{gruppe.map((t) => zeile(t, removable))}</ul>
+      </section>
     ));
 
   if (finished) {
@@ -217,8 +224,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         <Sky hello={`Alles bereit, ${name}`} title={`Dein ${day} steht`} art={wetter?.art} />
         {wetter && <Tageszeiten teile={wetter.teile} />}
         <TerminListe daten={termine} />
-        {tasks.length > 0 && <Head title="To-dos" count={tasks.length} />}
-        <ul className="mp-list">{list(false)}</ul>
+        {list(false)}
         <button type="button" className="mp-go" onClick={onClose}>
           Gute Nacht
         </button>
@@ -237,6 +243,11 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   return (
     <Sheet label="Morgen planen" className="mp-sheet" onClose={onClose}>
       <Sky hello={`${hour >= 17 || hour < 2 ? "Guten Abend" : "Hallo"}, ${name}`} title={`So wird dein ${day}`} art={wetter?.art} />
+      <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
+        <i className="bi bi-plus-lg" />
+        <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
+      </form>
+      {errorAt("add")}
       <div className="mp-day" ref={card}>
         <div className="mp-zeit" role="status">
           <strong>
@@ -249,15 +260,10 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
             {platzText(minutes, plan.budget)}
           </span>
         </div>
-        <ul className="mp-list">{list(true)}</ul>
+        {list(true)}
       </div>
       {wetter && <Tageszeiten teile={wetter.teile} />}
       <TerminListe daten={termine} />
-      <form className="quick dashed mp-new" autoComplete="off" onSubmit={add}>
-        <i className="bi bi-plus-lg" />
-        <input type="text" aria-label="Neu für morgen" placeholder="Neu für morgen" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
-      </form>
-      {errorAt("add")}
       <Group title="Von heute offen" tasks={rest.heute} onAdd={(id) => toggle(id)} />
       <Group title="Diese Woche" tasks={rest.woche} onAdd={(id) => toggle(id)} />
       {plan.evergreens.length > 0 && (
