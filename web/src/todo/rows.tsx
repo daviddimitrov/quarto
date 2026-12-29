@@ -47,6 +47,21 @@ function MetaSpan({ m }: { m: Meta }) {
   return <span className={cls}>{m.text}</span>;
 }
 
+/** Priorität: Anzahl voller Balken und Name je Stufe. */
+const STUFEN: Record<string, [number, string]> = { asap: [4, "ASAP"], high: [3, "Hoch"], medium: [2, "Mittel"], low: [1, "Niedrig"] };
+
+/** Priorität als Balken wie beim Handyempfang, vier volle Balken sind ASAP. */
+function Prio({ stufe }: { stufe: string }) {
+  const [voll, name] = STUFEN[stufe] ?? STUFEN.low;
+  return (
+    <svg className={`prio prio-${stufe}`} viewBox="0 0 18 16" role="img" aria-label={`Priorität ${name}`}>
+      {[0, 1, 2, 3].map((i) => (
+        <rect key={i} x={i * 4.8} y={12 - i * 4} width="3.4" height={4 + i * 4} rx="1.2" opacity={i < voll ? 1 : 0.25} />
+      ))}
+    </svg>
+  );
+}
+
 function RowMeta({ task, kind }: { task: Task; kind: RowKind }) {
   if (kind !== "all") {
     return (
@@ -65,7 +80,7 @@ function RowMeta({ task, kind }: { task: Task; kind: RowKind }) {
       {date && <MetaSpan m={date} />}
       {rhythm && <span className="mono muted rhythm">{rhythm}</span>}
       {duration && <span className="mono muted">{duration}</span>}
-      {prio && <span className={`prio prio-${prio}`} title={task.priorityLevel?.name ?? ""} />}
+      {prio && <Prio stufe={prio} />}
     </div>
   );
 }
@@ -287,9 +302,6 @@ export function EvergreenRow({ task, used, onOpen, onMenu }: { task: Task; used:
         if (s?.horizontal && !tmp && s.dx < -50 && rowRef.current) onMenu(menu(rowRef.current.getBoundingClientRect()));
       }}
     >
-      <span className="ev-icon">
-        <i className="bi bi-arrow-repeat" />
-      </span>
       <div className="row-main">
         <button type="button" className="row-line" disabled={tmp} onClick={() => onOpen(id)}>
           <span className="name">{task.name}</span>

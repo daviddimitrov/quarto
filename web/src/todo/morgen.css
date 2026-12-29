@@ -20,19 +20,20 @@
 .mp-zeit strong { font-size: 46px; line-height: 1; letter-spacing: -.03em; }
 .mp-zeit strong small { margin-left: 5px; font-size: var(--fs-gross); font-weight: 600; letter-spacing: 0; }
 .mp-zeit > span { text-align: right; font-size: var(--fs-text); line-height: 1.45; color: var(--muted); }
+/* Tageszeiten in der Karte */
+.gm-sheet .mp-day h3.section-head { margin: 10px 0 0; padding: 0; }
+.mp-tageszeit .mp-list li:first-child { border-top: 0; }
 .mp-list { list-style: none; margin: 0; padding: 0; }
-.mp-list li { display: flex; align-items: center; gap: 12px; min-height: 46px; font-size: var(--fs-text); font-weight: 500; border-top: 1px solid var(--border-soft); }
-.mp-list li > .bi { flex: none; width: 20px; font-size: 16px; color: #B9AEFF; }
-.mp-list li.work > .bi { color: #4FC3F7; }
+.mp-list li { display: flex; align-items: center; gap: 12px; min-height: 46px; padding-block: 4px; font-size: var(--fs-text); font-weight: 500; border-top: 1px solid var(--border-soft); }
 .mp-list .mono { font-size: var(--fs-klein); }
 .mp-list button { flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--faint); }
 .mp-name { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 
-.mp-termine { margin-top: -8px; padding: 0 16px; }
+.mp-termine, .mp-finished .mp-list { margin-top: -8px; padding: 0 4px; }
 .mp-termine li { padding-block: 6px; }
 .mp-termine li:first-child { border-top: 0; }
-.mp-termine b { flex: none; width: 46px; font-size: var(--fs-text); font-weight: 600; color: #FFB37A; }
-.mp-termine small { margin-left: 8px; font-size: var(--fs-klein); font-weight: 400; color: var(--muted); }
+.mp-kalender { display: inline-block; margin-left: 4px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--fs-klein); font-weight: 400; color: var(--muted); }
+.mp-kalender:empty { display: none; }
 .mp-termin-fehler { margin: 0; padding: 0 16px; font-size: var(--fs-text); color: var(--muted); }
 
 .mp-teile { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0 4px; }
@@ -43,7 +44,7 @@
 .mp-teile b { font-size: var(--fs-gross); }
 .mp-teile span .bi { margin-right: 4px; font-size: 12px; }
 
-.gm-sheet .quick.mp-new { margin: 16px 0 0; }
+.gm-sheet .quick.mp-new { margin: 0 0 14px; }
 .gm-sheet h3.section-head { margin: 22px 0 10px; }
 .mp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-bottom: 8px; padding: 6px 8px 6px 14px; border-radius: var(--r-karte); font-size: var(--fs-text); font-weight: 500; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; }
 .mp-row.work { --card: #0E2240; --gr: linear-gradient(120deg, #38BDF8, #5B8CFF); }
@@ -62,4 +63,4 @@
 .mp-finished .mp-sky { padding-top: 16vh; }
 .mp-finished .mp-horizon { top: calc(env(safe-area-inset-top) + 34px + 16vh); }
 .mp-finished .mp-sky > svg { height: calc(env(safe-area-inset-top) + 16vh + 140px); }
-.mp-finished .mp-list { margin-bottom: 24px; }
+.mp-finished > :nth-last-child(2) { margin-bottom: 24px; }
