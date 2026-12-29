@@ -171,7 +171,7 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
   const next = card ?? nextSwipe(state.recipes, planned, skipped);
   if ((next?.id ?? null) !== current) setCurrent(next?.id ?? null);
   const week = state.meals.length + liked.filter((id) => !state.meals.some((m) => m.recipe === id)).length;
-  const group = state.dinnerGroups?.find((g) => g.id === next?.group)?.name;
+  const group = state.dinnerGroups?.find((g) => g.id === next?.group);
 
   const decide = (yes: boolean) => {
     if (!next) return;
@@ -209,15 +209,15 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
               setDx(0);
             }}
           >
-            {group && <span className="swipe-group">{group}</span>}
+            <span className="swipe-edge no">
+              <i className="bi bi-arrow-left" /> <b>Heute nicht</b>
+            </span>
+            <span className="swipe-edge yes">
+              <i className="bi bi-arrow-right" /> <b>Einplanen</b>
+            </span>
+            <GroupLogo id={group?.id ?? "sonstiges"} />
+            {group && <span className="swipe-group">{group.name}</span>}
             <h2>{next.name}</h2>
-            <div className="swipe-chips">
-              {next.ingredients.map((i, n) => (
-                <span key={n} className={i.pantry ? "dim" : ""}>
-                  {i.name}
-                </span>
-              ))}
-            </div>
             <p className="swipe-last">
               <i className="bi bi-arrow-repeat" /> {cookedAgo(next.cooked)}
             </p>
