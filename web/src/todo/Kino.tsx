@@ -151,7 +151,6 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
   };
 
   const all = items ?? [];
-  const open_ = (s: boolean) => all.filter((m) => !m.watched && !!m.shared === s).length;
   const groups = mediaGroups(all.filter((m) => !!m.shared === shared));
   const rate = toRate(all);
   const years = mediaYears(all);
@@ -204,10 +203,10 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
         <>
           <div className="seg seg-small kino-seg">
             <button type="button" className={shared ? "active" : ""} onClick={() => switchTab(true)}>
-              <i className="bi bi-people-fill" /> Gemeinsam {open_(true)}
+              <i className="bi bi-people-fill" /> Gemeinsam
             </button>
             <button type="button" className={shared ? "" : "active"} onClick={() => switchTab(false)}>
-              <i className="bi bi-person-fill" /> Meine {open_(false)}
+              <i className="bi bi-person-fill" /> Meine
             </button>
           </div>
 
