@@ -1,246 +1,291 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { accountLabel, type Api, type CloseView, type State } from "../api";
-import { eur, monthLabel, monthShort, shiftMonth, signed } from "../format";
-import { AmountInput, Banner, Bar, ShareImageButton, Money, PageHead, SectionHead, useAsync } from "../ui";
+import { accountLabel, type Api, type CloseView, type MonthRecord, type State } from "../api";
+import { eur, monthLabel, monthShort, monthToClose, shiftMonth, signed } from "../format";
+import { Sheet } from "../../todo/Gluecksmomente";
+import { AmountInput, Banner, Money, PageHead, SectionHead, ShareImageButton, useAsync } from "../ui";
 import { AboBanners, Bullets, DeltaList, GoalRings, RestTiles } from "./Parts";
 import { ContractsEditor } from "./ContractsEditor";
 import { Documents } from "./Documents";
+import "../../todo/tagebuch.css";
+import "../../todo/auszeit.css";
+import "../abschluss.css";
 
-interface StepProps {
-  api: Api;
+/** Schritte wie im Backend (api.py, STEPS), ein Monat ist fertig, wenn alle abgehakt sind. */
+const STEPS = ["budgets_eintragen", "ueberweisen", "spareinlagen", "vertraege", "budgets_kalkulieren", "etf", "entgelt", "delta_log", "check_up"];
+
+export interface AbschlussMonat {
   month: string;
-  view: CloseView;
-  state: State;
-  reload: () => Promise<void>;
-  done: () => Promise<void>;
+  done: number;
+  fertig: boolean;
 }
 
-export function Abschluss(props: {
-  api: Api;
-  month: string;
-  onMonth: (month: string) => void;
-  onProgress: (progress: [number, number]) => void;
-}) {
-  const { api, month, onProgress } = props;
-  const [view, setView] = useState<CloseView | null>(null);
+/** Alle Abschlüsse, neuester zuerst: vom ersten Monat mit Ausgaben bis zum Vormonat, ohne Lücken. */
+export function abschluesse(months: Record<string, MonthRecord>, today: Date): AbschlussMonat[] {
+  const last = monthToClose(today);
+  const begun = (r: MonthRecord) => r.life_spent != null || Object.values(r.steps ?? {}).some(Boolean);
+  const first = Object.keys(months).filter((m) => m < last && begun(months[m])).sort()[0] ?? last;
+  // Monate aus der alten Google Sheet: Ausgaben, aber noch keine Schritte
+  const seitQuarto = Object.keys(months).filter((m) => Object.values(months[m].steps ?? {}).some(Boolean)).sort()[0] ?? last;
+  const list: AbschlussMonat[] = [];
+  for (let m = last; m >= first; m = shiftMonth(m, -1)) {
+    const r = months[m];
+    const done = STEPS.filter((s) => r?.steps?.[s]).length;
+    const alt = m < seitQuarto && r?.life_spent != null;
+    list.push({ month: m, done, fertig: alt || done === STEPS.length });
+  }
+  return list;
+}
+
+export function Abschluss({ api, onProgress }: { api: Api; onProgress: (progress: [number, number]) => void }) {
   const [state, setState] = useState<State | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [offen, setOffen] = useState<{ month: string; wizard: boolean } | null>(null);
   const { error, run } = useAsync();
 
   const reload = useCallback(async () => {
-    const [v, s] = await Promise.all([api.close(month), api.state()]);
-    setView(v);
+    const s = await api.state();
     setState(s);
-    onProgress([v.steps.filter((st) => st.done).length, v.steps.length]);
-    setOpen((current) => (current === null ? (v.steps.find((st) => !st.done)?.key ?? "") : current));
-  }, [api, month, onProgress]);
+    const [neu] = abschluesse(s.months, new Date());
+    onProgress([neu.fertig ? STEPS.length : neu.done, STEPS.length]);
+  }, [api, onProgress]);
 
   useEffect(() => {
     void run(reload);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
 
-  const nav = (
-    <>
-      <button type="button" className="icon-btn small" onClick={() => props.onMonth(shiftMonth(month, -1))} aria-label="Vormonat">
-        <i className="bi bi-chevron-left" />
-      </button>
-      <button type="button" className="icon-btn small" onClick={() => props.onMonth(shiftMonth(month, 1))} aria-label="Folgemonat">
-        <i className="bi bi-chevron-right" />
-      </button>
-    </>
-  );
-
-  if (!view || !state) {
+  if (!state) {
     return (
       <>
-        <PageHead title={monthShort(month)} nav={nav} />
+        <PageHead title="Abschluss" />
         <p className={error ? "error" : "loading"}>{error ?? "Lade …"}</p>
       </>
     );
   }
 
-  const doneCount = view.steps.filter((s) => s.done).length;
-
-  const toggle = (key: string, done: boolean) =>
-    run(async () => {
-      await api.saveMonth(month, { steps: { [key]: done } });
-      await reload();
-    });
-
-  const finish = (key: string) => async () => {
-    const index = view.steps.findIndex((s) => s.key === key);
-    await api.saveMonth(month, { steps: { [key]: true } });
-    await reload();
-    setOpen(view.steps.slice(index + 1).find((s) => !s.done)?.key ?? "");
-  };
+  const liste = abschluesse(state.months, new Date());
+  const monat = liste.find((a) => a.month === offen?.month);
+  const jahre = [...new Set(liste.map((a) => a.month.slice(0, 4)))];
 
   return (
     <>
-      <PageHead title={monthShort(month)} meta={`${doneCount}/${view.steps.length}`} nav={nav} />
-      <Bar value={doneCount / view.steps.length} />
-      {error && <p className="error">{error}</p>}
-      <div className="list">
-        {view.steps.map((s, i) => {
-          const isOpen = open === s.key;
-          const stepProps: StepProps = { api, month, view, state, reload, done: finish(s.key) };
-          return (
-            <div key={s.key} className={`row ${s.done ? "checked" : ""} ${isOpen ? "open" : ""}`}>
-              <button
-                type="button"
-                className="check"
-                aria-label={s.done ? "als offen markieren" : "als erledigt markieren"}
-                onClick={() => void toggle(s.key, !s.done)}
-              >
-                <i className="bi bi-check-lg" />
-              </button>
-              <div className="row-main">
-                <button type="button" className="row-line" onClick={() => setOpen(isOpen ? "" : s.key)}>
-                  <span className="name">{s.label}</span>
-                  <StepChip stepKey={s.key} view={view} />
-                  <span className="mono step-no">{i + 1}</span>
-                  <i className="bi bi-chevron-down chevron" />
-                </button>
-                {isOpen && (
-                  <div className="detail">
-                    <StepBody stepKey={s.key} {...stepProps} />
-                  </div>
-                )}
+      {monat?.fertig && !offen?.wizard ? (
+        <Ergebnis api={api} month={monat.month} onBack={() => setOffen(null)} onEdit={() => setOffen({ month: monat.month, wizard: true })} />
+      ) : (
+        <>
+          <PageHead title="Abschluss" />
+          {error && <p className="error">{error}</p>}
+          {jahre.map((jahr) => (
+            <div key={jahr}>
+              <SectionHead>{jahr}</SectionHead>
+              <div className="list">
+                {liste
+                  .filter((a) => a.month.startsWith(jahr))
+                  .map((a) => (
+                    <button key={a.month} type="button" className={`row ab-monat ${a.fertig ? "fertig" : ""}`} onClick={() => setOffen({ month: a.month, wizard: !a.fertig })}>
+                      <i className={`bi ${a.fertig ? "bi-check-lg" : ""}`} />
+                      <span className="name">{monthLabel(a.month).split(" ")[0]}</span>
+                      <span className={a.fertig ? "mono muted" : "chip hot"}>{a.fertig ? "erledigt" : a.done ? `${a.done} von ${STEPS.length}` : "offen"}</span>
+                      <i className="bi bi-chevron-right" />
+                    </button>
+                  ))}
               </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </>
+      )}
+      {monat && offen?.wizard && (
+        <Wizard
+          api={api}
+          monat={monat}
+          onClose={() => {
+            setOffen(null);
+            void run(reload);
+          }}
+          onDone={async () => {
+            await reload();
+            setOffen({ month: monat.month, wizard: false });
+          }}
+        />
+      )}
     </>
   );
 }
 
-/** Kurzinfo rechts in der Zeile, damit man den Stand ohne Aufklappen sieht. */
-function StepChip({ stepKey, view }: { stepKey: string; view: CloseView }) {
-  const r = view.result;
-  const hk = view.goals.find((g) => g.account === "hohe_kante");
-  let chip: ReactNode = null;
-  if (stepKey === "budgets_eintragen" && r) chip = <span className={`chip ${r.bilanz >= 0 ? "ok" : "hot"}`}>{signed(r.bilanz)}</span>;
-  if (stepKey === "ueberweisen" && r) {
-    const sum = Object.values(r.transfers).reduce((a, b) => a + b, 0);
-    chip = <span className="chip">{sum > 0 ? eur(sum, true) : "nichts"}</span>;
-  }
-  if (stepKey === "spareinlagen" && hk && view.balances.hohe_kante !== undefined)
-    chip = <span className="chip">{hk.missing > 0 ? `fehlt ${eur(hk.missing, true)}` : "voll"}</span>;
-  if (stepKey === "vertraege") {
-    const unchecked = view.abos.filter((a) => !a.check).length;
-    if (unchecked > 0) chip = <span className="chip hot">{unchecked} Abos prüfen</span>;
-    else if (view.ending_soon.length > 0) chip = <span className="chip hot">{view.ending_soon.length} endet bald</span>;
-    else if (view.abos.length > 0) chip = <span className="chip">{view.abos.length} Abos · {eur(view.abos.reduce((s, a) => s + a.monthly, 0), true)}</span>;
-  }
-  if (stepKey === "budgets_kalkulieren")
-    chip =
-      view.cut_options.length > 0 ? <span className="chip hot">über Grenze</span> : <span className="chip">Grenze {eur(view.limit, true)}</span>;
-  if (stepKey === "etf" && view.etf_transfer !== null)
-    chip = <span className={`chip ${view.etf_transfer > 0 ? "ok" : ""}`}>{view.etf_transfer > 0 ? eur(view.etf_transfer, true) : "nichts"}</span>;
-  if (stepKey === "delta_log" && view.delta?.deltas.alles !== undefined)
-    chip = <span className={`chip ${view.delta.deltas.alles >= 0 ? "ok" : "hot"}`}>{signed(view.delta.deltas.alles)}</span>;
-  return chip;
+// Fertiger Abschluss ----------------------------------------------------------- //
+function Ergebnis({ api, month, onBack, onEdit }: { api: Api; month: string; onBack: () => void; onEdit: () => void }) {
+  const [view, setView] = useState<CloseView | null>(null);
+  const captureRef = useRef<HTMLDivElement>(null);
+  const { error, run } = useAsync();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    void run(async () => setView(await api.close(month)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, month]);
+  const nav = (
+    <button type="button" className="icon-btn small" onClick={onBack} aria-label="Alle Abschlüsse">
+      <i className="bi bi-chevron-left" />
+    </button>
+  );
+  return (
+    <>
+      <PageHead title={monthShort(month)} nav={nav} />
+      {!view ? (
+        <p className={error ? "error" : "loading"}>{error ?? "Lade …"}</p>
+      ) : (
+        <>
+          <div ref={captureRef} className="capture">
+            <Zusammenfassung view={view} />
+          </div>
+          <div className="actions">
+            <button type="button" className="btn" onClick={onEdit}>
+              <i className="bi bi-pencil" /> Bearbeiten
+            </button>
+            <ShareImageButton target={captureRef} filename={`abschluss-${month}.png`} version={JSON.stringify(view)} />
+          </div>
+        </>
+      )}
+    </>
+  );
 }
 
-function StepBody(props: StepProps & { stepKey: string }) {
-  switch (props.stepKey) {
-    case "budgets_eintragen":
-      return <BudgetsEintragen {...props} />;
-    case "ueberweisen":
-      return <Ueberweisen {...props} />;
-    case "spareinlagen":
-      return <Spareinlagen {...props} />;
-    case "vertraege":
-      return <Vertraege {...props} />;
-    case "budgets_kalkulieren":
-      return <BudgetsKalkulieren {...props} />;
-    case "etf":
-      return <Etf {...props} />;
-    case "entgelt":
-      return <Entgelt {...props} />;
-    case "delta_log":
-      return <DeltaLog {...props} />;
-    case "check_up":
-      return <MonthCheckUp {...props} />;
-    default:
-      return null;
-  }
+// Wizard ----------------------------------------------------------------------- //
+interface SeiteProps {
+  api: Api;
+  month: string;
+  view: CloseView;
+  state: State;
+  reload: () => Promise<CloseView>;
+  /** Speichert die Antwort, hakt den Schritt ab und blättert weiter. */
+  weiter: (patch?: Partial<MonthRecord>) => Promise<void>;
 }
 
-function DoneButton({
-  onDone,
-  disabled,
-  label = "Erledigt",
-  extra,
-}: {
-  onDone: () => Promise<void>;
-  disabled?: boolean;
-  label?: string;
-  extra?: ReactNode;
-}) {
+const SEITEN: Record<string, (props: SeiteProps) => ReactNode> = {
+  budgets_eintragen: BudgetsEintragen,
+  ueberweisen: Ueberweisen,
+  spareinlagen: Spareinlagen,
+  abos: Abos,
+  vertraege: Vertraege,
+  budgets_kalkulieren: BudgetsKalkulieren,
+  etf: Etf,
+  entgelt: Entgelt,
+  delta_log: DeltaLog,
+  check_up: Fertig,
+};
+
+/** Seite für Seite. Ein offener Abschluss geht dort weiter, wo er liegen blieb, ein fertiger beginnt vorn. */
+function Wizard({ api, monat, onClose, onDone }: { api: Api; monat: AbschlussMonat; onClose: () => void; onDone: () => Promise<void> }) {
+  const { month } = monat;
+  // Beim Bearbeiten bleibt der Monat fertig, auch wenn man mittendrin aufhört
+  const [fertig] = useState(monat.fertig);
+  const [daten, setDaten] = useState<{ view: CloseView; state: State } | null>(null);
+  const [seite, setSeite] = useState<string | null>(null);
+  const { error, run } = useAsync();
+
+  const reload = useCallback(async () => {
+    const [view, state] = await Promise.all([api.close(month), api.state()]);
+    setDaten({ view, state });
+    return view;
+  }, [api, month]);
+
+  useEffect(() => {
+    void run(async () => {
+      const view = await reload();
+      const erste = fertig ? undefined : view.steps.find((s) => !s.done)?.key;
+      setSeite(erste === "vertraege" && view.abos.some((a) => !a.check) ? "abos" : (erste ?? STEPS[0]));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reload]);
+
+  const folge = Object.keys(SEITEN).filter((s) => s !== "abos" || daten?.state.contracts.some((c) => c.kind === "abo"));
+  const nr = folge.indexOf(seite ?? "");
+
+  const weiter = async (patch: Partial<MonthRecord> = {}) => {
+    const letzte = seite === "check_up";
+    const steps = letzte ? Object.fromEntries(STEPS.map((s) => [s, true])) : !fertig && seite && seite !== "abos" ? { [seite]: true } : undefined;
+    if (steps || Object.keys(patch).length) await api.saveMonth(month, { ...patch, ...(steps && { steps }) });
+    if (letzte) return onDone();
+    await reload();
+    setSeite(folge[nr + 1]);
+  };
+
+  const Seite = seite ? SEITEN[seite] : null;
+  return (
+    <Sheet label={`Abschluss ${monthLabel(month)}`} className="tb-sheet ab-sheet" onClose={onClose}>
+      <div className="az-kopf">
+        {nr > 0 && (
+          <button type="button" aria-label="Zurück" onClick={() => setSeite(folge[nr - 1])}>
+            <i className="bi bi-chevron-left" />
+          </button>
+        )}
+        <div className="tb-schritte" role="img" aria-label={`Seite ${nr + 1} von ${folge.length}`}>
+          {folge.map((s, i) => (
+            <i key={s} className={i === nr ? "jetzt" : i < nr ? "on" : ""} />
+          ))}
+        </div>
+      </div>
+      {daten && Seite ? (
+        <div className="az-seite" key={seite}>
+          <p className="ab-wann">{monthLabel(month)}</p>
+          <Seite api={api} month={month} {...daten} reload={reload} weiter={weiter} />
+        </div>
+      ) : (
+        <p className={error ? "error" : "loading"}>{error ?? "Lade …"}</p>
+      )}
+    </Sheet>
+  );
+}
+
+function Weiter({ onClick, disabled, children = "Weiter" }: { onClick: () => Promise<unknown>; disabled?: boolean; children?: ReactNode }) {
   const { busy, error, run } = useAsync();
   return (
-    <div className="actions">
-      {error && <span className="error small">{error}</span>}
-      {extra}
-      <button type="button" className="btn primary" disabled={busy || disabled} onClick={() => void run(onDone)}>
-        <i className="bi bi-check-lg" /> {label}
+    <div className="az-unten">
+      {error && (
+        <p className="error small" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="tb-knopf" disabled={busy || disabled} onClick={() => void run(onClick)}>
+        {children}
       </button>
     </div>
   );
 }
 
-// 1 ------------------------------------------------------------------------- //
-function BudgetsEintragen({ api, month, view, reload, done }: StepProps) {
+function BudgetsEintragen({ view, weiter }: SeiteProps) {
   const [life, setLife] = useState<number | null>(view.spent.life);
   const [fun, setFun] = useState<number | null>(view.spent.fun);
-  const r = view.result;
-  const dirty = life !== view.spent.life || fun !== view.spent.fun;
   return (
     <>
-      <p>Ausgaben für {monthLabel(month)} aus Finanzguru.</p>
-      <div className="grid2">
-        <AmountInput label={`LIFE · Budget ${eur(view.budget?.life, true)}`} value={life} onChange={setLife} />
-        <AmountInput label={`FUN · Budget ${eur(view.budget?.fun, true)}`} value={fun} onChange={setFun} />
+      <h2>Wie viel wurde ausgegeben?</h2>
+      <p>Die Zahlen stehen in Finanzguru.</p>
+      <div className="ab-felder">
+        <AmountInput label="LIFE" hint={`Budget ${eur(view.budget?.life, true)}`} value={life} onChange={setLife} />
+        <AmountInput label="FUN" hint={`Budget ${eur(view.budget?.fun, true)}`} value={fun} onChange={setFun} />
       </div>
-      {r && !dirty && (
-        <table className="kv">
-          <thead><tr><th>Budget</th><th>übrig</th></tr></thead>
-          <tbody>
-            <tr><td>LIFE übrig</td><td><Money value={r.life_rest} tone /></td></tr>
-            <tr><td>FUN übrig</td><td><Money value={r.fun_rest} tone /></td></tr>
-            <tr className="total"><td>Bilanz</td><td><Money value={r.bilanz} tone /></td></tr>
-          </tbody>
-        </table>
-      )}
-      <DoneButton
-        disabled={life === null || fun === null}
-        label={r && !dirty ? "Erledigt" : "Berechnen"}
-        onDone={async () => {
-          if (r && !dirty) return done();
-          await api.saveMonth(month, { life_spent: life ?? undefined, fun_spent: fun ?? undefined });
-          await reload();
-        }}
-      />
+      <Weiter disabled={life === null || fun === null} onClick={() => weiter({ life_spent: life ?? undefined, fun_spent: fun ?? undefined })} />
     </>
   );
 }
 
-// 2 ------------------------------------------------------------------------- //
-function Ueberweisen({ view, done }: StepProps) {
-  if (!view.result) return <p>Erst die Ausgaben eintragen.</p>;
-  const transfers = Object.entries(view.result.transfers).filter(([, v]) => v > 0);
+function Ueberweisen({ view, weiter }: SeiteProps) {
+  const r = view.result;
+  if (!r) return <p>Erst die Ausgaben eintragen.</p>;
+  const transfers = Object.entries(r.transfers).filter(([, v]) => v > 0);
   return (
     <>
-      {transfers.length === 0 ? (
-        <Banner icon="bi-info-circle">Bilanz {signed(view.result.bilanz)}. Verteilt werden nur Überschüsse, diesen Monat geht nichts raus.</Banner>
-      ) : (
+      <h2>{transfers.length ? "Ist der Überschuss überwiesen?" : "Diesen Monat ist nichts zu überweisen"}</h2>
+      <table className="kv ab-tabelle">
+        <tbody>
+          <tr><td>LIFE übrig</td><td><Money value={r.life_rest} tone /></td></tr>
+          <tr><td>FUN übrig</td><td><Money value={r.fun_rest} tone /></td></tr>
+          <tr className="total"><td>Bilanz</td><td><Money value={r.bilanz} tone /></td></tr>
+        </tbody>
+      </table>
+      {transfers.length > 0 && (
         <>
-          <p>In quirion bzw. der Banking-App überweisen:</p>
-          <table className="kv">
-            <thead><tr><th>Konto</th><th>Betrag</th></tr></thead>
+          <SectionHead>Überweisen an</SectionHead>
+          <table className="kv ab-tabelle">
             <tbody>
               {transfers.map(([acc, amount]) => (
                 <tr key={acc}><td>{accountLabel(acc)}</td><td><Money value={amount} /></td></tr>
@@ -249,83 +294,44 @@ function Ueberweisen({ view, done }: StepProps) {
           </table>
         </>
       )}
-      <DoneButton onDone={done} label={transfers.length ? "Alles überwiesen" : "Erledigt"} />
+      <Weiter onClick={() => weiter()}>{transfers.length ? "Ja, alles überwiesen" : "Weiter"}</Weiter>
     </>
   );
 }
 
-// 3 ------------------------------------------------------------------------- //
-const SAVINGS = ["hohe_kante", "quatschgeld", "elternzeit", "rosa", "urlaub"];
-
-function BalanceInputs({ api, month, view, reload, accounts }: StepProps & { accounts: string[] }) {
-  const [values, setValues] = useState<Record<string, number | null>>(() =>
-    Object.fromEntries(accounts.map((a) => [a, view.balances[a] ?? null])),
-  );
-  const { busy, error, run } = useAsync();
-  const dirty = accounts.some((a) => (values[a] ?? undefined) !== view.balances[a]);
+/** Kontostände mit Vormonat und Veränderung, gespeichert wird beim Weiter. */
+function Konten({ view, weiter, accounts }: SeiteProps & { accounts: string[] }) {
+  const [values, setValues] = useState<Record<string, number | null>>(() => Object.fromEntries(accounts.map((a) => [a, view.balances[a] ?? null])));
+  const hint = (acc: string) => {
+    const vorher = view.previous_balances[acc];
+    if (vorher === undefined) return "neu";
+    const jetzt = values[acc];
+    return `Vormonat ${eur(vorher, true)}${jetzt === null ? "" : `\n${signed(jetzt - vorher)}`}`;
+  };
   return (
     <>
-      <div className="grid3">
+      <div className="ab-felder">
         {accounts.map((acc) => (
-          <AmountInput
-            key={acc}
-            label={accountLabel(acc)}
-            value={values[acc]}
-            hint={view.previous_balances[acc] !== undefined ? `Vormonat ${eur(view.previous_balances[acc], true)}` : "neu"}
-            onChange={(v) => setValues((cur) => ({ ...cur, [acc]: v }))}
-          />
+          <AmountInput key={acc} label={accountLabel(acc)} value={values[acc]} hint={hint(acc)} onChange={(v) => setValues((cur) => ({ ...cur, [acc]: v }))} />
         ))}
       </div>
-      {dirty && (
-        <div className="actions start">
-          {error && <span className="error small">{error}</span>}
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                const balances = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null)) as Record<string, number>;
-                await api.saveMonth(month, { balances });
-                await reload();
-              })
-            }
-          >
-            Kontostände speichern
-          </button>
-        </div>
-      )}
+      <Weiter onClick={() => weiter({ balances: Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null)) as Record<string, number> })} />
     </>
   );
 }
 
-function Spareinlagen(props: StepProps) {
-  const { view, done } = props;
+function Spareinlagen(props: SeiteProps) {
   return (
     <>
-      <BalanceInputs {...props} accounts={SAVINGS} />
-      <table className="kv">
-        <thead><tr><th>Ziel</th><th>Soll</th><th>Haben</th><th>Fehlt</th></tr></thead>
-        <tbody>
-          {view.goals.map((g, i) => (
-            <tr key={i}>
-              <td>{g.name}</td>
-              <td><Money value={g.soll} round /></td>
-              <td><Money value={g.haben} round /></td>
-              <td>{g.missing > 0 ? <Money value={g.missing} round /> : <span className="pos">voll</span>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <DoneButton onDone={done} />
+      <h2>Wie viel liegt auf den Sparkonten?</h2>
+      <Konten {...props} accounts={["hohe_kante", "quatschgeld", "elternzeit", "rosa", "urlaub"]} />
     </>
   );
 }
 
-// 4 (Verträge vor Budgets: die Grenze hängt an den Fixkosten) --------------- //
-function Vertraege({ api, month, view, state, reload, done }: StepProps) {
+function Abos({ api, month, view, state, reload, weiter }: SeiteProps) {
   const { busy, error, run } = useAsync();
-  const open = view.abos.filter((a) => !a.check);
+  const open = view.abos.filter((a) => !a.check).length;
   const keep = (id: string) =>
     run(async () => {
       await api.saveMonth(month, { abo_checks: { [id]: "keep" } });
@@ -340,161 +346,166 @@ function Vertraege({ api, month, view, state, reload, done }: StepProps) {
     });
   return (
     <>
-      {view.abos.length > 0 && (
-        <>
-          <SectionHead extra={<span className="mono muted">{eur(view.abos.reduce((s, a) => s + a.monthly, 0), true)} / Monat</span>}>
-            Abos prüfen
-          </SectionHead>
-          {error && <p className="error small">{error}</p>}
-          {view.abos.map((a) => (
-            <div key={a.id} className="abo-check">
-              <span className="name">{a.name}</span>
-              <span className="mono muted">{eur(a.monthly)}</span>
-              {a.check ? (
-                <span className="chip ok">behalten</span>
-              ) : (
-                <>
-                  <button type="button" className="btn" disabled={busy} onClick={() => void keep(a.id)}>
-                    Behalten
-                  </button>
-                  <button type="button" className="btn danger" disabled={busy} onClick={() => void cancel(a.id)}>
-                    Gekündigt
-                  </button>
-                </>
-              )}
-            </div>
-          ))}
-        </>
-      )}
-      <p>
-        Fixkosten <strong>{eur(view.fixed_costs)}</strong> bei {eur(view.income_total, true)} Einkommen.
-      </p>
-      <ContractsEditor api={api} contracts={state.contracts} incomeTotal={view.income_total} endingSoon={view.ending_soon} onChange={reload} />
-      <DoneButton onDone={done} disabled={open.length > 0} label={open.length > 0 ? `Noch ${open.length} Abo${open.length > 1 ? "s" : ""} prüfen` : "Erledigt"} />
+      <h2>Welche Abos bleiben?</h2>
+      <p>Zusammen {eur(view.abos.reduce((s, a) => s + a.monthly, 0))} im Monat.</p>
+      {error && <p className="error small">{error}</p>}
+      <div className="ab-abos">
+        {view.abos.map((a) => (
+          <div key={a.id}>
+            <b>{a.name}</b>
+            <span className="mono muted">{eur(a.monthly)}</span>
+            <button type="button" className={a.check === "keep" ? "on" : ""} aria-pressed={a.check === "keep"} disabled={busy} onClick={() => void keep(a.id)}>
+              Behalten
+            </button>
+            <button type="button" disabled={busy} onClick={() => void cancel(a.id)}>
+              Gekündigt
+            </button>
+          </div>
+        ))}
+      </div>
+      <Weiter disabled={open > 0} onClick={() => weiter()}>
+        {open > 0 ? `Noch ${open} Abo${open > 1 ? "s" : ""} prüfen` : "Weiter"}
+      </Weiter>
     </>
   );
 }
 
-// 5 ------------------------------------------------------------------------- //
-function BudgetsKalkulieren({ api, view, reload, done }: StepProps) {
+function Vertraege({ api, view, state, reload, weiter }: SeiteProps) {
+  return (
+    <>
+      <h2>Stimmen die Verträge noch?</h2>
+      <p>
+        Fixkosten <strong>{eur(view.fixed_costs)}</strong> bei {eur(view.income_total, true)} Einkommen.
+      </p>
+      <ContractsEditor
+        api={api}
+        contracts={state.contracts}
+        incomeTotal={view.income_total}
+        endingSoon={view.ending_soon}
+        onChange={async () => {
+          await reload();
+        }}
+      />
+      <Weiter onClick={() => weiter()}>Ja, weiter</Weiter>
+    </>
+  );
+}
+
+function BudgetsKalkulieren({ api, view, reload, weiter }: SeiteProps) {
   const planned = view.planned_budget;
   const [life, setLife] = useState<number | null>(planned?.life ?? null);
   const [fun, setFun] = useState<number | null>(planned?.fun ?? null);
   const [formKey, setFormKey] = useState(0);
-  const { busy, error, run } = useAsync();
-  const apply = (l: number, f: number) =>
-    run(async () => {
-      await api.saveBudget(view.planned_for, l, f);
-      setLife(l);
-      setFun(f);
-      setFormKey((k) => k + 1);
-      await reload();
-    });
-  const total = (planned?.life ?? 0) + (planned?.fun ?? 0);
-  const changed = life !== planned?.life || fun !== planned?.fun;
+  const total = (life ?? 0) + (fun ?? 0);
+  const over = total > view.limit;
+  const changed = life !== (planned?.life ?? null) || fun !== (planned?.fun ?? null);
   return (
     <>
+      <h2>Passen die Budgets für {monthLabel(view.planned_for).split(" ")[0]}?</h2>
       <p>
-        Grenze für {monthLabel(view.planned_for)}: {eur(view.income_total, true)} Einkommen − {eur(view.fixed_costs, true)} Fixkosten ={" "}
-        <strong>{eur(view.limit)}</strong>
+        {eur(view.income_total, true)} Einkommen minus {eur(view.fixed_costs, true)} Fixkosten: Die Grenze liegt bei <strong>{eur(view.limit)}</strong>.
       </p>
-      {view.cut_options.length > 0 ? (
-        <>
-          <Banner icon="bi-exclamation-triangle" warn>
-            LIFE + FUN liegen bei {eur(total, true)}, also {eur(total - view.limit, true)} über der Grenze. Welche Variante?
-          </Banner>
-          <div className="options">
-            {view.cut_options.map((o) => (
-              <button key={o.key} type="button" className="option" disabled={busy} onClick={() => void apply(o.life, o.fun)}>
-                <span>{o.label}</span>
-                <span className="mono">LIFE {eur(o.life, true)} · FUN {eur(o.fun, true)}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <Banner icon="bi-check-circle">
-          LIFE {eur(planned?.life, true)} + FUN {eur(planned?.fun, true)} passen, {eur(view.limit - total, true)} Luft. Danach in Finanzguru übernehmen.
-        </Banner>
-      )}
-      <div className="grid2" key={formKey}>
+      <div className="ab-felder" key={formKey}>
         <AmountInput label="LIFE" value={life} onChange={setLife} />
         <AmountInput label="FUN" value={fun} onChange={setFun} />
       </div>
-      <div className="actions">
-        {error && <span className="error small">{error}</span>}
-        {changed && (
-          <button type="button" className="btn" disabled={busy || life === null || fun === null} onClick={() => void apply(life ?? 0, fun ?? 0)}>
-            Budget speichern
-          </button>
+      <Banner icon={over ? "bi-exclamation-triangle" : "bi-check-circle"} warn={over}>
+        {over ? `${eur(total - view.limit, true)} über der Grenze.` : `Passt, ${eur(view.limit - total, true)} Luft. Danach in Finanzguru übernehmen.`}
+      </Banner>
+      {over && view.cut_options.length > 0 && (
+        <div className="options">
+          {view.cut_options.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              className="option"
+              onClick={() => {
+                setLife(o.life);
+                setFun(o.fun);
+                setFormKey(formKey + 1);
+              }}
+            >
+              <span>{o.label}</span>
+              <span className="mono">LIFE {eur(o.life, true)} · FUN {eur(o.fun, true)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Weiter
+        disabled={life === null || fun === null || over}
+        onClick={async () => {
+          if (changed) {
+            await api.saveBudget(view.planned_for, life ?? 0, fun ?? 0);
+            // Die Grenze rechnet der Server, er hat das letzte Wort
+            if ((await reload()).cut_options.length > 0) return;
+          }
+          await weiter();
+        }}
+      />
+    </>
+  );
+}
+
+function Etf({ view, weiter }: SeiteProps) {
+  const voll = !!view.etf_transfer && view.etf_transfer > 0;
+  return (
+    <>
+      <h2>{voll ? "Ist das Geld auf dem ETF?" : "Für den ETF ist noch nichts übrig"}</h2>
+      <p>
+        {voll ? (
+          <>
+            Die Hohe Kante ist voll. Überweise <strong>{eur(view.etf_transfer)}</strong> auf den ETF.
+          </>
+        ) : (
+          <>Der Hohen Kante fehlen noch {eur(view.goals.find((g) => g.account === "hohe_kante")?.missing, true)}.</>
         )}
-      </div>
-      <DoneButton onDone={done} disabled={view.cut_options.length > 0} />
-    </>
-  );
-}
-
-// 6 ------------------------------------------------------------------------- //
-function Etf({ view, done }: StepProps) {
-  const hk = view.goals.find((g) => g.account === "hohe_kante");
-  return (
-    <>
-      {view.etf_transfer && view.etf_transfer > 0 ? (
-        <Banner icon="bi-arrow-right-circle">
-          Die Hohe Kante ist voll: <strong>{eur(view.etf_transfer)}</strong> auf den ETF überweisen.
-        </Banner>
-      ) : (
-        <p>Hohe Kante noch nicht voll, es fehlen {eur(hk?.missing, true)}. Nichts zu tun.</p>
-      )}
-      <DoneButton onDone={done} label={view.etf_transfer ? "Überwiesen" : "Erledigt"} />
-    </>
-  );
-}
-
-// 7 ------------------------------------------------------------------------- //
-function Entgelt({ api, month, done }: StepProps) {
-  return (
-    <>
-      <Documents api={api} month={month} />
-      <DoneButton onDone={done} />
-    </>
-  );
-}
-
-// 8 ------------------------------------------------------------------------- //
-const ALL_ACCOUNTS = ["etf", "giro", "urlaub", "hohe_kante", "quatschgeld", "elternzeit", "rosa"];
-
-function DeltaLog(props: StepProps) {
-  const { view, done } = props;
-  const delta = view.delta;
-  return (
-    <>
-      <BalanceInputs {...props} accounts={ALL_ACCOUNTS} />
-      {delta && (
-        <table className="kv">
-          <thead><tr><th>Konto</th><th>Stand</th><th>Δ</th></tr></thead>
-          <tbody>
-            {ALL_ACCOUNTS.filter((a) => delta.balances[a] !== undefined).map((a) => (
-              <tr key={a}>
-                <td>{accountLabel(a)}</td>
-                <td>{eur(delta.balances[a], true)}</td>
-                <td className={(delta.deltas[a] ?? 0) < 0 ? "neg" : "pos"}>{delta.deltas[a] === undefined ? "neu" : signed(delta.deltas[a])}</td>
-              </tr>
-            ))}
-            <tr className="total">
-              <td>Alles</td>
-              <td>{eur(delta.alles, true)}</td>
-              <td className={(delta.deltas.alles ?? 0) < 0 ? "neg" : "pos"}>{signed(delta.deltas.alles)}</td>
+      </p>
+      <table className="kv ab-tabelle">
+        <thead><tr><th>Ziel</th><th>Soll</th><th>Haben</th><th>Fehlt</th></tr></thead>
+        <tbody>
+          {view.goals.map((g, i) => (
+            <tr key={i}>
+              <td>{g.name}</td>
+              <td><Money value={g.soll} round /></td>
+              <td><Money value={g.haben} round /></td>
+              <td>{g.missing > 0 ? <Money value={g.missing} round /> : <span className="pos">voll</span>}</td>
             </tr>
-          </tbody>
-        </table>
-      )}
-      <DoneButton onDone={done} />
+          ))}
+        </tbody>
+      </table>
+      <Weiter onClick={() => weiter()}>{voll ? "Ja, überwiesen" : "Weiter"}</Weiter>
     </>
   );
 }
 
-// 9 ------------------------------------------------------------------------- //
+function Entgelt({ api, month, weiter }: SeiteProps) {
+  return (
+    <>
+      <h2>Ist die Entgeltbescheinigung gespeichert?</h2>
+      <Documents api={api} month={month} />
+      <Weiter onClick={() => weiter()} />
+    </>
+  );
+}
+
+function DeltaLog(props: SeiteProps) {
+  return (
+    <>
+      <h2>Stimmen alle Kontostände?</h2>
+      <Konten {...props} accounts={["etf", "giro", "urlaub", "hohe_kante", "quatschgeld", "elternzeit", "rosa"]} />
+    </>
+  );
+}
+
+function Fertig({ view, weiter }: SeiteProps) {
+  return (
+    <>
+      <Zusammenfassung view={view} />
+      <Weiter onClick={() => weiter()}>Abschluss fertig</Weiter>
+    </>
+  );
+}
+
 /** Einschätzung der Ausgaben, gemessen an der Bilanz im Verhältnis zum Gesamtbudget. */
 export function spendingVerdict(bilanz: number, budget: number): { text: string; warn: boolean } {
   const share = budget ? bilanz / budget : 0;
@@ -504,24 +515,17 @@ export function spendingVerdict(bilanz: number, budget: number): { text: string;
   return { text: "Achtung, wir leben weit über Budget.", warn: true };
 }
 
-function MonthCheckUp({ view, done }: StepProps) {
-  const captureRef = useRef<HTMLDivElement>(null);
+function Zusammenfassung({ view }: { view: CloseView }) {
   const r = view.result;
   if (!r || !view.budget) return <p>Erst die Ausgaben eintragen.</p>;
   const b = view.budget;
-  const transfers = Object.entries(r.transfers);
+  const verdict = spendingVerdict(r.bilanz, b.life + b.fun);
   return (
     <>
-      <div ref={captureRef} className="capture">
       <div className="checkup-title">Abschluss {monthLabel(view.month)}</div>
-      {(() => {
-        const verdict = spendingVerdict(r.bilanz, b.life + b.fun);
-        return (
-          <Banner icon={verdict.warn ? "bi-exclamation-triangle" : "bi-check-circle"} warn={verdict.warn}>
-            {verdict.text}
-          </Banner>
-        );
-      })()}
+      <Banner icon={verdict.warn ? "bi-exclamation-triangle" : "bi-check-circle"} warn={verdict.warn}>
+        {verdict.text}
+      </Banner>
       <RestTiles
         bigLast
         lines={[
@@ -536,24 +540,12 @@ function MonthCheckUp({ view, done }: StepProps) {
       <Bullets
         items={[
           r.bilanz > 0
-            ? `${eur(r.bilanz, true)} Überschuss → ${transfers.map(([a, v]) => `${accountLabel(a)} ${eur(v, true)}`).join(", ")}`
+            ? `${eur(r.bilanz, true)} Überschuss → ${Object.entries(r.transfers).map(([a, v]) => `${accountLabel(a)} ${eur(v, true)}`).join(", ")}`
             : `${eur(Math.abs(r.bilanz), true)} über Budget → nichts überwiesen`,
           view.planned_budget &&
             `Ab ${monthLabel(view.planned_for)}: LIFE ${eur(view.planned_budget.life, true)}, FUN ${eur(view.planned_budget.fun, true)}`,
           view.delta && `Vermögen ${eur(view.delta.alles, true)} (${signed(view.delta.deltas.alles)})`,
         ]}
-      />
-      </div>
-      <DoneButton
-        onDone={done}
-        label="Abschluss fertig"
-        extra={
-          <ShareImageButton
-            target={captureRef}
-            filename={`abschluss-${view.month}.png`}
-            version={JSON.stringify([view.result, view.delta, view.goals, view.abos, view.planned_budget])}
-          />
-        }
       />
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { Api } from "./api";
-import { monthToClose, setShortAmounts } from "./format";
+import { setShortAmounts } from "./format";
 import { isLocked, markSeen } from "./lock";
 import { LockScreen } from "./Pin";
 import { Abschluss } from "./steps/Abschluss";
@@ -47,7 +47,6 @@ function useShortAmounts(): [boolean, (e: MouseEvent) => void] {
 
 export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: ReactNode }) {
   const [view, setView] = useState<View>("start");
-  const [month, setMonth] = useState(() => monthToClose(new Date()));
   const [progress, setProgress] = useState<[number, number] | null>(null);
   // Zähler nur zeigen, solange der Abschluss offen ist, und nur am Menüpunkt Abschluss.
   const openSteps = progress && progress[0] < progress[1] ? progress : null;
@@ -132,7 +131,7 @@ export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: Re
         <div className="content" onClick={toggleShort}>
           {locked.on && <LockScreen api={api} onUnlock={locked.release} />}
           {!locked.on && view === "start" && <OverviewTab api={api} onGo={go} />}
-          {!locked.on && view === "abschluss" && <Abschluss key={month} api={api} month={month} onMonth={setMonth} onProgress={setProgress} />}
+          {!locked.on && view === "abschluss" && <Abschluss api={api} onProgress={setProgress} />}
           {!locked.on && view === "checkup" && <CheckUpTab api={api} />}
           {!locked.on && view === "vertraege" && <ContractsTab api={api} />}
           {!locked.on && view === "statistik" && <StatsTab api={api} />}
