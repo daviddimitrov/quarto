@@ -79,21 +79,27 @@ export function QuickAdd({
   placeholder,
   suggestions,
   onAdd,
+  addOnBlur,
 }: {
   placeholder: string;
   suggestions: Suggestion[];
   onAdd: (item: ItemInput) => void;
+  /** Im Formular: Getipptes zählt auch ohne Enter, sonst fehlt es nach dem Speichern. */
+  addOnBlur?: boolean;
 }) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
   const parsed = parseQuick(text);
   const items = focused ? matchSuggestions(parsed.name, suggestions) : [];
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const add = () => {
     const item = parseQuick(text);
     if (!item.name || Number.isNaN(item.qty)) return;
     onAdd(item);
     setText("");
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    add();
   };
   const pick = (s: Suggestion) => {
     const prefix = parsed.qty === null ? "" : `${String(parsed.qty).replace(".", ",")} ${parsed.unit || s.unit} `;
@@ -111,7 +117,10 @@ export function QuickAdd({
           enterKeyHint="done"
           value={text}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            if (addOnBlur) add();
+          }}
           onChange={(e) => setText(e.target.value)}
         />
         {text && (
