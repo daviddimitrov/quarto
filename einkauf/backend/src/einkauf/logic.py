@@ -120,39 +120,57 @@ def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
     return recipe
 
 
-# Rezept-Kategorien (Family Dinner). Rezepte ohne oder mit gelöschter Kategorie zeigt die App unter „Sonstiges“.
+# Rezept-Kategorien (Family Dinner), fest und alphabetisch, „Sonstiges“ zuletzt. Jede ID hat in der App ein Logo
+# (web/src/einkauf/icons.tsx). Rezepte ohne oder mit unbekannter Kategorie zeigt die App unter „Sonstiges“.
 GROUP_ID = re.compile(r"^[a-z0-9-]{1,40}$")
-MAX_GROUPS = 50
-DEFAULT_GROUPS = [
+DINNER_GROUPS = [
     {"id": i, "name": n}
     for i, n in [
         ("auflauf", "Aufläufe"),
+        ("beikost", "Beikost"),
+        ("bowl", "Bowls"),
+        ("brot", "Brot & Burger"),
+        ("curry", "Curry & Eintopf"),
+        ("fruehstueck", "Frühstück"),
+        ("kartoffel", "Kartoffeln"),
+        ("kuchen", "Kuchen & Süßes"),
+        ("pasta", "Pasta"),
+        ("pfanne", "Pfanne & Wok"),
+        ("pizza", "Pizza & Flammkuchen"),
         ("salat", "Salate"),
         ("suppe", "Suppen"),
-        ("pasta", "Pasta"),
-        ("curry", "Curry & Eintopf"),
-        ("pfanne", "Pfanne & Wok"),
         ("sonstiges", "Sonstiges"),
     ]
 ]
 
+# Bis 29.12.2026 selbst angelegte Kategorien: Stichwort im Namen, neue ID. Der erste Treffer gilt.
+OLD_GROUP_WORDS = [
+    (r"beikost|baby|brei", "beikost"),
+    (r"pizza|flammkuchen", "pizza"),
+    (r"kuchen|gebäck|backen|dessert|nachtisch|süß|plätzchen|keks", "kuchen"),
+    (r"frühstück", "fruehstueck"),
+    (r"auflauf|aufläufe|gratin|lasagne", "auflauf"),
+    (r"salat", "salat"),
+    (r"bowl", "bowl"),
+    (r"suppe", "suppe"),
+    (r"curry|eintopf|eintöpfe", "curry"),
+    (r"pasta|nudel", "pasta"),
+    (r"kartoffel", "kartoffel"),
+    (r"brot|sandwich|burger", "brot"),
+    (r"pfanne|wok", "pfanne"),
+]
 
-def dinner_groups(state: dict[str, Any]) -> list[dict[str, str]]:
+
+def with_fixed_groups(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rezepte aus früher selbst angelegten Kategorien nach deren Namen in die feste Liste einordnen."""
     saved = state.get("dinner_groups") or []
-    return [dict(g) for g in saved[0]["groups"]] if saved else [dict(g) for g in DEFAULT_GROUPS]
-
-
-def clean_groups(value: Any, new_id: Any) -> list[dict[str, str]]:
-    """Ganze Liste in der gewünschten Reihenfolge. Neue Einträge ohne `id` bekommen eine."""
-    if not isinstance(value, list) or len(value) > MAX_GROUPS or not all(isinstance(g, dict) for g in value):
-        raise InvalidInput(f"groups muss eine Liste mit höchstens {MAX_GROUPS} Kategorien sein")
-    result: list[dict[str, str]] = []
-    for g in value:
-        group_id = g.get("id") or new_id()
-        if not isinstance(group_id, str) or not GROUP_ID.match(group_id) or group_id in {x["id"] for x in result}:
-            raise InvalidInput("Kategorie-ID ungültig")
-        result.append({"id": group_id, "name": clean_name(g.get("name"))})
-    return result
+    fixed = {g["id"] for g in DINNER_GROUPS}
+    old = {
+        g["id"]: next((new for words, new in OLD_GROUP_WORDS if re.search(words, g["name"].lower())), "sonstiges")
+        for g in (saved[0]["groups"] if saved else [])
+        if g["id"] not in fixed
+    }
+    return [{**r, "group": old[r["group"]]} if r.get("group") in old else r for r in state["recipes"]]
 
 
 # Läden neben dem Supermarkt. Der Supermarkt ist der Standard und steht nicht in der Liste.

@@ -4,6 +4,7 @@ import json
 import pytest
 
 from einkauf import api
+from einkauf.repo import DINNER_GROUPS
 
 
 def call(repo, method, path, body=None, status=200):
@@ -325,22 +326,35 @@ def test_adjust_lines_without_qty(repo):
 
 def test_dinner_groups(repo):
     state = call(repo, "GET", "/state")
-    assert [g["id"] for g in state["dinnerGroups"]][:2] == ["auflauf", "salat"]
-    assert state["dinnerGroups"][-1] == {"id": "sonstiges", "name": "Sonstiges"}
-
-    groups = [{"id": "suppe", "name": "Eintöpfe"}, {"name": " Frühstück "}]
-    state = call(repo, "PUT", "/dinner-groups", {"groups": groups})
-    assert state["dinnerGroups"][0] == {"id": "suppe", "name": "Eintöpfe"}
-    assert state["dinnerGroups"][1]["name"] == "Frühstück" and len(state["dinnerGroups"][1]["id"]) == 32
-    call(repo, "PUT", "/dinner-groups", {"groups": [{"id": "x", "name": "A"}, {"id": "x", "name": "B"}]}, status=400)
-    call(repo, "PUT", "/dinner-groups", {"groups": [{"id": "Böse/ID", "name": "A"}]}, status=400)
-    call(repo, "PUT", "/dinner-groups", {"groups": "nein"}, status=400)
+    names = [g["name"] for g in state["dinnerGroups"]]
+    assert len(names) == 14 and names[-1] == "Sonstiges"
+    assert names[:-1] == sorted(names[:-1])
+    call(repo, "PUT", "/dinner-groups", {"groups": []}, status=404)
 
     lasagne = call(repo, "POST", "/recipes", {**LASAGNE, "group": "suppe"})["created"]
     assert call(repo, "GET", "/state")["recipes"][0]["group"] == "suppe"
     call(repo, "PUT", f"/recipes/{lasagne}", {**LASAGNE, "group": "../x"}, status=400)
     state = call(repo, "PUT", f"/recipes/{lasagne}", LASAGNE)
     assert "group" not in state["recipes"][0]
+
+
+def test_old_own_groups_move_to_fixed_list(repo):
+    names = [
+        "Beikost",
+        "Pfannkuchen",
+        "Pizza & Flammkuchen",
+        "Süßes",
+        "Frühstück",
+        "Kartoffelgerichte",
+        "Buddha Bowls",
+        "Feste",
+    ]
+    groups = [{"id": f"alt{i}", "name": n} for i, n in enumerate(names)]
+    repo.put(DINNER_GROUPS, {"id": "all", "groups": [{"id": "suppe", "name": "Suppen"}, *groups]})
+    for i, g in enumerate(["suppe", *(g["id"] for g in groups)]):
+        call(repo, "POST", "/recipes", {**LASAGNE, "name": f"Essen {i}", "group": g})
+    found = [r["group"] for r in call(repo, "GET", "/state")["recipes"]]
+    assert found == ["suppe", "beikost", "kuchen", "pizza", "kuchen", "fruehstueck", "kartoffel", "bowl", "sonstiges"]
 
 
 def test_recipe_no_swipe(repo):

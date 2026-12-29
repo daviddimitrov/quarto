@@ -18,7 +18,7 @@ LINE = "LINE#"
 MEAL = "MEAL#"
 # Eigene Ladenkategorie eines Artikels, ID aus dem normalisierten Namen
 CATEGORY = "CAT#"
-# Rezept-Kategorien für Family Dinner, ein Eintrag mit der ganzen Liste
+# Früher selbst angelegte Rezept-Kategorien, nur noch zum Einordnen alter Rezepte (logic.with_fixed_groups)
 DINNER_GROUPS = "DGROUPS#"
 # Läden neben dem Supermarkt, ein Eintrag mit der ganzen Liste
 STORES = "STORES#"
