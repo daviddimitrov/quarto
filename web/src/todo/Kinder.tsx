@@ -196,7 +196,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       <Kopf titel={GRUPPEN.gesundheit} />
       {gefuellt("gesundheit").length === 0 && !warnung && leer("gesundheit")}
       {gefuellt("gesundheit").length > 0 && (
-        <div className="panel kind-liste">
+        <div className="kind-liste">
           {gefuellt("gesundheit").map((f) => (
             <button key={f.key} type="button" onClick={() => gruppeAnsehen("gesundheit")}>
               <span>{f.label}</span>
@@ -210,7 +210,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       <Kopf titel={GRUPPEN.nummern} knopf="Nummern bearbeiten" onClick={() => setOffen({ art: "gruppe", kind, gruppe: "nummern" })} />
       {gefuellt("nummern").length === 0 && leer("nummern")}
       {gefuellt("nummern").length > 0 && (
-        <div className="panel kind-liste">
+        <div className="kind-liste">
           {gefuellt("nummern").map((f) => (
             <Kopierbar key={f.key} label={f.label} text={anzeige(f, kind.werte[f.key].wert)} />
           ))}
@@ -220,7 +220,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       <Kopf titel="Gut zu wissen" />
       <Hinzu text="Eigenes Feld" onClick={() => setOffen({ art: "feld", kind, id: null })} />
       {eigene.length > 0 && (
-        <div className="panel kind-liste">
+        <div className="kind-liste">
           {eigene.map(([fid, f]) => (
             <button key={fid} type="button" onClick={() => setOffen({ art: "blatt", titel: f.titel, zeilen: [{ text: f.text }], bearbeiten: { art: "feld", kind, id: fid } })}>
               <span>{f.titel}</span>

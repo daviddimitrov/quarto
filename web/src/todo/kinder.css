@@ -30,9 +30,8 @@
 .kind-kontakt-text { flex: 1; min-width: 0; text-align: left; color: var(--text); }
 .kind-kontakt-text b { font-size: var(--fs-text); }
 
-.kinder .kind-liste { padding: 4px 18px; }
-.kind-liste > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; font-size: var(--fs-text); color: var(--text); }
-.kind-liste > * + * { border-top: 1px solid var(--border-soft); }
+.kind-liste { display: grid; gap: 8px; }
+.kind-liste > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 55px; padding: 8px 18px; text-align: left; font-size: var(--fs-text); color: var(--text); }
 .kind-liste span { flex: none; max-width: 45%; color: var(--muted); }
 .kind-liste b { flex: 1; min-width: 0; font-weight: 600; text-align: right; white-space: pre-line; }
 .kind-liste .bi { color: var(--glow); }
