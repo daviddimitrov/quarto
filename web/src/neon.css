@@ -109,7 +109,7 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 
 /* Was essen wir?: Kartenstapel mit Tiefe */
 .swipe { perspective: 900px; }
-.swipe-card { min-height: 380px !important; border-radius: var(--r-karte) !important; justify-content: flex-end; align-items: center; text-align: center; padding: 28px 58px !important; position: relative; z-index: 2;
+.swipe-card { min-height: 380px !important; border-radius: var(--r-karte) !important; justify-content: flex-end; align-items: center; text-align: center; padding: 28px 24px !important; position: relative; z-index: 2;
   background: radial-gradient(90% 60% at 50% 30%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%), linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box !important;
   box-shadow: 0 30px 60px -20px rgba(0,0,0,.8), 0 0 40px -10px var(--glow); }
 .swipe-card h2 { font-size: 38px !important; font-weight: 800; line-height: 1.05; }
@@ -145,14 +145,14 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 
 /* Rezept: Formular in Neon-Gruppen */
 /* Die Karte ist das Feld, kein Kasten im Kasten. Stift und Pfeil zeigen, dass man tippen kann */
-.recipe-form > .field, .ing-row { position: relative; display: block; width: 100%; text-align: left; border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box; }
-.recipe-form > .field { padding: 14px 18px 12px; margin-bottom: 16px; }
-.recipe-form > .field > span { display: block; margin-bottom: 4px; font-size: var(--fs-klein); color: var(--muted); }
-.recipe-form > .field > :is(input, select, textarea) { width: 100%; min-height: 32px; padding: 4px 30px 4px 0; border: 0; border-radius: 0 !important; background: none; box-shadow: none; outline: none; appearance: none; -webkit-appearance: none; color: var(--text); font-size: var(--fs-text); font-weight: 600; }
-.recipe-form > .field > textarea { padding-right: 0; line-height: 1.6; resize: none; }
-.recipe-form > .field:not(.steps-field)::after { content: "\F4CB"; position: absolute; right: 18px; bottom: 18px; font-family: bootstrap-icons; line-height: 1; color: var(--glow); pointer-events: none; }
-.recipe-form > .field:not(.steps-field):has(select)::after { content: "\F282"; }
-.recipe-form > .field:focus-within { box-shadow: 0 0 22px -5px var(--glow); }
+:is(.recipe-form, .import form) > .field, .ing-row { position: relative; display: block; width: 100%; text-align: left; border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box; }
+:is(.recipe-form, .import form) > .field { padding: 14px 18px 12px; margin-bottom: 16px; }
+:is(.recipe-form, .import form) > .field > span { display: block; margin-bottom: 4px; font-size: var(--fs-klein); color: var(--muted); }
+:is(.recipe-form, .import form) > .field > :is(input, select, textarea) { width: 100%; min-height: 32px; padding: 4px 30px 4px 0; border: 0; border-radius: 0 !important; background: none; box-shadow: none; outline: none; appearance: none; -webkit-appearance: none; color: var(--text); font-size: var(--fs-text); font-weight: 600; }
+:is(.recipe-form, .import form) > .field > textarea { padding-right: 0; line-height: 1.6; resize: none; }
+:is(.recipe-form, .import form) > .field:not(.steps-field)::after { content: "\F4CB"; position: absolute; right: 18px; bottom: 18px; font-family: bootstrap-icons, sans-serif; line-height: 1; color: var(--glow); pointer-events: none; }
+:is(.recipe-form, .import form) > .field:not(.steps-field):has(select)::after { content: "\F282"; }
+:is(.recipe-form, .import form) > .field:focus-within { box-shadow: 0 0 22px -5px var(--glow); }
 .recipe-form .section-head { margin: 32px 0 14px; }
 .ing-list { display: grid; gap: 12px; margin-bottom: 32px; }
 .ing-row { display: grid; grid-template: "name name remove" "qty unit unit" / 1fr 1.2fr 44px; gap: 12px; padding: 16px; }
@@ -300,7 +300,7 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 /* Geschenke: Text und Knöpfe nicht am Kartenrand */
 .gift-row { padding: 4px 10px 4px 16px; gap: 12px; }
 /* Was essen wir?: langer Titel bricht um, Seite ohne Scrollen */
-.swipe-card h2 { font-size: var(--fs-zahl) !important; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+.swipe-card h2 { font-size: var(--fs-zahl) !important; line-height: 1.15; overflow-wrap: break-word; text-wrap: balance; }
 .swipe { --swipe-h: min(520px, calc(100dvh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); }
 .swipe-card { min-height: var(--swipe-h) !important; }
 .swipe::before, .swipe::after { height: var(--swipe-h); }
@@ -434,13 +434,11 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 .swipe-card { overflow: hidden; }
 .swipe-last { margin: 10px 0 0; font-size: var(--fs-text); opacity: .75; }
 .swipe-group { font-size: var(--fs-klein); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #FFD36B; }
-.swipe-card .group-logo { flex: 1; width: 128px; min-height: 0; stroke-width: 1.2; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--glow) 70%, transparent)); }
-/* Ränder zeigen die Wischrichtung */
-.swipe-edge { --rand: #3ecf8e; position: absolute; top: 0; bottom: 0; right: 0; width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: var(--fs-klein); color: color-mix(in srgb, var(--rand) 80%, #fff); background: linear-gradient(270deg, color-mix(in srgb, var(--rand) 34%, transparent), transparent); }
-.swipe-edge.no { --rand: #ff5a6e; right: auto; left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--rand) 34%, transparent), transparent); }
-.swipe-edge i { font-size: var(--fs-zahl); }
-.swipe-edge b { writing-mode: vertical-rl; }
-.swipe-edge.no b { transform: rotate(180deg); }
+.swipe-card .group-logo { flex: 1; width: 150px; min-height: 0; stroke-width: .8; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--glow) 70%, transparent)); }
+/* Beim Schieben wird die Karte blass grün (einplanen) oder rot (überspringen), voll ab der Auslöse-Strecke */
+.swipe-card.yes { --ton: #34e04f; }
+.swipe-card.no { --ton: #ff5a6e; }
+.swipe-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ton, transparent); opacity: calc(var(--zug, 0) * .3); }
 /* Feste Kopfzeile wie Purl: Burger, Logo „QUARTO“ im Bereichsverlauf */
 .topbar-mark { width: 20px; height: 20px; flex: none; }
 .topbar-title .logo-text { font-weight: 900; font-style: italic; letter-spacing: .04em; padding-right: .1em; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }

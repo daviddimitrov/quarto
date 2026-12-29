@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
@@ -196,8 +196,8 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
       {next ? (
         <>
           <div
-            className={`swipe-card${dx > 40 ? " yes" : dx < -40 ? " no" : ""}`}
-            style={{ transform: `translateX(${dx}px) rotate(${dx / 20}deg)`, transition: start.current === null ? "transform .2s" : "none" }}
+            className={`swipe-card${dx > 0 ? " yes" : dx < 0 ? " no" : ""}`}
+            style={{ "--zug": Math.min(Math.abs(dx) / 90, 1), transform: `translateX(${dx}px) rotate(${dx / 20}deg)`, transition: start.current === null ? "transform .2s" : "none" } as CSSProperties}
             onPointerDown={(e) => {
               start.current = e.clientX;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -209,12 +209,6 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
               setDx(0);
             }}
           >
-            <span className="swipe-edge no">
-              <i className="bi bi-arrow-left" /> <b>Heute nicht</b>
-            </span>
-            <span className="swipe-edge yes">
-              <i className="bi bi-arrow-right" /> <b>Einplanen</b>
-            </span>
             <GroupLogo id={group?.id ?? "sonstiges"} />
             {group && <span className="swipe-group">{group.name}</span>}
             <h2>{next.name}</h2>
@@ -697,7 +691,7 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
           <input
             inputMode="url"
             value={link}
-            placeholder="https://www.chefkoch.de/rezepte/…"
+            placeholder="chefkoch.de/rezepte/…"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
