@@ -3,6 +3,14 @@
 .rx-panel h2 { margin: 0 0 6px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
 .rx-panel > p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 :is(.rx, .rx-sheet) .tb-knopf { color: #04201D; }
+.rx-panel h2:has(+ .rx-herz) { text-align: center; }
+.rx-herz { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 18px 0 22px; }
+.rx-herz b { flex: 1; font-size: 16px; color: var(--muted); }
+.rx-herz b:first-child { text-align: right; }
+.rx-herz .on { color: var(--text); }
+.rx-herz svg { flex: none; width: 60px; overflow: visible; }
+.rx-herz path { fill: rgba(255, 255, 255, .05); stroke: rgba(255, 255, 255, .35); stroke-width: 2.5; }
+.rx-herz path.on { fill: url(#rx-verlauf); stroke: none; filter: drop-shadow(0 0 6px var(--glow)); }
 .rx .rx-frueher { margin: 26px 0 10px; }
 .rx-alt { width: 100%; min-height: 64px; margin: 0 0 10px !important; padding: 8px 16px; text-align: left; }
 .rx-alt .gift-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

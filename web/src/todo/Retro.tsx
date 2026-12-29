@@ -46,8 +46,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const { runde, frueher } = data;
   const ich = runde?.personen.find((p) => p.ich);
-  const partner = runde?.personen.find((p) => !p.ich);
-  const du = partner?.name ?? "";
+  const du = runde?.personen.find((p) => !p.ich)?.name ?? "";
   const zu = () => setOffen(null);
 
   return (
@@ -68,7 +67,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
         {runde && runde.bereit && (
           <>
             <h2>Ihr seid beide fertig</h2>
-            <p>Setzt euch zusammen an ein Handy. Nehmt euch etwa 40 Minuten, in denen euch niemand stört.</p>
+            <Herz personen={runde.personen} />
             <button type="button" className="tb-knopf" onClick={() => setOffen("gespraech")}>
               {runde.gespraech.seite ? "Weitermachen" : "Zusammen starten"}
             </button>
@@ -77,7 +76,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
         {runde && !runde.bereit && (
           <>
             <h2>{ich?.fertig ? "Du bist fertig" : "Zeit für eure Retro"}</h2>
-            <p>{ich?.fertig ? `${du} füllt noch aus. Danach geht ihr es zusammen durch.` : `${partner?.fertig ? `${du} ist schon fertig. Jetzt fehlst nur noch du.` : "Erst jeder für sich, in Ruhe."} Danach geht ihr es zusammen durch.`}</p>
+            <Herz personen={runde.personen} />
             <button type="button" className="tb-knopf" onClick={() => setOffen(ich?.fertig ? "meine" : "ausfuellen")}>
               {ich?.fertig ? "Meine Antworten" : ich?.antworten ? "Weitermachen" : "Ausfüllen, etwa 10 Minuten"}
             </button>
@@ -132,6 +131,32 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
 }
 
 // ---------- Bausteine ----------
+
+const HAELFTEN = ["M47 82 C16 58 2 42 2 24 C2 10 13 2 24 2 C34 2 43 7 47 15 Z", "M53 82 C84 58 98 42 98 24 C98 10 87 2 76 2 C66 2 57 7 53 15 Z"];
+
+/** Wer schon ausgefüllt hat: je Person leuchtet eine Hälfte. */
+function Herz({ personen }: { personen: RetroRunde["personen"] }) {
+  const namen = personen.map((p) => (
+    <b key={p.name} className={p.fertig ? "on" : ""}>
+      {p.name}
+    </b>
+  ));
+  return (
+    <div className="rx-herz" role="img" aria-label={personen.map((p) => `${p.name} ${p.fertig ? "ist fertig" : "füllt noch aus"}`).join(", ")}>
+      {namen[0]}
+      <svg viewBox="0 0 100 84">
+        <linearGradient id="rx-verlauf" x2="1" y2="1">
+          <stop stopColor="#6BF5E0" />
+          <stop offset="1" stopColor="#1B8FA6" />
+        </linearGradient>
+        {HAELFTEN.map((d, i) => (
+          <path key={d} d={d} className={personen[i]?.fertig ? "on" : ""} />
+        ))}
+      </svg>
+      {namen[1]}
+    </div>
+  );
+}
 
 function Mitgenommen({ retro }: { retro: Pick<RetroFrueher, "gespraech"> & { personen: { name: string; antworten: RetroAntworten | null }[] } }) {
   return (
