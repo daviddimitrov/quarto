@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, terminText, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
+import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, terminIdeen, terminPersonen, terminTag, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
 import type { GiftData, GiftIdea, GiftPerson } from "./types";
 
 const idea = (id: string, extra: Partial<GiftIdea> = {}): GiftIdea => ({ id, name: id, link: "", notiz: "", created: `2026-01-0${id.length}`, verschenkt: null, ...extra });
@@ -63,10 +63,15 @@ describe("Geschenke", () => {
 });
 
 describe("Anlässe", () => {
-  it("zeigt Datum und Personen", () => {
-    const data = { personen: [{ id: "p1", name: "Judith", hiddenFrom: [], ideen: [] }], anlaesse: [], mitglieder: [] };
-    expect(terminText({ id: "t", name: "Weihnachten", regel: "12-24", personen: ["p1"], naechster: "2026-12-24" }, data)).toBe("24.12. · Judith");
-    expect(terminText({ id: "t", name: "Ostern", regel: "ostern", personen: [], naechster: "2027-03-28" }, data)).toBe("Ostern, 28.3. · noch niemand");
-    expect(terminText({ id: "t", name: "Muttertag", regel: "muttertag", personen: [], naechster: "2027-05-09" }, data)).toBe("Muttertag, 9.5. · noch niemand");
+  it("zeigt Datum, Personen und Ideen", () => {
+    const anton: GiftPerson = { id: "p2", name: "Anton", hiddenFrom: [], ideen: [] };
+    const zwei = { ...data, personen: [anton, mama] };
+    const t = { id: "t", name: "Ostern", regel: "ostern", personen: ["p1", "p2"], naechster: "2027-03-28" };
+    expect(terminTag(t)).toBe("28.3.");
+    expect(terminPersonen(t, zwei)).toBe("Anton, Mama");
+    expect(terminIdeen(t, zwei)).toBe("2 Ideen für Anton und Mama");
+    expect(terminIdeen({ ...t, personen: ["p2"] }, zwei)).toBe("Noch keine Idee für Anton");
+    expect(terminPersonen({ ...t, personen: [] }, zwei)).toBe("noch niemand");
+    expect(terminIdeen({ ...t, personen: [] }, zwei)).toBe("Noch niemand eingetragen");
   });
 });

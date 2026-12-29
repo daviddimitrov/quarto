@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { errorText, type TodoApi } from "./api";
+import { daysUntil, parseIso } from "./dates";
 import { Dialog } from "./dialogs";
 import {
   givenIdeas,
@@ -14,17 +15,21 @@ import {
   removePerson,
   removeTermin,
   suggestedAnlass,
-  terminText,
+  terminIdeen,
+  terminPersonen,
+  terminTag,
   upsertIdea,
   upsertPerson,
   upsertTermin,
   verschenktText,
 } from "./geschenke";
+import { useUnterseite } from "../Einstellungsliste";
 import { eingeschraenkt } from "../rechte";
 import type { TodoStore } from "./store";
 import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
 
 const CACHE = "gifts";
+const BASIS = "#/freizeit/geschenke";
 const EMPTY: GiftData = { personen: [], anlaesse: [], mitglieder: [] };
 
 type Edit =
@@ -37,7 +42,7 @@ type Edit =
 /** Geschenke: pro Person Ideen sammeln und festhalten, was wann verschenkt wurde. */
 export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
   const [data, setData] = useState<GiftData | null>(() => store.cached<GiftData>(CACHE));
-  const [open, setOpen] = useState<string[]>([]); // beim Laden immer alles eingeklappt
+  const offen = useUnterseite(); // Person, deren Seite offen ist
   const [me, setMe] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [edit, setEdit] = useState<Edit>(null);
@@ -63,11 +68,6 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
-  const toggle = (id: string) => {
-    const next = open.includes(id) ? open.filter((x) => x !== id) : [...open, id];
-    setOpen(next);
-  };
-
   const fail = (fallback: string) => (e: unknown) => {
     setMessage(errorText(e, fallback));
     load();
@@ -83,52 +83,62 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
       .addPerson(n)
       .then((p) => {
         keep(upsertPerson(data ?? EMPTY, p));
-        if (!open.includes(p.id)) toggle(p.id);
+        window.location.hash = `${BASIS}/${p.id}`;
       })
       .catch(fail("Person konnte nicht angelegt werden."));
   };
 
   const all = data ?? EMPTY;
+  const person = all.personen.find((p) => p.id === offen);
 
   return (
     <section className="gifts">
-      <form className="quick" onSubmit={addPerson}>
-        <i className="bi bi-person-plus" />
-        <input aria-label="Person hinzufügen" placeholder="Person hinzufügen" autoComplete="off" enterKeyHint="done" value={name} onChange={(e) => setName(e.target.value)} />
-      </form>
       {message && <p className="small muted gift-msg">{message}</p>}
-
-      {data !== null && !eingeschraenkt() && (
-        <Termine
-          data={all}
-          open={open.includes("termine")}
-          onToggle={() => toggle("termine")}
-          onEdit={(termin) => setEdit({ kind: "termin", termin })}
-        />
-      )}
-
-      {data === null && <div className="empty">Wird geladen …</div>}
-      {data?.personen.length === 0 && <div className="empty">Noch niemand eingetragen. Oben eine Person anlegen, dann Ideen sammeln.</div>}
-
-      {all.personen.map((p) => (
-        <PersonCard
-          key={p.id}
-          person={p}
-          hidden={hiddenText(p, all)}
-          open={open.includes(p.id)}
-          onToggle={() => toggle(p.id)}
-          onEdit={() => setEdit({ kind: "person", person: p })}
-          onIdea={(idea) => setEdit({ kind: "idea", person: p, idea })}
-          onGive={(idea) => setEdit({ kind: "give", person: p, idea })}
+      {person ? (
+        <PersonSeite
+          key={person.id}
+          person={person}
+          hidden={hiddenText(person, all)}
+          onEdit={() => setEdit({ kind: "person", person })}
+          onIdea={(idea) => setEdit({ kind: "idea", person, idea })}
+          onGive={(idea) => setEdit({ kind: "give", person, idea })}
           onAdd={(ideaName) => {
             setMessage("");
             api
-              .addIdea(p.id, { name: ideaName })
-              .then((idea) => keep(upsertIdea(all, p.id, idea)))
+              .addIdea(person.id, { name: ideaName })
+              .then((idea) => keep(upsertIdea(all, person.id, idea)))
               .catch(fail("Idee konnte nicht gespeichert werden."));
           }}
         />
-      ))}
+      ) : (
+        <>
+          <form className="quick" onSubmit={addPerson}>
+            <i className="bi bi-person-plus" />
+            <input aria-label="Person hinzufügen" placeholder="Person hinzufügen" autoComplete="off" enterKeyHint="done" value={name} onChange={(e) => setName(e.target.value)} />
+          </form>
+          {data === null && <div className="empty">Wird geladen …</div>}
+          {data !== null && !eingeschraenkt() && <Termine data={all} onEdit={(termin) => setEdit({ kind: "termin", termin })} />}
+          {data?.personen.length === 0 && <div className="empty">Noch niemand eingetragen. Oben eine Person anlegen, dann Ideen sammeln.</div>}
+          {all.personen.length > 0 && (
+            <div className="section-head static">
+              <span>Personen</span>
+              <span className="rule" />
+            </div>
+          )}
+          {all.personen.map((p) => (
+            <a key={p.id} className="gift-row gift-wahl" href={`${BASIS}/${p.id}`}>
+              <Initiale name={p.name} />
+              <span className="gift-main">
+                <span className="gift-name">
+                  {p.name} <Zeichen person={p} hidden={hiddenText(p, all)} />
+                </span>
+                <span className="gift-sub">{personSummary(p)}</span>
+              </span>
+              <i className="bi bi-chevron-right gift-hidden" />
+            </a>
+          ))}
+        </>
+      )}
 
       {edit?.kind === "person" && (
         <PersonDialog
@@ -147,6 +157,7 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
             if (!window.confirm(`${edit.person.name} mit allen Ideen löschen?`)) return;
             setEdit(null);
             keep(removePerson(all, edit.person.id));
+            window.location.replace(BASIS);
             api.deletePerson(edit.person.id).catch(fail("Konnte nicht gelöscht werden."));
           }}
         />
@@ -212,11 +223,26 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
   );
 }
 
-function PersonCard({
+const Initiale = ({ name }: { name: string }) => (
+  <span className="gift-kreis" aria-hidden="true">
+    {[...name][0]?.toUpperCase()}
+  </span>
+);
+
+function Zeichen({ person, hidden }: { person: GiftPerson; hidden: string }) {
+  return (
+    <>
+      {hidden && <i className="bi bi-eye-slash gift-hidden" title={hidden} aria-label={hidden} />}
+      {person.privat && <i className="bi bi-lock gift-hidden" title="Privat" aria-label="Privat" />}
+      {person.post && <i className="bi bi-envelope gift-hidden" title="Per Post" aria-label="Per Post" />}
+    </>
+  );
+}
+
+/** Eigene Seite je Person: Ideen sammeln, darunter das Verschenkte. */
+function PersonSeite({
   person,
   hidden,
-  open,
-  onToggle,
   onEdit,
   onIdea,
   onGive,
@@ -224,8 +250,6 @@ function PersonCard({
 }: {
   person: GiftPerson;
   hidden: string;
-  open: boolean;
-  onToggle: () => void;
   onEdit: () => void;
   onIdea: (idea: GiftIdea) => void;
   onGive: (idea: GiftIdea) => void;
@@ -235,23 +259,22 @@ function PersonCard({
   const ideas = openIdeas(person);
   const given = givenIdeas(person);
   return (
-    <section className={`gift-person${open ? " open" : ""}`}>
-      <div className="gift-head">
-        <button type="button" className="gift-toggle" aria-expanded={open} onClick={onToggle}>
-          <i className="bi bi-chevron-right chevron" />
-          <span className="gift-name">{person.name}</span>
-          {hidden && <i className="bi bi-eye-slash gift-hidden" title={hidden} aria-label={hidden} />}
-          {person.privat && <i className="bi bi-lock gift-hidden" title="Privat" aria-label="Privat" />}
-          {person.post && <i className="bi bi-envelope gift-hidden" title="Per Post" aria-label="Per Post" />}
-          <span className="mono muted gift-sum">{personSummary(person)}</span>
-        </button>
-        <button type="button" className="more" aria-label={`${person.name} bearbeiten`} onClick={onEdit}>
+    <>
+      <a className="es-zurueck" href={BASIS}>
+        <i className="bi bi-chevron-left" /> Geschenke
+      </a>
+      <div className="gift-kopf">
+        <Initiale name={person.name} />
+        <div className="gift-main">
+          <h2 className="gift-name">
+            {person.name} <Zeichen person={person} hidden={hidden} />
+          </h2>
+          <span className="gift-sub">{hidden || personSummary(person)}</span>
+        </div>
+        <button type="button" className="gift-give" aria-label={`${person.name} bearbeiten`} onClick={onEdit}>
           <i className="bi bi-three-dots" />
         </button>
       </div>
-      {open && (
-        <div className="gift-body">
-          {hidden && <div className="small muted gift-note">{hidden}</div>}
           <form
             className="quick dashed"
             onSubmit={(e) => {
@@ -310,9 +333,7 @@ function PersonCard({
               ))}
             </>
           )}
-        </div>
-      )}
-    </section>
+    </>
   );
 }
 
@@ -522,36 +543,47 @@ function GiveDialog({
   );
 }
 
-function Termine({ data, open, onToggle, onEdit }: { data: GiftData; open: boolean; onToggle: () => void; onEdit: (t: GiftTermin | null) => void }) {
-  const termine = data.termine ?? [];
+/** Der nächste Anlass groß mit Countdown, die weiteren als schlichte Zeilen. */
+function Termine({ data, onEdit }: { data: GiftData; onEdit: (t: GiftTermin | null) => void }) {
+  const [erster, ...weitere] = data.termine ?? [];
+  const tage = erster ? Math.max(0, daysUntil(erster.naechster)) : 0;
   return (
-    <section className={`gift-person${open ? " open" : ""}`}>
-      <div className="gift-head">
-        <button type="button" className="gift-toggle" aria-expanded={open} onClick={onToggle}>
-          <i className="bi bi-chevron-right chevron" />
-          <span className="gift-name">Anlässe</span>
-          <span className="mono muted gift-sum">{termine.length}</span>
-        </button>
-        <button type="button" className="more" aria-label="Anlass hinzufügen" onClick={() => onEdit(null)}>
+    <>
+      <div className="section-head static">
+        <span>Anlässe</span>
+        <span className="rule" />
+        <button type="button" className="gift-give" aria-label="Anlass hinzufügen" onClick={() => onEdit(null)}>
           <i className="bi bi-plus-lg" />
         </button>
       </div>
-      {open && (
-        <div className="gift-body">
-          <div className="small muted gift-note">2 Monate vorher kommt ein To-do unter Einmalig, fällig 1 Monat vorher.</div>
-          {termine.map((t) => (
-            <button key={t.id} type="button" className="gift-row" onClick={() => onEdit(t)}>
-              <i className="bi bi-calendar-event gift-hidden" />
-              <span className="gift-main">
-                <span className="gift-title">{t.name}</span>
-                <span className="gift-sub mono">{terminText(t, data)}</span>
-              </span>
-            </button>
-          ))}
-          {termine.length === 0 && <div className="small muted gift-note">Noch keine Anlässe. Mit + oben anlegen.</div>}
-        </div>
+      {erster ? (
+        <button type="button" className="gift-held" onClick={() => onEdit(erster)}>
+          <span className="gift-tage">
+            {tage === 0 ? (
+              "Heute"
+            ) : (
+              <>
+                <b>{tage}</b> {tage === 1 ? "Tag" : "Tage"}
+              </>
+            )}
+          </span>
+          <span className="gift-main">
+            <span className="gift-name">{erster.name}</span>
+            <span>{parseIso(erster.naechster).toLocaleDateString("de-DE", { day: "numeric", month: "long" })}</span>
+            <span>{terminIdeen(erster, data)}</span>
+          </span>
+        </button>
+      ) : (
+        <div className="small muted">Noch keine Anlässe. Mit + anlegen.</div>
       )}
-    </section>
+      {weitere.map((t) => (
+        <button key={t.id} type="button" className="gift-zeile" onClick={() => onEdit(t)}>
+          <b>{terminTag(t)}</b>
+          <span className="gift-title">{t.name}</span>
+          <span className="gift-wer">{terminPersonen(t, data)}</span>
+        </button>
+      ))}
+    </>
   );
 }
 
@@ -614,8 +646,9 @@ function TerminDialog({
               {p.name}
             </label>
           ))}
-          {personen.length === 0 && <span className="small muted">Erst unten Personen anlegen.</span>}
+          {personen.length === 0 && <span className="small muted">Erst Personen anlegen.</span>}
         </div>
+        <p className="small muted">2 Monate vorher kommt ein To-do unter Einmalig, fällig 1 Monat vorher.</p>
         <div className="actions">
           {termin && (
             <button type="button" className="btn danger" onClick={() => onDelete(termin)}>

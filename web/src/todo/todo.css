@@ -284,16 +284,21 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 /* Geschenke: aufklappbare Karte pro Person, Ideen darin, Verschenktes darunter */
 .gifts { max-width: 760px; }
 .gift-msg { margin: -6px 0 12px; }
-.gift-person { margin-bottom: 8px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--r-feld); }
-.gift-person.open { border-color: var(--border); }
-.gift-head { display: flex; align-items: center; padding-right: 6px; }
-.gift-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 4px 0 14px; text-align: left; color: var(--text); }
-.gift-person.open .gift-toggle .chevron { transform: rotate(90deg); }
-.gift-name { font-size: var(--fs-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gift-name { margin: 0; font-size: var(--fs-text); font-weight: 700; }
+.gift-kreis { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--gr); color: var(--card); font-size: var(--fs-gross); font-weight: 800; }
+.gift-wahl { margin-bottom: 8px; padding: 6px 16px 6px 12px; text-decoration: none; }
+.gift-kopf { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
+.gift-kopf .gift-kreis { width: 58px; height: 58px; font-size: 24px; }
+.gift-kopf .gift-name { font-size: var(--fs-gross); font-weight: 800; }
+.gift-held { display: flex; align-items: center; gap: 18px; width: 100%; margin-bottom: 8px; padding: 16px 20px; border-radius: var(--r-karte); background: var(--gr); color: var(--card); text-align: left; font-size: var(--fs-klein); font-weight: 600; box-shadow: 0 0 34px -8px var(--glow); }
+.gift-held .gift-main { padding: 0; color: inherit; }
+.gift-held .gift-name { font-size: var(--fs-gross); font-weight: 800; }
+.gift-tage { flex: none; min-width: 52px; text-align: center; font-weight: 700; }
+.gift-tage b { display: block; font-size: 46px; line-height: 1; font-weight: 800; }
+.gift-zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 4px; text-align: left; color: var(--text); }
+.gift-zeile b { flex: none; width: 52px; color: var(--glow); }
+.gift-wer { flex: 1; min-width: 72px; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-klein); color: var(--muted); }
 .gift-hidden { color: var(--faint); font-size: var(--fs-klein); }
-.gift-sum { margin-left: auto; white-space: nowrap; }
-.gift-body { padding: 0 12px 12px; }
-.gift-note { margin: -4px 0 6px 22px; }
 .gift-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 48px; border-bottom: 1px solid var(--border-soft); text-align: left; color: var(--text); }
 .gift-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 0 8px 4px; text-align: left; color: var(--text); }
 .gift-title { font-size: var(--fs-text); line-height: 1.35; }
@@ -304,7 +309,6 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .gift-give { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--r-karte); color: var(--accent); font-size: var(--fs-text); transition: background .12s, border-color .12s; }
 @media (hover: hover) { .gift-give:hover { background: var(--hover); border-color: var(--accent-dim); } }
 .gift-give:active { background: var(--accent-dim); }
-.todo .gift-body .quick { margin-top: 10px; }
 .gift-row.given { border-bottom-color: transparent; min-height: 44px; }
 .gift-row.given .gift-title { color: var(--muted); }
 .gift-row.given .gift-sub { color: var(--faint); font-size: var(--fs-klein); }

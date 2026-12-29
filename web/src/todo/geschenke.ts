@@ -89,11 +89,29 @@ export function regelText(regel: string): string {
   return `${Number(d)}.${Number(m)}.`;
 }
 
-/** „24.12. · Judith, Rosa“ */
-export function terminText(t: GiftTermin, data: GiftData): string {
-  const names = data.personen.filter((p) => t.personen.includes(p.id)).map((p) => p.name);
-  const when = BEWEGLICH[t.regel] ? `${BEWEGLICH[t.regel]}, ${Number(t.naechster.slice(8))}.${Number(t.naechster.slice(5, 7))}.` : regelText(t.regel);
-  return [when, names.join(", ") || "noch niemand"].join(" · ");
+const namen = (t: GiftTermin, data: GiftData) => data.personen.filter((p) => t.personen.includes(p.id));
+
+/** „24.12.“ für das nächste Mal, auch bei Ostern und Muttertag */
+export function terminTag(t: GiftTermin): string {
+  return `${Number(t.naechster.slice(8))}.${Number(t.naechster.slice(5, 7))}.`;
+}
+
+/** „Judith, Rosa“ */
+export function terminPersonen(t: GiftTermin, data: GiftData): string {
+  return (
+    namen(t, data)
+      .map((p) => p.name)
+      .join(", ") || "noch niemand"
+  );
+}
+
+/** „2 Ideen für Mama“, „Noch keine Idee für Judith und Rosa“ */
+export function terminIdeen(t: GiftTermin, data: GiftData): string {
+  const people = namen(t, data);
+  if (!people.length) return "Noch niemand eingetragen";
+  const n = people.reduce((sum, p) => sum + openIdeas(p).length, 0);
+  const anzahl = n === 0 ? "Noch keine Idee" : n === 1 ? "1 Idee" : `${n} Ideen`;
+  return `${anzahl} für ${new Intl.ListFormat("de").format(people.map((p) => p.name))}`;
 }
 
 export function upsertTermin(data: GiftData, t: GiftTermin): GiftData {
