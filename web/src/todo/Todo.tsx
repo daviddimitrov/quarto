@@ -8,7 +8,7 @@ import { Aufbruch } from "./Aufbruch";
 import { GlueckEintrag, GlueckWahl, Gluecksmomente } from "./Gluecksmomente";
 import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
 import { PlanCard, PlanSheet } from "./Morgen";
-import { chosen, PLAN_ID, planDay, planDone, planFor, planTasks, planText } from "./morgen";
+import { PLAN_ID, planDay, planDone, planFor, planTasks } from "./morgen";
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
 import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
 import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wechselId } from "./bauchtagebuch";
@@ -596,7 +596,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                 <button type="button" className="mp-steht" onClick={() => setPlanOpen(true)}>
                   <i className="bi bi-moon-stars" />
                   <span>
-                    {planDay(plan)} steht · {planText(chosen(plan, plan.drin))}
+                    {planDay(plan)} steht
                   </span>
                   <u>Ändern</u>
                 </button>
