@@ -2,29 +2,32 @@
 
 export const UNITS = ["Stück", "g", "kg", "ml", "l", "EL", "TL", "Packung", "Dose", "Bund", "Prise"] as const;
 
-export type EinkaufView = "liste" | "dinner" | "swipe" | "haushalt" | "lebensmittel" | "kochen" | "rezept" | "einstellungen";
+export type EinkaufView = "liste" | "dinner" | "swipe" | "haushalt" | "lebensmittel" | "laeden" | "kochen" | "rezept" | "einstellungen";
 
-const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel", "kochen", "rezept", "einstellungen"];
+const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel", "laeden", "kochen", "rezept", "einstellungen"];
 
 export interface Route {
   view: EinkaufView;
-  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept, „import“ für den Rezept-Import. */
+  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept, „import“ für den Rezept-Import. Bei Läden die Laden-ID. */
   id?: string;
+  /** Unterseite eines Ladens: bearbeiten oder Artikel hinzufügen. Ohne ist es „Ich bin hier“. */
+  sub?: "bearbeiten" | "artikel";
 }
 
 /** `#/einkauf`, `#/einkauf/haushalt`, `#/einkauf/kochen/<id>` usw. Alles andere zeigt die Einkaufsliste. */
 export function einkaufRoute(hash: string): Route {
-  const [, key, id] = hash.replace(/^#\/?/, "").split("/");
+  const [, key, id, sub] = hash.replace(/^#\/?/, "").split("/");
   const view = VIEW_KEYS.find((v) => v === key);
   if (!view) return { view: "liste" };
   // Nur echte IDs (uuid hex) aus der Adresszeile übernehmen, sonst landet z. B. "../" im API-Pfad
   if (view === "kochen" || view === "rezept") return id && /^[\w-]+$/.test(id) ? { view, id } : { view: "dinner" };
+  if (view === "laeden" && id && /^[\w-]+$/.test(id)) return sub === "bearbeiten" || sub === "artikel" ? { view, id, sub } : { view, id };
   return { view };
 }
 
 export function routeHash(route: Route): string {
   if (route.view === "liste") return "#/einkauf";
-  return route.id ? `#/einkauf/${route.view}/${encodeURIComponent(route.id)}` : `#/einkauf/${route.view}`;
+  return ["#/einkauf", route.view, ...(route.id ? [encodeURIComponent(route.id)] : []), ...(route.sub ? [route.sub] : [])].join("/");
 }
 
 const PLURALS: Record<string, string> = { Packung: "Packungen", Dose: "Dosen", Prise: "Prisen" };
@@ -128,8 +131,8 @@ export interface Suggestion {
   name: string;
   unit: string;
   category?: string;
-  /** ID des Ladens, fehlt beim Supermarkt. */
-  store?: string;
+  /** IDs der Läden, fehlt beim Supermarkt. */
+  stores?: string[];
 }
 
 /**
@@ -166,8 +169,8 @@ export interface IngredientForm {
   qty: string;
   unit: string;
   pantry: boolean;
-  /** Neu gewählter Laden, fehlt solange niemand etwas ändert. */
-  store?: string;
+  /** Neu gewählte Läden, fehlen solange niemand etwas ändert. */
+  stores?: string[];
 }
 
 let formKey = 0;
@@ -290,24 +293,65 @@ export function categoryFor(name: string, suggestions: Suggestion[]): string {
   return suggestions.find((s) => norm(s.name) === key)?.category ?? OTHER_CATEGORY;
 }
 
-/** Laden eines Artikelnamens, leer heißt Supermarkt. `fallback` gilt für noch unbekannte Namen. */
-export function storeFor(name: string, known: { name: string; store?: string }[], fallback = ""): string {
+type InStores = { stores?: string[] };
+type Shop = { id: string; name: string };
+
+/** Alle Läden, der Supermarkt (leere ID) zuerst. */
+export const allStores = (stores: Shop[]): Shop[] => [{ id: "", name: SUPERMARKET }, ...stores];
+
+/** Läden eines Artikels, ohne Angabe nur der Supermarkt. */
+export const storesOf = (item: InStores): string[] => (item.stores?.length ? item.stores : [""]);
+
+/** Läden eines Artikelnamens. `fallback` gilt für noch unbekannte Namen. */
+export function storesFor(name: string, known: ({ name: string } & InStores)[], fallback = [""]): string[] {
   const key = norm(name);
   const found = known.find((s) => norm(s.name) === key);
-  return found ? (found.store ?? "") : fallback;
+  return found ? storesOf(found) : fallback;
 }
 
-/** Nur die Artikel, deren gewählter Laden vom gemerkten abweicht. */
-export function storeChanges(rows: { name: string; store?: string }[], suggestions: Suggestion[]): { name: string; store: string }[] {
-  return rows.flatMap(({ name, store }) => (name.trim() && store !== undefined && store !== storeFor(name, suggestions) ? [{ name: name.trim(), store }] : []));
+/** Laden an- oder abwählen. Der Supermarkt ist nur Standard: Der erste andere Laden ersetzt ihn, ohne Laden gilt er wieder. */
+export function toggleStore(ids: string[], id: string): string[] {
+  if (ids.includes(id)) return storesOf({ stores: ids.filter((i) => i !== id) });
+  return ids.some(Boolean) ? [...ids, id] : [id];
 }
 
-/** Offene Zeilen je Laden: erst Supermarkt (leere ID), dann die anderen in ihrer Reihenfolge. Läden ohne Zeilen fallen weg. */
-export function groupByStore<T extends { store?: string }>(items: T[], stores: { id: string; name: string }[]): { id: string; name: string; items: T[] }[] {
-  const known = new Set(stores.map((s) => s.id));
-  return [{ id: "", name: SUPERMARKET }, ...stores]
-    .map((s) => ({ ...s, items: items.filter((i) => (i.store && known.has(i.store) ? i.store : "") === s.id) }))
-    .filter((s) => s.items.length > 0);
+/** Nur die Artikel, deren gewählte Läden von den gemerkten abweichen. */
+export function storeChanges(rows: ({ name: string } & InStores)[], suggestions: Suggestion[]): { name: string; stores: string[] }[] {
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+  return rows.flatMap(({ name, stores }) => (name.trim() && stores && !same(stores, storesFor(name, suggestions)) ? [{ name: name.trim(), stores }] : []));
+}
+
+/** Namen der Läden eines Artikels in fester Reihenfolge. */
+export const storeNames = (ids: string[], stores: Shop[]): string[] => allStores(stores).flatMap((s) => (ids.includes(s.id) ? [s.name] : []));
+
+/** Offene Zeilen je Laden, jede nur einmal: im ersten ihrer Läden, Supermarkt vorn. Läden ohne Zeilen fallen weg. */
+export function groupByStore<T extends InStores>(items: T[], stores: Shop[]): (Shop & { items: T[] })[] {
+  const all = allStores(stores);
+  const home = (item: T) => all.find((s) => storesOf(item).includes(s.id))?.id ?? "";
+  return all.map((s) => ({ ...s, items: items.filter((i) => home(i) === s.id) })).filter((s) => s.items.length > 0);
+}
+
+export type Source = "haushalt" | "lebensmittel" | "rezept";
+
+export interface Article extends Suggestion {
+  sources: Source[];
+  /** Woher der Artikel kommt, z. B. „Lebensmittel, Pfannkuchen“. */
+  origin: string;
+}
+
+/** Alle bekannten Artikel mit ihrer Herkunft aus Haushalt, Lebensmittel und Rezepten. */
+export function articles(state: { suggestions: Suggestion[]; staples: { list: "haushalt" | "lebensmittel"; name: string }[]; recipes: { name: string; ingredients: { name: string }[] }[] }): Article[] {
+  const labels = new Map<string, Map<string, Source>>();
+  const add = (name: string, label: string, source: Source) => {
+    const key = norm(name);
+    labels.set(key, (labels.get(key) ?? new Map<string, Source>()).set(label, source));
+  };
+  for (const s of state.staples) add(s.name, s.list === "haushalt" ? "Haushalt" : "Lebensmittel", s.list);
+  for (const r of state.recipes) for (const i of r.ingredients) add(i.name, r.name, "rezept");
+  return state.suggestions.map((s) => {
+    const found = labels.get(norm(s.name));
+    return { ...s, sources: [...new Set(found?.values())], origin: [...(found?.keys() ?? [])].join(", ") };
+  });
 }
 
 export interface CategorySection<T> {

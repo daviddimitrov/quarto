@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { Dialog } from "../todo/dialogs";
 import type { ItemInput, Store } from "./api";
-import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, storeFor, SUPERMARKET, type Suggestion } from "./logic";
+import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, storeNames, storesFor, toggleStore, allStores, type Suggestion } from "./logic";
 import { newId } from "./offline";
 
 /** Vorschläge unter einem Eingabefeld. onMouseDown statt onClick, damit das Feld den Fokus behält. */
@@ -159,55 +159,93 @@ export function QtyFields({
   );
 }
 
-/** Laden wählen. „+ Neuer Laden …“ legt ihn beim Verlassen des Felds an und wählt ihn gleich aus. */
-export function StoreSelect({ value, stores, onChange, onNew }: { value: string; stores: Store[]; onChange: (id: string) => void; onNew: (store: Store) => void }) {
+/** Läden an- und abwählen, in denen es den Artikel gibt. „+ Neu“ legt einen Laden beim Verlassen des Felds an und wählt ihn gleich aus. */
+function StorePicker({ value, stores, onChange, onNew }: { value: string[]; stores: Store[]; onChange: (ids: string[]) => void; onNew: (store: Store) => void }) {
   // Name, der gerade getippt wird, null = Auswahl
   const [typed, setTyped] = useState<string | null>(null);
-  // Bis der Server geantwortet hat, steht der neue Laden noch nicht in `stores`
-  const [added, setAdded] = useState<Store | null>(null);
-  const all = added && !stores.some((s) => s.id === added.id) ? [...stores, added] : stores;
+  // Bis der Server geantwortet hat, stehen neue Läden noch nicht in `stores`
+  const [added, setAdded] = useState<Store[]>([]);
+  const all = allStores([...stores, ...added.filter((a) => !stores.some((s) => s.id === a.id))]);
   const finish = () => {
     const name = typed?.replace(/\s+/g, " ").trim() ?? "";
     setTyped(null);
     if (!name) return;
-    const same = [{ id: "", name: SUPERMARKET }, ...all].find((s) => s.name.toLowerCase() === name.toLowerCase());
+    const same = all.find((s) => s.name.toLowerCase() === name.toLowerCase());
     const store = same ?? { id: newId(), name };
     if (!same) {
-      setAdded(store);
+      setAdded([...added, store]);
       onNew(store);
     }
-    onChange(store.id);
+    if (!value.includes(store.id)) onChange(toggleStore(value, store.id));
   };
-  if (typed !== null)
-    return (
-      <input
-        className="inline-input"
-        aria-label="Name des neuen Ladens"
-        placeholder="Name des Ladens"
-        maxLength={80}
-        autoFocus
-        autoCapitalize="words"
-        enterKeyHint="done"
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        onBlur={finish}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          e.currentTarget.blur();
-        }}
-      />
-    );
   return (
-    <select className="inline-input" aria-label="Laden" value={all.some((s) => s.id === value) ? value : ""} onChange={(e) => (e.target.value === "+neu" ? setTyped("") : onChange(e.target.value))}>
-      <option value="">{SUPERMARKET}</option>
-      {all.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-      <option value="+neu">+ Neuer Laden …</option>
-    </select>
+    <div className="field" role="group" aria-label="Gibt es bei">
+      <span>Gibt es bei</span>
+      <div className="pills">
+        {all.map((s) => (
+          <button key={s.id} type="button" className={value.includes(s.id) ? "on" : ""} aria-pressed={value.includes(s.id)} onClick={() => onChange(toggleStore(value, s.id))}>
+            {s.name}
+          </button>
+        ))}
+        {typed === null ? (
+          <button type="button" aria-label="Neuer Laden" onClick={() => setTyped("")}>
+            <i className="bi bi-plus-lg" /> Neu
+          </button>
+        ) : (
+          <input
+            aria-label="Name des neuen Ladens"
+            placeholder="Name des Ladens"
+            maxLength={80}
+            autoFocus
+            autoCapitalize="words"
+            enterKeyHint="done"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onBlur={finish}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              e.currentTarget.blur();
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Zeigt die Läden eines Artikels, Antippen öffnet die Auswahl. */
+export function StoreButton({ name, value, stores, onChange, onNew }: { name: string; value: string[]; stores: Store[]; onChange: (ids: string[]) => void; onNew: (store: Store) => void }) {
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const close = () => setPicked(null);
+  return (
+    <>
+      <button type="button" className="inline-input store-btn" onClick={() => setPicked(value)}>
+        <i className="bi bi-shop" />
+        <span>{storeNames(value, stores).join(", ")}</span>
+        <i className="bi bi-chevron-down" />
+      </button>
+      {picked && (
+        <Dialog title={name || "Läden"} small onClose={close}>
+          <StorePicker value={picked} stores={stores} onChange={setPicked} onNew={onNew} />
+          <div className="actions">
+            <button type="button" className="btn" onClick={close}>
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                close();
+                onChange(picked);
+              }}
+            >
+              Übernehmen
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -234,21 +272,21 @@ export function ItemDialog({
   suggestions: Suggestion[];
   stores: Store[];
   onNewStore: (store: Store) => void;
-  onSave: (item: ItemInput, store: string) => void;
+  onSave: (item: ItemInput, stores: string[]) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(qtyText(item.qty));
   const [unit, setUnit] = useState(item.unit ?? "");
-  const [picked, setPicked] = useState<string | null>(null);
-  // Beim Umbenennen behält der Artikel seinen Laden, außer der neue Name hat schon einen
-  const store = picked ?? storeFor(name, suggestions, storeFor(item.name, suggestions));
+  const [picked, setPicked] = useState<string[] | null>(null);
+  // Beim Umbenennen behält der Artikel seine Läden, außer der neue Name hat schon welche
+  const itemStores = picked ?? storesFor(name, suggestions, storesFor(item.name, suggestions));
   const parsed = parseQty(qty);
   const valid = name.trim() !== "" && !Number.isNaN(parsed);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit }, store);
+    if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit }, itemStores);
   };
   return (
     <Dialog title={title} small onClose={onClose}>
@@ -265,10 +303,7 @@ export function ItemDialog({
           </label>
         )}
         <QtyFields qty={qty} unit={unit} onQty={setQty} onUnit={setUnit} />
-        <div className="field">
-          <span>Laden</span>
-          <StoreSelect value={store} stores={stores} onChange={setPicked} onNew={onNewStore} />
-        </div>
+        <StorePicker value={itemStores} stores={stores} onChange={setPicked} onNew={onNewStore} />
         <div className="actions">
           {onDelete && (
             <button type="button" className="btn danger" onClick={onDelete} style={{ marginRight: "auto" }}>

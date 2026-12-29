@@ -202,24 +202,38 @@ def upsert_store(stores: list[dict[str, str]], store_id: str, name: str) -> list
     return [*stores, new]
 
 
-def clean_item_stores(value: Any) -> list[dict[str, str]]:
-    """Artikel und ihr Laden, `store` leer heißt Supermarkt. Derselbe Artikel nur einmal, der letzte zählt."""
+def clean_item_stores(value: Any) -> list[dict[str, Any]]:
+    """Artikel und ihre Läden, die leere ID steht für den Supermarkt. Derselbe Artikel nur einmal, der letzte zählt."""
     if not isinstance(value, list) or not value or len(value) > MAX_INGREDIENTS:
         raise InvalidInput(f"items muss eine Liste mit 1 bis {MAX_INGREDIENTS} Artikeln sein")
-    result: dict[str, dict[str, str]] = {}
+    result: dict[str, dict[str, Any]] = {}
     for raw in value:
         if not isinstance(raw, dict):
             raise InvalidInput("Artikel ungültig")
         name = clean_name(raw.get("name"))
-        store = clean_store_id(raw["store"]) if raw.get("store") else ""
-        result[norm(name)] = {"id": cat.override_id(norm(name)), "name": name, "store": store}
+        stores = raw.get("stores")
+        if not isinstance(stores, list) or len(stores) > MAX_STORES + 1:
+            raise InvalidInput("Läden ungültig")
+        ids = list(dict.fromkeys(s if s == "" else clean_store_id(s) for s in stores))
+        result[norm(name)] = {"id": cat.override_id(norm(name)), "name": name, "stores": ids}
     return list(result.values())
 
 
-def store_map(state: dict[str, Any]) -> dict[str, str]:
-    """Laden je normalisiertem Namen. Artikel eines gelöschten Ladens fehlen, für sie gilt wieder der Supermarkt."""
-    known = {s["id"] for s in store_list(state)}
-    return {norm(i["name"]): i["store"] for i in state.get("item_stores", []) if i["store"] in known}
+def item_store_ids(item: dict[str, Any]) -> list[str]:
+    """Bis zum 29.12.2026 gespeicherte Artikel haben genau einen Laden im Feld `store`."""
+    return item["stores"] if "stores" in item else [item["store"]]
+
+
+def only_supermarket(ids: list[str]) -> bool:
+    """Standard, wird nicht gespeichert."""
+    return not any(ids)
+
+
+def store_map(state: dict[str, Any]) -> dict[str, list[str]]:
+    """Läden je normalisiertem Namen, Supermarkt zuerst. Artikel nur im Supermarkt (auch nach dem Löschen) fehlen."""
+    order = ["", *(s["id"] for s in store_list(state))]
+    found = {norm(i["name"]): [s for s in order if s in item_store_ids(i)] for i in state.get("item_stores", [])}
+    return {name: ids for name, ids in found.items() if not only_supermarket(ids)}
 
 
 def clean_steps(value: Any) -> list[str]:
@@ -396,7 +410,7 @@ def uncategorized(state: dict[str, Any]) -> list[str]:
 
 
 def suggestions(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """Gemeinsamer Artikelkatalog: jeder Name einmal, mit zuletzt genutzter Einheit, Ladenkategorie und Laden."""
+    """Gemeinsamer Artikelkatalog: jeder Name einmal, mit zuletzt genutzter Einheit, Ladenkategorie und Läden."""
     seen: dict[str, dict[str, Any]] = {}
     overrides = category_map(state)
     stores = store_map(state)
@@ -406,7 +420,7 @@ def suggestions(state: dict[str, Any]) -> list[dict[str, Any]]:
         if key not in seen:
             seen[key] = {"name": name, "unit": unit, "category": category_of(name, overrides)}
             if key in stores:
-                seen[key]["store"] = stores[key]
+                seen[key]["stores"] = stores[key]
 
     for recipe in state["recipes"]:
         for ing in recipe.get("ingredients", []):
@@ -415,7 +429,7 @@ def suggestions(state: dict[str, Any]) -> list[dict[str, Any]]:
         add(staple["name"], staple.get("unit", ""))
     for line in state["lines"]:
         add(line["name"], line.get("unit", ""))
-    # Auch wenn der Artikel gerade nirgends steht, bleibt sein Laden bekannt
+    # Auch wenn der Artikel gerade nirgends steht, bleiben seine Läden bekannt
     for item in state.get("item_stores", []):
         if norm(item["name"]) in stores:
             add(item["name"], "")

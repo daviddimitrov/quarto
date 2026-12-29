@@ -92,11 +92,11 @@ describe("EinkaufApi", () => {
     const api = new EinkaufApi(config);
     await api.saveStore({ id: "x", name: "Hofladen" });
     await api.deleteStore("x");
-    await api.saveItemStores([{ name: "Eier", store: "x" }]);
+    await api.saveItemStores([{ name: "Eier", stores: ["", "x"] }]);
     expect(sent(fetch)).toEqual([
       ["POST", "/api/einkauf/stores", { id: "x", name: "Hofladen" }],
       ["DELETE", "/api/einkauf/stores/x", undefined],
-      ["PUT", "/api/einkauf/item-stores", { items: [{ name: "Eier", store: "x" }] }],
+      ["PUT", "/api/einkauf/item-stores", { items: [{ name: "Eier", stores: ["", "x"] }] }],
     ]);
   });
 

@@ -19,8 +19,8 @@ export interface Group {
   editable: boolean;
   /** Ladenkategorie, z. B. „obst-gemuese“. Fehlt bei einem Stand aus der Zeit vor den Kategorien. */
   category?: string;
-  /** ID des Ladens, leer oder fehlend heißt Supermarkt. */
-  store?: string;
+  /** IDs der Läden, in denen es den Artikel gibt. Die leere ID ist der Supermarkt, fehlend heißt nur dort. */
+  stores?: string[];
 }
 
 /** Laden neben dem Supermarkt, vom Haushalt selbst angelegt. */
@@ -209,8 +209,8 @@ export class EinkaufApi {
   /** Laden anlegen, mit bekannter ID umbenennen. */
   saveStore = (store: Store) => this.request("POST", "/stores", store);
   deleteStore = (id: string) => this.request("DELETE", `/stores/${encodeURIComponent(id)}`);
-  /** Laden je Artikelname, gilt überall. `store` leer heißt Supermarkt. */
-  saveItemStores = (items: { name: string; store: string }[]) => this.request("PUT", "/item-stores", { items });
+  /** Läden je Artikelname, gilt überall. Die leere ID steht für den Supermarkt. */
+  saveItemStores = (items: { name: string; stores: string[] }[]) => this.request("PUT", "/item-stores", { items });
 
   addStaple = (list: ListKind, item: ItemInput) => this.request("POST", "/staples", { list, ...item });
   editStaple = (id: string, list: ListKind, item: ItemInput) => this.request("PUT", `/staples/${encodeURIComponent(id)}`, { list, ...item });

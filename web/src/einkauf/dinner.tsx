@@ -4,8 +4,8 @@ import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe
 import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, storeChanges, storeFor, UNITS, urlHost, type IngredientForm } from "./logic";
-import { NameField, StoreSelect } from "./parts";
+import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, storeChanges, storesFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { NameField, StoreButton } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
 
@@ -275,7 +275,7 @@ function IngredientRow({
         ))}
       </select>
       <div className="ing-store">
-        <StoreSelect value={row.store ?? storeFor(row.name, suggestions)} stores={stores} onChange={(store) => onChange({ ...row, store })} onNew={onNewStore} />
+        <StoreButton name={row.name} value={row.stores ?? storesFor(row.name, suggestions)} stores={stores} onChange={(ids) => onChange({ ...row, stores: ids })} onNew={onNewStore} />
       </div>
       <button
         type="button"

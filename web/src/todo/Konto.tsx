@@ -547,12 +547,11 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
 }
 
 /** Einstellungen in Einkauf und Freizeit, auch für Konten mit Rolle: Mitteilungen und Anmeldung. */
-export function KontoEinfach({ api, basis, bereich, children }: { api: TodoApi; basis: string; bereich: "einkauf" | "freizeit"; /** Eigene Gruppen des Bereichs, stehen oben. */ children?: ReactNode }) {
+export function KontoEinfach({ api, basis, bereich }: { api: TodoApi; basis: string; bereich: "einkauf" | "freizeit" }) {
   const seite = useUnterseite();
   if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={basis} />;
   return (
     <Seite>
-      {children}
       <PushBereich api={api} bereich={bereich} />
       <PushDevice api={api} />
       <AnmeldungGruppe basis={basis} />
