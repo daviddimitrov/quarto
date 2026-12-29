@@ -25,8 +25,8 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 | `STAPLE#<id>` | Artikel der Liste Haushalt oder Lebensmittel mit Standardmenge |
 | `LINE#<id>` | Zeile der Einkaufsliste, Herkunft `manual`, `staple`, `meal` oder `extra` (von Hand erhöht) |
 | `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein |
-| `STORES#all` | Läden neben dem Supermarkt `{id, name}`. Fehlt der Eintrag, gelten dm und Rossmann |
-| `ISTORE#<hash>` | Läden eines Artikelnamens in `stores` (ID aus dem normalisierten Namen), ältere Einträge haben einen einzelnen in `store`. Ohne Eintrag gilt der Supermarkt |
+| `STORES#all` | Läden `{id, name}`. Fehlt der Eintrag, gelten dm und Rossmann |
+| `ISTORE#<hash>` | Läden eines Artikelnamens in `stores` (ID aus dem normalisierten Namen), ältere Einträge haben einen einzelnen in `store`. Ohne Eintrag hat der Artikel noch keinen Laden |
 | `CAT#<hash>` | Ladenkategorie eines Artikelnamens (ID aus dem normalisierten Namen), `source` = `ki` oder `schaetzung` |
 
 ## Regeln
@@ -39,7 +39,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 - Menge anpassen (z. B. nach dem Blick in den Vorrat): Tippen auf eine Zeile öffnet Minus/Plus (50 g, 0,1 kg/l, sonst 1) und das Zahlenfeld, bei 0 wird sie entfernt. Das geht auch bei Sammelzeilen aus Rezepten: die älteste Zeile behält ihre Menge, spätere werden kleiner oder fallen weg, mehr kommt auf die letzte. Die Einheit lässt sich nur bei einer einzelnen Zeile ändern.
 - Die Vorschläge beim Tippen kommen aus allen Namen in Rezepten, Listen und Einkaufsliste.
 - Die Einkaufsliste ist nach Ladenkategorie gruppiert, in der Reihenfolge eines typischen Supermarkts (Obst & Gemüse zuerst, Tiefkühl zuletzt), darin alphabetisch. Die Kategorien sind fest (`categories.py`). Jeden neuen Artikelnamen ordnet der KI-Assistent einmal zu (Lambda `quarto-assistent`, Claude Haiku über Bedrock, Monatsdeckel 1 $), bis zu 50 Namen pro Anfrage, das Ergebnis wird gemerkt. Antwortet er nicht (noch nicht deployt, Deckel erreicht, Fehler), gilt eine Stichwort-Schätzung und der Container fragt 10 Minuten nicht nach. Von Hand legt niemand Kategorien fest. Offline Hinzugefügtes bekommt die Kategorie aus dem Katalog, sonst bis zum nächsten Stand „Sonstiges“.
-- Läden: Ein Artikel kann in mehreren Läden stehen, ohne Wahl gehört er zum Supermarkt. Die Wahl gilt für den Artikelnamen überall und geht auf der Einkaufsliste, in Haushalt, Lebensmittel, bei Zutaten und unter „Läden“. Auf der Einkaufsliste steht jede Zeile nur einmal, im ersten ihrer Läden (Supermarkt zuerst), mit dem Hinweis „auch bei …“. Unter „Läden“ legt man Läden an, benennt sie um, löscht sie und fügt Artikel hinzu. „Ich bin hier“ zeigt die offenen Zeilen des Ladens und was es dort sonst noch gibt. Beim Löschen gehen Artikel, die es nur dort gab, zurück zum Supermarkt. Läden anlegen, umbenennen und löschen geht nur mit Netz, zuordnen auch offline.
+- Läden: Ein Artikel kann in mehreren Läden stehen. Einen Standardladen gibt es nicht. Wer einen neuen Artikel anlegt (Einkaufsliste, Haushalt, Lebensmittel, Zutaten), wählt mindestens einen Laden, das prüft nur die App. Artikel ohne Laden (Siri, Bestand, gelöschter Laden) stehen auf der Einkaufsliste zuletzt unter „Ohne Laden“ und lassen sich unter „Läden“ Karte für Karte zuordnen. Die Wahl gilt für den Artikelnamen überall. Die Einkaufsliste hat Reiter: „Alle“ zeigt jede Zeile einmal im ersten ihrer Läden mit dem Hinweis „auch bei …“, der Reiter eines Ladens zeigt nur dessen Zeilen. „Ich bin hier“ zeigt dort zusätzlich, was es im Laden sonst noch gibt. Überschriften der Ladenkategorien erscheinen je Laden ab vier Kategorien. Läden anlegen, umbenennen und löschen geht nur mit Netz, zuordnen auch offline.
 
 ## API
 
@@ -55,7 +55,7 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | POST | `/api/einkauf/finish` | Einkauf abschließen, mit `{ids}` nur diese Zeilen |
 | POST | `/api/einkauf/stores` | Laden anlegen oder umbenennen `{id?, name}` |
 | DELETE | `/api/einkauf/stores/{id}` | Laden löschen |
-| PUT | `/api/einkauf/item-stores` | Läden je Artikel `{items: [{name, stores}]}`, die leere ID steht für den Supermarkt |
+| PUT | `/api/einkauf/item-stores` | Läden je Artikel `{items: [{name, stores}]}`, leer heißt ohne Laden |
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |
 | POST | `/api/einkauf/staples/{id}/toggle` | auf die Einkaufsliste setzen oder herunternehmen, mit `{open, line?}` genau diesen Zustand |

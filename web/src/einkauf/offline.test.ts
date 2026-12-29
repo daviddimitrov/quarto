@@ -62,6 +62,9 @@ describe("applyOp", () => {
     expect(added.list[0].stores).toEqual(["dm"]);
     const moved = applyOp(added, { type: "stores", name: "äpfel", stores: ["", "dm"] });
     expect([moved.list[0].stores, moved.suggestions[0].stores]).toEqual([["", "dm"], ["", "dm"]]);
+    // Neuer Artikel: erst der Laden, dann die Zeile, beides noch ohne Server
+    const fresh = applyOp(applyOp(s, { type: "stores", name: "Trüffelöl", stores: ["dm"] }), { type: "add", id: "t", item: { name: "Trüffelöl", qty: null, unit: "" } });
+    expect(fresh.list[0].stores).toEqual(["dm"]);
     const other = applyOp(s, { type: "add", id: "y", item: { name: "Geschenkband", qty: null, unit: "" } });
     expect(other.list[0].category).toBe("sonstiges");
   });

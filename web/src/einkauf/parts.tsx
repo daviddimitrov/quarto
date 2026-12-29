@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Dialog } from "../todo/dialogs";
 import type { ItemInput, Store } from "./api";
-import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, storeNames, storesFor, toggleStore, allStores, type Suggestion } from "./logic";
+import { UNITS, formatQty, matchSuggestions, parseQty, parseQuick, qtyStep, stepQty, storeNames, storesFor, toggleStore, type Suggestion } from "./logic";
 import { newId } from "./offline";
 
 /** Vorschläge unter einem Eingabefeld. onMouseDown statt onClick, damit das Feld den Fokus behält. */
@@ -160,12 +160,12 @@ export function QtyFields({
 }
 
 /** Läden an- und abwählen, in denen es den Artikel gibt. „+ Neu“ legt einen Laden beim Verlassen des Felds an und wählt ihn gleich aus. */
-function StorePicker({ value, stores, onChange, onNew }: { value: string[]; stores: Store[]; onChange: (ids: string[]) => void; onNew: (store: Store) => void }) {
+function StorePicker({ big, value, stores, onChange, onNew }: { /** Große Knöpfe mit Symbol für die Zuordnen-Karte. */ big?: boolean; value: string[]; stores: Store[]; onChange: (ids: string[]) => void; onNew: (store: Store) => void }) {
   // Name, der gerade getippt wird, null = Auswahl
   const [typed, setTyped] = useState<string | null>(null);
   // Bis der Server geantwortet hat, stehen neue Läden noch nicht in `stores`
   const [added, setAdded] = useState<Store[]>([]);
-  const all = allStores([...stores, ...added.filter((a) => !stores.some((s) => s.id === a.id))]);
+  const all = [...stores, ...added.filter((a) => !stores.some((s) => s.id === a.id))];
   const finish = () => {
     const name = typed?.replace(/\s+/g, " ").trim() ?? "";
     setTyped(null);
@@ -179,17 +179,18 @@ function StorePicker({ value, stores, onChange, onNew }: { value: string[]; stor
     if (!value.includes(store.id)) onChange(toggleStore(value, store.id));
   };
   return (
-    <div className="field" role="group" aria-label="Gibt es bei">
-      <span>Gibt es bei</span>
-      <div className="pills">
+    <div className={big ? undefined : "field"} role="group" aria-label="Gibt es bei">
+      {!big && <span>Gibt es bei</span>}
+      <div className={big ? "store-grid" : "pills"}>
         {all.map((s) => (
           <button key={s.id} type="button" className={value.includes(s.id) ? "on" : ""} aria-pressed={value.includes(s.id)} onClick={() => onChange(toggleStore(value, s.id))}>
+            {big && <i className={`bi ${value.includes(s.id) ? "bi-check-circle-fill" : "bi-shop"}`} />}
             {s.name}
           </button>
         ))}
         {typed === null ? (
-          <button type="button" aria-label="Neuer Laden" onClick={() => setTyped("")}>
-            <i className="bi bi-plus-lg" /> Neu
+          <button type="button" className="new" aria-label="Neuer Laden" onClick={() => setTyped("")}>
+            <i className="bi bi-plus-lg" /> {big ? "Neuer Laden" : "Neu"}
           </button>
         ) : (
           <input
@@ -222,7 +223,7 @@ export function StoreButton({ name, value, stores, onChange, onNew }: { name: st
     <>
       <button type="button" className="inline-input store-btn" onClick={() => setPicked(value)}>
         <i className="bi bi-shop" />
-        <span>{storeNames(value, stores).join(", ")}</span>
+        <span>{storeNames(value, stores).join(", ") || "Laden wählen"}</span>
         <i className="bi bi-chevron-down" />
       </button>
       {picked && (
@@ -235,6 +236,7 @@ export function StoreButton({ name, value, stores, onChange, onNew }: { name: st
             <button
               type="button"
               className="btn primary"
+              disabled={picked.length === 0}
               onClick={() => {
                 close();
                 onChange(picked);
@@ -245,6 +247,78 @@ export function StoreButton({ name, value, stores, onChange, onNew }: { name: st
           </div>
         </Dialog>
       )}
+    </>
+  );
+}
+
+export interface StoreCard {
+  name: string;
+  /** Steht klein über dem Namen, z. B. „Haushalt“ oder die Menge. */
+  note: string;
+}
+
+/**
+ * Artikel Karte für Karte einem oder mehreren Läden zuordnen. Weiter geht es erst mit mindestens einem Laden,
+ * mit `skip` gibt es zusätzlich „Später“. `onPick` kommt nach jeder Karte, `onFinish` nach der letzten.
+ */
+export function StoreCards({ cards, stores, finish, cancel, skip, onNewStore, onPick, onFinish, onCancel }: { cards: StoreCard[]; stores: Store[]; /** Text des Knopfs auf der letzten Karte. */ finish: string; cancel?: string; skip?: boolean; onNewStore: (store: Store) => void; onPick?: (item: { name: string; stores: string[] }) => void; onFinish: (items: { name: string; stores: string[] }[]) => void; onCancel?: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [picks, setPicks] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [index]);
+  const card = cards[index];
+  const value = picks[card.name] ?? [];
+  const last = index === cards.length - 1;
+  const next = () => {
+    if (last) onFinish(cards.flatMap((c) => (picks[c.name]?.length ? [{ name: c.name, stores: picks[c.name] }] : [])));
+    else setIndex(index + 1);
+  };
+  return (
+    <>
+      {cards.length > 1 && (
+        <div className="cards-progress">
+          <b>
+            {index + 1} von {cards.length}
+          </b>
+          <span>noch {cards.length - index - 1}</span>
+          <progress max={cards.length} value={index + 1} aria-label="Fortschritt" />
+        </div>
+      )}
+      <div className="shop store-card">
+        <small>{card.note}</small>
+        <h2>{card.name}</h2>
+        <p>Wo kauft ihr das? Mehrere gehen.</p>
+        <StorePicker key={card.name} big value={value} stores={stores} onChange={(ids) => setPicks({ ...picks, [card.name]: ids })} onNew={onNewStore} />
+      </div>
+      <button
+        type="button"
+        className="btn primary wide"
+        disabled={value.length === 0}
+        onClick={() => {
+          onPick?.({ name: card.name, stores: value });
+          next();
+        }}
+      >
+        {last ? finish : "Weiter"} <i className={`bi ${last ? "bi-check-lg" : "bi-arrow-right"}`} />
+      </button>
+      <div className="cards-more">
+        {index > 0 && (
+          <button type="button" className="btn" onClick={() => setIndex(index - 1)}>
+            <i className="bi bi-arrow-left" /> Zurück
+          </button>
+        )}
+        {skip && (
+          <button type="button" className="btn" onClick={next}>
+            Später
+          </button>
+        )}
+        {cancel && (
+          <button type="button" className="btn" onClick={onCancel}>
+            {cancel}
+          </button>
+        )}
+      </div>
     </>
   );
 }
@@ -281,9 +355,10 @@ export function ItemDialog({
   const [unit, setUnit] = useState(item.unit ?? "");
   const [picked, setPicked] = useState<string[] | null>(null);
   // Beim Umbenennen behält der Artikel seine Läden, außer der neue Name hat schon welche
-  const itemStores = picked ?? storesFor(name, suggestions, storesFor(item.name, suggestions));
+  const known = storesFor(name, suggestions);
+  const itemStores = picked ?? (known.length ? known : storesFor(item.name, suggestions));
   const parsed = parseQty(qty);
-  const valid = name.trim() !== "" && !Number.isNaN(parsed);
+  const valid = name.trim() !== "" && !Number.isNaN(parsed) && itemStores.length > 0;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit }, itemStores);

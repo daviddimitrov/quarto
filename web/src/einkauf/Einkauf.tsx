@@ -28,6 +28,7 @@ import {
   sectionsByCategory,
   storeChanges,
   storeNames,
+  storesFor,
   storesOf,
   type Article,
   type EinkaufView,
@@ -41,8 +42,8 @@ import {
   SwipeView,
 } from "./dinner";
 import { EinkaufStore, newId, type Op } from "./offline";
-import { AddLink, Back, shopFor, ShopsView, shopTitle } from "./laeden";
-import { AmountDialog, ItemDialog, QuickAdd, StoreButton } from "./parts";
+import { AddLink, ASSIGN, ShopsView, shopTitle } from "./laeden";
+import { AmountDialog, ItemDialog, QuickAdd, StoreButton, StoreCards } from "./parts";
 import "./einkauf.css";
 import { EmptyState, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
@@ -358,19 +359,48 @@ function OfferRow({ name, qty, onAdd }: { name: string; qty: string; onAdd: () =
   );
 }
 
-/** Die Einkaufsliste. Mit `shop` („Ich bin hier“) nur dieser Laden und darunter, was es dort sonst noch gibt. */
+/** Reiter der Einkaufsliste: alle Läden mit der Zahl ihrer offenen Zeilen. */
+function StoreTabs({ shop, stores, open }: { shop?: Store; stores: Store[]; open: Group[] }) {
+  const active = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [shop?.id]);
+  const tab = (count: number, s?: Store) => (
+    <a
+      key={s?.id ?? ""}
+      ref={s?.id === shop?.id ? active : undefined}
+      className={s?.id === shop?.id ? "on" : ""}
+      aria-current={s?.id === shop?.id ? "page" : undefined}
+      href={routeHash({ view: "liste", id: s?.id })}
+    >
+      {s?.name ?? "Alle"} {count > 0 && <small>{count}</small>}
+    </a>
+  );
+  return (
+    <nav className="pills scroll" aria-label="Läden">
+      {tab(open.length)}
+      {stores.map((s) => tab(open.filter((g) => storesOf(g).includes(s.id)).length, s))}
+    </nav>
+  );
+}
+
+/** Die Einkaufsliste. Mit `shop` nur dieser Laden, mit `here` („Ich bin hier“) darüber, was es dort sonst noch gibt. */
 function ListView({
   shop,
+  here,
   state,
   store,
   api,
 }: {
   shop?: Store;
+  here: boolean;
   state: State;
   store: EinkaufStore;
   api: EinkaufApi;
 }) {
   const [editing, setEditing] = useState<Group | null>(null);
+  // Neuer Artikel, für den noch ein Laden fehlt
+  const [asking, setAsking] = useState<ItemInput | null>(null);
   const undo = useUndo(store);
   const categories = state.categories ?? [];
   const stores = state.stores ?? [];
@@ -380,7 +410,7 @@ function ListView({
   const open = list.filter((g) => !g.done);
   const byStore = shop ? [{ ...shop, items: open }] : groupByStore(open, stores);
   const listed = new Set(state.list.map((g) => norm(g.name)));
-  const offers = shop
+  const offers = shop && here
     ? articles(state).filter((a) => storesOf(a).includes(shop.id) && !listed.has(norm(a.name)))
     : [];
   // Während „Einkauf abschließen“ noch zurückgenommen werden kann, ist der Wagen schon leer
@@ -424,16 +454,16 @@ function ListView({
       <OfferRow key={a.name} name={a.name} qty={formatQty(staple?.qty, staple?.unit)} onAdd={add} />
     );
   };
-  // Nur der Supermarkt ist groß genug für Ladenkategorien
+  // Überschriften der Ladenkategorien lohnen erst bei einem bunten Einkauf, etwa im Supermarkt
   const rows = <T extends { name: string; category?: string }>(
-    shopId: string,
     items: T[],
     render: (item: T) => ReactNode,
-  ) =>
-    shopId ? (
+  ) => {
+    const sections = sectionsByCategory(items, categories);
+    return sections.length <= 3 ? (
       <div className="list">{[...items].sort(byName).map(render)}</div>
     ) : (
-      sectionsByCategory(items, categories).map((section) => (
+      sections.map((section) => (
         <section
           key={section.key}
           className="category"
@@ -448,6 +478,7 @@ function ListView({
         </section>
       ))
     );
+  };
   const storeHead = (icon: string, text: string) => (
     <h2 className="store-head">
       <i className={`bi ${icon}`} />
@@ -455,17 +486,61 @@ function ListView({
     </h2>
   );
 
+  const add = (item: ItemInput) =>
+    void store.push({ type: "add", id: newId(), item });
+
+  if (asking)
+    return (
+      <StoreCards
+        cards={[{ name: asking.name, note: formatQty(asking.qty, asking.unit) || "Neuer Artikel" }]}
+        stores={stores}
+        finish="Auf die Liste"
+        cancel="Abbrechen"
+        onNewStore={(s) => void store.run(() => api.saveStore(s))}
+        onFinish={([item]) => {
+          setAsking(null);
+          void store.push({ type: "stores", ...item });
+          add(asking);
+        }}
+        onCancel={() => setAsking(null)}
+      />
+    );
+
   return (
     <>
-      {shop && <Back />}
-      {!shop && <QuickAdd
-        placeholder="Artikel: 3 Eier, Quark 200 g"
-        suggestions={state.suggestions}
-        onAdd={(item) => void store.push({ type: "add", id: newId(), item })}
-      />}
-      {shop && list.length + offers.length === 0 && (
+      <StoreTabs shop={shop} stores={stores} open={state.list.filter((g) => !g.done)} />
+      {!shop && (
+        <QuickAdd
+          placeholder="Artikel: 3 Eier, Quark 200 g"
+          suggestions={state.suggestions}
+          onAdd={(item) =>
+            storesFor(item.name, state.suggestions).length ? add(item) : setAsking(item)
+          }
+        />
+      )}
+      {shop && (
+        <a
+          className={`btn wide here${here ? "" : " primary"}`}
+          href={routeHash({ view: "liste", id: shop.id, sub: here ? undefined : "hier" })}
+          aria-label={here ? `Du bist bei ${shop.name}, beenden` : undefined}
+        >
+          <i className="bi bi-geo-alt-fill" />
+          {here ? `Du bist bei ${shop.name}` : "Ich bin hier"}
+          {here && <i className="bi bi-x-lg" />}
+        </a>
+      )}
+      {shop && !here && list.length === 0 && (
+        <div className="empty">Nichts von {shop.name} auf der Liste</div>
+      )}
+      {shop && here && offers.length > 0 && (
         <>
-          <p className="hint">Noch keine Artikel für {shop.name}.</p>
+          {storeHead("bi-shop", "Braucht ihr noch etwas?")}
+          {rows(offers, offer)}
+        </>
+      )}
+      {shop && here && offers.length === 0 && (
+        <>
+          <p className="hint">Mehr Artikel kennt Quarto bei {shop.name} nicht.</p>
           <AddLink shop={shop} />
         </>
       )}
@@ -501,10 +576,14 @@ function ListView({
       </div>
       {byStore.map((s) => (
         <Fragment key={s.id}>
-          {/* Nur Supermarkt: die Liste sieht aus wie ohne Läden */}
-          {!shop && (s.id || byStore.length > 1) && storeHead("bi-shop", s.name)}
-          {shop && open.length > 0 && storeHead("bi-cart3", "Auf der Liste")}
-          {rows(s.id, s.items, (g) => row(g, false, s.id))}
+          {!shop && storeHead("bi-shop", s.name)}
+          {!s.id && (
+            <a className="btn wide" href={routeHash(ASSIGN)}>
+              Läden zuordnen
+            </a>
+          )}
+          {here && open.length > 0 && storeHead("bi-cart3", "Auf der Liste")}
+          {rows(s.items, (g) => row(g, false, s.id))}
         </Fragment>
       ))}
       {done.length > 0 && (
@@ -525,13 +604,6 @@ function ListView({
             <i className="bi bi-bag-check" />
             Einkauf abschließen
           </button>
-        </>
-      )}
-      {shop && offers.length > 0 && (
-        <>
-          {storeHead("bi-shop", "Gibt es hier auch")}
-          <p className="hint">Antippen setzt den Artikel auf die Einkaufsliste.</p>
-          {rows(shop.id, offers, offer)}
         </>
       )}
       <UndoBar undo={undo.undo} onUndo={undo.run} onClose={undo.close} />
@@ -561,6 +633,8 @@ function StapleView({
   api: EinkaufApi;
 }) {
   const [editing, setEditing] = useState<Staple | null>(null);
+  // Neuer Artikel, für den noch ein Laden fehlt
+  const [asking, setAsking] = useState<ItemInput | null>(null);
   const run = store.run;
   const staples = state.staples.filter((s) => s.list === kind);
   const sections = sectionsByCategory(
@@ -573,6 +647,25 @@ function StapleView({
 
   const toggle = (s: Staple) =>
     void store.push({ type: "staple", id: s.id, open: !s.open, line: newId() });
+
+  if (asking)
+    return (
+      <StoreCards
+        cards={[{ name: asking.name, note: formatQty(asking.qty, asking.unit) || "Neuer Artikel" }]}
+        stores={state.stores ?? []}
+        finish="Speichern"
+        cancel="Abbrechen"
+        onNewStore={(s) => void run(() => api.saveStore(s))}
+        onFinish={(items) => {
+          setAsking(null);
+          void run(async () => {
+            await api.saveItemStores(items);
+            return api.addStaple(kind, asking);
+          });
+        }}
+        onCancel={() => setAsking(null)}
+      />
+    );
 
   return (
     <>
@@ -635,7 +728,11 @@ function StapleView({
           kind === "haushalt" ? "Neu: Klopapier 1 Packung" : "Neu: Milch 2 l"
         }
         suggestions={state.suggestions}
-        onAdd={(item: ItemInput) => void run(() => api.addStaple(kind, item))}
+        onAdd={(item) =>
+          storesFor(item.name, state.suggestions).length
+            ? void run(() => api.addStaple(kind, item))
+            : setAsking(item)
+        }
       />
       {editing && (
         <ItemDialog
@@ -696,8 +793,8 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
       : route.id === "import"
         ? "Rezept importieren"
         : "Essen bearbeiten";
-  const shop = shopFor(route, state?.stores ?? []);
-  const shopLabel = shop ? shopTitle(shop, route.sub) : view.label;
+  const shop = state?.stores?.find((s) => s.id === route.id);
+  const shopLabel = route.view === "laeden" ? shopTitle(route, shop) : view.label;
   const title = route.view === "rezept" ? recipeTitle : shopLabel;
   const headMeta = (): string | null => {
     const n = count[view.view];
@@ -795,13 +892,10 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
           )}
           {!state && !error && !einstellungen && <Skeleton rows={6} />}
           {state && route.view === "liste" && (
-            <ListView state={state} store={store} api={api} />
+            <ListView shop={shop} here={!!shop && route.sub === "hier"} state={state} store={store} api={api} />
           )}
-          {state && shop && !route.sub && (
-            <ListView key={shop.id} shop={shop} state={state} store={store} api={api} />
-          )}
-          {state && route.view === "laeden" && (!shop || route.sub) && (
-            <ShopsView shop={shop} sub={route.sub} state={state} store={store} api={api} />
+          {state && route.view === "laeden" && (
+            <ShopsView shop={shop} route={route} state={state} store={store} api={api} />
           )}
           {state && route.view === "dinner" && (
             <DinnerView state={state} run={run} api={api} />

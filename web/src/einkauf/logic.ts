@@ -8,25 +8,25 @@ const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel",
 
 export interface Route {
   view: EinkaufView;
-  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept, „import“ für den Rezept-Import. Bei Läden die Laden-ID. */
+  /** Rezept-ID für Kochansicht und Rezept bearbeiten, „neu“ für ein neues Rezept, „import“ für den Rezept-Import. Bei Einkaufsliste und Läden die Laden-ID, bei Läden auch „zuordnen“. */
   id?: string;
-  /** Unterseite eines Ladens: bearbeiten oder Artikel hinzufügen. Ohne ist es „Ich bin hier“. */
-  sub?: "bearbeiten" | "artikel";
+  /** „Ich bin hier“ im Reiter eines Ladens oder Artikel hinzufügen unter Läden. */
+  sub?: "hier" | "artikel";
 }
 
 /** `#/einkauf`, `#/einkauf/haushalt`, `#/einkauf/kochen/<id>` usw. Alles andere zeigt die Einkaufsliste. */
 export function einkaufRoute(hash: string): Route {
   const [, key, id, sub] = hash.replace(/^#\/?/, "").split("/");
-  const view = VIEW_KEYS.find((v) => v === key);
-  if (!view) return { view: "liste" };
+  const view = VIEW_KEYS.find((v) => v === key) ?? "liste";
+  const known = id && /^[\w-]+$/.test(id);
   // Nur echte IDs (uuid hex) aus der Adresszeile übernehmen, sonst landet z. B. "../" im API-Pfad
-  if (view === "kochen" || view === "rezept") return id && /^[\w-]+$/.test(id) ? { view, id } : { view: "dinner" };
-  if (view === "laeden" && id && /^[\w-]+$/.test(id)) return sub === "bearbeiten" || sub === "artikel" ? { view, id, sub } : { view, id };
+  if (view === "kochen" || view === "rezept") return known ? { view, id } : { view: "dinner" };
+  if (known && (view === "laeden" || key === "liste")) return sub === (view === "laeden" ? "artikel" : "hier") ? { view, id, sub } : { view, id };
   return { view };
 }
 
 export function routeHash(route: Route): string {
-  if (route.view === "liste") return "#/einkauf";
+  if (route.view === "liste" && !route.id) return "#/einkauf";
   return ["#/einkauf", route.view, ...(route.id ? [encodeURIComponent(route.id)] : []), ...(route.sub ? [route.sub] : [])].join("/");
 }
 
@@ -131,7 +131,7 @@ export interface Suggestion {
   name: string;
   unit: string;
   category?: string;
-  /** IDs der Läden, fehlt beim Supermarkt. */
+  /** IDs der Läden, fehlt ohne Laden. */
   stores?: string[];
 }
 
@@ -169,8 +169,6 @@ export interface IngredientForm {
   qty: string;
   unit: string;
   pantry: boolean;
-  /** Neu gewählte Läden, fehlen solange niemand etwas ändert. */
-  stores?: string[];
 }
 
 let formKey = 0;
@@ -282,9 +280,6 @@ export function groupRecipes<T extends { group?: string }>(recipes: T[], groups:
     .filter((g) => g.recipes.length > 0);
 }
 
-/** Standard für jeden Artikel, steht nicht in der Liste der Läden. */
-export const SUPERMARKET = "Supermarkt";
-
 export const OTHER_CATEGORY = "sonstiges";
 
 /** Kategorie eines Namens aus dem Katalog, sonst „Sonstiges“ (offline hinzugefügt, der Server rät beim nächsten Stand). */
@@ -296,24 +291,17 @@ export function categoryFor(name: string, suggestions: Suggestion[]): string {
 type InStores = { stores?: string[] };
 type Shop = { id: string; name: string };
 
-/** Alle Läden, der Supermarkt (leere ID) zuerst. */
-export const allStores = (stores: Shop[]): Shop[] => [{ id: "", name: SUPERMARKET }, ...stores];
+/** Läden eines Artikels, leer heißt noch keiner. Ein Stand vom Gerät kann noch die leere ID des früheren Supermarkts haben. */
+export const storesOf = (item: InStores): string[] => (item.stores ?? []).filter(Boolean);
 
-/** Läden eines Artikels, ohne Angabe nur der Supermarkt. */
-export const storesOf = (item: InStores): string[] => (item.stores?.length ? item.stores : [""]);
-
-/** Läden eines Artikelnamens. `fallback` gilt für noch unbekannte Namen. */
-export function storesFor(name: string, known: ({ name: string } & InStores)[], fallback = [""]): string[] {
+/** Läden eines Artikelnamens. */
+export function storesFor(name: string, known: ({ name: string } & InStores)[]): string[] {
   const key = norm(name);
-  const found = known.find((s) => norm(s.name) === key);
-  return found ? storesOf(found) : fallback;
+  return storesOf(known.find((s) => norm(s.name) === key) ?? {});
 }
 
-/** Laden an- oder abwählen. Der Supermarkt ist nur Standard: Der erste andere Laden ersetzt ihn, ohne Laden gilt er wieder. */
-export function toggleStore(ids: string[], id: string): string[] {
-  if (ids.includes(id)) return storesOf({ stores: ids.filter((i) => i !== id) });
-  return ids.some(Boolean) ? [...ids, id] : [id];
-}
+/** Laden an- oder abwählen. */
+export const toggleStore = (ids: string[], id: string): string[] => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]);
 
 /** Nur die Artikel, deren gewählte Läden von den gemerkten abweichen. */
 export function storeChanges(rows: ({ name: string } & InStores)[], suggestions: Suggestion[]): { name: string; stores: string[] }[] {
@@ -322,13 +310,12 @@ export function storeChanges(rows: ({ name: string } & InStores)[], suggestions:
 }
 
 /** Namen der Läden eines Artikels in fester Reihenfolge. */
-export const storeNames = (ids: string[], stores: Shop[]): string[] => allStores(stores).flatMap((s) => (ids.includes(s.id) ? [s.name] : []));
+export const storeNames = (ids: string[], stores: Shop[]): string[] => stores.flatMap((s) => (ids.includes(s.id) ? [s.name] : []));
 
-/** Offene Zeilen je Laden, jede nur einmal: im ersten ihrer Läden, Supermarkt vorn. Läden ohne Zeilen fallen weg. */
+/** Offene Zeilen je Laden, jede nur einmal: im ersten ihrer Läden. Zuletzt die ohne Laden (leere ID). Läden ohne Zeilen fallen weg. */
 export function groupByStore<T extends InStores>(items: T[], stores: Shop[]): (Shop & { items: T[] })[] {
-  const all = allStores(stores);
-  const home = (item: T) => all.find((s) => storesOf(item).includes(s.id))?.id ?? "";
-  return all.map((s) => ({ ...s, items: items.filter((i) => home(i) === s.id) })).filter((s) => s.items.length > 0);
+  const home = (item: T) => stores.find((s) => storesOf(item).includes(s.id))?.id ?? "";
+  return [...stores, { id: "", name: "Ohne Laden" }].map((s) => ({ ...s, items: items.filter((i) => home(i) === s.id) })).filter((s) => s.items.length > 0);
 }
 
 export type Source = "haushalt" | "lebensmittel" | "rezept";
@@ -339,18 +326,14 @@ export interface Article extends Suggestion {
   origin: string;
 }
 
-/** Alle bekannten Artikel mit ihrer Herkunft aus Haushalt, Lebensmittel und Rezepten. */
+/** Alle bekannten Artikel mit ihrer Herkunft aus Haushalt, Lebensmittel und Rezepten. Ab drei Rezepten steht nur deren Anzahl da. */
 export function articles(state: { suggestions: Suggestion[]; staples: { list: "haushalt" | "lebensmittel"; name: string }[]; recipes: { name: string; ingredients: { name: string }[] }[] }): Article[] {
-  const labels = new Map<string, Map<string, Source>>();
-  const add = (name: string, label: string, source: Source) => {
-    const key = norm(name);
-    labels.set(key, (labels.get(key) ?? new Map<string, Source>()).set(label, source));
-  };
-  for (const s of state.staples) add(s.name, s.list === "haushalt" ? "Haushalt" : "Lebensmittel", s.list);
-  for (const r of state.recipes) for (const i of r.ingredients) add(i.name, r.name, "rezept");
   return state.suggestions.map((s) => {
-    const found = labels.get(norm(s.name));
-    return { ...s, sources: [...new Set(found?.values())], origin: [...(found?.keys() ?? [])].join(", ") };
+    const key = norm(s.name);
+    const lists = [...new Set(state.staples.filter((x) => norm(x.name) === key).map((x) => x.list))];
+    const recipes = state.recipes.filter((r) => r.ingredients.some((i) => norm(i.name) === key)).map((r) => r.name);
+    const origin = [...lists.map((l) => (l === "haushalt" ? "Haushalt" : "Lebensmittel")), ...(recipes.length > 2 ? [`${recipes.length} Rezepte`] : recipes)];
+    return { ...s, sources: [...lists, ...(recipes.length ? ["rezept" as const] : [])], origin: origin.join(", ") };
   });
 }
 

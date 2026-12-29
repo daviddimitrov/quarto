@@ -1,21 +1,26 @@
-/** Menüpunkt „Läden“: Übersicht mit „Ich bin hier“, Laden bearbeiten und Artikel hinzufügen. Die Ansicht im Laden selbst steckt in Einkauf.tsx (ListView). */
+/** Menüpunkt „Läden“: Übersicht, alle Artikel zuordnen, Laden bearbeiten und Artikel hinzufügen. „Ich bin hier“ ist ein Reiter der Einkaufsliste (ListView in Einkauf.tsx). */
 import { useEffect, useState } from "react";
 
 import { Formular } from "../todo/dialogs";
 import type { EinkaufApi, State, Store } from "./api";
-import { allStores, articles, byName, norm, routeHash, sectionsByCategory, storeNames, storesOf, SUPERMARKET, toggleStore, type Article, type Route, type Source } from "./logic";
+import { articles, byName, norm, routeHash, sectionsByCategory, storeNames, storesOf, toggleStore, type Article, type Route, type Source } from "./logic";
 import { newId, type EinkaufStore } from "./offline";
+import { StoreCards } from "./parts";
 
-/** Der Supermarkt hat die leere ID, in der Adresse heißt er „supermarkt“. */
-const shopHash = (id: string, sub?: Route["sub"]) => routeHash({ view: "laeden", id: id || "supermarkt", sub });
+const shopHash = (id: string, sub?: Route["sub"]) => routeHash({ view: "laeden", id, sub });
 
-export const shopFor = (route: Route, stores: Store[]): Store | undefined =>
-  route.view === "laeden" ? allStores(stores).find((s) => (s.id || "supermarkt") === route.id) : undefined;
+export const ASSIGN: Route = { view: "laeden", id: "zuordnen" };
 
-export const shopTitle = (shop: Store, sub: Route["sub"]) => (sub === "artikel" ? `Artikel für ${shop.name}` : shop.name);
+export function shopTitle(route: Route, shop?: Store): string {
+  if (!shop) return route.id === ASSIGN.id ? "Zuordnen" : "Läden";
+  return route.sub === "artikel" ? `Artikel für ${shop.name}` : shop.name;
+}
+
+/** Artikel ohne Laden in der Reihenfolge der Ladenkategorien, damit Ähnliches hintereinander kommt. */
+const unassigned = (state: State) => sectionsByCategory(articles(state).filter((a) => !storesOf(a).length), state.categories ?? []).flatMap((s) => s.items);
 
 const nameTaken = (name: string, id: string, stores: Store[]) =>
-  [SUPERMARKET, ...stores.filter((s) => s.id !== id).map((s) => s.name)].some((n) => n.toLowerCase() === name.trim().toLowerCase());
+  stores.some((s) => s.id !== id && s.name.toLowerCase() === name.trim().toLowerCase());
 
 const Taken = () => (
   <p className="small" role="alert">
@@ -25,9 +30,12 @@ const Taken = () => (
 
 /** Zurück-Link jeder Unterseite. Sie beginnt oben, auch wenn die Seite davor gescrollt war. */
 export function Back({ shop }: { shop?: Store }) {
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Mit Klammern: neuere Browser geben hier ein Promise zurück, das React als Aufräumfunktion aufrufen würde
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   return (
-    <a className="es-zurueck" href={shop ? shopHash(shop.id, "bearbeiten") : routeHash({ view: "laeden" })}>
+    <a className="es-zurueck" href={shop ? shopHash(shop.id) : routeHash({ view: "laeden" })}>
       <i className="bi bi-chevron-left" /> {shop?.name ?? "Läden"}
     </a>
   );
@@ -60,14 +68,24 @@ function Overview({ state, store, api }: { state: State; store: EinkaufStore; ap
   const stores = state.stores ?? [];
   const inShop = (items: { stores?: string[] }[], id: string) => items.filter((i) => storesOf(i).includes(id)).length;
   const open = state.list.filter((g) => !g.done);
+  const missing = unassigned(state).length;
   return (
     <>
+      {missing > 0 && (
+        <div className="shop assign">
+          <b>{missing} Artikel ohne Laden</b>
+          <small>Einmal durchgehen und zuordnen. Unterbrechen geht jederzeit.</small>
+          <a className="btn primary wide" href={routeHash(ASSIGN)}>
+            Jetzt zuordnen
+          </a>
+        </div>
+      )}
       <div className="shops">
-        {allStores(stores).map((s) => {
+        {stores.map((s) => {
           const onList = inShop(open, s.id);
           return (
             <div key={s.id} className="shop">
-              <a className="shop-head" href={shopHash(s.id, "bearbeiten")} aria-label={`${s.name} bearbeiten`}>
+              <a className="shop-head" href={shopHash(s.id)} aria-label={`${s.name} bearbeiten`}>
                 <i className="bi bi-shop" />
                 <span>
                   <b>{s.name}</b>
@@ -77,7 +95,7 @@ function Overview({ state, store, api }: { state: State; store: EinkaufStore; ap
                 </span>
                 <i className="bi bi-pencil" />
               </a>
-              <a className="btn primary wide" href={shopHash(s.id)}>
+              <a className="btn primary wide" href={routeHash({ view: "liste", id: s.id, sub: "hier" })}>
                 <i className="bi bi-geo-alt-fill" /> Ich bin hier
               </a>
             </div>
@@ -113,21 +131,18 @@ function EditShop({ shop, state, store, api }: { shop: Store; state: State; stor
     if (!taken && name.trim() !== shop.name) void store.run(() => api.saveStore({ id: shop.id, name: name.trim() }));
   };
   const remove = () => {
-    if (!window.confirm(`${shop.name} löschen? Artikel, die es nur dort gibt, gehen zurück zum Supermarkt.`)) return;
+    if (!window.confirm(`${shop.name} löschen? Artikel, die es nur dort gibt, haben dann keinen Laden mehr.`)) return;
     window.location.hash = routeHash({ view: "laeden" });
     void store.run(() => api.deleteStore(shop.id));
   };
   return (
     <>
       <Back />
-      {shop.id && (
-        <label className="field">
+      <label className="field">
           <span>Name</span>
           <input value={name} maxLength={80} autoCapitalize="words" enterKeyHint="done" onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-        </label>
-      )}
-      {shop.id && taken && <Taken />}
-      {!shop.id && <p className="hint">Hier landet jeder Artikel, bis du einen anderen Laden wählst.</p>}
+      </label>
+      {taken && <Taken />}
       <div className="section-head category-head">
         <span>Artikel</span>
         <span className="mono muted">{items.length}</span>
@@ -144,22 +159,17 @@ function EditShop({ shop, state, store, api }: { shop: Store; state: State; stor
                   {s.name}
                   {others.length > 0 && <span className="origin">auch bei {others.join(", ")}</span>}
                 </span>
-                {/* Nur im Supermarkt: Herausnehmen ginge ins Leere */}
-                {(shop.id || others.length > 0) && (
                   <button type="button" className="icon-btn small" aria-label={`${s.name} entfernen`} onClick={() => void store.push({ type: "stores", name: s.name, stores: toggleStore(storesOf(s), shop.id) })}>
                     <i className="bi bi-x-lg" />
                   </button>
-                )}
               </div>
             </div>
           );
         })}
       </div>
-      {shop.id && (
-        <button type="button" className="btn danger wide" onClick={remove}>
-          Laden löschen
-        </button>
-      )}
+      <button type="button" className="btn danger wide" onClick={remove}>
+        Laden löschen
+      </button>
     </>
   );
 }
@@ -185,7 +195,6 @@ function AddArticles({ shop, state, store }: { shop: Store; state: State; store:
         role="checkbox"
         aria-checked={on}
         className={`row item-row pick${on ? " on" : ""}`}
-        disabled={!shop.id && on && ids.length === 1}
         onClick={() => void store.push({ type: "stores", name: a.name, stores: toggleStore(ids, shop.id) })}
       >
         <span className="check">
@@ -227,8 +236,33 @@ function AddArticles({ shop, state, store }: { shop: Store; state: State; store:
   );
 }
 
-/** Alle Seiten unter „Läden“ außer „Ich bin hier“. */
-export function ShopsView({ shop, sub, ...props }: { shop?: Store; sub: Route["sub"]; state: State; store: EinkaufStore; api: EinkaufApi }) {
-  if (!shop) return <Overview {...props} />;
-  return sub === "artikel" ? <AddArticles shop={shop} {...props} /> : <EditShop key={shop.id} shop={shop} {...props} />;
+function Assign({ state, store, api }: { state: State; store: EinkaufStore; api: EinkaufApi }) {
+  // Fest beim Öffnen, sonst springt die Zählung mit jedem zugeordneten Artikel
+  const [cards] = useState(() => unassigned(state).map((a) => ({ name: a.name, note: a.origin || "Einkaufsliste" })));
+  return (
+    <>
+      <Back />
+      {cards.length ? (
+        <StoreCards
+          cards={cards}
+          stores={state.stores ?? []}
+          finish="Fertig"
+          skip
+          onNewStore={(s) => void store.run(() => api.saveStore(s))}
+          onPick={(item) => void store.push({ type: "stores", ...item })}
+          onFinish={() => {
+            window.location.hash = routeHash({ view: "laeden" });
+          }}
+        />
+      ) : (
+        <div className="empty">Alle Artikel haben einen Laden</div>
+      )}
+    </>
+  );
+}
+
+/** Alle Seiten unter „Läden“. */
+export function ShopsView({ shop, route, ...props }: { shop?: Store; route: Route; state: State; store: EinkaufStore; api: EinkaufApi }) {
+  if (!shop) return route.id === ASSIGN.id ? <Assign {...props} /> : <Overview {...props} />;
+  return route.sub === "artikel" ? <AddArticles shop={shop} {...props} /> : <EditShop key={shop.id} shop={shop} {...props} />;
 }
