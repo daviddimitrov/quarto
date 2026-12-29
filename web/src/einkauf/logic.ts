@@ -277,11 +277,34 @@ export function cookedAgo(date: string | undefined, now = new Date()): string {
   return `${n(Math.floor(days / 30), "Monat", "Monaten")} gekocht`;
 }
 
-/** Rezepte nach Kategorie in deren Reihenfolge, leere fallen weg. Ohne oder mit gelöschter Kategorie unter „Sonstiges“ (zuletzt). */
+export type GroupIcon = "auflauf" | "salat" | "suppe" | "topf" | "pasta" | "pizza" | "kuchen" | "ei" | "brot" | "baby" | "pfanne" | "besteck";
+
+// Der erste Treffer gilt, deshalb Flammkuchen vor Kuchen vor Pfanne
+const GROUP_ICONS: [RegExp, GroupIcon][] = [
+  [/pizza|flammkuchen/, "pizza"],
+  [/kuchen|geback|backen|dessert|nachtisch|suss|platzchen|keks/, "kuchen"],
+  [/auflauf|gratin|ofen|lasagne/, "auflauf"],
+  [/salat|bowl/, "salat"],
+  [/suppe/, "suppe"],
+  [/curry|eintopf|topf/, "topf"],
+  [/pasta|nudel/, "pasta"],
+  [/fruhstuck|eier/, "ei"],
+  [/brot|sandwich|burger|wrap/, "brot"],
+  [/beikost|baby|brei/, "baby"],
+  [/pfanne|wok/, "pfanne"],
+];
+
+/** Logo einer Rezept-Kategorie anhand ihres Namens, sonst Besteck. */
+export function groupIcon(name: string): GroupIcon {
+  const key = norm(name);
+  return GROUP_ICONS.find(([words]) => words.test(key))?.[1] ?? "besteck";
+}
+
+/** Rezepte nach Kategorie, alphabetisch, leere fallen weg. Ohne oder mit gelöschter Kategorie unter „Sonstiges“ (zuletzt). */
 export function groupRecipes<T extends { group?: string }>(recipes: T[], groups: { id: string; name: string }[]): { id: string; name: string; recipes: T[] }[] {
   const known = new Set(groups.map((g) => g.id));
   const other = groups.find((g) => g.id === "sonstiges") ?? { id: "sonstiges", name: "Sonstiges" };
-  const list = [...groups.filter((g) => g.id !== other.id), other];
+  const list = [...groups.filter((g) => g.id !== other.id).sort(byName), other];
   return list
     .map((g) => ({ ...g, recipes: recipes.filter((r) => (r.group && known.has(r.group) ? r.group : other.id) === g.id) }))
     .filter((g) => g.recipes.length > 0);

@@ -29,6 +29,7 @@ import {
   groupByStore,
   splitPlanned,
   groupRecipes,
+  groupIcon,
 } from "./logic";
 
 describe("route", () => {
@@ -203,18 +204,26 @@ describe("family dinner", () => {
 });
 
 describe("groupRecipes", () => {
-  it("groups by category order, unknown and missing under Sonstiges last", () => {
+  it("groups alphabetically, unknown and missing under Sonstiges last", () => {
     const groups = [
       { id: "sonstiges", name: "Sonstiges" },
       { id: "suppe", name: "Suppen" },
       { id: "salat", name: "Salate" },
     ];
-    const recipes: { id: string; group?: string }[] = [{ id: "a", group: "suppe" }, { id: "b" }, { id: "c", group: "weg" }];
+    const recipes: { id: string; group?: string }[] = [{ id: "a", group: "suppe" }, { id: "b" }, { id: "c", group: "weg" }, { id: "d", group: "salat" }];
     expect(groupRecipes(recipes, groups)).toEqual([
+      { id: "salat", name: "Salate", recipes: [recipes[3]] },
       { id: "suppe", name: "Suppen", recipes: [recipes[0]] },
       { id: "sonstiges", name: "Sonstiges", recipes: [recipes[1], recipes[2]] },
     ]);
     expect(groupRecipes(recipes.slice(1, 2), [])).toEqual([{ id: "sonstiges", name: "Sonstiges", recipes: [{ id: "b" }] }]);
+  });
+});
+
+describe("groupIcon", () => {
+  it("picks the logo from the name, cutlery for the rest", () => {
+    const names = ["Aufläufe", "Salate", "Suppen", "Pasta", "Curry & Eintopf", "Pfanne & Wok", "Pfannkuchen", "Süßes", "Pizza & Flammkuchen", "Beikost", "Sonstiges"];
+    expect(names.map(groupIcon)).toEqual(["auflauf", "salat", "suppe", "pasta", "topf", "pfanne", "kuchen", "kuchen", "pizza", "baby", "besteck"]);
   });
 });
 

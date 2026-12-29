@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State, type Store } from "./api";
 import { shrinkImage } from "./foto";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, storeChanges, storeFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { GroupLogo } from "./icons";
+import { byName, cookedAgo, cleanUrl, groupIcon, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, storeChanges, storeFor, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField, StoreSelect } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -105,7 +106,8 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
       {groupRecipes(rest, state.dinnerGroups ?? []).map((g) => (
         <div key={g.id}>
           <div className="section-head">
-            <span>{g.name}</span>
+            <GroupLogo icon={groupIcon(g.name)} />
+            <span className="group-name">{g.name}</span>
             <span className="mono muted">{g.recipes.length}</span>
             <span className="rule" />
           </div>
@@ -305,9 +307,8 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
     }
     if (saving) return;
     setSaving(true);
-    // Neue Kategorie zuerst anlegen, vor „Sonstiges“
-    const other = groups.filter((g) => g.id === "sonstiges");
-    const addGroup = newGroup !== null && !same ? () => api.saveDinnerGroups([...groups.filter((g) => g.id !== "sonstiges"), { id: newGroupId, name: typed }, ...other]) : null;
+    // Neue Kategorie zuerst anlegen
+    const addGroup = newGroup !== null && !same ? () => api.saveDinnerGroups([...groups, { id: newGroupId, name: typed }]) : null;
     const itemStores = storeChanges(rows, state.suggestions);
     const saveRecipe = () => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe, newRecipeId));
     void run(async () => {
@@ -351,6 +352,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
           <option value="">Sonstiges</option>
           {(state.dinnerGroups ?? [])
             .filter((g) => g.id !== "sonstiges")
+            .sort(byName)
             .map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -436,17 +438,12 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   );
 }
 
-/** Rezept-Kategorien anlegen, umbenennen, sortieren und löschen. Rezepte gelöschter Kategorien landen unter „Sonstiges“. */
+/** Rezept-Kategorien anlegen, umbenennen und löschen. Rezepte gelöschter Kategorien landen unter „Sonstiges“. */
 export function GroupsView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
-  const [rows, setRows] = useState(() => (state.dinnerGroups ?? []).map((g) => ({ ...g, key: g.id })));
+  const [rows, setRows] = useState(() => [...(state.dinnerGroups ?? [])].sort(byName).map((g) => ({ ...g, key: g.id })));
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const set = (key: string, name: string) => setRows(rows.map((r) => (r.key === key ? { ...r, name } : r)));
-  const move = (i: number, by: number) => {
-    const next = [...rows];
-    [next[i], next[i + by]] = [next[i + by], next[i]];
-    setRows(next);
-  };
   const save = () => {
     const list = rows.filter((r) => r.name.trim()).map((r) => ({ ...(r.id ? { id: r.id } : {}), name: r.name.trim() }));
     if (new Set(list.map((r) => r.name.toLowerCase())).size !== list.length) return setProblem("Jeder Name nur einmal");
@@ -466,15 +463,9 @@ export function GroupsView({ state, run, api }: { state: State; run: Run; api: E
       }}
     >
       <div className="ing-list">
-        {rows.map((r, i) => (
-          <div key={r.key} className="ing-row">
+        {rows.map((r) => (
+          <div key={r.key} className="ing-row group-row">
             <input className="inline-input" aria-label="Name der Kategorie" value={r.name} placeholder="Kategorie" autoCapitalize="sentences" onChange={(e) => set(r.key, e.target.value)} />
-            <button type="button" className="icon-btn small" aria-label="Nach oben" disabled={i === 0} onClick={() => move(i, -1)}>
-              <i className="bi bi-arrow-up" />
-            </button>
-            <button type="button" className="icon-btn small" aria-label="Nach unten" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
-              <i className="bi bi-arrow-down" />
-            </button>
             <button type="button" className="icon-btn small" aria-label="Kategorie löschen" onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>
               <i className="bi bi-x-lg" />
             </button>
@@ -485,7 +476,7 @@ export function GroupsView({ state, run, api }: { state: State; run: Run; api: E
         <i className="bi bi-plus-lg" />
         Kategorie
       </button>
-      <p className="hint">Die Reihenfolge hier gilt auch in Family Dinner. Essen ohne Kategorie oder aus gelöschten Kategorien stehen unter „Sonstiges“.</p>
+      <p className="hint">Family Dinner zeigt die Kategorien alphabetisch, das Logo richtet sich nach dem Namen. Essen ohne Kategorie oder aus gelöschten Kategorien stehen unter „Sonstiges“.</p>
       {problem && <p className="error">{problem}</p>}
       <div className="actions recipe-actions">
         <a className="btn" href={routeHash({ view: "dinner" })}>
