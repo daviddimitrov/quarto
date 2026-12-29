@@ -459,22 +459,22 @@ def test_stores_per_article_apply_everywhere(repo):
     recipe = call(repo, "POST", "/recipes", LASAGNE)["created"]
     state = call(repo, "POST", "/meals", {"recipe": recipe})
     assert [group(state, n)["stores"] for n in ("Brot", "Zahnpasta", "Quark")] == [
-        [""],
+        [],
         ["dm"],
-        ["", "dm", "f" * 32],
+        ["dm", "f" * 32],
     ]
     assert next(s for s in state["suggestions"] if s["name"] == "Zahnpasta")["stores"] == ["dm"]
 
-    # Umbenennen behält die Zuordnung, leer heißt wieder Supermarkt, Löschen ebenso
+    # Umbenennen behält die Zuordnung, leer heißt ohne Laden, Löschen ebenso
     state = call(repo, "POST", "/stores", {"id": "dm", "name": "dm Mitte"})
     assert [s["name"] for s in state["stores"]] == ["dm Mitte", "Rossmann", "Feinkost"]
     assert group(state, "Zahnpasta")["stores"] == ["dm"]
     state = call(repo, "PUT", "/item-stores", {"items": [{"name": "Zahnpasta", "stores": []}]})
-    assert group(state, "Zahnpasta")["stores"] == [""]
+    assert group(state, "Zahnpasta")["stores"] == []
     state = call(repo, "DELETE", "/stores/" + "f" * 32)
-    assert group(state, "Quark")["stores"] == ["", "dm"]
+    assert group(state, "Quark")["stores"] == ["dm"]
     state = call(repo, "DELETE", "/stores/dm")
-    assert group(state, "Quark")["stores"] == [""]
+    assert group(state, "Quark")["stores"] == []
     assert repo.state()["item_stores"] == []
 
 
@@ -499,7 +499,6 @@ def test_deleted_default_stores_stay_deleted(repo):
     ("method", "path", "body"),
     [
         ("POST", "/stores", {"name": " DM "}),
-        ("POST", "/stores", {"name": "supermarkt"}),
         ("POST", "/stores", {"name": ""}),
         ("POST", "/stores", {"id": "../x", "name": "Hofladen"}),
         ("PUT", "/item-stores", {"items": []}),

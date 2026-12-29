@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State, type Store } from "./api";
+import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, storeChanges, storesFor, UNITS, urlHost, type IngredientForm } from "./logic";
-import { NameField, StoreButton } from "./parts";
+import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, norm, storesFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { NameField, StoreCards, type StoreCard } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
 
@@ -240,16 +240,12 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
 function IngredientRow({
   row,
   suggestions,
-  stores,
-  onNewStore,
   onChange,
   onRemove,
   autoFocus,
 }: {
   row: IngredientForm;
   suggestions: State["suggestions"];
-  stores: Store[];
-  onNewStore: (store: Store) => void;
   onChange: (row: IngredientForm) => void;
   onRemove: () => void;
   autoFocus: boolean;
@@ -274,9 +270,6 @@ function IngredientRow({
           </option>
         ))}
       </select>
-      <div className="ing-store">
-        <StoreButton name={row.name} value={row.stores ?? storesFor(row.name, suggestions)} stores={stores} onChange={(ids) => onChange({ ...row, stores: ids })} onNew={onNewStore} />
-      </div>
       <button
         type="button"
         className={`icon-btn small pantry${row.pantry ? " active" : ""}`}
@@ -310,6 +303,8 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   // Fest pro Formular: tippt man zweimal auf Speichern, legt der Server das Rezept trotzdem nur einmal an
   const [newRecipeId] = useState(newId);
   const [saving, setSaving] = useState(false);
+  // Neue Zutaten ohne Laden, vor dem Speichern Karte für Karte abgefragt
+  const [asking, setAsking] = useState<StoreCard[] | null>(null);
   // Aus der langen Liste kommt man sonst mitten im Formular heraus
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -317,15 +312,29 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
 
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
-  const save = () => {
+  // Zutaten, die schon im Rezept standen, halten eine kleine Änderung nicht auf. Sie warten unter „Läden“.
+  const settled = new Set(existing?.ingredients.map((i) => norm(i.name)));
+  const missing = new Map(
+    rows
+      .filter((r) => r.name.trim() && !settled.has(norm(r.name)) && !storesFor(r.name, state.suggestions).length)
+      .map((r) => [norm(r.name), { name: r.name.trim(), note: [r.qty, r.unit].filter(Boolean).join(" ") || "Neue Zutat" }]),
+  );
+
+  const saveLabel = missing.size ? `Weiter: ${missing.size} ${missing.size === 1 ? "neue Zutat" : "neue Zutaten"}` : "Speichern";
+
+  const save = (itemStores: { name: string; stores: string[] }[] = []) => {
     const recipe = recipeFromForm(name, rows, link, steps, group, noSwipe);
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
     }
     if (saving) return;
+    setProblem(null);
+    if (missing.size && !itemStores.length) {
+      setAsking([...missing.values()]);
+      return;
+    }
     setSaving(true);
-    const itemStores = storeChanges(rows, state.suggestions);
     const saveRecipe = () => (existing ? api.editRecipe(existing.id, recipe) : api.addRecipe(recipe, newRecipeId));
     void run(async () => {
       if (itemStores.length) await api.saveItemStores(itemStores);
@@ -339,6 +348,19 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
     setRows([...rows, row]);
     setFocusKey(row.key);
   };
+
+  if (asking)
+    return (
+      <StoreCards
+        cards={asking}
+        stores={state.stores ?? []}
+        finish="Speichern"
+        cancel="Zurück zum Rezept"
+        onNewStore={(store) => void run(() => api.saveStore(store))}
+        onFinish={save}
+        onCancel={() => setAsking(null)}
+      />
+    );
 
   return (
     <form
@@ -396,8 +418,6 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
             row={row}
             autoFocus={row.key === focusKey}
             suggestions={state.suggestions}
-            stores={state.stores ?? []}
-            onNewStore={(store) => void run(() => api.saveStore(store))}
             onChange={(next) => setRows(rows.map((r) => (r.key === row.key ? next : r)))}
             onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
           />
@@ -441,7 +461,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
         )}
         <button type="submit" className="btn primary" disabled={saving}>
           {saving && <span className="spinner" />}
-          {saving ? "Speichert …" : "Speichern"}
+          {saving ? "Speichert …" : saveLabel}
         </button>
       </div>
     </form>

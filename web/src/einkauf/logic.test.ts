@@ -280,33 +280,29 @@ describe("cookedAgo", () => {
 });
 
 describe("stores", () => {
-  const known = [{ name: "Zahnpasta", unit: "", stores: ["", "dm"] }, { name: "Brot", unit: "" }];
+  const known = [{ name: "Zahnpasta", unit: "", stores: ["rossmann", "dm"] }, { name: "Brot", unit: "" }, { name: "Alt", unit: "", stores: [""] }];
   const stores = [{ id: "rossmann", name: "Rossmann" }, { id: "dm", name: "dm" }];
 
   it("finds the stores of an article and only sends changes", () => {
-    expect(storesFor("zahnpasta ", known)).toEqual(["", "dm"]);
-    expect(storesFor("Brot", known, ["dm"])).toEqual([""]);
-    expect(storesFor("Zahncreme", known, ["dm"])).toEqual(["dm"]);
-    const rows = [{ name: "Zahnpasta", stores: ["dm", ""] }, { name: "Brot" }, { name: " ", stores: ["dm"] }, { name: "Neu", stores: [""] }, { name: "Brot ", stores: ["dm"] }];
+    expect(["zahnpasta ", "Brot", "Neu", "Alt"].map((n) => storesFor(n, known))).toEqual([["rossmann", "dm"], [], [], []]);
+    const rows = [{ name: "Zahnpasta", stores: ["dm", "rossmann"] }, { name: "Brot" }, { name: " ", stores: ["dm"] }, { name: "Neu", stores: [] }, { name: "Brot ", stores: ["dm"] }];
     expect(storeChanges(rows, known)).toEqual([{ name: "Brot", stores: ["dm"] }]);
   });
 
-  it("replaces the default supermarket and falls back to it", () => {
-    expect(toggleStore([""], "dm")).toEqual(["dm"]);
-    expect(toggleStore(["dm"], "")).toEqual(["dm", ""]);
-    expect(toggleStore(["dm", ""], "rossmann")).toEqual(["dm", "", "rossmann"]);
-    expect(toggleStore(["dm"], "dm")).toEqual([""]);
-    expect(toggleStore([""], "")).toEqual([""]);
+  it("toggles stores", () => {
+    expect(toggleStore([], "dm")).toEqual(["dm"]);
+    expect(toggleStore(["dm"], "rossmann")).toEqual(["dm", "rossmann"]);
+    expect(toggleStore(["dm"], "dm")).toEqual([]);
   });
 
-  it("lists every line once in its first store, deleted stores count as supermarket", () => {
-    const items = [{ stores: ["dm", "rossmann"] }, { stores: ["weg"] }, {}, { stores: ["dm", ""] }, { stores: ["dm"] }];
+  it("lists every line once in its first store, those without a store last", () => {
+    const items = [{ stores: ["dm", "rossmann"] }, { stores: ["weg"] }, {}, { stores: ["dm"] }];
     expect(groupByStore(items, stores).map((s) => [s.name, s.items])).toEqual([
-      ["Supermarkt", [{ stores: ["weg"] }, {}, { stores: ["dm", ""] }]],
       ["Rossmann", [{ stores: ["dm", "rossmann"] }]],
       ["dm", [{ stores: ["dm"] }]],
+      ["Ohne Laden", [{ stores: ["weg"] }, {}]],
     ]);
-    expect(storeNames(["dm", ""], stores)).toEqual(["Supermarkt", "dm"]);
+    expect(storeNames(["dm", "rossmann"], stores)).toEqual(["Rossmann", "dm"]);
   });
 
   it("collects all articles with their origin", () => {
@@ -317,12 +313,16 @@ describe("stores", () => {
       ["Milch", ["lebensmittel", "rezept"], "Lebensmittel, Waffeln, Crêpes"],
       ["Kerzen", [], ""],
     ]);
+    const many = ["A", "B", "C"].map((name) => ({ name, ingredients: [{ name: "Milch" }] }));
+    expect(articles({ suggestions, staples, recipes: many })[0].origin).toBe("Lebensmittel, 3 Rezepte");
   });
 
   it("knows the pages of a store", () => {
-    const pages = ["laeden", "laeden/dm", "laeden/dm/artikel", "laeden/dm/bearbeiten"].map((p) => `#/einkauf/${p}`);
+    const pages = ["laeden", "laeden/dm", "laeden/dm/artikel", "liste/dm", "liste/dm/hier"].map((p) => `#/einkauf/${p}`);
     expect(pages.map((p) => routeHash(einkaufRoute(p)))).toEqual(pages);
     expect(einkaufRoute("#/einkauf/laeden/..%2f/artikel")).toEqual({ view: "laeden" });
+    expect(einkaufRoute("#/einkauf/liste")).toEqual({ view: "liste" });
+    expect(einkaufRoute("#/einkauf/unsinn/dm")).toEqual({ view: "liste" });
     expect(einkaufRoute("#/einkauf/laeden/dm/x")).toEqual({ view: "laeden", id: "dm" });
   });
 });

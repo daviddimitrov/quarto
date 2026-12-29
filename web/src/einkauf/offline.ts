@@ -92,7 +92,9 @@ export function applyOp(state: State, op: Op): State {
     }
     case "stores": {
       const set = <T extends { name: string }>(items: T[]) => items.map((i) => (norm(i.name) === norm(op.name) ? { ...i, stores: op.stores } : i));
-      return { ...state, list: set(state.list), suggestions: set(state.suggestions) };
+      const known = state.suggestions.some((s) => norm(s.name) === norm(op.name));
+      const suggestions = known ? state.suggestions : [...state.suggestions, { name: op.name, unit: "", stores: op.stores }];
+      return { ...state, list: set(state.list), suggestions: set(suggestions) };
     }
     case "staple": {
       const staple = state.staples.find((s) => s.id === op.id);

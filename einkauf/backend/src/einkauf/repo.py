@@ -20,9 +20,9 @@ MEAL = "MEAL#"
 CATEGORY = "CAT#"
 # Früher selbst angelegte Rezept-Kategorien, nur noch zum Einordnen alter Rezepte (logic.with_fixed_groups)
 DINNER_GROUPS = "DGROUPS#"
-# Läden neben dem Supermarkt, ein Eintrag mit der ganzen Liste
+# Läden, ein Eintrag mit der ganzen Liste
 STORES = "STORES#"
-# Laden eines Artikels, ID aus dem normalisierten Namen. Ohne Eintrag gilt der Supermarkt
+# Laden eines Artikels, ID aus dem normalisierten Namen. Ohne Eintrag hat er noch keinen
 ITEM_STORE = "ISTORE#"
 
 
