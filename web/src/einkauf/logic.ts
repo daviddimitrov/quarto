@@ -251,14 +251,6 @@ export function plannedCount(meals: { recipe: string }[]): Record<string, number
   return count;
 }
 
-/** Family Dinner: eingeplante Essen zuerst, Reihenfolge innerhalb bleibt (alphabetisch). */
-export function splitPlanned<T extends { id: string }>(recipes: T[], planned: Record<string, number>): { week: T[]; rest: T[] } {
-  return {
-    week: recipes.filter((r) => (planned[r.id] ?? 0) > 0),
-    rest: recipes.filter((r) => !((planned[r.id] ?? 0) > 0)),
-  };
-}
-
 /** Essen-Swipe: zufälliges Rezept, das weder eingeplant, ausgeschlossen noch in dieser Runde übersprungen ist. Keins mehr übrig heißt null. */
 export function nextSwipe<T extends { id: string; noSwipe?: boolean }>(recipes: T[], planned: Record<string, number>, skipped: string[], rand = Math.random): T | null {
   const left = recipes.filter((r) => !r.noSwipe && !planned[r.id] && !skipped.includes(r.id));

@@ -27,7 +27,6 @@ import {
   storeChanges,
   storeFor,
   groupByStore,
-  splitPlanned,
   groupRecipes,
 } from "./logic";
 
@@ -192,13 +191,6 @@ describe("essen-swipe", () => {
     expect(nextSwipe(rs, { a: 1 }, ["b", "c"])).toBeNull();
     expect(nextSwipe(rs, {}, [], () => 0.99)).toEqual({ id: "c" });
     expect(nextSwipe([{ id: "a", noSwipe: true }], {}, [])).toBeNull();
-  });
-});
-
-describe("family dinner", () => {
-  it("puts planned meals first", () => {
-    const recipes = [{ id: "a" }, { id: "b" }, { id: "c" }];
-    expect(splitPlanned(recipes, { b: 2, c: 0 })).toEqual({ week: [{ id: "b" }], rest: [{ id: "a" }, { id: "c" }] });
   });
 });
 
