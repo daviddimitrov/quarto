@@ -4,7 +4,7 @@ import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe
 import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, splitPlanned, routeHash, stepsText, storeChanges, storeFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, storeChanges, storeFor, UNITS, urlHost, type IngredientForm } from "./logic";
 import { NameField, StoreSelect } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -13,121 +13,146 @@ const go = (hash: string) => {
   window.location.hash = hash;
 };
 
-/** Alle Essen mit Rezept. Abhaken plant ein, Tipp auf den Namen öffnet die Kochansicht. */
+type Tab = "woche" | "geplant" | "alle";
+// Zurück aus Kochansicht oder Bearbeiten landet man wieder im selben Reiter
+let lastTab: Tab | null = null;
+
+/** Drei Reiter: Diese Woche (Zutaten eingekauft, Kochtopf öffnet die Kochansicht), Geplant (Zutaten noch auf der Liste) und alle Essen. */
 export function DinnerView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
   const [marks, setMarks] = useState<Record<string, number>>({});
-  // Geplant = Zutaten noch auf der Liste, Diese Woche = eingekauft
   const bought = plannedCount(state.meals.filter((m) => m.bought));
   const planned = { ...plannedCount(state.meals.filter((m) => !m.bought)), ...marks };
   const recipes = [...state.recipes].sort(byName);
-  const week = splitPlanned(recipes, bought).week;
-  const { week: plan, rest: unplanned } = splitPlanned(recipes, planned);
-  const rest = unplanned.filter((r) => !bought[r.id]);
+  const week = recipes.filter((r) => bought[r.id]);
+  const plan = recipes.filter((r) => planned[r.id]);
+  const groups = groupRecipes(recipes, state.dinnerGroups ?? []);
+  const [tab, setTab] = useState<Tab>(() => lastTab ?? (week.length ? "woche" : plan.length ? "geplant" : "alle"));
+  const [group, setGroup] = useState<string | null>(null);
 
-  const settle = (id: string, call: () => Promise<State>) =>
-    void run(call).finally(() => setMarks((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id))));
-
-  const toggle = (r: Recipe) => {
-    const count = planned[r.id] ?? 0;
-    if (count > 0) {
-      // Das zuletzt geplante wieder herausnehmen
-      const meal = [...state.meals].reverse().find((m) => m.recipe === r.id && !m.bought);
-      if (!meal) return;
-      setMarks((m) => ({ ...m, [r.id]: count - 1 }));
-      settle(r.id, () => api.deactivateMeal(meal.id));
-    } else {
-      setMarks((m) => ({ ...m, [r.id]: 1 }));
-      settle(r.id, () => api.activateMeal(r.id));
-    }
+  // Bis der Server antwortet, sind die Knöpfe des Essens gesperrt: sonst nähme schnelles Tippen dasselbe Essen zweimal heraus
+  const change = (r: Recipe, by: 1 | -1, call: () => Promise<State>) => {
+    setMarks((m) => ({ ...m, [r.id]: (planned[r.id] ?? 0) + by }));
+    void run(call).finally(() => setMarks((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== r.id))));
+  };
+  const more = (r: Recipe) => change(r, 1, () => api.activateMeal(r.id));
+  const less = (r: Recipe) => {
+    // Das zuletzt geplante wieder herausnehmen
+    const meal = [...state.meals].reverse().find((m) => m.recipe === r.id && !m.bought);
+    if (meal) change(r, -1, () => api.deactivateMeal(meal.id));
   };
 
-  const again = (r: Recipe) => {
-    setMarks((m) => ({ ...m, [r.id]: (planned[r.id] ?? 0) + 1 }));
-    settle(r.id, () => api.activateMeal(r.id));
-  };
-
-  // Diese Woche ohne Haken: weg nur über „Gekocht“ in der Kochansicht
-  const row = (r: Recipe, inWeek = false) => {
-    const count = (inWeek ? bought : planned)[r.id] ?? 0;
-    return (
-      <div key={r.id} className={`row item-row dinner-row${count ? " checked staple-on" : ""}`}>
-        {!inWeek && (
-          <button type="button" className="check" aria-label={count ? "Nicht mehr einplanen" : "Einplanen"} onClick={() => toggle(r)}>
-            <i className="bi bi-check" />
-          </button>
-        )}
-        <div className="row-main">
-          <a className="row-line" href={routeHash({ view: "kochen", id: r.id })}>
-            <span className="name">
-              {r.name}
-              <span className="origin">{r.ingredients.length === 1 ? "1 Zutat" : `${r.ingredients.length} Zutaten`}</span>
-            </span>
-            {count > 1 && <span className="chip ok">{count}×</span>}
-          </a>
-        </div>
-        <div className="row-tools">
-          {(count > 0 || inWeek) && (
-            <button type="button" className="icon-btn small" aria-label="Noch einmal einplanen" onClick={() => again(r)}>
-              <i className="bi bi-plus-lg" />
-            </button>
-          )}
-          <a className="icon-btn small" aria-label="Bearbeiten" href={routeHash({ view: "rezept", id: r.id })}>
-            <i className="bi bi-pencil" />
-          </a>
-        </div>
-      </div>
-    );
-  };
+  const tabs: [Tab, string][] = [
+    ["woche", `Diese Woche${week.length ? ` ${week.length}` : ""}`],
+    ["geplant", `Geplant${plan.length ? ` ${plan.length}` : ""}`],
+    ["alle", "Alle Essen"],
+  ];
 
   return (
     <>
-      <p className="hint">Abhaken plant das Essen ein, die Zutaten landen auf der Einkaufsliste. Nach „Einkauf abschließen“ steht es unter „Diese Woche“. Tipp auf den Namen öffnet die Kochansicht.</p>
-      {recipes.length === 0 && <div className="empty">Noch keine Essen</div>}
-      {week.length > 0 && (
-        <>
-          <div className="section-head">
-            <span>Diese Woche</span>
-            <span className="mono muted">{week.length}</span>
-            <span className="rule" />
-          </div>
-          <div className="list">{week.map((r) => row(r, true))}</div>
-        </>
-      )}
-      {plan.length > 0 && (
-        <>
-          <div className="section-head">
-            <span>Geplant</span>
-            <span className="mono muted">{plan.length}</span>
-            <span className="rule" />
-          </div>
-          <div className="list">{plan.map((r) => row(r))}</div>
-        </>
-      )}
-      {groupRecipes(rest, state.dinnerGroups ?? []).map((g) => (
-        <div key={g.id}>
-          <div className="section-head">
-            <GroupLogo id={g.id} />
-            <span className="group-name">{g.name}</span>
-            <span className="mono muted">{g.recipes.length}</span>
-            <span className="rule" />
-          </div>
-          <div className="list">{g.recipes.map((r) => row(r))}</div>
-        </div>
-      ))}
-      <div className="dinner-add">
-        <a className="ghost-btn" href={routeHash({ view: "swipe" })}>
-          <i className="bi bi-shuffle" />
-          Was essen wir?
-        </a>
-        <a className="ghost-btn" href={routeHash({ view: "rezept", id: "neu" })}>
-          <i className="bi bi-plus-lg" />
-          Neues Essen
-        </a>
-        <a className="ghost-btn" href={routeHash({ view: "rezept", id: "import" })}>
-          <i className="bi bi-magic" />
-          Rezept importieren
-        </a>
+      <div className="seg seg-small dinner-tabs" role="tablist" aria-label="Family Dinner">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={tab === id ? "active" : ""}
+            onClick={() => {
+              lastTab = id;
+              setTab(id);
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
+
+      {tab === "woche" &&
+        (week.length === 0 ? (
+          <div className="empty">Noch nichts eingekauft. Geplante Essen stehen nach „Einkauf abschließen“ hier.</div>
+        ) : (
+          <div className="dinner-box">
+            {week.map((r) => (
+              <div key={r.id} className="dinner-line">
+                <span className="name">{r.name}</span>
+                {bought[r.id] > 1 && <span className="mono">{bought[r.id]}×</span>}
+                <a className="dinner-btn dinner-cook" aria-label={`${r.name} kochen`} href={routeHash({ view: "kochen", id: r.id })}>
+                  <GroupLogo id="curry" />
+                </a>
+              </div>
+            ))}
+          </div>
+        ))}
+
+      {tab === "geplant" &&
+        (plan.length === 0 ? (
+          <div className="empty">Nichts geplant. Das Plus unter „Alle Essen“ plant ein Essen ein, die Zutaten landen auf der Einkaufsliste.</div>
+        ) : (
+          <div className="dinner-box">
+            {plan.map((r) => (
+              <div key={r.id} className="dinner-line">
+                <span className="name">{r.name}</span>
+                <span className="dinner-count">
+                  <button type="button" className="dinner-btn" aria-label={planned[r.id] > 1 ? `${r.name} einmal weniger` : `${r.name} nicht mehr einplanen`} disabled={r.id in marks} onClick={() => less(r)}>
+                    <i className={`bi ${planned[r.id] > 1 ? "bi-dash-lg" : "bi-x-lg"}`} />
+                  </button>
+                  <span className="mono">{planned[r.id]}</span>
+                  <button type="button" className="dinner-btn" aria-label={`${r.name} noch einmal einplanen`} disabled={r.id in marks} onClick={() => more(r)}>
+                    <i className="bi bi-plus-lg" />
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+
+      {tab === "alle" && (
+        <>
+          <div className="dinner-add">
+            <a href={routeHash({ view: "swipe" })}>
+              <i className="bi bi-shuffle" />
+              Was essen wir?
+            </a>
+            <a className="new" aria-label="Neues Essen" href={routeHash({ view: "rezept", id: "neu" })}>
+              <i className="bi bi-plus-lg" />
+            </a>
+          </div>
+          {recipes.length === 0 && <div className="empty">Noch keine Essen</div>}
+          {groups.length > 1 && (
+            <div className="dinner-filter" role="group" aria-label="Kategorie">
+              <button type="button" aria-pressed={group === null} onClick={() => setGroup(null)}>
+                Alle
+              </button>
+              {groups.map((g) => (
+                <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>
+                  <GroupLogo id={g.id} />
+                  {g.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {recipes.length > 0 && (
+            <div className="dinner-box">
+              {(groups.find((g) => g.id === group)?.recipes ?? recipes).map((r) => (
+                <div key={r.id} className="dinner-line">
+                  <a className="name" aria-label={`${r.name} bearbeiten`} href={routeHash({ view: "rezept", id: r.id })}>
+                    {r.name}
+                  </a>
+                  <span className="dinner-marks">
+                    {bought[r.id] > 0 && <span className="dinner-mark">Diese Woche</span>}
+                    {planned[r.id] > 0 && <span className="dinner-mark planned">Geplant</span>}
+                  </span>
+                  {!planned[r.id] && (
+                    <button type="button" className="dinner-btn" aria-label={`${r.name} einplanen`} disabled={r.id in marks} onClick={() => more(r)}>
+                      <i className="bi bi-plus-lg" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </>
   );
 }
@@ -285,6 +310,10 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   // Fest pro Formular: tippt man zweimal auf Speichern, legt der Server das Rezept trotzdem nur einmal an
   const [newRecipeId] = useState(newId);
   const [saving, setSaving] = useState(false);
+  // Aus der langen Liste kommt man sonst mitten im Formular heraus
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   if (id !== "neu" && !existing) return <div className="empty">Essen nicht gefunden</div>;
 
@@ -320,6 +349,12 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
         save();
       }}
     >
+      {id === "neu" && !draft && (
+        <a className="btn import-btn" href={routeHash({ view: "rezept", id: "import" })}>
+          <i className="bi bi-magic" />
+          Rezept importieren
+        </a>
+      )}
       <label className="field">
         <span>Name</span>
         <input value={name} placeholder="Lasagne" autoCapitalize="sentences" onChange={(e) => setName(e.target.value)} />

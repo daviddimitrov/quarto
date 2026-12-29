@@ -617,7 +617,8 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
     const n = count[view.view];
     if (!n) return null;
     if (view.view === "liste") return `${n} offen`;
-    if (view.view === "dinner") return `${n} geplant`;
+    // Family Dinner zählt in seinen Reitern
+    if (view.view === "dinner") return null;
     return `${n} auf der Liste`;
   };
 

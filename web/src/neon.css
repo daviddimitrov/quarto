@@ -22,7 +22,7 @@ body { background: transparent !important; min-height: 100%; }
 .section-head .rule { background: linear-gradient(90deg, var(--glow), transparent); opacity: .35; }
 
 /* Karten mit Verlaufsrand */
-.row, .panel, .item-row, .media-row, .gift-row, .gift-person, .dinner-row, .contract-row, .tile, .action-card, .option, .suggest-card, .swipe-card, .login-card, .dialog, .menu, .wstat, .goal {
+.row, .panel, .item-row, .media-row, .gift-row, .gift-person, .contract-row, .tile, .action-card, .option, .suggest-card, .swipe-card, .login-card, .dialog, .menu, .wstat, .goal {
   background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box;
   border: 1.5px solid transparent !important;
   border-radius: 18px;
@@ -104,7 +104,7 @@ input, select, textarea { border-radius: 12px !important; }
 .ab-time { font-size: 17px; font-weight: 700; }
 
 /* Einkaufsliste: Kategorie mit Zähler-Pille, Mengen-Pille */
-.category-head > span:first-child, .einkauf-content .section-head > span:first-child, .section-head > .group-name { font-size: 15px; letter-spacing: .02em; text-transform: none; color: #fff; font-weight: 700; }
+.category-head > span:first-child, .einkauf-content .section-head > span:first-child { font-size: 15px; letter-spacing: .02em; text-transform: none; color: #fff; font-weight: 700; }
 .einkauf-content .section-head .mono.muted { background: var(--gr); color: #1B0B30 !important; border-radius: 999px; padding: 1px 9px; font-weight: 700; }
 .group-logo { width: 22px; height: 22px; flex: none; color: #FFC15E; }
 .item-row .qty { background: rgba(255,255,255,.08); border: 1px solid color-mix(in srgb, var(--glow) 50%, transparent); color: #fff !important; border-radius: 999px; padding: 3px 10px; font-weight: 600; }
@@ -113,9 +113,6 @@ input, select, textarea { border-radius: 12px !important; }
 .finish { width: 100%; height: 54px; font-size: 16px; font-weight: 700; margin-top: 14px; }
 
 /* Family Dinner: Geplante leuchten, Rest dezent */
-.dinner-row { opacity: .62; }
-.dinner-row.checked { opacity: 1 !important; box-shadow: 0 0 26px -6px var(--glow); }
-.dinner-row.checked .name { color: #fff !important; text-decoration: none !important; font-size: 17px; font-weight: 700; }
 
 /* Was essen wir?: Kartenstapel mit Tiefe */
 .swipe { perspective: 900px; }

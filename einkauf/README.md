@@ -68,7 +68,7 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 
 ## Rezept-Import
 
-Family Dinner → „Rezept importieren“: Link einfügen, Rezepttext einfügen oder bis zu 5 Fotos/Screenshots. Die Antwort ist nur eine
+Family Dinner → „Alle Essen“ → Plus → „Rezept importieren“: Link einfügen, Rezepttext einfügen oder bis zu 5 Fotos/Screenshots. Die Antwort ist nur eine
 Vorschau im Rezept-Editor, gespeichert wird erst mit „Speichern“.
 
 - **Link:** Die Lambda lädt die Seite (nur öffentliche Adressen, auch bei Umleitungen, höchstens 3 MB, 8 s). Hat sie
