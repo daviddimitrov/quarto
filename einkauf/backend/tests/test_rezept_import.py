@@ -50,11 +50,11 @@ def importer(monkeypatch):
 KI_ZUTATEN = {
     "rezept": {
         "zutaten": [
-            {"name": "Rote Linsen", "menge": 250, "einheit": "g", "vorrat": False},
-            {"name": "Zwiebeln", "menge": 1, "einheit": "Stück", "vorrat": False},
-            {"name": "Kurkuma", "menge": 0.5, "einheit": "TL", "vorrat": False},
-            {"name": "Salz", "menge": None, "einheit": "Prise", "vorrat": True},
-            {"name": " ", "menge": 1, "einheit": "", "vorrat": False},
+            {"name": "Rote Linsen", "menge": 250, "einheit": "g"},
+            {"name": "Zwiebeln", "menge": 1, "einheit": "Stück"},
+            {"name": "Kurkuma", "menge": 0.5, "einheit": "TL"},
+            {"name": "Salz", "menge": None, "einheit": "Prise"},
+            {"name": " ", "menge": 1, "einheit": ""},
         ]
     },
     "usd": 0.0004,
@@ -62,7 +62,7 @@ KI_ZUTATEN = {
 
 
 def test_link_mit_rezeptdaten(repo, importer):
-    call(repo, "POST", "/recipes", {"name": "Curry", "ingredients": [{"name": "kurkuma", "pantry": True}]})
+    call(repo, "POST", "/recipes", {"name": "Curry", "ingredients": [{"name": "kurkuma"}]})
     fake = importer(KI_ZUTATEN)
     res = call(repo, "POST", "/recipes/import", {"url": " chefkoch.de/rezepte/1/dal.html "})
     assert res == {
@@ -70,11 +70,10 @@ def test_link_mit_rezeptdaten(repo, importer):
             "name": "Linsen-Dal & Reis",
             "url": "https://chefkoch.de/rezepte/1/dal.html",
             "ingredients": [
-                {"name": "Rote Linsen", "qty": 250, "unit": "g", "pantry": False},
-                {"name": "Zwiebeln", "qty": 1, "unit": "Stück", "pantry": False},
-                # Im Curry als Vorrat markiert
-                {"name": "Kurkuma", "qty": 0.5, "unit": "TL", "pantry": True},
-                {"name": "Salz", "qty": None, "unit": "", "pantry": True},
+                {"name": "Rote Linsen", "qty": 250, "unit": "g"},
+                {"name": "Zwiebeln", "qty": 1, "unit": "Stück"},
+                {"name": "Kurkuma", "qty": 0.5, "unit": "TL"},
+                {"name": "Salz", "qty": None, "unit": ""},
             ],
             "steps": ["Linsen waschen.", "Zwiebel anbraten.", "Alles köcheln."],
         },
@@ -96,9 +95,9 @@ def test_link_ohne_ki_zerlegt_selbst(repo, importer):
     assert res["ki"] is False
     assert res["usd"] is None
     assert res["recipe"]["ingredients"] == [
-        {"name": "rote Linsen", "qty": 250, "unit": "g", "pantry": False},
-        {"name": "Zwiebel", "qty": None, "unit": "", "pantry": False},
-        {"name": "Kurkuma", "qty": 0.5, "unit": "TL", "pantry": False},
+        {"name": "rote Linsen", "qty": 250, "unit": "g"},
+        {"name": "Zwiebel", "qty": None, "unit": ""},
+        {"name": "Kurkuma", "qty": 0.5, "unit": "TL"},
     ]
     importer(RuntimeError("weg"))
     assert call(repo, "POST", "/recipes/import", {"url": "https://chefkoch.de/x"})["ki"] is False

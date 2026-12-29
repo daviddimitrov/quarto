@@ -168,25 +168,23 @@ export interface IngredientForm {
   name: string;
   qty: string;
   unit: string;
-  pantry: boolean;
 }
 
 let formKey = 0;
-export const emptyIngredient = (): IngredientForm => ({ key: `i${++formKey}`, name: "", qty: "", unit: "", pantry: false });
+export const emptyIngredient = (): IngredientForm => ({ key: `i${++formKey}`, name: "", qty: "", unit: "" });
 
-export function ingredientForms(ingredients: { name: string; qty?: number | null; unit?: string; pantry?: boolean }[]): IngredientForm[] {
+export function ingredientForms(ingredients: { name: string; qty?: number | null; unit?: string }[]): IngredientForm[] {
   return ingredients.map((i) => ({
     key: `i${++formKey}`,
     name: i.name,
     qty: i.qty === null || i.qty === undefined ? "" : String(i.qty).replace(".", ","),
     unit: i.unit ?? "",
-    pantry: !!i.pantry,
   }));
 }
 
 export interface RecipeInput {
   name: string;
-  ingredients: { name: string; qty: number | null; unit: string; pantry: boolean }[];
+  ingredients: { name: string; qty: number | null; unit: string }[];
   url?: string;
   steps?: string[];
   group?: string;
@@ -237,7 +235,7 @@ export function recipeFromForm(name: string, rows: IngredientForm[], link = "", 
     const qty = parseQty(row.qty);
     if (Number.isNaN(qty)) return `Menge bei ${row.name.trim()} ungültig`;
     const unit = row.unit || (qty === null ? "" : "Stück");
-    ingredients.push({ name: row.name.trim(), qty, unit, pantry: row.pantry });
+    ingredients.push({ name: row.name.trim(), qty, unit });
   }
   const list = stepsFromText(steps);
   if (list.length > 40) return "Höchstens 40 Schritte";

@@ -490,7 +490,6 @@ def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     else:
         problem = answer.get("fehler")
         raise HttpError(422, IMPORT_ERRORS.get(problem, "Die KI ist gerade nicht erreichbar. Bitte später nochmal."))
-    rezept_import.known_pantry(ingredients, state["recipes"])
     usd = answer.get("usd")
     return {
         "recipe": {
@@ -528,7 +527,7 @@ def delete_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
 
 @route("POST", "/meals", "dinner")
 def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    """Essen für diese Woche aktivieren: Zutaten außer Vorräten landen auf der Einkaufsliste."""
+    """Essen für diese Woche aktivieren: alle Zutaten landen auf der Einkaufsliste."""
     body = parse_body(event)
     recipe_id = body.get("recipe")
     recipe = repo.get(RECIPE, check_id(recipe_id)) if isinstance(recipe_id, str) else None
@@ -536,11 +535,7 @@ def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
         raise HttpError(404, "recipe not found")
     meal = {"id": new_id(), "recipe": recipe["id"], "label": recipe["name"], "created": now()}
     source = {"kind": "meal", "meal": meal["id"], "recipe": recipe["id"], "label": recipe["name"]}
-    lines = [
-        line(i["name"], i.get("qty"), i.get("unit", ""), source)
-        for i in recipe.get("ingredients", [])
-        if not i.get("pantry")
-    ]
+    lines = [line(i["name"], i.get("qty"), i.get("unit", ""), source) for i in recipe.get("ingredients", [])]
     repo.put_many([(MEAL, meal), *((LINE, x) for x in lines)])
     news.add(rechte.claims(event), "meal", meal["id"], recipe["name"])
     return fresh(repo)

@@ -10,7 +10,7 @@ Die Einkauf-Lambda ruft die Funktion „quarto-assistent“ mit einer von drei Q
 schon, Claude rechnet nur die Zutaten in die festen Einheiten um und ordnet sie dem Artikelkatalog zu. Das hält
 die Antwort kurz. Bei `text` (Seite ohne Rezeptdaten) und `bilder` (Kochbuchseite) liest Claude alles selbst.
 
-Antwort {"rezept": {"name": …, "zutaten": [{"name", "menge", "einheit", "vorrat"}], "schritte": [...]}, "usd": …}
+Antwort {"rezept": {"name": …, "zutaten": [{"name", "menge", "einheit"}], "schritte": [...]}, "usd": …}
 oder {"fehler": "budget" | "kein-zugang" | "fehler" | "kein-rezept"}.
 """
 
@@ -39,7 +39,6 @@ Für jede Zutat:
 - einheit: genau eine der erlaubten Einheiten oder "" (ohne Einheit). Rechne andere Einheiten sinnvoll um,
   z. B. Tasse -> ml, Becher Sahne -> 200 g, Zehe -> Stück, Scheibe -> Stück. Zählbares ist Stück.
 - menge: Zahl, 0 wenn keine Menge angegeben ist („Salz“, „etwas Petersilie“). Spannen wie 2-3 -> die größere.
-- vorrat: true nur für Dinge, die man fast immer daheim hat: Salz, Pfeffer, Gewürze, Öl, Essig, Wasser, Zucker.
 Zutaten, die mehrfach vorkommen, fasst du zusammen. Antworte auf Deutsch."""
 
 
@@ -76,9 +75,8 @@ def schema(units: list[str], ganz: bool) -> dict[str, Any]:
             "name": {"type": "string"},
             "menge": {"type": "number"},
             "einheit": {"type": "string", "enum": ["", *units]},
-            "vorrat": {"type": "boolean"},
         },
-        "required": ["name", "menge", "einheit", "vorrat"],
+        "required": ["name", "menge", "einheit"],
         "additionalProperties": False,
     }
     props: dict[str, Any] = {"zutaten": {"type": "array", "items": zutat}}
@@ -155,7 +153,6 @@ def ergebnis(data: dict[str, Any] | None, units: list[str], names: list[str], ga
                 "name": known.get(name.casefold(), name),
                 "menge": qty,
                 "einheit": unit if qty is not None else "",
-                "vorrat": bool(row.get("vorrat")),
             }
         )
     rezept: dict[str, Any] = {"zutaten": out[:MAX_ZUTATEN]}

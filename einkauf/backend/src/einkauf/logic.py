@@ -78,7 +78,6 @@ def clean_ingredient(raw: Any) -> dict[str, Any]:
         "name": clean_name(raw.get("name")),
         "qty": clean_qty(raw.get("qty")),
         "unit": clean_unit(raw.get("unit")),
-        "pantry": bool(raw.get("pantry", False)),
     }
 
 

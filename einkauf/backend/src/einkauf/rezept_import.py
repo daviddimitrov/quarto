@@ -204,7 +204,7 @@ def simple_ingredient(text: str) -> dict[str, Any]:
     text = text.replace("½", "0.5").replace("¼", "0.25").replace("¾", "0.75")
     name, qty, unit = quick.parse_item(text)
     name = re.sub(r"\((n|e|en|s)\)", "", name.split(",")[0]).strip() or text
-    return {"name": name[: logic.MAX_NAME], "qty": qty, "unit": unit if qty is not None else "", "pantry": False}
+    return {"name": name[: logic.MAX_NAME], "qty": qty, "unit": unit if qty is not None else ""}
 
 
 def from_ki(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -220,18 +220,9 @@ def from_ki(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "name": name,
                 "qty": Decimal(str(qty)) if isinstance(qty, int | float) and qty > 0 else None,
                 "unit": unit if unit in logic.UNITS and qty else "",
-                "pantry": bool(row.get("vorrat")),
             }
         )
     return out
-
-
-def known_pantry(ingredients: list[dict[str, Any]], recipes: list[dict[str, Any]]) -> None:
-    """Was in anderen Rezepten als „hab ich meist da“ markiert ist, gilt auch hier."""
-    pantry = {logic.norm(i["name"]) for r in recipes for i in r.get("ingredients", []) if i.get("pantry")}
-    for ing in ingredients:
-        if logic.norm(ing["name"]) in pantry:
-            ing["pantry"] = True
 
 
 def clean_steps(steps: list[Any]) -> list[str]:
