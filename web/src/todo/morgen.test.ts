@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosen, evergreenIds, groups, minutesOf, nachTageszeit, planDay, planDone, planFor, planTasks, planText, platzText, uhr, type Plan } from "./morgen";
+import { chosen, evergreenIds, groups, gruppiert, minutesOf, planDay, planDone, planFor, planTasks, planText, platzText, uhr, type Plan } from "./morgen";
 import type { Task } from "./types";
 
 // Montag, 28. Dezember 2026, 21 Uhr
@@ -31,9 +31,9 @@ describe("Morgen planen", () => {
     expect([uhr("09:05"), uhr("00:00"), uhr("18:30")]).toEqual(["9:05", "0:00", "18:30"]);
   });
 
-  it("gruppiert Gewähltes nach Tageszeit, ohne leere Gruppen", () => {
-    const gruppen = nachTageszeit(chosen(PLAN, PLAN.drin)).map(([titel, g]) => [titel, ids(g).sort()]);
-    expect(gruppen).toEqual([["Tagsüber", ["bad", "outlook", "waesche"]], ["Abends", ["keller"]]]);
+  it("gruppiert Gewähltes nach Tageszeit und Arbeit, ohne leere Gruppen", () => {
+    const gruppen = gruppiert(chosen(PLAN, PLAN.drin)).map(([titel, g]) => [titel, ids(g).sort()]);
+    expect(gruppen).toEqual([["Arbeit", ["outlook"]], ["Tagsüber", ["bad", "waesche"]], ["Abends", ["keller"]]]);
   });
 
   it("gilt nur für den nächsten Tag, bis 2 Uhr nachts", () => {

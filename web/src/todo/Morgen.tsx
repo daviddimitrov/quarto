@@ -5,7 +5,7 @@ import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
 import { Himmel } from "./Himmel";
 import { deadlineKind, isWork, parseQuick } from "./logic";
-import { chosen, countText, evergreenIds, groups, minutesOf, nachTageszeit, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
+import { chosen, countText, evergreenIds, groups, gruppiert, minutesOf, planDay, planText, platzText, uhr, type Plan, type Termine } from "./morgen";
 import type { TodoStore } from "./store";
 import type { Task } from "./types";
 import { ARTEN, wetterAm, type Art, type Ort, type Teil, type Wetter } from "./wetter";
@@ -40,8 +40,6 @@ function Sky({ hello, title, art }: { hello: string; title: string; art?: Art })
     </header>
   );
 }
-
-const icon = (t: Task) => (isWork(t) ? "bi-briefcase" : t.evergreen || t.spontan ? "bi-stars" : t.longTerm ? "bi-pin-angle" : "bi-arrow-repeat");
 
 function Head({ title, count }: { title: string; count?: number }) {
   return (
@@ -198,8 +196,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     });
 
   const zeile = (t: Task, removable: boolean) => (
-    <li key={t.id} className={isWork(t) ? "work" : ""}>
-      <i className={`bi ${icon(t)}`} />
+    <li key={t.id}>
       <span className="mp-name">{t.name}</span>
       {!isWork(t) && t.duration ? <span className="mono muted">{t.duration}m</span> : null}
       {removable && (
@@ -211,10 +208,10 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
   );
 
   const list = (removable: boolean) =>
-    nachTageszeit(tasks).map(([titel, gruppe]) => (
+    gruppiert(tasks).map(([titel, gruppe]) => (
       <section key={titel} className="mp-tageszeit">
         <Head title={titel} count={gruppe.length} />
-        <ul className="mp-list">{gruppe.map((t) => zeile(t, removable))}</ul>
+        <ul className={`mp-list${titel === "Arbeit" ? " work" : ""}`}>{gruppe.map((t) => zeile(t, removable))}</ul>
       </section>
     ));
 

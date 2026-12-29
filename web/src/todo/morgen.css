@@ -25,8 +25,9 @@
 .mp-tageszeit .mp-list li:first-child { border-top: 0; }
 .mp-list { list-style: none; margin: 0; padding: 0; }
 .mp-list li { display: flex; align-items: center; gap: 12px; min-height: 46px; padding-block: 4px; font-size: var(--fs-text); font-weight: 500; border-top: 1px solid var(--border-soft); }
-.mp-list li > .bi { flex: none; width: 20px; font-size: 16px; color: #B9AEFF; }
-.mp-list li.work > .bi { color: #4FC3F7; }
+/* Arbeit im selben Blau wie ihre Karten in Heute */
+.mp-list.work { margin-bottom: 4px; padding: 0 10px; border-radius: var(--r-feld); background: linear-gradient(#0E2240, #0E2240) padding-box, linear-gradient(120deg, #38BDF8, #5B8CFF) border-box; border: 1.5px solid transparent; }
+.mp-day .mp-list.work { margin: 6px -10px 4px; }
 .mp-list .mono { font-size: var(--fs-klein); }
 .mp-list button { flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--faint); }
 .mp-name { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
