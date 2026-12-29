@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { Api, Debt } from "../api";
 import { eur, signed, slug } from "../format";
-import { Formular } from "../../todo/dialogs";
+import { Dialog, Formular } from "../../todo/dialogs";
 import { AmountInput, PageHead, SectionHead, useAsync } from "../ui";
 import "../../todo/todo.css";
 import "../abschluss.css";
@@ -12,7 +12,7 @@ const DIRECTIONS = [
   ["we_owe", "wir schulden"],
 ] as const;
 
-/** Eigene Seite für Außenstände: eintragen, abhaken, löschen. */
+/** Eigene Seite für Außenstände: eintragen und ganz oder teilweise abzahlen. */
 export function DebtsTab({ api }: { api: Api }) {
   const [debts, setDebts] = useState<Debt[] | null>(null);
   const [neu, setNeu] = useState(false);
@@ -78,49 +78,109 @@ function NeuerEintrag({ api, onSaved, onClose }: { api: Api; onSaved: () => Prom
   );
 }
 
+/** Nach einer Teilzahlung bleibt der Rest offen, ab dem vollen Betrag ist der Eintrag beglichen. */
+export function abgezahlt(d: Debt, betrag: number): Debt {
+  const rest = Math.round((d.amount - betrag) * 100) / 100;
+  if (rest <= 0) return { ...d, settled: true };
+  return { ...d, amount: rest, paid: Math.round(((d.paid ?? 0) + betrag) * 100) / 100 };
+}
+
+/** Pop-up eines Eintrags: ganz oder teilweise abgezahlt. Löschen steht bewusst klein darunter. */
+function Abzahlen({ api, debt, onSaved, onClose }: { api: Api; debt: Debt; onSaved: () => Promise<void>; onClose: () => void }) {
+  const [teil, setTeil] = useState(false);
+  const [betrag, setBetrag] = useState<number | null>(null);
+  const { busy, error, run } = useAsync();
+  const fertig = (arbeit: Promise<unknown>) =>
+    run(async () => {
+      await arbeit;
+      await onSaved();
+      onClose();
+    });
+  const rest = betrag && betrag > 0 ? abgezahlt(debt, betrag) : null;
+  return (
+    <Dialog title={debt.reason ? `${debt.person} · ${debt.reason}` : debt.person} onClose={onClose}>
+      <p className="ab-offen">
+        <b>{eur(debt.amount)}</b> {debt.settled ? "beglichen" : "offen"}
+        {debt.paid ? <span className="muted">, schon {eur(debt.paid)} abgezahlt</span> : null}
+      </p>
+      {error && <p className="error small">{error}</p>}
+      {!debt.settled && !teil && (
+        <div className="ab-zahlen">
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void fertig(api.saveDebt(abgezahlt(debt, debt.amount)))}>
+            Ganz abgezahlt
+          </button>
+          <button type="button" className="btn wide" disabled={busy} onClick={() => setTeil(true)}>
+            Teilweise abgezahlt
+          </button>
+        </div>
+      )}
+      {!debt.settled && teil && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (rest) void fertig(api.saveDebt(rest));
+          }}
+        >
+          <div className="ab-felder">
+            <AmountInput label="Abgezahlt" hint={rest ? (rest.settled ? "damit ist alles beglichen" : `${eur(rest.amount)} bleiben offen`) : "Betrag eingeben"} value={betrag} onChange={setBetrag} />
+          </div>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setTeil(false)}>
+              Zurück
+            </button>
+            <button type="submit" className="btn primary" disabled={busy || !rest}>
+              Speichern
+            </button>
+          </div>
+        </form>
+      )}
+      {!teil && (
+        <button type="button" className="link-btn ab-weg" disabled={busy} onClick={() => window.confirm(`Eintrag „${debt.person}“ löschen?`) && void fertig(api.deleteDebt(debt.id))}>
+          Eintrag löschen
+        </button>
+      )}
+    </Dialog>
+  );
+}
+
 function Debts({ api, debts, onChange }: { api: Api; debts: Debt[]; onChange: () => Promise<void> }) {
   const [showSettled, setShowSettled] = useState(false);
+  const [wahl, setWahl] = useState<Debt | null>(null);
   const { busy, error, run } = useAsync();
 
   const open = debts.filter((d) => !d.settled);
   const settled = debts.filter((d) => d.settled);
   const net = open.reduce((sum, d) => sum + (d.direction === "we_owe" ? -d.amount : d.amount), 0);
 
-  const toggle = (d: Debt) =>
+  const wiederOffen = (d: Debt) =>
     run(async () => {
-      await api.saveDebt({ ...d, settled: !d.settled });
+      await api.saveDebt({ ...d, settled: false });
       await onChange();
     });
 
-  const remove = (d: Debt) =>
-    run(async () => {
-      if (!window.confirm(`Eintrag „${d.person}“ löschen?`)) return;
-      await api.deleteDebt(d.id);
-      await onChange();
-    });
-
-  const row = (d: Debt) => (
-    <div key={d.id} className={`row ${d.settled ? "checked" : ""}`}>
-      <button type="button" className="check" aria-label={d.settled ? "wieder offen" : "beglichen"} disabled={busy} onClick={() => void toggle(d)}>
-        <i className="bi bi-check-lg" />
-      </button>
-      <div className="row-main">
-        <div className="row-line">
-          <span className="name">
-            {d.person}
-            {d.reason && <span className="muted"> · {d.reason}</span>}
-          </span>
-          <span className={`chip ${d.direction === "we_owe" ? "hot" : "ok"}`}>
-            {d.direction === "we_owe" ? "−" : "+"}
-            {eur(d.amount, true)}
-          </span>
-          <button type="button" className="more" aria-label="löschen" disabled={busy} onClick={() => void remove(d)}>
-            <i className="bi bi-x" />
+  const row = (d: Debt) => {
+    const tippe = () => (d.settled ? void wiederOffen(d) : setWahl(d));
+    return (
+      <div key={d.id} className={`row ${d.settled ? "checked" : ""}`}>
+        <button type="button" className="check" aria-label={d.settled ? "wieder offen" : "abgezahlt"} disabled={busy} onClick={tippe}>
+          <i className="bi bi-check-lg" />
+        </button>
+        <div className="row-main">
+          <button type="button" className="row-line" onClick={() => setWahl(d)}>
+            <span className="name">
+              {d.person}
+              {d.reason && <span className="muted"> · {d.reason}</span>}
+            </span>
+            <span className={`chip ${d.direction === "we_owe" ? "hot" : "ok"}`}>
+              {d.direction === "we_owe" ? "−" : "+"}
+              {eur(d.amount, true)}
+            </span>
+            <i className="bi bi-chevron-right chevron" />
           </button>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <>
@@ -138,6 +198,7 @@ function Debts({ api, debts, onChange }: { api: Api; debts: Debt[]; onChange: ()
           {showSettled && <div className="list">{settled.map(row)}</div>}
         </>
       )}
+      {wahl && <Abzahlen api={api} debt={wahl} onSaved={onChange} onClose={() => setWahl(null)} />}
     </>
   );
 }

@@ -59,8 +59,8 @@ export function App({ api, nav, brand }: { api: Api; nav?: ReactNode; brand?: Re
   };
   const locked = useLock();
   const [short, toggleShort] = useShortAmounts();
-  // Im Abschluss und in den Einstellungen wird mit genauen Beträgen gearbeitet (Überweisungen, Eingaben)
-  setShortAmounts(short && view !== "abschluss" && view !== "einstellungen");
+  // Im Abschluss, bei Außenständen und in den Einstellungen wird mit genauen Beträgen gearbeitet (Überweisungen, Eingaben)
+  setShortAmounts(short && view !== "abschluss" && view !== "aussenstaende" && view !== "einstellungen");
 
   return (
     <div className="app">
