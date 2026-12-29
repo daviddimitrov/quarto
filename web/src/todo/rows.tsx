@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 
 import { allMeta } from "./alle";
-import { agoText, daysUntil, spanText } from "./dates";
-const V = localStorage.getItem("V");
-const ago = (t: Task) => (t.zuletzt ? -daysUntil(t.zuletzt) : null);
+import { agoText, daysUntil } from "./dates";
 import { ART_ICON, ART_NAME } from "./auszeit";
 import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction, type MenuKind, type Meta } from "./logic";
 import type { DoneItem, Task } from "./types";
@@ -61,11 +59,8 @@ function RowMeta({ task, kind }: { task: Task; kind: RowKind }) {
   }
   const { date, rhythm, duration, prio } = allMeta(task);
   const art = isWork(task) ? "vacation" : "travel";
-  const a = ago(task);
   return (
-    <div className={`meta v${V}`}>
-      {V === "B" && a !== null && <span className="mono last"><i className="bi bi-clock-history" /> {a === 0 ? "0d" : spanText(a)}</span>}
-      {V === "C" && a !== null && <span className="last">zuletzt {agoText(a)}</span>}
+    <div className="meta">
       {task.pausiert && !task.inaktiv && <i className={`bi ${ART_ICON[art]}`} role="img" aria-label={`Pausiert, ${ART_NAME[art]}`} />}
       {date && <MetaSpan m={date} />}
       {rhythm && <span className="mono muted rhythm">{rhythm}</span>}
@@ -202,7 +197,11 @@ export function TaskRow({
           )}
           {task.notiz && <i className="bi bi-journal-text muted" />}
         </button>
-        {V === "A" && kind === "all" && ago(task) !== null && <span className="last below">zuletzt {agoText(ago(task)!)}</span>}
+        {kind === "all" && task.zuletzt && (
+          <span className="last" onClick={onName}>
+            zuletzt {agoText(-daysUntil(task.zuletzt))}
+          </span>
+        )}
         {open && detail && (
           <div className="detail">
             {subs.map((s) => (

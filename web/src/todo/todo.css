@@ -336,10 +336,7 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .search-clear { font-size: 18px; }
 .media-search input::-webkit-search-cancel-button { display: none; }
 
-.last { font-size: 11.5px; color: var(--muted); opacity: .8; }
-.last.below { display: block; margin: -3px 0 5px; }
-.meta.vC { flex-wrap: wrap; justify-content: flex-end; align-content: center; row-gap: 3px; max-width: 150px; }
-.meta.vC .last { order: 9; flex-basis: 100%; text-align: right; }
-.todo .row-line:has(+ .last.below) { min-height: 0; padding: 6px 0 0; }
-.todo .row-line:has(+ .last.below) .name { margin: 2px 0; }
-.last.below { margin: 0 0 7px !important; }
+/* Alle: „zuletzt vor 2 Wochen“ klein unter dem Namen, die Karte bleibt so hoch wie ohne */
+.last { display: block; margin: 0 0 7px; font-size: 11.5px; color: var(--muted); opacity: .8; }
+.todo .row-line:has(+ .last) { min-height: 0; padding: 6px 0 0; }
+.todo .row-line:has(+ .last) .name { margin: 2px 0; }

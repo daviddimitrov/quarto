@@ -297,6 +297,7 @@ Single-Table-Design: Alle Daten eines Nutzers liegen unter einem Partition Key, 
 | `deadline` | String | Deadline einmaliger Aufgaben, ISO |
 | `notiz` | String | Freitext, Links werden im Frontend klickbar |
 | `subtasks` | Liste | `[{id, name, done}]` |
+| `zuletzt` | String | Tag des letzten Abhakens einer Serie, ISO; fehlt bis zum ersten Mal (gespeichert seit 29.12.2026) |
 | `inaktiv` | Bool | Serie ruht, kommt nicht auf Heute |
 | `zuhause` | Bool | geht nur zu Hause, ruht auf Reisen; fehlt = kommt überall |
 | `evergreen` | Bool | Vorlage für immer wieder anfallende Kleinigkeiten |
@@ -793,6 +794,8 @@ Jede Aufgabe ist eine Zeile mit Kästchen, Name, Infos rechts und „⋯“-Men�
   - Evergreens: Heute, Bearbeiten, Löschen
 
 ### Auf heute aus Alle
+
+In Alle steht bei Serien klein unter dem Namen, wie lange das letzte Abhaken her ist („zuletzt vor 2 Wochen“), sobald es eins gibt. „Am Vortag erledigt“ zählt als gestern.
 
 Im Menü einer Aufgabe in Alle steht „Auf heute“, bei Aufgaben, die schon auf heute stehen, „Nicht heute“. Das schaltet nur `today` um, die Fälligkeit bleibt. Wie die anderen Aktionen mit 5 Sekunden Rückgängig.
 
