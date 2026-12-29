@@ -5,6 +5,7 @@ import { Anmeldung, AnmeldungGruppe } from "../Sicherheit";
 import { errorText, type TodoApi } from "./api";
 import { Auszeit } from "./Auszeit";
 import { ART_NAME, auszeitVon, zeitText } from "./auszeit";
+import { darf } from "../rechte";
 import { currentSubscription, pushStatusText, pushSupported, testText, urlB64ToUint8Array, type PushState } from "./push";
 import { backlog, demand, formatMinutes, limits, plantaText, redistributeText, ZEITEN, type Limits } from "./konto";
 import type { TodoStore } from "./store";
@@ -109,7 +110,7 @@ function PushBereich({ api, bereich, children }: { api: TodoApi; bereich: "todo"
   const text = {
     todo: "Morgens Wichtiges, abends was offen ist",
     einkauf: `Wenn ${wert.name || "jemand"} Essen plant oder kocht`,
-    freizeit: "Dates, Events, Gutscheine, Kino & TV",
+    freizeit: "Dates, Retro, Events, Gutscheine, Kino & TV",
   }[bereich];
   return (
     <Gruppe titel={bereich === "todo" ? undefined : "Mitteilungen"} hinweis={fehler && <span role="alert">{fehler}</span>}>
@@ -131,6 +132,32 @@ function Uhrzeit({ titel, wert, onChange }: { titel: string; wert: string; onCha
         ))}
       </select>
     </label>
+  );
+}
+
+/** Abstand zwischen zwei Retros. Gilt für beide. */
+function RetroAbstand({ api }: { api: TodoApi }) {
+  const [fehler, setFehler] = useState<string | null>(null);
+  const { wert, aendern } = useSofort<{ wochen: number }>(
+    () => api.retro(),
+    (w) => api.retroWochen(w.wochen),
+  );
+  if (!wert) return null;
+  return (
+    <Gruppe titel="Retro Romantico" hinweis={fehler ? <span role="alert">{fehler}</span> : "Gerechnet ab eurem letzten Gespräch, gilt für euch beide."}>
+      <Schritte
+        titel="Nächste Retro nach"
+        einheit={wert.wochen === 1 ? "Woche" : "Wochen"}
+        wert={wert.wochen}
+        min={1}
+        max={12}
+        weite={1}
+        onChange={(wochen) => {
+          setFehler(null);
+          aendern({ wochen }).catch((e: unknown) => setFehler(errorText(e, FEHLER)));
+        }}
+      />
+    </Gruppe>
   );
 }
 
@@ -552,6 +579,7 @@ export function KontoEinfach({ api, basis, bereich }: { api: TodoApi; basis: str
   if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={basis} />;
   return (
     <Seite>
+      {bereich === "freizeit" && darf("retro") && <RetroAbstand api={api} />}
       <PushBereich api={api} bereich={bereich} />
       <PushDevice api={api} />
       <AnmeldungGruppe basis={basis} />

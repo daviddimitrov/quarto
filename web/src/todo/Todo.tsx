@@ -21,6 +21,7 @@ import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
 import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
+import { Retro } from "./Retro";
 import { Geschenke } from "./Geschenke";
 import { Kinder, KinderEinstellungen } from "./Kinder";
 import { Kino } from "./Kino";
@@ -51,6 +52,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "heute", label: "Heute", icon: "bi-sun" },
   { view: "alle", label: "Alle", icon: "bi-list-ul" },
   { view: "dates", label: "Date Nights", icon: "bi-hearts" },
+  { view: "retro", label: "Retro Romantico", icon: "bi-chat-heart" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
   { view: "kinder", label: "Kinder", icon: "bi-balloon-heart" },
@@ -64,7 +66,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 const KINDER_SETTINGS = { ...SETTINGS, view: "einstellungen" as TodoView };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", bauchtagebuch: "Bauchtagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", retro: "Retro Romantico", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", bauchtagebuch: "Bauchtagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -518,6 +520,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           )}
           {view === "kino" && <Kino api={api} store={store} />}
           {view === "dates" && <DateNights api={api} store={store} />}
+          {view === "retro" && <Retro api={api} store={store} />}
           {view === "kinder" && <Kinder api={api} store={store} />}
           {view === "einstellungen" && <KinderEinstellungen api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}

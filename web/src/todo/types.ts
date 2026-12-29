@@ -172,6 +172,73 @@ export interface DateData {
   events: DateEvent[];
 }
 
+export interface RetroHerz {
+  /** „Diesmal liegt mir nichts auf dem Herzen.“ */
+  nichts: boolean;
+  situation: string;
+  gefuehle: string[];
+  brauche: string;
+  blick: string;
+  anteil: string;
+}
+
+export interface RetroAntworten {
+  /** 1 = weit weg bis 5 = ganz nah, 0 = noch nicht gewählt */
+  naehe: number;
+  worte: string[];
+  dahinter: string;
+  danke: { was: string; zeigt: string }[];
+  moment: string;
+  gelungen: string;
+  herz: RetroHerz;
+  wunsch: string;
+}
+
+export type RetroWunsch = "" | "ja" | "anders" | "nicht";
+
+/** Stand des gemeinsamen Teils. Listen gelten je Person in der Reihenfolge von `personen`. */
+export interface RetroGespraech {
+  seite: number;
+  /** Ende der Pause in Millisekunden, 0 = keine */
+  pause: number;
+  schritte: string[];
+  wuensche: RetroWunsch[];
+  /** Thema auf das nächste Mal verschoben */
+  verschoben: boolean[];
+}
+
+export interface RetroPerson {
+  name: string;
+  ich: boolean;
+  fertig: boolean;
+  /** Vom anderen erst, wenn beide fertig sind */
+  antworten: RetroAntworten | null;
+}
+
+export interface RetroRunde {
+  nr: number;
+  bereit: boolean;
+  personen: RetroPerson[];
+  gespraech: RetroGespraech;
+}
+
+export interface RetroFrueher {
+  nr: number;
+  datum: string;
+  personen: { name: string; antworten: RetroAntworten }[];
+  gespraech: RetroGespraech;
+}
+
+export interface RetroData {
+  /** Abstand zwischen zwei Gesprächen */
+  wochen: number;
+  /** Tag, an dem die nächste öffnet, null solange eine läuft */
+  naechste: string | null;
+  runde: RetroRunde | null;
+  /** Neueste zuerst */
+  frueher: RetroFrueher[];
+}
+
 export interface GiftIdea {
   id: string;
   name: string;

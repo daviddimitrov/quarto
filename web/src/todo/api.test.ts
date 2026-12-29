@@ -76,6 +76,22 @@ describe("TodoApi", () => {
     expect(again.mock.calls[0][0]).toBe("/api/todo/user?user_name=");
   });
 
+  it("Retro: Stand, Abstand, Antworten und Gespräch", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.retro();
+    await api.retroWochen(6);
+    await api.retroAntworten(1, {} as never, true);
+    await api.retroGespraech(1, {} as never, false);
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/retro", "GET"],
+      ["/api/todo/user/7/retro", "PUT"],
+      ["/api/todo/user/7/retro/antworten", "PUT"],
+      ["/api/todo/user/7/retro/gespraech", "PUT"],
+    ]);
+    expect(JSON.parse(String(fetch.mock.calls[3][1]?.body))).toEqual({ nr: 1, antworten: {}, fertig: true });
+  });
+
   it("sends actions and task changes", async () => {
     const fetch = mockFetch({ status: 200 }, { status: 200 }, { status: 204 });
     const api = new TodoApi(config, () => "david");

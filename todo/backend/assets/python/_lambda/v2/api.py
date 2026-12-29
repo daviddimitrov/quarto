@@ -23,6 +23,7 @@ import morgen
 import planta
 import push
 import rechte
+import retro
 import tagebuch
 import tickets
 from collect_today import (
@@ -968,6 +969,8 @@ def route_area(route_key):
         return "dates"
     if "/kinder" in path:
         return "kinder"
+    if "/retro" in path:
+        return "retro"
     return "todo"
 
 
@@ -1298,6 +1301,33 @@ def event_delete(p, body):
     return 200, {"message": "Gelöscht"}
 
 
+def retro_get(p, body):
+    return 200, retro.load(p["userId"])
+
+
+def retro_saved(p, save, *args):
+    """Speichert und antwortet mit dem neuen Stand."""
+    try:
+        beide_fertig = save(*args)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    if beide_fertig:
+        push.send_retro_bereit()
+    return retro_get(p, None)
+
+
+def retro_antworten(p, body):
+    return retro_saved(p, retro.save_antworten, p["userId"], body)
+
+
+def retro_gespraech(p, body):
+    return retro_saved(p, retro.save_gespraech, body)
+
+
+def retro_wochen(p, body):
+    return retro_saved(p, retro.save_wochen, body.get("wochen"))
+
+
 def kinder_get(p, body):
     return 200, kinder.load()
 
@@ -1436,6 +1466,10 @@ ROUTES = {
     "POST /user/{userId}/dates/events": event_save,
     "PUT /user/{userId}/dates/events/{eventId}": event_save,
     "DELETE /user/{userId}/dates/events/{eventId}": event_delete,
+    "GET /user/{userId}/retro": retro_get,
+    "PUT /user/{userId}/retro": retro_wochen,
+    "PUT /user/{userId}/retro/antworten": retro_antworten,
+    "PUT /user/{userId}/retro/gespraech": retro_gespraech,
     "GET /user/{userId}/kinder": kinder_get,
     "POST /user/{userId}/kinder": kind_add,
     "PUT /user/{userId}/kinder/{kindId}": kind_put,

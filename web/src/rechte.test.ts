@@ -55,9 +55,9 @@ describe("Navigation je Rolle", () => {
     expect(parseArea("#/todo", FAMILIE)).toBe("einkauf");
   });
 
-  it("Familie: in Freizeit Date Nights, Kino & TV, Geschenke und Einstellungen", () => {
+  it("Familie: in Freizeit Date Nights, Retro, Kino & TV, Geschenke und Einstellungen", () => {
     expect(viewHash("konto", FAMILIE)).toBe("#/freizeit/konto");
-    expect(allowedViews(FAMILIE)).toEqual(["dates", "kino", "geschenke", "kinder", "konto", "einstellungen"]);
+    expect(allowedViews(FAMILIE)).toEqual(["dates", "retro", "kino", "geschenke", "kinder", "konto", "einstellungen"]);
     expect(todoView("#/todo", FAMILIE)).toBe("dates");
     expect(todoView("#/todo/aufbruch", FAMILIE)).toBe("dates");
     expect(todoView("#/todo/konto", FAMILIE)).toBe("konto");

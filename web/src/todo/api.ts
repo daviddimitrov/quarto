@@ -9,7 +9,7 @@ import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
 import type { Ort } from "./wetter";
-import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Profile, PushEinstellungen, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Profile, PushEinstellungen, RetroAntworten, RetroData, RetroGespraech, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -371,6 +371,26 @@ export class TodoApi {
 
   async deleteKontakt(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/kinder/kontakte/${safeId(id)}`));
+  }
+
+  // ---------- Retro Romantico ----------
+
+  async retro(): Promise<RetroData> {
+    return this.request<RetroData>("GET", await this.userPath("/retro"));
+  }
+
+  async retroWochen(wochen: number): Promise<RetroData> {
+    return this.request<RetroData>("PUT", await this.userPath("/retro"), { wochen });
+  }
+
+  /** Eigene Antworten, als Entwurf oder fertig. */
+  async retroAntworten(nr: number, antworten: RetroAntworten, fertig: boolean): Promise<RetroData> {
+    return this.request<RetroData>("PUT", await this.userPath("/retro/antworten"), { nr, antworten, fertig });
+  }
+
+  /** Stand des gemeinsamen Teils. `fertig` schließt die Retro ab. */
+  async retroGespraech(nr: number, gespraech: RetroGespraech, fertig: boolean): Promise<RetroData> {
+    return this.request<RetroData>("PUT", await this.userPath("/retro/gespraech"), { nr, gespraech, fertig });
   }
 
   // ---------- Date Nights ----------
