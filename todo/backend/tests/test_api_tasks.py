@@ -274,6 +274,9 @@ def test_offline_doppelt_erledigt_zaehlt_einmal(profile, db):
     for _ in range(2):
         assert call("PATCH /user/{userId}/task/{taskId}/done", {"op": OP}, path={"taskId": "rep"})[0] == 202
     assert api.get_item(USER, "rep")["due_date"] == iso(7)
+    # Bearbeiten lässt den Tag des letzten Abhakens stehen
+    call("PUT /user/{userId}/task/{taskId}", {"name": "Neu"}, path={"taskId": "rep"})
+    assert call("GET /user/{userId}/task/{taskId}", path={"taskId": "rep"})[1]["zuletzt"] == iso()
     assert call("GET /user/{userId}/profile")[1]["doneToday"] == 10
     # Eine neue Änderung zählt wieder
     call("PATCH /user/{userId}/task/{taskId}/done", {"op": "f" * 32}, path={"taskId": "rep"})
@@ -309,6 +312,7 @@ def test_am_vortag_erledigt(profile, db):
     call("PATCH /user/{userId}/task/{taskId}/done", {"yesterday": True}, path={"taskId": "woche"})
     assert api.get_item(USER, "zahnseide")["due_date"] == iso()
     assert api.get_item(USER, "woche")["due_date"] == iso(1)
+    assert api.get_item(USER, "woche")["zuletzt"] == iso(-1)
     assert call("GET /user/{userId}/tasks/done")[1] == []
     assert call("GET /user/{userId}/profile")[1]["doneToday"] == 0
 

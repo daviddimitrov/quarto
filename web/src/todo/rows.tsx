@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 
 import { allMeta } from "./alle";
+import { agoText, daysUntil } from "./dates";
 import { ART_ICON, ART_NAME } from "./auszeit";
 import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction, type MenuKind, type Meta } from "./logic";
 import type { DoneItem, Task } from "./types";
@@ -196,6 +197,11 @@ export function TaskRow({
           )}
           {task.notiz && <i className="bi bi-journal-text muted" />}
         </button>
+        {kind === "all" && task.zuletzt && (
+          <button type="button" className="last" onClick={onName}>
+            zuletzt {agoText(-daysUntil(task.zuletzt))}
+          </button>
+        )}
         {open && detail && (
           <div className="detail">
             {subs.map((s) => (

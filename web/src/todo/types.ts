@@ -36,6 +36,8 @@ export interface Task {
   inaktiv?: boolean;
   /** Geht nur zu Hause: ruht, solange man verreist ist. */
   zuhause?: boolean;
+  /** Tag des letzten Abhakens einer Serie, fehlt bis zum ersten Mal. */
+  zuletzt?: string | null;
   /** Ruht heute wegen Urlaub oder Reise, rechnet die API (`pausiert` in collect_today.py). */
   pausiert?: boolean;
   notiz?: string | null;

@@ -335,3 +335,8 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 @media (min-width: 900px) { .gifts .field textarea { font-size: 14px; } }
 .search-clear { font-size: 18px; }
 .media-search input::-webkit-search-cancel-button { display: none; }
+
+/* Alle: „zuletzt vor 2 Wochen“ klein unter dem Namen, die Karte bleibt so hoch wie ohne */
+.last { display: block; width: 100%; margin: 0 0 7px; text-align: left; font-size: 11.5px; color: var(--muted); opacity: .8; }
+.todo .row-line:has(+ .last) { min-height: 0; padding: 6px 0 0; }
+.todo .row-line:has(+ .last) .name { margin: 2px 0; }
