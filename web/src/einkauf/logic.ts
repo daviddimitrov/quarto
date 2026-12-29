@@ -277,7 +277,7 @@ export function cookedAgo(date: string | undefined, now = new Date()): string {
   return `${n(Math.floor(days / 30), "Monat", "Monaten")} gekocht`;
 }
 
-/** Rezepte nach Kategorie in deren Reihenfolge, leere fallen weg. Ohne oder mit gelöschter Kategorie unter „Sonstiges“ (zuletzt). */
+/** Rezepte nach Kategorie in deren Reihenfolge, leere fallen weg. Ohne oder mit unbekannter Kategorie unter „Sonstiges“ (zuletzt). */
 export function groupRecipes<T extends { group?: string }>(recipes: T[], groups: { id: string; name: string }[]): { id: string; name: string; recipes: T[] }[] {
   const known = new Set(groups.map((g) => g.id));
   const other = groups.find((g) => g.id === "sonstiges") ?? { id: "sonstiges", name: "Sonstiges" };

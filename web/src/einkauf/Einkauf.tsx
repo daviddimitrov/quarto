@@ -31,7 +31,6 @@ import {
 import {
   CookView,
   DinnerView,
-  GroupsView,
   ImportView,
   RecipeEditor,
   SwipeView,
@@ -612,9 +611,7 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
       ? "Neues Essen"
       : route.id === "import"
         ? "Rezept importieren"
-        : route.id === "kategorien"
-          ? "Kategorien"
-          : "Essen bearbeiten";
+        : "Essen bearbeiten";
   const title = route.view === "rezept" ? recipeTitle : view.label;
   const headMeta = (): string | null => {
     const n = count[view.view];
@@ -730,14 +727,10 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
           {state && route.view === "rezept" && route.id === "import" && (
             <ImportView state={state} run={run} api={api} />
           )}
-          {state && route.view === "rezept" && route.id === "kategorien" && (
-            <GroupsView state={state} run={run} api={api} />
-          )}
           {state &&
             route.view === "rezept" &&
             route.id &&
-            route.id !== "import" &&
-            route.id !== "kategorien" && (
+            route.id !== "import" && (
               <RecipeEditor
                 key={route.id}
                 id={route.id}

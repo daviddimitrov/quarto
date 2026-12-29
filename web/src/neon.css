@@ -104,8 +104,9 @@ input, select, textarea { border-radius: 12px !important; }
 .ab-time { font-size: 17px; font-weight: 700; }
 
 /* Einkaufsliste: Kategorie mit Zähler-Pille, Mengen-Pille */
-.category-head > span:first-child, .einkauf-content .section-head > span:first-child { font-size: 15px; letter-spacing: .02em; text-transform: none; color: #fff; font-weight: 700; }
+.category-head > span:first-child, .einkauf-content .section-head > span:first-child, .section-head > .group-name { font-size: 15px; letter-spacing: .02em; text-transform: none; color: #fff; font-weight: 700; }
 .einkauf-content .section-head .mono.muted { background: var(--gr); color: #1B0B30 !important; border-radius: 999px; padding: 1px 9px; font-weight: 700; }
+.group-logo { width: 22px; height: 22px; flex: none; color: #FFC15E; }
 .item-row .qty { background: rgba(255,255,255,.08); border: 1px solid color-mix(in srgb, var(--glow) 50%, transparent); color: #fff !important; border-radius: 999px; padding: 3px 10px; font-weight: 600; }
 .item-row .name { font-size: 16px; font-weight: 500; }
 .item-row { min-height: 58px; }

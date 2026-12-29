@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from einkauf import categories, ki, logic, news, quick, rechte, rezept_import
-from einkauf.repo import CATEGORY, DINNER_GROUPS, ITEM_STORE, LINE, MEAL, RECIPE, STAPLE, STORES, Repo
+from einkauf.repo import CATEGORY, ITEM_STORE, LINE, MEAL, RECIPE, STAPLE, STORES, Repo
 
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
 PREFIX = "/api/einkauf"
@@ -106,7 +106,7 @@ def restrict(body: Any, erlaubt: rechte.Erlaubt) -> Any:
 
 
 def view(state: dict[str, Any]) -> dict[str, Any]:
-    recipes = sorted(state["recipes"], key=lambda r: logic.sort_key(r["name"]))
+    recipes = sorted(logic.with_fixed_groups(state), key=lambda r: logic.sort_key(r["name"]))
     names = {r["id"]: r["name"] for r in recipes}
     staples = [
         {**s, "open": logic.staple_open(s["id"], state["lines"])}
@@ -128,7 +128,7 @@ def view(state: dict[str, Any]) -> dict[str, Any]:
         "staples": staples,
         "recipes": recipes,
         "meals": meals,
-        "dinnerGroups": logic.dinner_groups(state),
+        "dinnerGroups": logic.DINNER_GROUPS,
         "suggestions": logic.suggestions(state),
     }
 
@@ -411,14 +411,6 @@ def recipe_cooked(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
         raise HttpError(404, "not found")
     repo.put(RECIPE, {**recipe, "cooked": datetime.now(UTC).date().isoformat()})
     news.add(rechte.claims(event), "cooked", recipe["id"], recipe["name"])
-    return quick_view(repo)
-
-
-@route("PUT", "/dinner-groups", "dinner")
-def save_dinner_groups(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    """Rezept-Kategorien anlegen, umbenennen, sortieren, löschen: die App schickt immer die ganze Liste."""
-    groups = logic.clean_groups(parse_body(event).get("groups"), new_id)
-    repo.put(DINNER_GROUPS, {"id": "all", "groups": groups})
     return quick_view(repo)
 
 
