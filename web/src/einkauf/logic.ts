@@ -228,7 +228,7 @@ export function urlHost(url: string): string {
 export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = "", group = "", noSwipe = false): RecipeInput | string {
   if (!name.trim()) return "Name fehlt";
   const url = cleanUrl(link);
-  if (url === null) return "Link ungültig, bitte die ganze Adresse einfügen";
+  if (url === null) return "Link ungültig";
   const ingredients: RecipeInput["ingredients"] = [];
   for (const row of rows) {
     if (!row.name.trim()) continue;

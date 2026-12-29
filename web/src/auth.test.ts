@@ -246,7 +246,7 @@ describe("auth", () => {
       expect(fetch).not.toHaveBeenCalled();
       await expect(confirmLoginCode(config, { username: "d", session: "s" }, "123456")).rejects.toThrow("Zu lange gewartet");
       vi.stubGlobal("fetch", vi.fn(async () => failure(400, "CodeMismatchException")));
-      await expect(confirmLoginCode(config, { username: "d", session: "s" }, "123456")).rejects.toThrow("Code stimmt nicht");
+      await expect(confirmLoginCode(config, { username: "d", session: "s" }, "123456")).rejects.toThrow("Falscher Code");
     });
 
     it("sets the authenticator up during login", async () => {
@@ -272,7 +272,7 @@ describe("auth", () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(ok({ Status: "SUCCESS" })).mockResolvedValueOnce(ok({ ChallengeName: "SOFTWARE_TOKEN_MFA", Session: "s9" })));
       expect(await confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).toEqual({ kind: "code", username: "d", session: "s9" });
       vi.stubGlobal("fetch", vi.fn(async () => ok({ Status: "ERROR" })));
-      await expect(confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).rejects.toThrow("Code stimmt nicht");
+      await expect(confirmLoginSetup(config, { username: "d", session: "s" }, "111111")).rejects.toThrow("Falscher Code");
       vi.stubGlobal("fetch", vi.fn(async () => ok({ ChallengeName: "SMS_MFA" })));
       await expect(login(config, "d", "p")).rejects.toThrow("SMS_MFA");
     });
@@ -286,7 +286,7 @@ describe("auth", () => {
       vi.stubGlobal("fetch", fetch);
       const step = await login(config, "judith", "vorlaeufig");
       expect(step).toEqual({ kind: "password", username: "judith", session: "s1" });
-      await expect(setNewPassword(config, { username: "judith", session: "s1" }, "kurz")).rejects.toThrow("mindestens 10 Zeichen");
+      await expect(setNewPassword(config, { username: "judith", session: "s1" }, "kurz")).rejects.toThrow("Mindestens 10 Zeichen");
       const next = await setNewPassword(config, { username: "judith", session: "s1" }, "ein-langes-passwort");
       expect(next).toEqual({ kind: "setup", username: "judith", session: "s3", secret: "ABC" });
       expect(sent(fetch)[1].body).toEqual({
@@ -317,7 +317,7 @@ describe("auth", () => {
       expect(calls[2].body).toEqual({ AccessToken: "acc" });
       expect(calls[4].body).toEqual({ AccessToken: "acc", SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
       vi.stubGlobal("fetch", vi.fn(async () => ok({ Status: "ERROR" })));
-      await expect(finishAuthenticatorSetup(config, "222222")).rejects.toThrow("Code stimmt nicht");
+      await expect(finishAuthenticatorSetup(config, "222222")).rejects.toThrow("Falscher Code");
     });
 
     it("recognises an authenticator set up during login, where Cognito sets no preference", async () => {

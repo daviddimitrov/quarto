@@ -31,8 +31,8 @@ describe("push", () => {
   });
 
   it("writes the status texts", () => {
-    expect(pushStatusText("unsupported")).toMatch(/Homescreen/);
-    expect(pushStatusText("denied")).toMatch(/blockiert/);
+    expect(pushStatusText("unsupported")).toMatch(/Nur in der App/);
+    expect(pushStatusText("denied")).toMatch(/Blockiert/);
     expect(pushStatusText("on")).toBe("Aktiv auf diesem Gerät.");
     expect(pushStatusText("off")).toBe("Auf diesem Gerät aus.");
     expect([testText(0), testText(1), testText(2)]).toEqual(["Kein Gerät erreicht.", "Gesendet an 1 Gerät.", "Gesendet an 2 Geräte."]);

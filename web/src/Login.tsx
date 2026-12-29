@@ -106,7 +106,7 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
         {step?.kind === "password" && (
           <form onSubmit={submitNewPassword}>
             <p className="small">
-              <b>Willkommen!</b> Vergib jetzt ein eigenes Passwort statt des vorläufigen aus der Mail. Mindestens 10 Zeichen.
+              <b>Willkommen!</b> Neues Passwort, mindestens 10 Zeichen.
             </p>
             {/* Name für den Passwort-Manager, damit er das neue Passwort dem richtigen Konto zuordnet */}
             <input type="text" autoComplete="username" value={step.username} readOnly hidden />
@@ -127,8 +127,7 @@ export function Login({ config, onDone }: { config: AppConfig; onDone: () => voi
         {step?.kind === "setup" && (
           <>
             <p className="small">
-              <b>Zwei-Faktor einrichten.</b> Quarto verlangt jetzt zusätzlich zum Passwort einen Code aus einer Authenticator-App. Das geht einmal,
-              danach fragt die App nur bei einer neuen Anmeldung.
+              <b>Zwei-Faktor einrichten</b>
             </p>
             <AuthenticatorSetup username={step.username} secret={step.secret} busy={busy} onConfirm={(c) => void run(() => confirmLoginSetup(config, step, c))} />
             {error && <p className="error">{error}</p>}

@@ -9,7 +9,7 @@ import { FragenSheet, OffeneTage, TageTabelle } from "./Tagebuch";
 import { shareFile } from "../finanzen/snapshot";
 import "./bauchtagebuch.css";
 
-const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
+const NO_NET = "Nicht gespeichert";
 
 /** To-do in Heute vor einer neuen Phase, zum Abhaken. */
 export function WechselKarte({ wechsel, api, store }: { wechsel: Wechsel; api: TodoApi; store: TodoStore }) {

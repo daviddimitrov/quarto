@@ -11,7 +11,7 @@ import "./auszeit.css";
 import "./retro.css";
 
 const CACHE = "retro";
-const NO_NET = "Gerade nicht gespeichert. Prüf kurz deine Verbindung.";
+const NO_NET = "Nicht gespeichert";
 type Offen = "ausfuellen" | "gespraech" | "meine" | RetroFrueher | null;
 
 /** Retro Romantico: jeder füllt still aus, dann führt die App beide an einem Handy hindurch. */
@@ -61,7 +61,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
         {!runde && data.naechste && (
           <>
             <h2>Nächste Retro am {tagText(data.naechste)}</h2>
-            <p>Bis dahin nehmt ihr das hier mit.</p>
+            <p>Das nehmt ihr mit:</p>
             <Mitgenommen retro={frueher[0]} />
           </>
         )}
@@ -79,7 +79,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
             <h2>{ich?.fertig ? "Du bist fertig" : "Zeit für eure Retro"}</h2>
             <Fortschritt personen={runde.personen} />
             <button type="button" className="tb-knopf" onClick={() => setOffen(ich?.fertig ? "meine" : "ausfuellen")}>
-              {ich?.fertig ? "Meine Antworten" : ich?.antworten ? "Weitermachen" : "Ausfüllen, etwa 10 Minuten"}
+              {ich?.fertig ? "Meine Antworten" : ich?.antworten ? "Weitermachen" : "Ausfüllen"}
             </button>
           </>
         )}

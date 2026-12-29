@@ -107,7 +107,7 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
             api
               .addIdea(person.id, { name: ideaName })
               .then((idea) => keep(upsertIdea(all, person.id, idea)))
-              .catch(fail("Idee konnte nicht gespeichert werden."));
+              .catch(fail("Nicht gespeichert"));
           }}
         />
       ) : (
@@ -118,7 +118,7 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
           </form>
           {data === null && <div className="empty">Wird geladen …</div>}
           {data !== null && !eingeschraenkt() && <Termine data={all} onEdit={(termin) => setEdit({ kind: "termin", termin })} />}
-          {data?.personen.length === 0 && <div className="empty">Noch niemand eingetragen. Oben eine Person anlegen, dann Ideen sammeln.</div>}
+          {data?.personen.length === 0 && <div className="empty">Noch niemand eingetragen</div>}
           {all.personen.length > 0 && (
             <div className="section-head static">
               <span>Personen</span>
@@ -151,14 +151,14 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
             api
               .savePerson(edit.person.id, fields)
               .then((p) => keep(upsertPerson(store.cached<GiftData>(CACHE) ?? all, p)))
-              .catch(fail("Konnte nicht gespeichert werden."));
+              .catch(fail("Nicht gespeichert"));
           }}
           onDelete={() => {
-            if (!window.confirm(`${edit.person.name} mit allen Ideen löschen?`)) return;
+            if (!window.confirm(`${edit.person.name} löschen, samt Ideen?`)) return;
             setEdit(null);
             keep(removePerson(all, edit.person.id));
             window.location.replace(BASIS);
-            api.deletePerson(edit.person.id).catch(fail("Konnte nicht gelöscht werden."));
+            api.deletePerson(edit.person.id).catch(fail("Nicht gelöscht"));
           }}
         />
       )}
@@ -173,14 +173,14 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
             api
               .saveIdea(edit.person.id, edit.idea.id, fields)
               .then((idea) => keep(upsertIdea(store.cached<GiftData>(CACHE) ?? all, edit.person.id, idea)))
-              .catch(fail("Konnte nicht gespeichert werden."));
+              .catch(fail("Nicht gespeichert"));
           }}
           onGive={() => setEdit({ kind: "give", person: edit.person, idea: edit.idea })}
           onDelete={() => {
             if (!window.confirm(`${edit.idea.name} löschen?`)) return;
             setEdit(null);
             keep(removeIdea(all, edit.person.id, edit.idea.id));
-            api.deleteIdea(edit.person.id, edit.idea.id).catch(fail("Konnte nicht gelöscht werden."));
+            api.deleteIdea(edit.person.id, edit.idea.id).catch(fail("Nicht gelöscht"));
           }}
         />
       )}
@@ -196,13 +196,13 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
             api
               .saveTermin(id, fields)
               .then((t) => keep(upsertTermin(store.cached<GiftData>(CACHE) ?? all, t)))
-              .catch(fail("Anlass konnte nicht gespeichert werden."));
+              .catch(fail("Nicht gespeichert"));
           }}
           onDelete={(t) => {
             if (!window.confirm(`${t.name} löschen?`)) return;
             setEdit(null);
             keep(removeTermin(all, t.id));
-            api.deleteTermin(t.id).catch(fail("Konnte nicht gelöscht werden."));
+            api.deleteTermin(t.id).catch(fail("Nicht gelöscht"));
           }}
         />
       )}
@@ -215,7 +215,7 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
           onSave={(verschenkt) => {
             setEdit(null);
             keep(upsertIdea(all, edit.person.id, { ...edit.idea, verschenkt }));
-            api.saveIdea(edit.person.id, edit.idea.id, { verschenkt }).catch(fail("Konnte nicht gespeichert werden."));
+            api.saveIdea(edit.person.id, edit.idea.id, { verschenkt }).catch(fail("Nicht gespeichert"));
           }}
         />
       )}
@@ -370,7 +370,7 @@ function PersonDialog({
           <span>Versand</span>
           <label className="gift-check">
             <input type="checkbox" checked={post} onChange={(e) => setPost(e.target.checked)} />
-            Per Post (To-do zum Verschicken 1 Woche vor jedem Anlass)
+            Per Post
           </label>
         </div>
         {person.eigen && (
@@ -648,7 +648,7 @@ function TerminDialog({
           ))}
           {personen.length === 0 && <span className="small muted">Erst Personen anlegen.</span>}
         </div>
-        <p className="small muted">2 Monate vorher kommt ein To-do unter Einmalig, fällig 1 Monat vorher.</p>
+        <p className="small muted">To-do kommt 2 Monate vorher</p>
         <div className="actions">
           {termin && (
             <button type="button" className="btn danger" onClick={() => onDelete(termin)}>

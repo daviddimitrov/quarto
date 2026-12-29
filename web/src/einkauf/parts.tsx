@@ -297,7 +297,7 @@ export function StoreCards({ cards, stores, finish, cancel, skip, onNewStore, on
       <div className="shop store-card">
         <small>{card.note}</small>
         <h2>{card.name}</h2>
-        <p>Wo kauft ihr das? Mehrere gehen.</p>
+        <p>Wo kauft ihr das?</p>
         <StorePicker key={card.name} big value={value} stores={stores} onChange={(ids) => setPicks({ ...picks, [card.name]: ids })} onNew={onNewStore} />
       </div>
       <button

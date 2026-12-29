@@ -33,7 +33,7 @@ export function YearTab({ api }: { api: Api }) {
       <>
         <PageHead title="Jahresrückblick" />
         <p className="muted">
-          Den Jahresrückblick gibt es nach dem Dezember-Abschluss.
+          Kommt nach dem Dezember-Abschluss
         </p>
       </>
     );

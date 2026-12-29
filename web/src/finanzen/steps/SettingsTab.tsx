@@ -40,7 +40,7 @@ export function SettingsTab({ api }: { api: Api }) {
     return aendern(patch);
   };
   /** Für Änderungen ohne Dialog, der den Fehler zeigen könnte */
-  const direkt = (patch: Partial<Settings>) => void speichern(patch).catch(() => setFehler("Nicht gespeichert, bitte noch einmal versuchen."));
+  const direkt = (patch: Partial<Settings>) => void speichern(patch).catch(() => setFehler("Nicht gespeichert"));
 
   if (seite === "anmeldung") return <Anmeldung config={api.config} zurueck={BASIS} />;
   if (seite === "pin")
@@ -51,7 +51,7 @@ export function SettingsTab({ api }: { api: Api }) {
     );
   if (!settings)
     return (
-      <Seite fehler={ladefehler ? "Die Einstellungen konnten nicht geladen werden." : null}>
+      <Seite fehler={ladefehler ? "Nicht geladen" : null}>
         {!ladefehler && <p className="loading">Lade …</p>}
         <AnmeldungGruppe basis={BASIS} />
       </Seite>
@@ -130,7 +130,6 @@ function SplitEditor({ rules, from, onChange }: { rules: Settings["split_rules"]
           ))}
         </div>
       )}
-      <p className="es-hinweis">So verteilt der Abschluss, was am Monatsende übrig ist.</p>
       {open && (
         <SplitDialog
           base={rules.at(-1)?.shares ?? {}}
@@ -240,11 +239,11 @@ function IncomeDialog({ start, onSave, onDelete, onClose }: DialogProps<IncomeLi
       </label>
       <AmountInput label="Betrag im Monat" value={amount} onChange={setAmount} />
       <label className="field">
-        <span>Gültig ab, leer heißt schon immer</span>
+        <span>Gültig ab</span>
         <input type="month" value={line.valid_from ?? ""} onChange={(e) => set({ valid_from: e.target.value || undefined })} />
       </label>
       <label className="field">
-        <span>Gültig bis, leer heißt unbefristet</span>
+        <span>Gültig bis</span>
         <input type="month" value={line.valid_to ?? ""} onChange={(e) => set({ valid_to: e.target.value || undefined })} />
       </label>
     </Formular>
@@ -305,7 +304,7 @@ function GoalsEditor({ items, onChange, onMove }: { items: Settings["goals"]; on
           </div>
         ))}
       </div>
-      <p className="es-hinweis">Das oberste Ziel wird zuerst gefüllt. Am Griff ziehen ändert die Reihenfolge.</p>
+      <p className="es-hinweis">Oben wird zuerst gefüllt</p>
       {eintrag.dialog && <GoalDialog {...eintrag.dialog} />}
     </div>
   );
@@ -385,7 +384,7 @@ function LockSetting({ api, status, setStatus }: { api: Api; status: PinStatus |
   if (status === "anmelden")
     return (
       <div className="lock-screen">
-        <SignInAgain text="Die alte PIN gilt nicht mehr. Melde dich neu an, danach legst du eine neue fest." />
+        <SignInAgain text="Neu anmelden, dann neue PIN festlegen." />
       </div>
     );
   if (task)
@@ -402,9 +401,9 @@ function LockSetting({ api, status, setStatus }: { api: Api; status: PinStatus |
         {error && <p className="error small">{error}</p>}
       </div>
     );
-  if (!status) return <p className="es-hinweis">Der Stand der PIN konnte nicht geladen werden.</p>;
+  if (!status) return <p className="es-hinweis">Nicht geladen</p>;
   return (
-    <Gruppe hinweis="Fragt nach der PIN, wenn Finanzen länger als fünf Minuten nicht offen war. Gilt auf allen Geräten.">
+    <Gruppe hinweis="Nach 5 Minuten, auf allen Geräten">
       <Schalter icon="bi-lock" titel="PIN" text={PIN_TEXT[status]} an={status === "an"} onChange={(an) => setTask(an ? "aendern" : "aus")} />
       {status === "an" && <Zeile icon="bi-pencil" titel="PIN ändern" onClick={() => setTask("aendern")} />}
     </Gruppe>

@@ -13,7 +13,7 @@ import type { PushEinstellungen, Task } from "./types";
 import { orteSuchen, type Ort } from "./wetter";
 
 const BASIS = "#/todo/konto";
-const FEHLER = "Nicht gespeichert, bitte noch einmal versuchen.";
+const FEHLER = "Nicht gespeichert";
 
 type Profil = Limits & { abendAb: string; ort: Ort | null };
 
@@ -38,7 +38,7 @@ function PushDevice({ api }: { api: TodoApi }) {
       // Muss als Erstes im Klick passieren, sonst blockiert iOS die Abfrage
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        await refresh("Ohne Erlaubnis keine Benachrichtigung.");
+        await refresh("Nicht erlaubt");
         return;
       }
       const reg = await navigator.serviceWorker.register("/sw.js");
@@ -46,7 +46,7 @@ function PushDevice({ api }: { api: TodoApi }) {
       const { publicKey } = await api.pushKey();
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(publicKey) });
       await api.subscribePush(sub.toJSON());
-      await refresh("Aktiv. Mit „Test senden“ kannst du es gleich ausprobieren.");
+      await refresh("Aktiv");
     } catch {
       await refresh("Aktivieren hat nicht geklappt.");
     }
@@ -102,14 +102,14 @@ function PushBereich({ api, bereich, children }: { api: TodoApi; bereich: "todo"
     () => api.pushSettings(),
     (w) => api.putPushSettings(w),
   );
-  if (!wert) return ladefehler ? <p className="es-fehler">Die Mitteilungen konnten nicht geladen werden.</p> : null;
+  if (!wert) return ladefehler ? <p className="es-fehler">Nicht geladen</p> : null;
   const setzen = (patch: Partial<PushEinstellungen>) => {
     setFehler(null);
     aendern(patch).catch((e: unknown) => setFehler(errorText(e, FEHLER)));
   };
   const text = {
-    todo: "Morgens Wichtiges, abends was offen ist",
-    einkauf: `Wenn ${wert.name || "jemand"} Essen plant oder kocht`,
+    todo: "Morgens und abends",
+    einkauf: `${wert.name || "Jemand"} plant oder kocht`,
     freizeit: "Dates, Retro, Events, Gutscheine, Kino & TV",
   }[bereich];
   return (
@@ -144,7 +144,7 @@ function RetroAbstand({ api }: { api: TodoApi }) {
   );
   if (!wert) return null;
   return (
-    <Gruppe titel="Retro Romantico" hinweis={fehler ? <span role="alert">{fehler}</span> : "Gerechnet ab eurem letzten Gespräch, gilt für euch beide."}>
+    <Gruppe titel="Retro Romantico" hinweis={fehler ? <span role="alert">{fehler}</span> : "Ab dem letzten Gespräch"}>
       <Schritte
         titel="Nächste Retro nach"
         einheit={wert.wochen === 1 ? "Woche" : "Wochen"}
@@ -173,12 +173,12 @@ function Tagebuecher({ api, store }: { api: TodoApi; store: TodoStore }) {
     try {
       await tun();
     } catch (e) {
-      setMsg(errorText(e, "Speichern fehlgeschlagen."));
+      setMsg(errorText(e, "Nicht gespeichert"));
     }
     setBusy(false);
   };
   return (
-    <Gruppe titel="Tagebücher" hinweis={msg ? <span role="alert">{msg}</span> : "Aus heißt: kein To-do, kein Menüpunkt, keine Mitteilung. Einträge bleiben."}>
+    <Gruppe titel="Tagebücher" hinweis={msg ? <span role="alert">{msg}</span> : "Aus blendet alles aus, Einträge bleiben."}>
       <Schalter icon="bi-journal-text" titel="Tagebuch" disabled={busy} an={!tagebuch.aus} onChange={() => void schalten(async () => store.setTagebuch(await api.tagebuchAus(!tagebuch.aus)))} />
       <Schalter icon="bi-journal-check" titel="Bauchtagebuch" disabled={busy} an={!bauch.aus} onChange={() => void schalten(async () => store.setBauch(await api.changeBauch({ aus: !bauch.aus })))} />
     </Gruppe>
@@ -243,7 +243,7 @@ function OrtFeld({ start, onChange }: { start: Ort | null; onChange: (ort: Ort |
           </button>
         ))}
         {treffer?.length === 0 && <p className="muted small">Kein Ort gefunden.</p>}
-        {fehler && <p className="muted small">Die Ortssuche ist gerade nicht erreichbar.</p>}
+        {fehler && <p className="muted small">Suche offline</p>}
       </div>
     </>
   );
@@ -265,7 +265,7 @@ function ZeitSeite({ api, profil, budget, onChange, fehler }: { api: TodoApi; pr
   const need = demand(tasks, daily);
   const late = backlog(tasks);
   const redistribute = () => {
-    if (!window.confirm("Überfällige Aufgaben auf die nächsten Tage verteilen?")) return;
+    if (!window.confirm("Überfällige neu verteilen?")) return;
     api
       .redistribute()
       .then((r) => {
@@ -282,7 +282,7 @@ function ZeitSeite({ api, profil, budget, onChange, fehler }: { api: TodoApi; pr
         <Schritte titel="Höchstens" text="mit Übertrag" einheit="min" wert={profil.maxLimit} min={1} max={240} onChange={(maxLimit) => onChange({ maxLimit })} />
       </Gruppe>
       {need.items.length > 0 && (
-        <Gruppe titel="Reicht das?" hinweis="Gerechnet wird Dauer geteilt durch Rhythmus, für alles Wiederkehrende in Privat.">
+        <Gruppe titel="Reicht das?" hinweis="Dauer ÷ Rhythmus, nur Privates">
           <div className="es-inhalt">
             <div className="es-kopf">
               <span>Wiederkehrendes braucht</span>
@@ -291,7 +291,7 @@ function ZeitSeite({ api, profil, budget, onChange, fehler }: { api: TodoApi; pr
             <div className="es-balken">
               <i style={{ width: `${Math.min(100, (need.total / daily) * 100)}%` }} />
             </div>
-            <p>{need.over ? `Zu wenig, der Rückstand wächst. Limit auf ${need.needed} erhöhen oder Rhythmen strecken.` : `Passt. ${formatMinutes(daily - need.total)} min am Tag bleiben frei.`}</p>
+            <p>{need.over ? `Zu wenig. Besser ${need.needed} min.` : `Passt, ${formatMinutes(daily - need.total)} min frei`}</p>
             {need.over && need.needed <= 240 && (
               <div className="actions">
                 <button type="button" className="btn" onClick={() => onChange({ dailyLimit: need.needed })}>
@@ -314,7 +314,7 @@ function ZeitSeite({ api, profil, budget, onChange, fehler }: { api: TodoApi; pr
         </Gruppe>
       )}
       {(late.count > 0 || msg) && (
-        <Gruppe titel="Überfällig" hinweis={msg ? <span role="status">{msg}</span> : "Legt sie gleichmäßig auf die nächsten Tage, so viel wie neben dem Bedarf ins Limit passt."}>
+        <Gruppe titel="Überfällig" hinweis={msg ? <span role="status">{msg}</span> : "Verteilt sie auf die nächsten Tage."}>
           <Feldzeile icon="bi-calendar-week" titel={`${late.count} ${late.count === 1 ? "Aufgabe" : "Aufgaben"}`} text={`zusammen ${late.minutes} min`}>
             {late.count > 0 && (
               <button type="button" className="btn" onClick={redistribute}>
@@ -333,7 +333,7 @@ function PlantaSeite({ api, planta, setPlanta }: { api: TodoApi; planta: boolean
   const [code, setCode] = useState("");
   const plantaCall = (action: "connect" | "sync" | "disconnect") => {
     if (action === "connect" && !code.trim()) return;
-    if (action === "disconnect" && !window.confirm("Planta trennen? Bestehende Pflanzenaufgaben bleiben, es kommen nur keine neuen mehr.")) return;
+    if (action === "disconnect" && !window.confirm("Planta trennen? Vorhandene Aufgaben bleiben.")) return;
     setPlantaMsg("…");
     api
       .planta(action, code.trim())
@@ -355,13 +355,12 @@ function PlantaSeite({ api, planta, setPlanta }: { api: TodoApi; planta: boolean
       <Gruppe>
         <div className="es-inhalt">
           <p>
-            Was in Planta zu gießen oder zu düngen ist, steht jeden Morgen als ASAP-Aufgabe ohne Dauer auf heute, eine pro Pflanze mit Raum. Abhaken hakt
-            auch in Planta ab. Braucht Planta Premium.
+            Pflanzen stehen morgens auf Heute. Abhaken gilt auch in Planta. Braucht Premium.
           </p>
           {!planta && (
             <>
               <p>
-                Code auf <span className="mono">getplanta.com/apps/manage</span> erzeugen und hier einfügen:
+                Code von <span className="mono">getplanta.com/apps/manage</span>:
               </p>
               <div className="keybox">
                 <input type="text" aria-label="Planta-Verbindungscode" className="mono" placeholder="Code" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
@@ -501,7 +500,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
     );
   if (!wert)
     return (
-      <Seite fehler={ladefehler ? "Die Einstellungen konnten nicht geladen werden." : null}>
+      <Seite fehler={ladefehler ? "Nicht geladen" : null}>
         {!ladefehler && <div className="empty">Wird geladen …</div>}
         <AnmeldungGruppe basis={BASIS} />
       </Seite>
@@ -525,7 +524,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
   if (seite === "abend")
     return (
       <Seite titel="Abend" zurueck={BASIS} fehler={fehler}>
-        <Gruppe hinweis="Vorher stehen Abend-To-dos eingeklappt unter „Abends“ und zählen nicht am App-Icon. Um diese Uhrzeit kommt eine Mitteilung.">
+        <Gruppe hinweis="Vorher eingeklappt, dann mit Mitteilung.">
           <Uhrzeit titel="Abend-To-dos ab" wert={wert.abendAb} onChange={(abendAb) => speichern({ abendAb })} />
         </Gruppe>
       </Seite>
@@ -536,7 +535,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         <Gruppe
           hinweis={
             <>
-              Das Wetter steht abends in „Morgen planen“. Ohne Ort erscheint keins. Daten:{" "}
+              Für „Morgen planen“. Daten:{" "}
               <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
                 Open-Meteo
               </a>

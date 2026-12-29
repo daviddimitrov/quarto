@@ -37,7 +37,7 @@ function useKinder(api: TodoApi, store: TodoStore) {
         setData(next);
         store.remember(CACHE, next);
       })
-      .catch(() => setMessage("Keine Verbindung. Du siehst den letzten Stand."));
+      .catch(() => setMessage("Offline, letzter Stand"));
 
   useEffect(() => {
     void load();
@@ -87,7 +87,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
   if (!kind)
     return (
       <section className="kinder">
-        <EmptyState icon="bi-balloon-heart" title="Noch kein Kind angelegt" text="Größen, Allergien und Kontakte an einem Ort, für euch beide.">
+        <EmptyState icon="bi-balloon-heart" title="Noch kein Kind angelegt">
           <a className="btn primary" href={viewHash("einstellungen")}>
             Kind anlegen
           </a>
@@ -409,7 +409,7 @@ function KindDialog({ kind, onSave, onDelete, onClose }: { kind: Kind | null; on
   return (
     <Formular
       title={kind ? kind.name : "Kind anlegen"}
-      frage={`${kind?.name} mit allen Angaben löschen? Das lässt sich nicht rückgängig machen.`}
+      frage={`${kind?.name} endgültig löschen?`}
       onClose={onClose}
       onSave={() => onSave({ name, geburtstag, erwartet })}
       onDelete={kind ? () => onDelete(kind) : undefined}
@@ -451,7 +451,7 @@ function GruppeDialog({ kind, gruppe, heute, onSave, onClose }: { kind: Kind; gr
           ))}
         </select>
       );
-    if (f.lang) return <textarea rows={2} maxLength={1000} placeholder={f.key === "allergien" ? "Erste Zeile groß, darunter Hinweise" : undefined} {...props} />;
+    if (f.lang) return <textarea rows={2} maxLength={1000} placeholder={f.key === "allergien" ? "Titel, darunter Hinweise" : undefined} {...props} />;
     return <input type={f.datum ? "date" : "text"} inputMode={f.einheit ? "decimal" : undefined} maxLength={120} autoComplete="off" {...props} />;
   };
   return (
@@ -522,7 +522,7 @@ function KontaktDialog({ kontakt, kind, kinder, onSave, onDelete, onClose }: { k
   return (
     <Formular
       title={kontakt ? kontakt.name || kontakt.rolle : "Neuer Kontakt"}
-      frage={`${kontakt?.name || kontakt?.rolle} löschen? Der Kontakt verschwindet bei allen Kindern.`}
+      frage={`${kontakt?.name || kontakt?.rolle} bei allen Kindern löschen?`}
       onClose={onClose}
       onSave={() => onSave(form)}
       onDelete={kontakt ? () => onDelete(kontakt) : undefined}

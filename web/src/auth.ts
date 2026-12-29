@@ -61,14 +61,14 @@ export function forgetOldLogin(): void {
 }
 
 const MESSAGES: Record<string, string> = {
-  CodeMismatchException: "Code stimmt nicht, bitte den aktuellen Code eingeben",
-  EnableSoftwareTokenMFAException: "Code stimmt nicht, bitte den aktuellen Code eingeben",
+  CodeMismatchException: "Falscher Code",
+  EnableSoftwareTokenMFAException: "Falscher Code",
   ExpiredCodeException: "Code ist abgelaufen, bitte den nächsten eingeben",
   NotAuthorizedException: "Name oder Passwort falsch",
   UserNotFoundException: "Name oder Passwort falsch",
   PasswordResetRequiredException: "Passwort muss zurückgesetzt werden",
   TooManyRequestsException: "Zu viele Versuche, bitte kurz warten",
-  InvalidPasswordException: "Das Passwort braucht mindestens 10 Zeichen, darunter Kleinbuchstaben und Ziffern",
+  InvalidPasswordException: "Mindestens 10 Zeichen, mit Buchstaben und Ziffern",
 };
 
 interface AuthResult {
@@ -259,7 +259,7 @@ export async function confirmLoginSetup(config: AppConfig, step: { username: str
       FriendlyDeviceName: "Quarto",
     }),
   );
-  if (verified.Status !== "SUCCESS") throw new AuthError("Code stimmt nicht, bitte den aktuellen Code eingeben");
+  if (verified.Status !== "SUCCESS") throw new AuthError("Falscher Code");
   const data = await inSession(() =>
     cognito<AuthResponse>(config, "RespondToAuthChallenge", {
       ChallengeName: "MFA_SETUP",
@@ -328,7 +328,7 @@ export async function finishAuthenticatorSetup(config: AppConfig, code: string):
     UserCode: cleanCode(code),
     FriendlyDeviceName: "Quarto",
   });
-  if (verified.Status !== "SUCCESS") throw new AuthError("Code stimmt nicht, bitte den aktuellen Code eingeben");
+  if (verified.Status !== "SUCCESS") throw new AuthError("Falscher Code");
   await cognito(config, "SetUserMFAPreference", {
     AccessToken: token,
     SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
@@ -383,7 +383,7 @@ export async function loginWithPasskey(config: AppConfig, username: string): Pro
   });
   const options = start.ChallengeParameters?.CREDENTIAL_REQUEST_OPTIONS;
   if (start.ChallengeName !== "WEB_AUTHN" || !options) {
-    throw new AuthError("Für diesen Namen ist noch kein Passkey eingerichtet. Bitte mit Passwort anmelden.");
+    throw new AuthError("Kein Passkey. Bitte mit Passwort.");
   }
   const credential = await faceId(() => navigator.credentials.get({ publicKey: requestOptions(JSON.parse(options) as RequestOptionsJSON) }));
   const data = await inSession(() =>

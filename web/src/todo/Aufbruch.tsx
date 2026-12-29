@@ -53,7 +53,7 @@ export function Aufbruch({ api, store }: { api: TodoApi; store: TodoStore }) {
     setData(next);
     store.remember(CACHE, next);
     store.setAufbruch(next.plan);
-    api.saveAufbruch(next.plan).catch(() => window.alert("Plan konnte nicht gespeichert werden."));
+    api.saveAufbruch(next.plan).catch(() => window.alert("Nicht gespeichert"));
   };
 
   const plan = data.plan;
@@ -67,7 +67,7 @@ export function Aufbruch({ api, store }: { api: TodoApi; store: TodoStore }) {
             save({ ...data, plan: { date: start.date, arrival: start.arrival, steps: [] } });
           }}
         >
-          <p className="muted small">Wann musst du wo sein? Von dort aus planst du rückwärts.</p>
+          <p className="muted small">Wann musst du wo sein?</p>
           <div className="grid2">
             <label className="field">
               <span>Tag</span>
@@ -221,7 +221,7 @@ export function Aufbruch({ api, store }: { api: TodoApi; store: TodoStore }) {
           type="button"
           className="ghost-btn"
           onClick={() => {
-            if (!window.confirm("Plan verwerfen und neu anfangen?")) return;
+            if (!window.confirm("Neu anfangen?")) return;
             setStart({ date: tomorrowIso(), arrival: "" });
             save({ ...data, plan: null });
           }}

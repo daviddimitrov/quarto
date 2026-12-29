@@ -79,7 +79,7 @@ function Overview({ state, store, api }: { state: State; store: EinkaufStore; ap
       {missing > 0 && (
         <div className="shop assign">
           <b>{missing} Artikel ohne Laden</b>
-          <small>Einmal durchgehen und zuordnen. Unterbrechen geht jederzeit.</small>
+          <small>Einmal zuordnen</small>
           <a className="btn primary wide" href={routeHash(ASSIGN)}>
             Jetzt zuordnen
           </a>
@@ -133,7 +133,7 @@ function EditShop({ shop, state, store, api }: { shop: Store; state: State; stor
     if (!taken && name.trim() !== shop.name) void store.run(() => api.saveStore({ id: shop.id, name: name.trim() }));
   };
   const remove = () => {
-    if (!window.confirm(`${shop.name} löschen? Artikel, die es nur dort gibt, haben dann keinen Laden mehr.`)) return;
+    if (!window.confirm(`${shop.name} löschen? Artikel bleiben, ohne Laden.`)) return;
     window.location.hash = routeHash({ view: "laeden" });
     void store.run(() => api.deleteStore(shop.id));
   };
@@ -257,7 +257,7 @@ function Assign({ state, store, api }: { state: State; store: EinkaufStore; api:
           }}
         />
       ) : (
-        <div className="empty">Alle Artikel haben einen Laden</div>
+        <div className="empty">Alles zugeordnet</div>
       )}
     </>
   );

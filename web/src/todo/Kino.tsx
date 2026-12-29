@@ -117,7 +117,7 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
   };
 
   const failed = () => {
-    window.alert("Konnte nicht gespeichert werden.");
+    window.alert("Nicht gespeichert");
     loadMedia();
   };
 
@@ -302,7 +302,7 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
             </>
           )}
 
-          {items?.length === 0 && <div className="empty">Noch nichts eingetragen. Oben nach einem Film oder einer Serie suchen.</div>}
+          {items?.length === 0 && <div className="empty">Noch nichts eingetragen</div>}
           {groups.map((g) => (
             <section key={g.name} className="media-group">
               <div className="section-head static">

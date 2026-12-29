@@ -252,8 +252,7 @@ function BudgetsEintragen({ view, weiter }: SeiteProps) {
   const [fun, setFun] = useState<number | null>(view.spent.fun);
   return (
     <>
-      <h2>Wie viel wurde ausgegeben?</h2>
-      <p>Die Zahlen stehen in Finanzguru.</p>
+      <h2>Ausgaben laut Finanzguru?</h2>
       <div className="ab-felder">
         <AmountInput label="LIFE" hint={`Budget ${eur(view.budget?.life, true)}`} value={life} onChange={setLife} />
         <AmountInput label="FUN" hint={`Budget ${eur(view.budget?.fun, true)}`} value={fun} onChange={setFun} />
@@ -269,7 +268,7 @@ function Ueberweisen({ view, weiter }: SeiteProps) {
   const transfers = Object.entries(r.transfers).filter(([, v]) => v > 0);
   return (
     <>
-      <h2>{transfers.length ? "Ist der Überschuss überwiesen?" : "Diesen Monat ist nichts zu überweisen"}</h2>
+      <h2>{transfers.length ? "Ist der Überschuss überwiesen?" : "Nichts zu überweisen"}</h2>
       <table className="kv ab-tabelle">
         <thead><tr><th>Budget</th><th>übrig</th></tr></thead>
         <tbody>
@@ -399,7 +398,7 @@ function BudgetsKalkulieren({ api, view, reload, weiter }: SeiteProps) {
     <>
       <h2>Passen die Budgets für {monthLabel(view.planned_for).split(" ")[0]}?</h2>
       <p>
-        {eur(view.income_total, true)} Einkommen minus {eur(view.fixed_costs, true)} Fixkosten: Die Grenze liegt bei <strong>{eur(view.limit)}</strong>.
+        Grenze: <strong>{eur(view.limit)}</strong>
       </p>
       <div className="ab-felder" key={formKey}>
         <AmountInput label="LIFE" value={life} onChange={setLife} />
@@ -505,10 +504,10 @@ function Fertig({ view, weiter }: SeiteProps) {
 /** Einschätzung der Ausgaben, gemessen an der Bilanz im Verhältnis zum Gesamtbudget. */
 export function spendingVerdict(bilanz: number, budget: number): { text: string; warn: boolean } {
   const share = budget ? bilanz / budget : 0;
-  if (share > 0.02) return { text: "Unter Budget, sehr gut gespart.", warn: false };
-  if (share >= -0.02) return { text: "Rund um die Budgetgrenze, alles okay.", warn: false };
-  if (share >= -0.1) return { text: "Leicht über Budget, nächsten Monat bitte sparsamer.", warn: true };
-  return { text: "Achtung, wir leben weit über Budget.", warn: true };
+  if (share > 0.02) return { text: "Super gespart", warn: false };
+  if (share >= -0.02) return { text: "Passt genau", warn: false };
+  if (share >= -0.1) return { text: "Leicht über Budget", warn: true };
+  return { text: "Weit über Budget", warn: true };
 }
 
 /** Der Abschluss selbst, darunter die Knöpfe: children und Teilen. */

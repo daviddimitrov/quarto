@@ -29,9 +29,9 @@ export type PushState = "unsupported" | "denied" | "on" | "off";
 export function pushStatusText(state: PushState): string {
   switch (state) {
     case "unsupported":
-      return "Auf dem iPhone nur in der App vom Homescreen, nicht in Safari.";
+      return "Nur in der App, nicht in Safari";
     case "denied":
-      return "Mitteilungen sind für Quarto blockiert. In den Einstellungen unter Mitteilungen wieder erlauben.";
+      return "Blockiert. In den iPhone-Einstellungen erlauben.";
     case "on":
       return "Aktiv auf diesem Gerät.";
     default:

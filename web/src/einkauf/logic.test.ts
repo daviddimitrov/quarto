@@ -168,7 +168,7 @@ describe("recipe form", () => {
     expect(cleanUrl("Lasagne von Oma")).toBeNull();
     expect(cleanUrl("https://localhost")).toBeNull();
     expect(cleanUrl(`https://a.de/${"x".repeat(2000)}`)).toBeNull();
-    expect(recipeFromForm("X", [], "ftp://a.de")).toBe("Link ungültig, bitte die ganze Adresse einfügen");
+    expect(recipeFromForm("X", [], "ftp://a.de")).toBe("Link ungültig");
     expect(urlHost("https://www.chefkoch.de/rezepte/1")).toBe("chefkoch.de");
     expect(urlHost("kaputt")).toBe("");
   });

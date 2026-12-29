@@ -26,7 +26,7 @@ export const QUEUE_KEY = "quarto.einkauf.queue";
 /** Ohne Netz alle 20 Sekunden einen neuen Versuch. */
 export const RETRY_MS = 20_000;
 
-export const OFFLINE_HINT = "Keine Verbindung. Das geht nur mit Netz, Abhaken, Hinzufügen und Mengen ändern klappen auch offline.";
+export const OFFLINE_HINT = "Offline";
 
 export function newId(): string {
   return crypto.randomUUID().replace(/-/g, "");

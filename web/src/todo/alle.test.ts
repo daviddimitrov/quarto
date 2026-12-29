@@ -141,8 +141,8 @@ describe("formProblem", () => {
     expect(formProblem({ ...form, duration: "6.5" }, all)).toBeNull();
   });
   it("meldet, was fehlt", () => {
-    expect(formProblem({ ...form, name: " " }, all)).toMatch(/Namen/);
-    expect(formProblem({ ...form, dueDate: "" }, all)).toMatch(/Fälligkeit/);
+    expect(formProblem({ ...form, name: " " }, all)).toMatch(/Name/);
+    expect(formProblem({ ...form, dueDate: "" }, all)).toMatch(/Datum/);
     expect(formProblem({ ...form, rhythm: "" }, all)).toMatch(/Rhythmus/);
     expect(formProblem({ ...form, duration: "" }, all)).toMatch(/Dauer/);
   });

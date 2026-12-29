@@ -80,11 +80,11 @@ export function StatsTab({ api }: { api: Api }) {
       </div>
       {stats.shift ? (
         <Banner icon="bi-arrow-left-right" warn>
-          {stats.shift.from} hat im Schnitt Luft, {stats.shift.to} liegt drüber. Vorschlag: {eur(stats.shift.amount, true)} von{" "}
-          {stats.shift.from} zu {stats.shift.to} schieben.
+          Vorschlag: {eur(stats.shift.amount, true)} von{" "}
+          {stats.shift.from} zu {stats.shift.to}
         </Banner>
       ) : (
-        stats.accuracy.some((a) => a.months > 0) && <Banner icon="bi-check-circle">Die Aufteilung LIFE/FUN passt.</Banner>
+        stats.accuracy.some((a) => a.months > 0) && <Banner icon="bi-check-circle">Aufteilung passt</Banner>
       )}
     </>
   );
