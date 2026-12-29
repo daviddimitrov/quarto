@@ -48,8 +48,6 @@ export interface Ingredient {
   name: string;
   qty?: number | null;
   unit?: string;
-  /** „Hab ich meist da“: nicht auf die Einkaufsliste, aber in der Kochansicht. */
-  pantry?: boolean;
 }
 
 export interface Recipe {

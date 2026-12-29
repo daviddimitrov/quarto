@@ -28,7 +28,7 @@ LASAGNE = {
     "ingredients": [
         {"name": "Quark", "qty": 200, "unit": "g"},
         {"name": "Eier", "qty": 3, "unit": "Stück"},
-        {"name": "Salz", "pantry": True},
+        {"name": "Salz", "pantry": True},  # alte Markierung „hab ich meist da“ zählt nicht mehr
     ],
 }
 PFANNKUCHEN = {
@@ -74,7 +74,7 @@ def test_meals_add_up_and_deactivate_keeps_bought(repo):
     assert quark["qty"] == 450
     assert quark["origins"] == ["Lasagne", "Pfannkuchen"]
     assert quark["editable"] is False
-    assert [g["name"] for g in state["list"]] == ["Eier", "Milch", "Quark"]  # Salz ist Vorrat
+    assert [g["name"] for g in state["list"]] == ["Eier", "Milch", "Quark", "Salz"]
     assert group(state, "Milch")["qty"] == 0.5
 
     # Eier gekauft, dann Lasagne deaktiviert: Eier bleiben, Quark nur noch vom Pfannkuchen
@@ -378,12 +378,11 @@ def test_recipe_cooked_survives_edit(repo):
 
 def test_meal_bought_after_finish(repo):
     lasagne = call(repo, "POST", "/recipes", LASAGNE)["created"]
-    nur_salz = {"name": "Nur Salz", "ingredients": [{"name": "Salz", "pantry": True}]}
-    salz = call(repo, "POST", "/recipes", nur_salz)["created"]
-    call(repo, "POST", "/meals", {"recipe": salz})
+    reste = call(repo, "POST", "/recipes", {"name": "Reste", "ingredients": []})["created"]
+    call(repo, "POST", "/meals", {"recipe": reste})
     state = call(repo, "POST", "/meals", {"recipe": lasagne})
     bought = {m["name"]: m["bought"] for m in state["meals"]}
-    assert bought == {"Nur Salz": True, "Lasagne": False}  # ohne einkaufbare Zutaten direkt „Diese Woche“
+    assert bought == {"Reste": True, "Lasagne": False}  # ohne einkaufbare Zutaten direkt „Diese Woche“
 
     # Teilweise gekauft und abgeschlossen: bleibt geplant
     call(repo, "PATCH", "/lines", {"ids": group(state, "Eier")["ids"], "done": True})

@@ -118,11 +118,11 @@ BASE = {"aktion": "rezept", "einheiten": UNITS, "katalog": ["Olivenöl", "Zwiebe
 def test_nur_zutaten(budget):
     data = {
         "zutaten": [
-            {"name": "olivenöl", "menge": 2, "einheit": "EL", "vorrat": True},
-            {"name": "Zwiebeln", "menge": 1.5, "einheit": "Stück", "vorrat": False},
-            {"name": "Salz", "menge": 0, "einheit": "Prise", "vorrat": True},
-            {"name": "Sahne", "menge": 200, "einheit": "Becher", "vorrat": False},
-            {"name": " ", "menge": 1, "einheit": "", "vorrat": False},
+            {"name": "olivenöl", "menge": 2, "einheit": "EL"},
+            {"name": "Zwiebeln", "menge": 1.5, "einheit": "Stück"},
+            {"name": "Salz", "menge": 0, "einheit": "Prise"},
+            {"name": "Sahne", "menge": 200, "einheit": "Becher"},
+            {"name": " ", "menge": 1, "einheit": ""},
             "kaputt",
         ]
     }
@@ -131,10 +131,10 @@ def test_nur_zutaten(budget):
     assert answer == {
         "rezept": {
             "zutaten": [
-                {"name": "Olivenöl", "menge": 2.0, "einheit": "EL", "vorrat": True},
-                {"name": "Zwiebeln", "menge": 1.5, "einheit": "Stück", "vorrat": False},
-                {"name": "Salz", "menge": None, "einheit": "", "vorrat": True},
-                {"name": "Sahne", "menge": 200.0, "einheit": "", "vorrat": False},
+                {"name": "Olivenöl", "menge": 2.0, "einheit": "EL"},
+                {"name": "Zwiebeln", "menge": 1.5, "einheit": "Stück"},
+                {"name": "Salz", "menge": None, "einheit": ""},
+                {"name": "Sahne", "menge": 200.0, "einheit": ""},
             ]
         },
         "usd": 0.0004,
@@ -152,7 +152,7 @@ def test_foto(budget):
     data = {
         "ist_rezept": True,
         "name": "  Linsen-Dal ",
-        "zutaten": [{"name": "Rote Linsen", "menge": 250, "einheit": "g", "vorrat": False}],
+        "zutaten": [{"name": "Rote Linsen", "menge": 250, "einheit": "g"}],
         "schritte": ["Linsen waschen.", "", "Kochen."],
     }
     deps = deps_with(budget, data=data)
@@ -160,7 +160,7 @@ def test_foto(budget):
     falsch = [{"media_type": "image/gif", "data": "x"}, {"media_type": "image/png", "data": ""}, "x"]
     answer = api.handler({**BASE, "bilder": [bild, *falsch]}, deps=deps)
     assert answer["rezept"] == {
-        "zutaten": [{"name": "Rote Linsen", "menge": 250.0, "einheit": "g", "vorrat": False}],
+        "zutaten": [{"name": "Rote Linsen", "menge": 250.0, "einheit": "g"}],
         "name": "Linsen-Dal",
         "schritte": ["Linsen waschen.", "Kochen."],
     }

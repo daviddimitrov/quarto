@@ -21,7 +21,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 
 | Sortierschlüssel | Inhalt |
 |---|---|
-| `RECIPE#<id>` | Rezept: Name, Zutaten (Name, Menge, Einheit, `pantry` = „hab ich meist da“), optional `url` und `steps` (Zubereitung) |
+| `RECIPE#<id>` | Rezept: Name, Zutaten (Name, Menge, Einheit), optional `url` und `steps` (Zubereitung) |
 | `STAPLE#<id>` | Artikel der Liste Haushalt oder Lebensmittel mit Standardmenge |
 | `LINE#<id>` | Zeile der Einkaufsliste, Herkunft `manual`, `staple`, `meal` oder `extra` (von Hand erhöht) |
 | `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein |
@@ -32,7 +32,7 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 ## Regeln
 
 - Gleicher Artikel (ohne Groß/klein) und gleiche Einheit werden auf der Liste addiert, die Herkunft steht dabei, Antippen zeigt die Menge je Herkunft. g und kg sowie ml und l zählen zusammen und stehen dann in kg bzw. l (nur g bleibt g).
-- Essen aktivieren legt seine Zutaten außer Vorräten als Zeilen an. Deaktivieren oder „Gekocht“ entfernt nur die noch nicht gekauften.
+- Essen aktivieren legt alle seine Zutaten als Zeilen an. Deaktivieren oder „Gekocht“ entfernt nur die noch nicht gekauften.
 - Haushalt/Lebensmittel: abgehakt heißt „steht offen auf der Liste“. Nach dem Kauf ist das Häkchen wieder leer.
 - „Einkauf abschließen“ löscht alle abgehakten Zeilen.
 - Nach Abhaken und Abschließen zeigt ein Hinweis 5 Sekunden lang „Rückgängig“. Abhaken geht sofort raus und wird bei Bedarf zurückgedreht; Abschließen wartet die 5 Sekunden ab (beim Verlassen der Liste oder der App sofort), weil es endgültig löscht.
@@ -78,7 +78,6 @@ Vorschau im Rezept-Editor, gespeichert wird erst mit „Speichern“.
 - **Seite blockt:** Manche Seiten (z. B. rewe.de) lassen keine automatischen Abrufe zu (403). Das umgehen wir nicht.
   Die App öffnet dann das Feld „Rezepttext“; Text oder Screenshots werden gelesen, der Link kommt trotzdem ins Rezept.
 - **Foto:** Die App verkleinert auf 1568 px und schickt JPEG, der Assistent liest Name, Zutaten und Schritte.
-- Zutaten, die in einem anderen Rezept „hab ich meist da“ sind, werden es auch hier.
 - Kosten mit Haiku 5.5 etwa 0,05 Cent pro Link und 0,1 Cent pro Foto, mit dem Ersatz Haiku 4.5 etwa zehnmal so viel.
   Alles im gemeinsamen Monatsdeckel von 1 $.
 

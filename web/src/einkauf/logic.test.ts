@@ -126,16 +126,16 @@ describe("suggestions", () => {
 
 describe("recipe form", () => {
   it("round-trips ingredients", () => {
-    const rows = ingredientForms([{ name: "Milch", qty: 0.5, unit: "l" }, { name: "Salz", pantry: true }]);
-    expect(rows.map((r) => ({ name: r.name, qty: r.qty, unit: r.unit, pantry: r.pantry }))).toEqual([
-      { name: "Milch", qty: "0,5", unit: "l", pantry: false },
-      { name: "Salz", qty: "", unit: "", pantry: true },
+    const rows = ingredientForms([{ name: "Milch", qty: 0.5, unit: "l" }, { name: "Salz" }]);
+    expect(rows.map((r) => ({ name: r.name, qty: r.qty, unit: r.unit }))).toEqual([
+      { name: "Milch", qty: "0,5", unit: "l" },
+      { name: "Salz", qty: "", unit: "" },
     ]);
     expect(recipeFromForm(" Pfannkuchen ", [...rows, emptyIngredient()])).toEqual({
       name: "Pfannkuchen",
       ingredients: [
-        { name: "Milch", qty: 0.5, unit: "l", pantry: false },
-        { name: "Salz", qty: null, unit: "", pantry: true },
+        { name: "Milch", qty: 0.5, unit: "l" },
+        { name: "Salz", qty: null, unit: "" },
       ],
       url: "",
       steps: [],
@@ -145,7 +145,7 @@ describe("recipe form", () => {
   it("defaults to pieces and reports errors", () => {
     expect(recipeFromForm("Rührei", [{ ...emptyIngredient(), name: "Eier", qty: "3" }])).toEqual({
       name: "Rührei",
-      ingredients: [{ name: "Eier", qty: 3, unit: "Stück", pantry: false }],
+      ingredients: [{ name: "Eier", qty: 3, unit: "Stück" }],
       url: "",
       steps: [],
     });
