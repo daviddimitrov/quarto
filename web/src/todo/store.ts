@@ -506,7 +506,7 @@ export class TodoStore {
       this.saveQueue();
     }
     if (this.state.offline) this.set({ offline: false });
-    if (failed) this.set({ error: failed === 1 ? last : `${failed} Änderungen konnten nicht gespeichert werden.` });
+    if (failed) this.set({ error: failed === 1 ? last : `${failed} Änderungen nicht gespeichert` });
     await this.load();
   }
 
@@ -522,7 +522,7 @@ export class TodoStore {
     return updated;
   }
 
-  private save(id: string, body: TaskPatch, message = "Änderung konnte nicht gespeichert werden."): void {
+  private save(id: string, body: TaskPatch, message = "Nicht gespeichert"): void {
     void this.enqueue([{ op: newOp(), kind: "put", id, body, message }]);
   }
 
@@ -546,7 +546,7 @@ export class TodoStore {
 
   setDeadline(id: string, value: string): void {
     if (!this.update(id, (t) => ({ ...t, deadline: value || null }))) return;
-    this.save(id, { deadline: value || "" }, "Deadline konnte nicht gespeichert werden.");
+    this.save(id, { deadline: value || "" }, "Nicht gespeichert");
   }
 
   /** Serie ruhen lassen oder wieder einschalten. Ein abgelaufener Termin zählt dann ab heute, wie im Backend. */
@@ -631,7 +631,7 @@ export class TodoStore {
     target.splice(at, 0, moved);
     const rest = (key: ListKey) => (this.state[key] ?? []).filter((t) => String(t.id) !== id);
     this.set(to === "today" ? { today: target, long: from === "long" ? rest("long") : this.state.long } : { long: target, today: from === "today" ? rest("today") : this.state.today });
-    this.save(id, { ordnung, today: moved.today, nach: nach ?? "", ...week }, "Verschieben konnte nicht gespeichert werden.");
+    this.save(id, { ordnung, today: moved.today, nach: nach ?? "", ...week }, "Nicht gespeichert");
     return true;
   }
 
@@ -644,7 +644,7 @@ export class TodoStore {
       if (id && task) await this.api.putTask(id, editBody(form, task, kontext, linesToSubtasks(form.subtasks, task.subtasks)));
       else await this.api.createTask(createBody(form, kontext, linesToSubtasks(form.subtasks)));
     } catch (e) {
-      const fallback = e instanceof OfflineError ? "Keine Verbindung, nichts gespeichert." : id ? "Speichern fehlgeschlagen." : "Anlegen fehlgeschlagen.";
+      const fallback = e instanceof OfflineError ? "Keine Verbindung, nichts gespeichert." : id ? "Nicht gespeichert" : "Anlegen fehlgeschlagen.";
       this.set({ error: e instanceof ApiError && e.status >= 500 ? `${fallback} (Server ${e.status})` : errorText(e, fallback) });
       return false;
     }

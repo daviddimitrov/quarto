@@ -83,7 +83,7 @@ export function NewPin({ api, old, onDone }: { api: Api; old?: string; onDone: (
     }
   };
   return first === null ? (
-    <PinPad key="neu" title="PIN festlegen" hint="Vier Ziffern, gilt auf allen Geräten" error={error} onPin={enter} />
+    <PinPad key="neu" title="PIN festlegen" hint="Vier Ziffern" error={error} onPin={enter} />
   ) : (
     <PinPad key="nochmal" title="PIN wiederholen" hint="Zur Sicherheit noch einmal" error={error} onPin={enter} />
   );
@@ -153,12 +153,12 @@ export function LockScreen({ api, onUnlock }: { api: Api; onUnlock: () => void }
   return (
     <div className="lock-screen">
       {status === "anmelden" ? (
-        <SignInAgain text="Die alte PIN gilt nicht mehr. Melde dich neu an, danach legst du eine neue fest." />
+        <SignInAgain text="Neu anmelden, dann neue PIN festlegen." />
       ) : status === "neu" ? (
         <NewPin api={api} onDone={onUnlock} />
       ) : forgot ? (
         <SignInAgain
-          text="Die alte PIN gilt dann auf keinem Gerät mehr. Du meldest dich neu an und legst danach eine neue fest."
+          text="Neu anmelden, dann neue PIN"
           before={api.forgotPin}
           onCancel={() => setForgot(false)}
         />

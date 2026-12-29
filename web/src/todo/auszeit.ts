@@ -24,9 +24,9 @@ export const laeuft = (z: Zeit, now: number = Date.now()) => daysUntil(z.von, no
 
 /** Hinweis in Heute, solange eine Auszeit ansteht oder läuft. */
 export function auszeitText(art: Art, z: Zeit, now: number = Date.now()): string {
-  const bis = formatDay(parseIso(z.bis));
-  if (!laeuft(z, now)) return `${ART_NAME[art]} ab ${formatDay(parseIso(z.von))} bis ${bis}`;
-  return `${ART_NAME[art]} bis ${bis}, ${art === "vacation" ? "Arbeit" : "„Nur zu Hause“"} pausiert`;
+  if (!laeuft(z, now)) return `${ART_NAME[art]} ab ${formatDay(parseIso(z.von))} bis ${formatDay(parseIso(z.bis))}`;
+  const rest = daysUntil(z.bis, now) + 1; // heute zählt mit
+  return `Noch ${rest === 1 ? "1 Tag" : `${rest} Tage`} ${art === "vacation" ? "Urlaub" : "verreist"}`;
 }
 
 export const tage = (z: Zeit) => Math.round((parseIso(z.bis).getTime() - parseIso(z.von).getTime()) / 86_400_000) + 1;

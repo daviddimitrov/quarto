@@ -39,7 +39,7 @@ export function Formular({ title, frage, gesperrt = false, onSave, onDelete, onC
     setBusy(true);
     setError("");
     arbeit().catch((e: unknown) => {
-      setError(errorText(e, "Konnte nicht gespeichert werden. Bitte noch einmal versuchen."));
+      setError(errorText(e, "Nicht gespeichert"));
       setBusy(false);
     });
   };
@@ -104,7 +104,7 @@ function ZuhauseSchalter({ value, onChange }: { value: boolean; onChange: (v: bo
   return (
     <label className="switch-row az-schalter">
       <b>Nur zu Hause</b>
-      <span className="muted small">Pausiert, wenn du verreist bist</span>
+      <span className="muted small">Pausiert auf Reisen</span>
       <input type="checkbox" role="switch" className="switch" checked={value} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
@@ -181,8 +181,7 @@ export function DeadlineDialog({ task, onSave, onClose }: { task: Task; onSave: 
 
 export function DeleteDialog({ task, onDelete, onClose }: { task: Task; onDelete: () => void; onClose: () => void }) {
   return (
-    <Dialog title="Löschen?" small onClose={onClose}>
-      <p>„{task.name}“ wird endgültig gelöscht.</p>
+    <Dialog title={`„${task.name}“ löschen?`} small onClose={onClose}>
       <div className="actions">
         <button type="button" className="btn" onClick={onClose}>
           Abbrechen

@@ -85,10 +85,10 @@ describe("logic", () => {
 
   it("asks before finishing a task with open steps", () => {
     expect(openStepsQuestion(task())).toBeNull();
-    expect(openStepsQuestion(task({ subtasks: [{ id: "1", name: "Spülen", done: false }] }))).toBe("Noch 1 Schritt offen (Spülen). Trotzdem erledigt?");
+    expect(openStepsQuestion(task({ subtasks: [{ id: "1", name: "Spülen", done: false }] }))).toBe("1 Schritt offen (Spülen). Trotzdem fertig?");
     expect(
       openStepsQuestion(task({ subtasks: [{ id: "1", name: "a", done: false }, { id: "2", name: "b", done: false }, { id: "3", name: "c", done: true }] })),
-    ).toBe("Noch 2 Schritte offen. Trotzdem erledigt?");
+    ).toBe("2 Schritte offen. Trotzdem fertig?");
   });
 
   it("turns tasks into done items and links into parts", () => {

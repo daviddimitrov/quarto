@@ -294,7 +294,7 @@ describe("TodoStore", () => {
     api.putTask.mockRejectedValueOnce(new Error("500"));
     store.toggleSubtask("b", "s1");
     await vi.advanceTimersByTimeAsync(0);
-    expect(store.getState().error).toBe("Änderung konnte nicht gespeichert werden.");
+    expect(store.getState().error).toBe("Nicht gespeichert");
   });
 
   it("keeps changes without a connection and sends them later, also after a restart", async () => {
@@ -516,13 +516,13 @@ describe("TodoStore", () => {
 
       api.putTask.mockRejectedValueOnce(new Error("500"));
       expect(await store.saveTask("r1", form)).toBe(false);
-      expect(store.getState().error).toBe("Speichern fehlgeschlagen.");
+      expect(store.getState().error).toBe("Nicht gespeichert");
       api.createTask.mockRejectedValueOnce(new Error("500"));
       expect(await store.saveTask(null, form)).toBe(false);
       expect(store.getState().error).toBe("Anlegen fehlgeschlagen.");
       api.putTask.mockRejectedValueOnce(new ApiError(500, "PUT", "An error occurred"));
       expect(await store.saveTask("r1", form)).toBe(false);
-      expect(store.getState().error).toBe("Speichern fehlgeschlagen. (Server 500)");
+      expect(store.getState().error).toBe("Nicht gespeichert (Server 500)");
       api.putTask.mockRejectedValueOnce(new OfflineError());
       expect(await store.saveTask("r1", form)).toBe(false);
       expect(store.getState().error).toBe("Keine Verbindung, nichts gespeichert.");

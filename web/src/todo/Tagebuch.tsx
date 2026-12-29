@@ -9,7 +9,7 @@ import { auswertung, BEWERTET, fehlend, FELDER, fertig, naechste, NICHTS, sichtb
 import { pdf } from "./tagebuchPdf";
 import "./tagebuch.css";
 
-const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
+const NO_NET = "Nicht gespeichert";
 /** So lange leuchtet die Antwort, bevor die nächste Frage kommt. */
 const ANTWORT_MS = 220;
 

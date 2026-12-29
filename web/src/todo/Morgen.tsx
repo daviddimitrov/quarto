@@ -12,7 +12,7 @@ import { ARTEN, wetterAm, type Art, type Ort, type Teil, type Wetter } from "./w
 import { daysUntil, shortDays } from "./dates";
 import "./morgen.css";
 
-const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
+const NO_NET = "Nicht gespeichert";
 
 /** To-do ganz unten in Heute. Öffnet die Planung. */
 export function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
@@ -112,7 +112,7 @@ function TerminListe({ daten, name }: { daten: Termine | null; name: string }) {
           </li>
         ))}
       </ul>
-      {daten.fehler && <p className="mp-termin-fehler">{daten.termine.length ? "Ein Kalender ist" : "Kalender"} gerade nicht erreichbar.</p>}
+      {daten.fehler && <p className="mp-termin-fehler">Kalender offline</p>}
     </section>
   );
 }
@@ -282,7 +282,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
       )}
       <Group title="Ohne Datum" tasks={rest.ohneDatum} onAdd={(id) => toggle(id)} />
       <Group title="Irgendwann" tasks={rest.irgendwann} onAdd={(id) => toggle(id)} />
-      <Group title="Fällig, passt nicht in die Zeit" tasks={rest.serien} onAdd={(id) => toggle(id)} />
+      <Group title="Passt nicht mehr rein" tasks={rest.serien} onAdd={(id) => toggle(id)} />
       <div className="mp-foot">
         {errorAt("save")}
         <button type="button" className="mp-go" disabled={busy} onClick={save}>

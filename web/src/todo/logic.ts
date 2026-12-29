@@ -134,8 +134,8 @@ export const hasDetail = (t: Task) => (t.subtasks?.length ?? 0) > 0 || !!t.notiz
 export function openStepsQuestion(t: Task): string | null {
   const open = (t.subtasks ?? []).filter((s) => !s.done);
   if (!open.length) return null;
-  const what = open.length === 1 ? `Noch 1 Schritt offen (${open[0].name})` : `Noch ${open.length} Schritte offen`;
-  return `${what}. Trotzdem erledigt?`;
+  const what = open.length === 1 ? `1 Schritt offen (${open[0].name})` : `${open.length} Schritte offen`;
+  return `${what}. Trotzdem fertig?`;
 }
 
 export function toDoneItem(t: Task): DoneItem {

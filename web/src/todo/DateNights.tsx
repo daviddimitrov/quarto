@@ -52,16 +52,16 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const toggle = (punkt: DatePunkt) => {
     const erledigt = !data.punkte[punkt];
-    if (!erledigt && !window.confirm("Dieses Date wirklich wieder als offen markieren?")) return;
+    if (!erledigt && !window.confirm("Date wieder offen?")) return;
     setMessage("");
     keep({ ...data, punkte: { ...data.punkte, [punkt]: erledigt } });
-    api.setDate(punkt, data.heute.slice(0, 7), erledigt).then(keep).catch(fail("Konnte nicht gespeichert werden."));
+    api.setDate(punkt, data.heute.slice(0, 7), erledigt).then(keep).catch(fail("Nicht gespeichert"));
   };
 
   const save = (id: string | null, fields: Omit<DateEvent, "id">) => {
     setEdit(null);
     setMessage("");
-    api.saveDateEvent(id, fields).then(load).catch(fail("Eintrag konnte nicht gespeichert werden."));
+    api.saveDateEvent(id, fields).then(load).catch(fail("Nicht gespeichert"));
   };
 
   const werte = Object.values(data.punkte);
@@ -181,7 +181,7 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
           onDelete={() => {
             if (!window.confirm(`${edit.name} löschen?`)) return;
             setEdit(null);
-            api.deleteDateEvent(edit.id).then(load).catch(fail("Konnte nicht gelöscht werden."));
+            api.deleteDateEvent(edit.id).then(load).catch(fail("Nicht gelöscht"));
           }}
         />
       )}
@@ -226,7 +226,7 @@ function EventDialog({ event, onSave, onDelete, onClose }: { event: DateEvent; o
             className="ghost-btn gift-give-btn"
             disabled={!form.name.trim()}
             onClick={() => {
-              if (form.eingeloest && !window.confirm("Gutschein wirklich wieder als nicht eingelöst markieren?")) return;
+              if (form.eingeloest && !window.confirm("Doch nicht eingelöst?")) return;
               onSave({ ...form, eingeloest: !form.eingeloest });
             }}
           >

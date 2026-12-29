@@ -27,7 +27,6 @@ function ZweiFaktor({ config }: { config: AppConfig }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
 
   useEffect(() => {
     hasAuthenticator(config)
@@ -40,7 +39,6 @@ function ZweiFaktor({ config }: { config: AppConfig }) {
     setError("");
     try {
       setSecret(await startAuthenticatorSetup(config));
-      setDone(false);
     } catch (err) {
       setError(message(err));
     }
@@ -54,7 +52,6 @@ function ZweiFaktor({ config }: { config: AppConfig }) {
       await finishAuthenticatorSetup(config, code);
       setSecret(null);
       setActive(true);
-      setDone(true);
     } catch (err) {
       setError(message(err));
     }
@@ -65,9 +62,9 @@ function ZweiFaktor({ config }: { config: AppConfig }) {
     <>
       <p>
         {active === null && "Stand wird geladen …"}
-        {active === true && (done ? "Eingerichtet. Ab der nächsten Anmeldung fragt Quarto nach dem Code." : "Eingerichtet. Beim Anmelden mit Passwort fragt Quarto nach dem Code aus deiner Authenticator-App.")}
+        {active === true && "Aktiv"}
         {active === false &&
-          "Noch nicht eingerichtet. Quarto verlangt bei der nächsten Anmeldung einen Code aus einer Authenticator-App. Richte sie am besten jetzt ein."}
+          "Fehlt noch. Ohne Code keine nächste Anmeldung."}
       </p>
       {secret ? (
         <AuthenticatorSetup username={userName() ?? "quarto"} secret={secret} busy={busy} onConfirm={(c) => void confirm(c)} />
@@ -116,8 +113,8 @@ function Passkeys({ config }: { config: AppConfig }) {
     <>
       <p>
         {keys === null && "Stand wird geladen …"}
-        {keys?.length === 0 && "Anmelden ohne Passwort und ohne Code. Der Passkey liegt im iCloud-Schlüsselbund und gilt damit auch auf deinem Mac."}
-        {keys && keys.length > 0 && "Eingerichtet. Passwort und Code funktionieren weiter als Rückfallweg."}
+        {keys?.length === 0 && "Anmelden nur mit Face ID, auch am Mac."}
+        {keys && keys.length > 0 && "Aktiv"}
       </p>
       {keys && keys.length > 0 && (
         <div className="passkey-list">
@@ -139,7 +136,7 @@ function Passkeys({ config }: { config: AppConfig }) {
             <i className="bi bi-person-bounding-box" /> {keys?.length ? "Weiteren Passkey anlegen" : "Passkey mit Face ID anlegen"}
           </button>
         ) : (
-          <span className="muted small">Auf diesem Gerät gibt es kein Face ID oder Touch ID für Passkeys.</span>
+          <span className="muted small">Kein Face ID auf diesem Gerät</span>
         )}
       </div>
       {error && <div className="error small">{error}</div>}
@@ -189,7 +186,7 @@ export function Anmeldung({ config, zurueck }: { config: AppConfig; zurueck: str
         <Zeile icon="bi-box-arrow-right" titel="Hier abmelden" text={`Angemeldet als ${userName() ?? "unbekannt"}`} onClick={() => logout()} />
         {asking ? (
           <div className="es-inhalt">
-            <p>Meldet dich auf allen Geräten ab, auch auf diesem. Andere Geräte fliegen spätestens nach einer Stunde raus. Siri-Kurzbefehle laufen weiter, bis du unter Siri einen neuen Schlüssel erzeugst.</p>
+            <p>Alle Geräte abmelden?</p>
             {error && <div className="error small">{error}</div>}
             <div className="actions">
               <button type="button" className="btn danger" disabled={busy} onClick={() => void everywhere()}>
@@ -201,7 +198,7 @@ export function Anmeldung({ config, zurueck }: { config: AppConfig; zurueck: str
             </div>
           </div>
         ) : (
-          <Zeile icon="bi-phone" titel="Überall abmelden" text="Zum Beispiel, wenn ein Handy weg ist" onClick={() => setAsking(true)} />
+          <Zeile icon="bi-phone" titel="Überall abmelden" text="Handy weg?" onClick={() => setAsking(true)} />
         )}
       </Gruppe>
     </Seite>

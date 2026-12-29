@@ -58,7 +58,7 @@ def normalize_url(value: Any) -> str:
     try:
         url = logic.clean_url(text)
     except logic.InvalidInput as err:
-        raise ImportFailed("Link ungültig, bitte die ganze Adresse einfügen") from err
+        raise ImportFailed("Link ungültig") from err
     if not url:
         raise ImportFailed("Link fehlt")
     return url

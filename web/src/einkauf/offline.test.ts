@@ -196,7 +196,7 @@ describe("EinkaufStore", () => {
     const api = fakeApi();
     const store = new EinkaufStore(api, new Memory());
     await store.run(async () => Promise.reject(new OfflineError()));
-    expect(store.getView().error).toMatch(/nur mit Netz/);
+    expect(store.getView().error).toBe("Offline");
     await store.run(async () => Promise.reject("kaputt"));
     expect(store.getView().error).toBe("kaputt");
     await store.run(api.state);

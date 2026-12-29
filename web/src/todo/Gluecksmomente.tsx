@@ -8,7 +8,7 @@ import type { TodoStore } from "./store";
 import "./gluecksmomente.css";
 import { Skeleton } from "../ui";
 
-const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
+const NO_NET = "Nicht gespeichert";
 /** So lange sieht man den Stern an seinen Platz fliegen, bevor die Karte verschwindet. */
 const FLUG_MS = 3000;
 

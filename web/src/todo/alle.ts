@@ -138,10 +138,10 @@ export function formTitle(task: Task | null, kontext: Kontext): string {
 
 /** Eigene Prüfung statt der des Browsers: Safari zeigt im Dialog keinen Hinweis und speichert dann einfach nicht. */
 export function formProblem(form: TaskForm, { privateOnly, schedule }: { privateOnly: boolean; schedule: boolean }): string | null {
-  if (!form.name.trim()) return "Bitte einen Namen eingeben.";
-  if (schedule && !form.dueDate) return "Bitte ein Fälligkeitsdatum wählen.";
-  if (schedule && !form.rhythm.trim()) return "Bitte einen Rhythmus angeben, 0 heißt einmalig.";
-  if (privateOnly && !/^\d+([.,]\d*)?$/.test(form.duration.trim())) return "Bitte die Dauer in Minuten angeben.";
+  if (!form.name.trim()) return "Name fehlt";
+  if (schedule && !form.dueDate) return "Datum fehlt";
+  if (schedule && !form.rhythm.trim()) return "Rhythmus fehlt (0 = einmalig)";
+  if (privateOnly && !/^\d+([.,]\d*)?$/.test(form.duration.trim())) return "Dauer fehlt";
   return null;
 }
 

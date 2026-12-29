@@ -127,8 +127,8 @@ function OfflineHint({
   if (pending)
     parts.push(
       pending === 1
-        ? "1 Änderung wird nachgeschickt"
-        : `${pending} Änderungen werden nachgeschickt`,
+        ? "1 Änderung wartet"
+        : `${pending} Änderungen warten`,
     );
   return (
     <div className="banner offline">
@@ -530,17 +530,17 @@ function ListView({
         </a>
       )}
       {shop && !here && list.length === 0 && (
-        <div className="empty">Nichts von {shop.name} auf der Liste</div>
+        <div className="empty">Nichts von {shop.name}</div>
       )}
       {shop && here && offers.length > 0 && (
         <>
-          {storeHead("bi-shop", "Braucht ihr noch etwas?")}
+          {storeHead("bi-shop", "Noch was?")}
           {rows(offers, offer)}
         </>
       )}
       {shop && here && offers.length === 0 && (
         <>
-          <p className="hint">Mehr Artikel kennt Quarto bei {shop.name} nicht.</p>
+          <p className="hint">Keine weiteren Artikel</p>
           <AddLink shop={shop} />
         </>
       )}
@@ -548,12 +548,7 @@ function ListView({
         {!shop && state.list.length === 0 && (
           <EmptyState
             icon="bi-cart-check"
-            title="Die Liste ist leer"
-            text={
-              state.meals.length > 0
-                ? "Alles eingekauft. Fehlt noch etwas für die Woche?"
-                : "Noch kein Essen für diese Woche geplant."
-            }
+            title={state.meals.length > 0 ? "Alles eingekauft" : "Liste leer"}
           >
             <a href={routeHash({ view: "dinner" })}>
               <i className="bi bi-egg-fried" /> Essen planen
@@ -681,8 +676,7 @@ function StapleView({
         }
       />
       <p className="hint">
-        Abhaken setzt den Artikel auf die Einkaufsliste. Nach dem Einkauf ist
-        das Häkchen wieder leer.
+        Haken = auf die Einkaufsliste
       </p>
       {staples.length === 0 && (
         <div className="list">

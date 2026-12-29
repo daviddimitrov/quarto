@@ -9,7 +9,7 @@ import type { Profile, Task } from "./types";
 import "./tagebuch.css";
 import "./auszeit.css";
 
-const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
+const NO_NET = "Nicht gespeichert";
 const ARTEN: Art[] = ["vacation", "travel"];
 const AUSWAHL: { arten: Art[]; name: string; text: string; icon: string }[] = [
   { arten: ["vacation"], name: "Urlaub", text: "Arbeit pausiert", icon: ART_ICON.vacation },
@@ -202,15 +202,14 @@ function AuszeitWizard({ profile, tasks, api, onSaved, onClose }: { profile: Pro
                     <b>{ART_NAME[a]}</b>
                     <small>{zeitText(zeiten[a] as Zeit)}</small>
                     <small>{a === "vacation" ? "Arbeit pausiert" : pausiert.length ? `Pausiert: ${pausiert.map((t) => t.name).join(", ")}` : "Nichts von zu Hause pausiert"}</small>
-                    {a === "travel" && profile?.plantaConnected && <small>Pflanzen aus Planta pausieren auch</small>}
+                    {a === "travel" && profile?.plantaConnected && <small>Planta pausiert auch</small>}
                   </span>
                 </div>
               ))}
               <div>
                 <i className="bi bi-globe2" />
                 <span>
-                  <b>Alles andere kommt weiter</b>
-                  <small>auch, was du unterwegs anlegst</small>
+                  <b>Alles andere läuft weiter</b>
                 </span>
               </div>
             </div>
@@ -246,9 +245,9 @@ export function Auszeit({ api, store }: { api: TodoApi; store: TodoStore }) {
     }
     setBusy(false);
   };
-  const oeffnen = () => versuche(async () => setTasks((await Promise.all([api.all("privat"), api.long("privat")])).flat()), "Der Wizard konnte nicht geladen werden.");
+  const oeffnen = () => versuche(async () => setTasks((await Promise.all([api.all("privat"), api.long("privat")])).flat()), "Nicht geladen");
   const beenden = (art: Art, z: Zeit) => {
-    const frage = laeuft(z) ? `${ART_NAME[art]} beenden? Pausiertes rückt um die freien Tage nach hinten und kommt ab morgen wieder.` : `${ART_NAME[art]} absagen?`;
+    const frage = laeuft(z) ? `${ART_NAME[art]} beenden? Ab morgen geht alles weiter.` : `${ART_NAME[art]} absagen?`;
     if (!window.confirm(frage)) return;
     void versuche(async () => {
       await api.setAuszeit({ [art]: null });
@@ -258,7 +257,7 @@ export function Auszeit({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   return (
     <div className="es-inhalt">
-      <p>Urlaub pausiert die Arbeit, eine Reise alles, was nur zu Hause geht. Danach rückt Pausiertes um die freien Tage nach hinten, Deadlines und Monatsregeln bleiben.</p>
+      <p>Urlaub pausiert Arbeit, Reise alles, was nur zu Hause geht.</p>
       {ARTEN.map((art) => {
         const z = auszeitVon(profile, art);
         return (

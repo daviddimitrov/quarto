@@ -12,7 +12,8 @@ describe("Auszeit", () => {
     expect(auszeitVon(null, "vacation", NOW)).toBeNull();
     const urlaub = auszeitVon(p, "vacation", NOW) as Zeit;
     expect(laeuft(urlaub, NOW)).toBe(true);
-    expect(auszeitText("vacation", urlaub, NOW)).toMatch(/^Urlaub bis .*8\. Jan.*, Arbeit pausiert$/);
+    expect(auszeitText("vacation", urlaub, NOW)).toBe("Noch 12 Tage Urlaub");
+    expect(auszeitText("travel", { von: "2026-12-27", bis: "2026-12-28" }, NOW)).toBe("Noch 1 Tag verreist");
     expect(auszeitText("travel", { von: "2026-12-29", bis: "2026-12-30" }, NOW)).toMatch(/^Verreist ab .*29\. Dez.* bis .*30\. Dez/);
   });
 

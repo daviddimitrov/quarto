@@ -49,7 +49,7 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
         <button type="button" className="action-card" onClick={() => onGo("checkup")}>
           <i className="bi bi-speedometer2" />
           <span>
-            <strong>Check Up zur Monatsmitte</strong>
+            <strong>Check Up</strong>
           </span>
           <i className="bi bi-chevron-right" />
         </button>
@@ -59,8 +59,7 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
         <button type="button" className="action-card year-card" onClick={() => onGo("jahr")}>
           <i className="bi bi-stars" />
           <span>
-            <strong>Jahresrückblick {view.year_review} ist da</strong>
-            <span className="muted"> · Euer Jahr in Zahlen</span>
+            <strong>Jahresrückblick {view.year_review}</strong>
           </span>
           <i className="bi bi-chevron-right" />
         </button>
@@ -76,7 +75,7 @@ export function OverviewTab({ api, onGo }: { api: Api; onGo: (target: Target) =>
           label="Plus / Monat"
           value={eur(view.plus_per_month, true)}
           tone={view.plus_per_month < 0 ? "neg" : "pos"}
-          sub="nach Fixkosten & Budgets"
+          sub="bleibt übrig"
         />
         <Tile
           label="Außenstände"

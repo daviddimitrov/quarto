@@ -31,7 +31,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
     api
       .tickets()
       .then((r) => keep(r.tickets))
-      .catch((e) => setMessage(errorText(e, "Tickets konnten nicht geladen werden.")));
+      .catch((e) => setMessage(errorText(e, "Nicht geladen")));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [api]);
@@ -47,7 +47,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
       .saveTicket(t.id, fields)
       .then((saved) => keep(upsert(store.cached<Ticket[]>(CACHE) ?? [], saved)))
       .catch((e) => {
-        setMessage(errorText(e, "Konnte nicht gespeichert werden."));
+        setMessage(errorText(e, "Nicht gespeichert"));
         load();
       });
   };
@@ -77,7 +77,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
     setMessage("");
     keep((all ?? []).filter((x) => x.id !== t.id));
     api.deleteTicket(t.id).catch((e) => {
-      setMessage(errorText(e, "Konnte nicht gelöscht werden."));
+      setMessage(errorText(e, "Nicht gelöscht"));
       load();
     });
   };
@@ -114,7 +114,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
             <i className="bi bi-plus-lg" />
             <input aria-label="Neues Ticket" placeholder={`Neues Ticket für ${projekt}`} autoComplete="off" enterKeyHint="done" value={titel} onChange={(e) => setTitel(e.target.value)} />
           </form>
-          {open.length === 0 && <EmptyState icon="bi-check2-circle" title="Backlog leer" text="Neue Tickets oben eintippen." />}
+          {open.length === 0 && <EmptyState icon="bi-check2-circle" title="Keine Tickets" />}
           {open.map((t) => (
             <div key={t.id} className={`tk-row${closing.includes(t.id) ? " closing" : ""}`}>
               <button type="button" className="check" aria-label={`${t.titel} schließen`} onClick={() => close(t)}>
@@ -163,7 +163,7 @@ export function Tickets({ api, store, log }: { api: TodoApi; store: TodoStore; l
           <a className="link-btn tk-back" href={viewHash("tickets")}>
             <i className="bi bi-chevron-left" /> Backlog
           </a>
-          {days.length === 0 && <EmptyState icon="bi-journal-check" title="Noch nichts geschlossen" text={`Geschlossene Tickets von ${projekt} erscheinen hier.`} />}
+          {days.length === 0 && <EmptyState icon="bi-journal-check" title="Noch nichts geschlossen" />}
           {days.map((d) => (
             <div key={d.day}>
               <div className="section-head static">

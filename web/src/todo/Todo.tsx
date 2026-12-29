@@ -119,8 +119,7 @@ function UndoToast({ store }: { store: TodoStore }) {
 }
 
 export function offlineText(queued: number): string {
-  const what = queued === 1 ? "1 Änderung wartet und geht" : `${queued} Änderungen warten und gehen`;
-  return `Keine Verbindung. ${what} raus, sobald wieder Netz da ist.`;
+  return `Offline. ${queued === 1 ? "1 Änderung wartet" : `${queued} Änderungen warten`}.`;
 }
 
 /** Sync wie in der bisherigen App: beim Zurückkommen, beim Fokus und alle 60 Sekunden, nie mitten in einer Eingabe. */
@@ -545,11 +544,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                 {state.today === null && <Skeleton rows={6} />}
                 {state.today !== null && tasks.length === 0 &&
                   (evening.length > 0 ? (
-                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Für jetzt alles erledigt" text={`Abends ${evening.length === 1 ? "kommt noch ein To-do" : `kommen noch ${evening.length} To-dos`}.`} />
+                    <EmptyState icon="bi-check2-circle" tone="celebrate" title={`Abends noch ${evening.length}`} />
                   ) : done.length > 0 ? (
-                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Heute alles erledigt" text="Der Rest des Tages gehört dir." />
+                    <EmptyState icon="bi-check2-circle" tone="celebrate" title="Alles erledigt" />
                   ) : (
-                    <EmptyState icon="bi-sun" title="Heute steht nichts an" text="Hol dir etwas aus Einmalig oder genieß den freien Tag." />
+                    <EmptyState icon="bi-sun" title="Heute frei" />
                   ))}
                 {tasks.filter((t) => !fixed(t)).map(todayRow)}
               </div>
@@ -643,7 +642,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
                 ))}
               </div>
-              <div className="drag-hint">nach links ziehen = heute</div>
+              <div className="drag-hint">← heute</div>
             </section>
           </div>
 

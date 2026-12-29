@@ -34,10 +34,9 @@ export function AuthenticatorSetup({
     <div className="mfa-setup">
       <ol className="small steps">
         <li>
-          Auf diesem iPhone <a href={url}>hier tippen</a>, dann übernimmt iOS den Code in die Passwörter-App. Oder den QR-Code mit Google
-          Authenticator, 1Password oder einer anderen Authenticator-App scannen.
+          <a href={url}>Hier tippen</a> oder den QR-Code mit einer Authenticator-App scannen.
         </li>
-        <li>Den 6-stelligen Code aus der App hier eingeben.</li>
+        <li>Code eingeben</li>
       </ol>
       <Qr text={url} />
       <div className="keybox">

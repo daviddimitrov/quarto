@@ -141,7 +141,7 @@ describe("Passkeys", () => {
   it("ohne Namen oder ohne Passkey gibt es eine verständliche Meldung", async () => {
     await expect(loginWithPasskey(config, "  ")).rejects.toThrow("Namen");
     cognitoMock({ ChallengeName: "SELECT_CHALLENGE", Session: "s" });
-    await expect(loginWithPasskey(config, "david")).rejects.toThrow("noch kein Passkey");
+    await expect(loginWithPasskey(config, "david")).rejects.toThrow("Kein Passkey");
   });
 
   it("Abbrechen bei Face ID landet nicht als englische Fehlermeldung", async () => {

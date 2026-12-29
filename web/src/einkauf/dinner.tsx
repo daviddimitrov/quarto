@@ -69,7 +69,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
 
       {tab === "woche" &&
         (week.length === 0 ? (
-          <div className="empty">Noch nichts eingekauft. Geplante Essen stehen nach „Einkauf abschließen“ hier.</div>
+          <div className="empty">Noch nichts eingekauft</div>
         ) : (
           <div className="dinner-box">
             {week.map((r) => (
@@ -86,7 +86,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
 
       {tab === "geplant" &&
         (plan.length === 0 ? (
-          <div className="empty">Nichts geplant. Das Plus unter „Alle Essen“ plant ein Essen ein, die Zutaten landen auf der Einkaufsliste.</div>
+          <div className="empty">Nichts geplant</div>
         ) : (
           <div className="dinner-box">
             {plan.map((r) => (
@@ -219,7 +219,7 @@ export function SwipeView({ state, run, api }: { state: State; run: Run; api: Ei
         </>
       ) : (
         <div className="empty">
-          {state.recipes.length ? `Alle Essen durch. ${week} eingeplant.` : "Noch keine Essen"}
+          {state.recipes.length ? `Fertig, ${week} eingeplant` : "Noch keine Essen"}
           {skipped.length > 0 && (
             <button type="button" className="ghost-btn" onClick={() => setSkipped([])}>
               <i className="bi bi-arrow-counterclockwise" />
@@ -397,7 +397,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       </label>
       <label className="recipe-check">
         <input type="checkbox" checked={noSwipe} onChange={(e) => setNoSwipe(e.target.checked)} />
-        Nicht in „Was essen wir?“ zeigen (z. B. Plätzchen)
+        Nicht in „Was essen wir?“
       </label>
       {problem && <p className="error">{problem}</p>}
       <div className="actions recipe-actions">
@@ -598,14 +598,13 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           </button>
         </div>
       )}
-      {meal && <p className="hint">„Gekocht“ nimmt das Essen aus der Planung. Noch nicht gekaufte Zutaten verschwinden von der Einkaufsliste.</p>}
     </div>
   );
 }
 
 /** Fehlertext für den Import: Serverantwort ohne Statuscode, sonst ein Hinweis zur Verbindung. */
 function importProblem(err: unknown): string {
-  if (err instanceof OfflineError) return "Keine Verbindung oder die Seite hat zu lange gebraucht. Bitte nochmal versuchen.";
+  if (err instanceof OfflineError) return "Hat nicht geklappt. Nochmal?";
   if (err instanceof ApiError) return err.message.replace(/ \(\d+\)$/, "");
   return err instanceof Error ? err.message : "Import fehlgeschlagen";
 }
@@ -669,7 +668,7 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
         <div className="banner import-note">
           <i className={`bi ${result.ki ? "bi-magic" : "bi-info-circle"}`} />
           <span>
-            {result.ki ? "Vorschau: bitte prüfen und speichern." : "KI gerade nicht verfügbar: Zutaten nur grob zerlegt, bitte Mengen prüfen."}
+            {result.ki ? "Bitte prüfen." : "KI offline, bitte Mengen prüfen."}
             {cost && <span className="muted"> KI-Kosten {cost}.</span>}
           </span>
         </div>
@@ -723,7 +722,7 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
           }}
         />
       </label>
-      <p className="hint">Kochbuchseite fotografieren oder bis zu {MAX_PHOTOS} Screenshots einer Rezeptseite auswählen. Das Lesen dauert ein paar Sekunden.</p>
+      <p className="hint">Foto oder bis zu {MAX_PHOTOS} Screenshots</p>
       {showText ? (
         <div className="import-text">
           <label className="field">
@@ -731,7 +730,7 @@ export function ImportView({ state, run, api }: { state: State; run: Run; api: E
             <textarea
               value={text}
               rows={8}
-              placeholder="Auf der Rezeptseite Zutaten und Zubereitung markieren, kopieren und hier einfügen"
+              placeholder="Rezept hier einfügen"
               disabled={busy !== null}
               onChange={(e) => setText(e.target.value)}
             />
