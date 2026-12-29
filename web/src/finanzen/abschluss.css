@@ -1,4 +1,4 @@
-/* Abschluss: Liste der Monate und Wizard im Vollbild, dazu das Pop-up der Verträge (Sheet, az-*, tb-* aus To-Do) */
+/* Abschluss: Liste der Monate und Wizard im Vollbild, dazu die Pop-ups für Verträge und Außenstände (Sheet, az-*, tb-* aus To-Do) */
 .row.ab-monat { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
 .ab-monat .name { flex: 1; }
 .ab-monat > i:first-child { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--glow); box-shadow: 0 0 12px -2px var(--glow); }
@@ -26,6 +26,7 @@
 
 /* Im Pop-up ist die Karte selbst das Feld, ohne zweiten Rahmen darin */
 .dialog .ab-felder { gap: 10px; }
+.dialog .seg:has(+ .ab-felder) { margin: 0 0 14px; }
 .dialog .ab-felder .field { grid-template-columns: auto minmax(0, 1fr); min-height: 58px; padding-block: 6px; }
 .dialog .ab-felder .field :is(input, select) { padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; font-size: var(--fs-text); font-weight: 600; text-align: right; }
 .dialog .ab-felder .field select { appearance: none; -webkit-appearance: none; text-align-last: right; }

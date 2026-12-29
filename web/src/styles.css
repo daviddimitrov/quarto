@@ -468,14 +468,9 @@ a { color: var(--accent); text-decoration: none; }
 .action-card > i:last-child { color: var(--faint); }
 @media (hover: hover) { .action-card:hover { background: color-mix(in srgb, var(--accent) 11%, transparent); } }
 
-.debt-form { margin: 10px 0; }
-.debt-form .seg-small { margin-bottom: 8px; }
-.debt-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.debt-inputs .btn { justify-content: center; height: 42px; }
 .more { width: 28px; height: 44px; color: var(--faint); font-size: 16px; flex: none; }
 @media (hover: hover) { .more:hover { color: var(--text); } }
 .link-btn { color: var(--accent); font-size: var(--fs-klein); margin: 4px 0 8px; }
-@media (min-width: 900px) { .debt-inputs { grid-template-columns: 1fr 1.4fr 110px auto; } }
 
 
 .inline-input.num { text-align: right; font-family: var(--mono); }
