@@ -198,9 +198,9 @@ export function TaskRow({
           {task.notiz && <i className="bi bi-journal-text muted" />}
         </button>
         {kind === "all" && task.zuletzt && (
-          <span className="last" onClick={onName}>
+          <button type="button" className="last" onClick={onName}>
             zuletzt {agoText(-daysUntil(task.zuletzt))}
-          </span>
+          </button>
         )}
         {open && detail && (
           <div className="detail">
