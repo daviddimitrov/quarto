@@ -42,6 +42,16 @@ export function shortDays(days: number): string {
   return days > 1 ? `in ${spanText(days)}` : spanText(days);
 }
 
+/** Wie lange her, ausgeschrieben mit den Grenzen von spanText: heute, gestern, vor 3 Tagen, vor 1 Woche, vor 2 Jahren. */
+export function agoText(days: number): string {
+  if (days <= 0) return "heute";
+  if (days === 1) return "gestern";
+  const span = spanText(days);
+  const n = Number.parseInt(span, 10);
+  const [one, many] = { d: ["Tag", "Tagen"], w: ["Woche", "Wochen"], m: ["Monat", "Monaten"], y: ["Jahr", "Jahren"] }[span.slice(-1)] as [string, string];
+  return `vor ${n} ${n === 1 ? one : many}`;
+}
+
 const dayFormat = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short" });
 
 /** „Do., 3. Dez.“ für Kopfzeile und Urlaubshinweis. */

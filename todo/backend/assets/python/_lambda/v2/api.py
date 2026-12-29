@@ -236,6 +236,7 @@ def to_dto(t, user_id, profile):
         "nach": t.get("nach"),
         "inaktiv": bool(t.get("inaktiv", False)),
         "zuhause": bool(t.get("zuhause", False)),
+        "zuletzt": t.get("zuletzt"),
         "pausiert": pausiert(t, profile, today().isoformat()),
     }
 
@@ -731,8 +732,8 @@ def set_done(p, body):
         table.delete_item(Key=key(p["userId"], p["taskId"]))
     else:
         # Wiederkehrend: nächste Fälligkeit setzen und alle Unteraufgaben zurücksetzen
-        expr = "SET due_date = :d, today = :z"
-        values = {":d": nxt.isoformat(), ":z": 0}
+        expr = "SET due_date = :d, today = :z, zuletzt = :e"
+        values = {":d": nxt.isoformat(), ":z": 0, ":e": day.isoformat()}
         if op:
             expr += ", last_op = :op"
             values[":op"] = op
