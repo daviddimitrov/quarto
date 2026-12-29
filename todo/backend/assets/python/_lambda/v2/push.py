@@ -29,6 +29,7 @@ import dates
 import gluecksmomente
 import morgen
 import rechte
+import retro
 import tagebuch
 from collect_today import AWS_CONFIG, pausiert, query_all, table
 
@@ -299,6 +300,28 @@ def send_dates(profiles):
     return results
 
 
+# ---------- Retro Romantico ----------
+
+
+def send_retro(profiles):
+    """Start und Erinnerung an alle, die noch nicht ausgefüllt haben."""
+    messages = retro.erinnerungen(profiles, APP_URL + "#/freizeit/retro")
+    an = {p["PK"].removeprefix("USER#") for p in profiles if p.get("push_freizeit", True)}
+    return {user_id: send_to_user(user_id, m) for user_id, m in messages.items() if user_id in an}
+
+
+def send_retro_bereit():
+    """Beide sind fertig. Darf das Speichern der letzten Antwort nie scheitern lassen."""
+    try:
+        profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
+        an = {p["PK"].removeprefix("USER#") for p in profiles if p.get("push_freizeit", True)}
+        for user_id, _ in retro.teilnehmer(profiles):
+            if user_id in an:
+                send_to_user(user_id, retro.nachricht("Eure Retro ist bereit", APP_URL + "#/freizeit/retro"))
+    except Exception as e:
+        print(f"Retro-Mitteilung nicht gesendet: {e}")
+
+
 # ---------- To-Do morgens und abends ----------
 
 MORGENS_UM = "07:30"
@@ -351,7 +374,7 @@ def lambda_handler(event, context):
     if news:
         print(json.dumps({"partner": news}))
     if slot == dates.ERINNERN_UM:
-        print(json.dumps({"dates": send_dates(profiles)}))
+        print(json.dumps({"dates": send_dates(profiles), "retro": send_retro(profiles)}))
     results = {}
     for profile in profiles:
         morning = slot == morgens_um(profile)

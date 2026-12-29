@@ -213,7 +213,7 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
 
 - **Hauptkonto ohne Rolle** (David): darf alles, Finanzen zusätzlich nur mit Eintrag in `FINANZEN_USERS`. Braucht einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen.
-- **Konto mit Rolle**: Die Rolle ist eine Cognito-Gruppe, ihre Bereiche stehen in [`rollen.json`](rollen.json) im Repo-Root. Bereiche sind `todo` (Heute, Alle, Benachrichtigungen, Siri, Planta), `aufbruch`, `kino`, `geschenke`, `dates` (Date Nights), `kinder` (Kinder), `einkauf` (Einkaufsliste), `dinner` (Family Dinner, Rezepte, Kochansicht), `vorrat` (Haushalt, Lebensmittel) und `finanzen`. Bisher gibt es die Rolle `familie` mit Date Nights, Kino & TV, Geschenke, Kinder, Einkaufsliste, Family Dinner sowie Haushalt und Lebensmittel.
+- **Konto mit Rolle**: Die Rolle ist eine Cognito-Gruppe, ihre Bereiche stehen in [`rollen.json`](rollen.json) im Repo-Root. Bereiche sind `todo` (Heute, Alle, Benachrichtigungen, Siri, Planta), `aufbruch`, `kino`, `geschenke`, `dates` (Date Nights), `retro` (Retro Romantico), `kinder` (Kinder), `einkauf` (Einkaufsliste), `dinner` (Family Dinner, Rezepte, Kochansicht), `vorrat` (Haushalt, Lebensmittel) und `finanzen`. Bisher gibt es die Rolle `familie` mit Date Nights, Retro Romantico, Kino & TV, Geschenke, Kinder, Einkaufsliste, Family Dinner sowie Haushalt und Lebensmittel.
 
 **Konto mit Rolle anlegen:** Im Repo unter Settings → Secrets and variables → Actions das Secret `QUARTO_KONTEN` anlegen bzw. ergänzen, Format `name:rolle:mail`, mehrere mit Komma (etwa `judith:familie:judith@example.org`). Dann die Pipeline von Hand starten (Actions → Pipeline → Run workflow). Der To-Do-Stack legt den Cognito-User mit Gruppe an, Cognito schickt die Einladung mit vorläufigem Passwort an die Mail (7 Tage gültig). Beim ersten Login vergibt die Person ein eigenes Passwort (`NEW_PASSWORD_REQUIRED`), danach richtet sie die Authenticator-App ein. Das Profil in DynamoDB legt die To-Do-API beim ersten Aufruf selbst an (`name` mit großem Anfangsbuchstaben, `rolle`). Die Mail steht nur im Secret, nicht im öffentlichen Repo. Ist das vorläufige Passwort abgelaufen: `EINLADUNG` in `todo/backend/lib/eleven-minutes-stack.ts` hochzählen und deployen, dann bekommen alle noch nicht angemeldeten Konten eine neue Einladung.
 
@@ -222,7 +222,7 @@ Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
 
 **Wie gesperrt wird:** Die Gruppen stehen im Token (`cognito:groups`, im HTTP-API als Text `[familie]`). Beide APIs lesen `rollen.json` beim Deploy als Umgebungsvariable `ROLLEN` (`rechte.py` in To-Do und Einkauf). Ein Konto ohne Gruppe darf alles, eine Gruppe, die es in `rollen.json` nicht gibt, darf nichts.
 
-- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch`, `geschenke`, `dates` oder `kinder` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Bei Geschenken sehen Konten mit Rolle keine `mitglieder` und keine `hiddenFrom`-Listen und können die Sichtbarkeit nicht ändern (`person_body`), vor ihnen verborgene Personen fehlen wie bei allen. „Privat“ (`privat`) an einer Person: Nur `owner` (wer sie angelegt hat) sieht sie, das gilt für jedes Konto. Alte Personen ohne `owner` darf nur ein Konto ohne Rolle privat schalten. Kino & TV: Jedes Konto hat seine eigene Liste, dazu gibt es die gemeinsame Liste (`PK = KINO`).
+- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch`, `geschenke`, `dates`, `retro` oder `kinder` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Bei Geschenken sehen Konten mit Rolle keine `mitglieder` und keine `hiddenFrom`-Listen und können die Sichtbarkeit nicht ändern (`person_body`), vor ihnen verborgene Personen fehlen wie bei allen. „Privat“ (`privat`) an einer Person: Nur `owner` (wer sie angelegt hat) sieht sie, das gilt für jedes Konto. Alte Personen ohne `owner` darf nur ein Konto ohne Rolle privat schalten. Kino & TV: Jedes Konto hat seine eigene Liste, dazu gibt es die gemeinsame Liste (`PK = KINO`).
 - Einkauf-API: Jede Route nennt ihren Bereich in `@route`. `GET /state` und alle Antworten mit dem Stand leeren Felder ohne Recht (`staples` ohne `vorrat`, `recipes` und `meals` ohne `dinner`, `list` ohne `einkauf`).
 - Finanzen: wie bisher nur `FINANZEN_USERS`.
 - App (`web/src/rechte.ts`): Navigation nach denselben Regeln. Ohne `todo` fehlt der To-Do-Bereich, die App startet in der Einkaufsliste, und die Einstellungen zeigen in Einkauf und Freizeit nur Mitteilungen und Anmeldung. Gesperrt wird trotzdem auf dem Server.
@@ -343,6 +343,12 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 `PK = DATES`, für den ganzen Haushalt (`dates.py`). `SK = MONAT#YYYY-MM`: je Punkt (`paar`, `david_1`, `david_2`, `judith_1`, `judith_2`) true, wenn das Date geplant ist. `SK = EVENT#<id>`: `art` (`event` oder `gutschein`), `name`, `datum` (Tag des Events oder Ablauf, leer nur bei Gutscheinen), `notiz`, `eingeloest`. Wer mit der Idee fürs Paar-Date dran ist, wechselt jeden Monat und wird aus dem Monat gerechnet (gerade Monate Judith). Mitteilungen um 18 Uhr deutscher Zeit an alle mit dem Bereich `dates`: am 1., 7., 14., 17., 20. und ab dem 23. täglich, solange etwas offen ist, dazu 30, 7 und 1 Tag vor Ablauf eines Gutscheins sowie 7 und 1 Tag vor einem Event.
 
+### Retro Romantico
+
+`PK = RETRO`, für den ganzen Haushalt (`retro.py`). `SK = RUNDE#0001`: `start` (Tag, an dem sie aufging), je Person `antworten#<Nutzer-ID>` und `fertig#<Nutzer-ID>`, `gespraech` (Stand des gemeinsamen Teils: `seite`, `pause`, `schritte`, `wuensche`, `verschoben`, Listen in der Reihenfolge der Namen) und nach dem Abschluss `datum`. `SK = EINSTELLUNG`: `wochen` (Abstand, Standard 4).
+
+Dabei sind alle Konten mit dem Bereich `retro`. Jeder füllt still aus; die Antworten des anderen liefert die API erst, wenn beide fertig sind, und ab dann lassen sie sich nicht mehr ändern. Danach führt die App beide an einem Handy Seite für Seite durch (`seiten` in `web/src/todo/retro.ts`), der Stand bleibt beim Schließen und in der 20-Minuten-Pause erhalten. Ein verschobenes Thema ist beim nächsten Ausfüllen schon eingetragen. Die nächste Runde öffnet `wochen` nach `datum`, angelegt wird sie beim ersten Laden oder um 18 Uhr. Frühere Runden bleiben vollständig nachlesbar. Echte Antworten stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
+
 ### Kinder
 
 `PK = KINDER`, für den ganzen Haushalt (`kinder.py`). `SK = KIND#<id>`: `name`, `geburtstag`, `erwartet` (noch nicht geboren, `geburtstag` ist dann der errechnete Termin), `werte` (`{feld: {wert, stand}}`, erlaubte Felder in `WERTE`) und `felder` (selbst benannt, `{id: {titel, text}}`). `stand` ist der Tag, an dem ein Wert zuletzt eingetragen oder mit „Stimmt noch“ bestätigt wurde; Größen ab 4 Monaten zeigen „noch richtig?“. `PUT` ändert nur, was mitgeschickt wird, damit sich zwei Geräte nicht überschreiben. `SK = KONTAKT#<id>`: `rolle`, `name`, `adresse`, `telefon`, `website`, `kinder` (IDs). Echte Angaben stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
@@ -441,6 +447,10 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PATCH /user/{userId}/task/{taskId}/next-week` | `shift(7)` | fällig in 7 Tagen, runter von heute |
 | `GET /user/{userId}/dates` | `dates_get` | Date Nights: Punkte des laufenden Monats, wer mit der Idee dran ist, Events und Gutscheine |
 | `PUT /user/{userId}/dates/punkte/{punkt}` | `dates_put` | Punkt abhaken oder zurücknehmen (`erledigt`, `monat`) |
+| `GET /user/{userId}/retro` | `retro_get` | Retro Romantico: laufende Runde, nächster Termin, frühere Runden |
+| `PUT /user/{userId}/retro` | `retro_wochen` | Abstand in `wochen` (1 bis 12) |
+| `PUT /user/{userId}/retro/antworten` | `retro_antworten` | eigene Antworten speichern (`nr`, `antworten`, `fertig`) |
+| `PUT /user/{userId}/retro/gespraech` | `retro_gespraech` | Stand des gemeinsamen Teils (`nr`, `gespraech`), `fertig` schließt ab |
 | `POST /user/{userId}/dates/events` | `event_save` | Event oder Gutschein anlegen (`art`, `name`, `datum`, `notiz`) |
 | `PUT /user/{userId}/dates/events/{eventId}` | `event_save` | ändern, bei Gutscheinen auch `eingeloest` |
 | `DELETE /user/{userId}/dates/events/{eventId}` | `event_delete` | löschen |
@@ -647,6 +657,7 @@ Jeder Bereich meldet sich selbst, immer nur mit einem kurzen Titel ohne weiteren
 | To-Do abends | `abend_ab`, Standard 18:00, auch der Beginn der Abend-To-dos | „Noch 4 To-dos · 25 min“: alles offene Private von heute |
 | Freizeit, Dates | 18:00 am 1., 7., 14., 17., 20. und ab dem 23. täglich, solange Dates offen sind | „Noch 3 Dates · 14 Tage“ |
 | Freizeit, Events und Gutscheine | 18:00, 7 und 1 Tag vorher, Gutscheine auch 30 | „Morgen: Lesung“, „Massage: noch 7 Tage“ |
+| Freizeit, Retro | 18:00 am ersten Tag und dann alle drei Tage an alle, die noch nicht ausgefüllt haben. Sind beide fertig, sofort an beide | „Zeit für eure Retro“, „Deine Retro ist noch offen“, „Eure Retro ist bereit“ |
 | Freizeit, Kino & TV | 9:00 | „Heute neu: Severance“, bei mehreren die Zahl |
 | Einkauf | gesammelt 30 Minuten, nachdem der andere Essen plant oder kocht | „Judith: 2 Essen geplant“, bei beidem „Judith: 3 Neuigkeiten“ |
 | Freizeit, Aktionen des anderen | ebenso bei gemeinsamen Filmen und geplanten Dates | „Judith: Date geplant“ |

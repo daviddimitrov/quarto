@@ -1,0 +1,86 @@
+/* Retro Romantico: Übersicht, Atemkreis, Ausfüllen und gemeinsames Durchgehen. Rahmen aus auszeit.css und tagebuch.css */
+.rx-panel { padding: 20px; border-radius: 26px; }
+.rx-panel h2 { margin: 0 0 6px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.rx-panel > p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+:is(.rx, .rx-sheet) .tb-knopf { color: #04201D; }
+.rx-panel h2:has(+ .rx-herz) { text-align: center; }
+.rx-herz { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 18px 0 22px; }
+.rx-herz b { flex: 1; font-size: 16px; color: var(--muted); }
+.rx-herz b:first-child { text-align: right; }
+.rx-herz .on { color: var(--text); }
+.rx-herz svg { flex: none; width: 60px; overflow: visible; }
+.rx-herz path { fill: rgba(255, 255, 255, .05); stroke: rgba(255, 255, 255, .35); stroke-width: 2.5; }
+.rx-herz path.on { fill: url(#rx-verlauf); stroke: none; filter: drop-shadow(0 0 6px var(--glow)); }
+.rx .rx-frueher { margin: 26px 0 10px; }
+.rx-alt { width: 100%; min-height: 64px; margin: 0 0 10px !important; padding: 8px 16px; text-align: left; }
+.rx-alt .gift-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-alt > .bi { color: var(--muted); }
+
+.gm-sheet.rx-sheet { overflow-x: hidden; background: radial-gradient(420px circle at 85% 0%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 70%), linear-gradient(180deg, #140826, #2A0B3A 65%, #4A1240); }
+.gm-sheet.rx-sheet h2 { overflow-wrap: anywhere; }
+.gm-sheet.rx-sheet > h2 { margin-right: 52px; }
+.gm-sheet.rx-sheet .az-seite h2 { margin: 40px 0 22px; font-size: 32px; }
+.rx-sheet h3 { margin: 28px 0 12px; font-size: 17px; font-weight: 700; }
+.rx-sheet .az-unten { padding-top: 22px; }
+
+.rx-atem { margin: auto; text-align: center; }
+.rx-atem p { max-width: 320px; margin: 40px auto 10px; font-size: 18px; line-height: 1.5; }
+.rx-atem small { font-size: 14px; color: var(--muted); }
+.rx-kreis { position: relative; display: grid; place-items: center; width: 280px; height: 280px; margin: 0 auto; }
+.rx-kreis i { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--glow) 13%, transparent); transform: scale(var(--g)); transition: transform var(--ms) ease-in-out; }
+.rx-kreis i:nth-child(2) { inset: 28px; }
+.rx-kreis i:nth-child(3) { inset: 58px; background: var(--gr); box-shadow: 0 0 70px -6px var(--glow); }
+.rx-kreis b { position: relative; font-size: 24px; color: #04201D; }
+@media (prefers-reduced-motion: reduce) { .rx-kreis i { transform: none; transition: none; } }
+.rx-leise { align-self: center; display: block; min-height: 44px; margin: 6px auto 0; padding: 0 16px; font-size: 15px; color: var(--muted); }
+
+.rx-naehe > div { position: relative; display: flex; justify-content: space-between; align-items: center; }
+.rx-naehe > div::before { content: ""; position: absolute; left: 20px; right: 20px; height: 2px; background: rgba(255, 255, 255, .18); }
+.rx-naehe :is(button, i) { position: relative; width: 48px; height: 48px; border-radius: 50%; background: #2C1546; border: 1.5px solid rgba(255, 255, 255, .28); }
+.rx-naehe i { width: 22px; height: 22px; }
+.rx-naehe .on { background: var(--gr); border-color: transparent; box-shadow: 0 0 24px -3px var(--glow); }
+.rx-naehe p { display: flex; justify-content: space-between; margin: 9px 0 0; font-size: 13.5px; color: var(--muted); }
+
+.rx-worte { display: flex; flex-wrap: wrap; gap: 9px; }
+.rx-worte button { min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); }
+.rx-worte button:disabled { opacity: .45; }
+.rx-worte .on { font-weight: 700; color: #04201D; background: var(--gr); border-color: transparent; }
+.rx-tipp { margin: 10px 0 24px; font-size: 13.5px; color: var(--muted); }
+
+.rx-feld { display: block; margin-bottom: 20px; }
+.rx-feld > span { display: block; margin-bottom: 9px; font-size: 15.5px; font-weight: 600; line-height: 1.4; }
+.rx-feld small { font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.rx-feld textarea { display: block; box-sizing: border-box; width: 100%; min-height: 98px; padding: 14px 16px; border-radius: 20px; font: inherit; font-size: 17px; line-height: 1.5; color: var(--text); background: rgba(20, 8, 38, .66); border: 1px solid rgba(255, 255, 255, .16); resize: none; field-sizing: content; }
+.rx-feld textarea:focus { outline: none; border-color: var(--glow); }
+.rx-danke + .rx-danke { padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.rx-mehr { align-self: flex-start; min-height: 44px; font-size: 15.5px; font-weight: 600; color: var(--glow); }
+.rx-mehr:disabled { opacity: .45; }
+.rx-nichts { width: 100%; min-height: 60px; padding: 10px 18px; border-radius: 20px; font-size: 16px; font-weight: 600; color: var(--text); background: rgba(20, 8, 38, .66); border: 1px solid rgba(255, 255, 255, .16); }
+.rx-nichts, .rx-nichts small { text-wrap: balance; }
+.rx-nichts small { display: block; margin-top: 3px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.rx-nichts.on { color: #04201D; background: var(--gr); border-color: transparent; }
+.rx-wahl { display: flex; flex-direction: column; gap: 12px; }
+.rx-still { margin: 0 0 14px; text-align: center; font-size: 13px; color: var(--muted); }
+.rx-fehler { margin: 0 0 12px; text-align: center; font-size: 14px; color: #FFB4A8; }
+
+.rx-wer { margin: 44px 0 0; font-size: 16px; font-weight: 700; color: var(--glow); }
+.gm-sheet.rx-sheet .az-seite .rx-wer + h2 { margin-top: 14px; }
+.gm-sheet.rx-sheet .rx-zitat { font-size: 30px; line-height: 1.25; white-space: pre-line; }
+.rx-zu { margin: 0; font-size: 19px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: #E3D1F2; }
+.rx-karte { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; padding: 14px 16px; border-radius: 20px; font-size: 16px; line-height: 1.4; background: rgba(20, 8, 38, .66); }
+.rx-karte i { font-size: 24px; color: var(--glow); }
+.rx-karte b { display: block; font-size: 13.5px; color: var(--glow); }
+.rx-person { margin-bottom: 14px; padding: 16px 18px; border-radius: 22px; background: rgba(20, 8, 38, .5); }
+.rx-person > b { font-size: 17px; }
+.rx-person > span { float: right; font-size: 15px; color: var(--glow); }
+.rx-person .rx-naehe { margin: 14px 0 10px; }
+.rx-person > p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.rx-person > .rx-dreiworte { font-weight: 600; }
+
+.rx-liste { margin: 0 0 24px; }
+.rx-panel .rx-liste { margin: 0; }
+.rx-liste > div { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .1); }
+.rx-liste > div:first-child { border-top: 0; }
+.rx-liste dt { font-size: 13.5px; font-weight: 600; color: var(--glow); }
+.rx-liste dd { margin: 3px 0 0; font-size: 16.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.rx-liste dd small { display: block; font-size: 13.5px; color: var(--muted); }
