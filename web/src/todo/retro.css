@@ -3,9 +3,6 @@
 .rx-panel h2 { margin: 0 0 6px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
 .rx-panel > p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 :is(.rx, .rx-sheet) .tb-knopf { color: #04201D; }
-.rx-stand { display: flex; gap: 24px; margin-bottom: 20px; font-size: 16px; font-weight: 600; }
-.rx-stand i { margin-right: 9px; font-size: 19px; vertical-align: -1px; color: var(--glow); }
-.rx-stand .off, .rx-stand .off i { color: var(--muted); }
 .rx .rx-frueher { margin: 26px 0 10px; }
 .rx-alt { width: 100%; min-height: 64px; margin: 0 0 10px !important; padding: 8px 16px; text-align: left; }
 .rx-alt .gift-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

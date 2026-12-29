@@ -46,7 +46,8 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const { runde, frueher } = data;
   const ich = runde?.personen.find((p) => p.ich);
-  const du = runde?.personen.find((p) => !p.ich)?.name ?? "";
+  const partner = runde?.personen.find((p) => !p.ich);
+  const du = partner?.name ?? "";
   const zu = () => setOffen(null);
 
   return (
@@ -76,15 +77,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
         {runde && !runde.bereit && (
           <>
             <h2>{ich?.fertig ? "Du bist fertig" : "Zeit für eure Retro"}</h2>
-            <p>{ich?.fertig ? `${du} füllt noch aus. Danach geht ihr es zusammen durch.` : "Erst jeder für sich, in Ruhe. Danach geht ihr es zusammen durch."}</p>
-            <div className="rx-stand">
-              {runde.personen.map((p) => (
-                <span key={p.name} role="img" aria-label={`${p.name} ${p.fertig ? "ist fertig" : "füllt noch aus"}`} className={p.fertig ? "" : "off"}>
-                  <i className={`bi ${p.fertig ? "bi-check-circle-fill" : "bi-circle"}`} aria-hidden="true" />
-                  {p.name}
-                </span>
-              ))}
-            </div>
+            <p>{ich?.fertig ? `${du} füllt noch aus. Danach geht ihr es zusammen durch.` : `${partner?.fertig ? `${du} ist schon fertig. Jetzt fehlst nur noch du.` : "Erst jeder für sich, in Ruhe."} Danach geht ihr es zusammen durch.`}</p>
             <button type="button" className="tb-knopf" onClick={() => setOffen(ich?.fertig ? "meine" : "ausfuellen")}>
               {ich?.fertig ? "Meine Antworten" : ich?.antworten ? "Weitermachen" : "Ausfüllen, etwa 10 Minuten"}
             </button>
