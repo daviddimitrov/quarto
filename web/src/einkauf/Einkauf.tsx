@@ -190,13 +190,13 @@ function GroupRow({
           aria-expanded={open}
           aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Herkunft zeigen`}
         >
+          {qty && <span className="mono qty">{qty}</span>}
           <span className="name">
             {group.name}
             {origins.length > 0 && (
               <span className="origin">{origins.join(", ")}</span>
             )}
           </span>
-          {qty && <span className="mono qty">{qty}</span>}
         </button>
         {open && (
           <div className="parts">
