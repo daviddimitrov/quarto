@@ -27,7 +27,7 @@
 
 /* 3 Listen: jeder Eintrag eine eigene Karte */
 .es-karte, .dinner-box { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
-:is(.es-karte, .dinner-box) > * { border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; box-shadow: 0 10px 24px -16px var(--glow); }
+:is(.es-karte > *, .dinner-box > *, .gm-week button, .gm-list li) { border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; box-shadow: 0 10px 24px -16px var(--glow); }
 :is(.es-karte, .dinner-box) > * + * { margin-top: 8px; border-top: 1.5px solid transparent; }
 .row, .col-today .row, .contract-row, .es-zeile, .dinner-line, .tk-row { min-height: 55px; border-radius: var(--r-karte); margin-bottom: 8px; }
 :is(.es-karte, .dinner-box) :is(.es-zeile, .dinner-line) { margin-bottom: 0; }
@@ -54,8 +54,8 @@
 .btn.danger { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 .btn:is(.primary, .wide, .finish, .import-btn, .import-cancel), .actions .btn, .cards-more .btn, .es-inhalt > .btn { width: 100%; height: auto; min-height: 52px; padding: 8px 16px; font-size: var(--fs-text); }
 .btn:is(.wide, .finish) { margin: 12px 0; }
-:is(.btn.primary, .btn.primary:hover:not(:disabled), .tb-knopf, .mp-go) { --fuell: color-mix(in srgb, var(--glow) 24%, var(--card)); background: linear-gradient(var(--fuell), var(--fuell)) padding-box, var(--gr) border-box; border: 2px solid transparent; color: #fff; font-weight: 700; box-shadow: 0 0 22px -5px var(--glow); }
-.tb-knopf, .mp-go { height: auto; min-height: 52px; }
+:is(.btn.primary, .btn.primary:hover:not(:disabled), .tb-knopf, .mp-go, .gm-go) { --fuell: color-mix(in srgb, var(--glow) 24%, var(--card)); background: linear-gradient(var(--fuell), var(--fuell)) padding-box, var(--gr) border-box; border: 2px solid transparent; color: #fff; font-weight: 700; box-shadow: 0 0 22px -5px var(--glow); }
+.tb-knopf, .mp-go, .gm-go { height: auto; min-height: 52px; }
 .actions .btn, .cards-more .btn { width: auto; flex: 1 1 auto; padding: 8px 12px; }
 .actions .spacer { display: none; }
 :is(.cook-done, .debt-inputs, .lock-screen) .btn { min-height: 44px; }
