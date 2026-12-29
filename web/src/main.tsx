@@ -10,6 +10,7 @@ import { TodoApi } from "./todo/api";
 import { TodoStore } from "./todo/store";
 import "./styles.css";
 import "./neon.css";
+import "./regeln.css";
 
 /** Damit die App auch ohne Netz startet (sw.js hält Seite und Bundles vor). Im Dev-Server stört er nur. */
 function registerServiceWorker() {

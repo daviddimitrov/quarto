@@ -1,11 +1,11 @@
 /* Kinder: Steckbrief mit Kacheln, Warnkarte für Allergien, Kontakte mit runden Knöpfen */
-.kinder .panel { width: 100%; margin: 0 0 12px; padding: 16px 18px; border-radius: 24px; text-align: left; color: var(--text); }
-.kinder small { display: block; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--muted); white-space: pre-line; }
+.kinder .panel { width: 100%; margin: 0 0 12px; padding: 16px 18px; border-radius: var(--r-karte); text-align: left; color: var(--text); }
+.kinder small { display: block; font-size: var(--fs-klein); font-weight: 500; line-height: 1.4; color: var(--muted); white-space: pre-line; }
 .kinder b { overflow-wrap: anywhere; }
-.kind-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--glow); }
+.kind-label { display: block; font-size: var(--fs-klein); font-weight: 600; color: var(--glow); }
 
 .kind-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.kind-wahl button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 22px; text-align: left; color: var(--muted); border: 1.5px solid transparent; }
+.kind-wahl button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: var(--r-karte); text-align: left; color: var(--muted); border: 1.5px solid transparent; }
 .kind-wahl button[aria-selected="true"] { color: var(--text); background: var(--card); border-color: var(--glow); box-shadow: 0 0 22px -8px var(--glow); }
 .kind-wahl button[aria-selected="false"] :is(.kind-tier, .kind-bild) { opacity: .5; }
 .kinder .kind-rund { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; color: var(--glow); border: 1.5px solid color-mix(in srgb, var(--glow) 50%, transparent); text-decoration: none; }
@@ -14,38 +14,36 @@
 .kinder .kind-kopf { display: flex; align-items: center; gap: 16px; }
 .kind-bild { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 800; background: var(--gr); color: var(--card); box-shadow: 0 0 24px -4px var(--glow); }
 .kind-name { flex: 1; min-width: 0; }
-.kind-name b { font-size: 24px; font-weight: 800; }
+.kind-name b { font-size: var(--fs-zahl); font-weight: 800; }
 .kind-kopf > .bi { color: var(--muted); font-size: 17px; }
 
 .kinder .kind-warnung { display: flex; align-items: center; gap: 14px; background: rgba(255,122,69,.18); border-color: #FF7A45 !important; }
 .kind-warnung .bi { font-size: 22px; color: #FF9A6B; }
-.kind-warnung b { font-size: 17px; }
+.kind-warnung b { font-size: var(--fs-text); }
 
 .kind-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .kinder .kind-kacheln .panel { margin: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
-.kind-kacheln b { font-size: 27px; font-weight: 800; line-height: 1.3; }
+.kind-kacheln b { font-size: var(--fs-zahl); font-weight: 800; line-height: 1.3; }
 .kinder .kind-kacheln .alt { color: #FFA84D; }
 
 .kinder .kind-kontakt { display: flex; align-items: center; gap: 10px; }
 .kind-kontakt-text { flex: 1; min-width: 0; text-align: left; color: var(--text); }
-.kind-kontakt-text b { font-size: 16.5px; }
+.kind-kontakt-text b { font-size: var(--fs-text); }
 
 .kinder .kind-liste { padding: 4px 18px; }
-.kind-liste > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; font-size: 15px; color: var(--text); }
+.kind-liste > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; font-size: var(--fs-text); color: var(--text); }
 .kind-liste > * + * { border-top: 1px solid var(--border-soft); }
 .kind-liste span { flex: none; max-width: 45%; color: var(--muted); }
 .kind-liste b { flex: 1; min-width: 0; font-weight: 600; text-align: right; white-space: pre-line; }
 .kind-liste .bi { color: var(--glow); }
 .kinder .kind-blatt { margin-bottom: 18px; padding: 0; }
-.kind-blatt b { font-size: 17px; }
+.kind-blatt b { font-size: var(--fs-text); }
 .kind-blatt b:only-child { text-align: left; }
 
-.kinder .section-head.kind-head { margin: 28px 0 10px; }
-.kind-head button { width: 40px; height: 40px; margin-right: -8px; color: var(--glow); font-size: 15px; }
-.kinder .kind-hinzu { width: 100%; color: var(--muted); text-align: left; }
+.kind-head button { width: 40px; height: 40px; margin-right: -8px; color: var(--glow); font-size: var(--fs-text); }
 
 .kinder .dialog .field .field { margin-bottom: 0; }
-.kind-stimmt { align-self: flex-start; min-height: 36px; font-size: 13px; color: #FFA84D; }
+.kind-stimmt { align-self: flex-start; min-height: 36px; font-size: var(--fs-klein); color: #FFA84D; }
 .kind-stimmt[aria-pressed="true"] { color: var(--glow); }
 .kind-gilt { display: flex; flex-wrap: wrap; gap: 8px; }
 .kind-gilt button { min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--glow) 40%, transparent); color: var(--muted); }
@@ -56,9 +54,9 @@
 /* Vor der Geburt wie eine ausgeschaltete Neonröhre */
 .kind-tier.erwartet { opacity: .5; filter: none; }
 .kind-wahl :is(.kind-tier, .kind-bild) { width: 44px; height: 44px; font-size: 19px; }
-.kind-wahl .kind-name b { display: block; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kinder .kind-wahl small { font-size: 12px; }
+.kind-wahl .kind-name b { display: block; font-size: var(--fs-gross); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kinder .kind-wahl small { font-size: var(--fs-klein); }
 .es-kind .kind-name :is(b, small) { display: block; }
-.es-kind .kind-name b { font-size: 18px; }
-.es-kind .kind-name small { font-size: 13px; color: var(--muted); }
+.es-kind .kind-name b { font-size: var(--fs-gross); }
+.es-kind .kind-name small { font-size: var(--fs-klein); color: var(--muted); }
 .es-kind :is(.kind-tier, .kind-bild) { width: 50px; height: 50px; font-size: 20px; }

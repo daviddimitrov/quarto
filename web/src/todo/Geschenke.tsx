@@ -252,6 +252,19 @@ function PersonCard({
       {open && (
         <div className="gift-body">
           {hidden && <div className="small muted gift-note">{hidden}</div>}
+          <form
+            className="quick dashed"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = name.trim();
+              if (!n) return;
+              setName("");
+              onAdd(n);
+            }}
+          >
+            <i className="bi bi-plus-lg" />
+            <input aria-label={`Idee für ${person.name}`} placeholder={`Idee für ${person.name}`} autoComplete="off" enterKeyHint="done" value={name} onChange={(e) => setName(e.target.value)} />
+          </form>
           {ideas.map((i) => (
             <div key={i.id} className="gift-row">
               <button type="button" className="gift-main" onClick={() => onIdea(i)}>
@@ -277,19 +290,6 @@ function PersonCard({
               </button>
             </div>
           ))}
-          <form
-            className="quick dashed"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = name.trim();
-              if (!n) return;
-              setName("");
-              onAdd(n);
-            }}
-          >
-            <i className="bi bi-plus-lg" />
-            <input aria-label={`Idee für ${person.name}`} placeholder={`Idee für ${person.name}`} autoComplete="off" enterKeyHint="done" value={name} onChange={(e) => setName(e.target.value)} />
-          </form>
           {given.length > 0 && (
             <>
               <div className="section-head static gift-given-head">

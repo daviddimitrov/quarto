@@ -62,7 +62,7 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
     document.documentElement.dataset.area = area;
   }, [area]);
 
-  // Logo/QUARTO: zurück auf die Startseite des Bereichs (wie Purl), neuer key schließt auch Menü, Dialoge und Aufgeklapptes
+  // Logo/Titel: zurück auf die Startseite des Bereichs (wie Purl), neuer key schließt auch Menü, Dialoge und Aufgeklapptes
   const [home, setHome] = useState(0);
   const goHome = (e: MouseEvent) => {
     e.preventDefault();
@@ -72,10 +72,14 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
   };
   const nav = <AreaNav area={area} onHome={goHome} />;
   const brand = (
-    <a className="topbar-title" href={areaHash(area)} onClick={goHome} aria-label="Zur Startseite des Bereichs">
-      <img className="topbar-mark" src="/logo-64.png" alt="" />
-      <span className="logo-text">QUARTO</span>
-    </a>
+    <>
+      <a className="topbar-title" href={areaHash(area)} onClick={goHome}>
+        <img className="topbar-mark" src="/logo-64.png" alt="Zur Startseite des Bereichs" />
+        {/* PageHead füllt beide Plätze; ohne Seite (Sperre, Laden) steht hier „Quarto“ */}
+        <span className="logo-text" id="kopf-titel" />
+      </a>
+      <div className="topbar-extra" id="kopf-rechts" />
+    </>
   );
 
   return (

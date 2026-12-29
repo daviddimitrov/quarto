@@ -217,7 +217,7 @@ function CopyButton({ t, big }: { t: Ticket; big?: boolean }) {
       .catch(() => undefined);
   };
   return (
-    <button type="button" className={big ? "btn primary tk-copy-big" : "tk-copy"} aria-label="Für Claude kopieren" onClick={copy}>
+    <button type="button" className={big ? "btn wide" : "tk-copy"} aria-label="Für Claude kopieren" onClick={copy}>
       <i className={`bi ${done ? "bi-clipboard-check" : "bi-clipboard"}`} />
       {big ? (done ? "Kopiert" : "Für Claude kopieren") : done ? "Kopiert" : "Claude"}
     </button>

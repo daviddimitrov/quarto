@@ -30,7 +30,7 @@ import { updateBadge } from "./push";
 import type { TodoStore } from "./store";
 import type { Media, Task } from "./types";
 import "./todo.css";
-import { EmptyState, Skeleton } from "../ui";
+import { EmptyState, PageHead, Skeleton } from "../ui";
 import { darf } from "../rechte";
 import { FREIZEIT_VIEWS } from "../area";
 
@@ -392,7 +392,6 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const mediaCount = (store.cached<Media[]>("media") ?? []).filter((m) => m.available).length;
   const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
   const chips = evergreenChips(state.evergreens, state.today ?? []);
-  const doneCount = done.length;
   const todayRow = (t: Task) => {
     if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
     if (t.id === TAGEBUCH_ID) return <AbendZeile key={t.id} art="tag" name="Tagebuch" text="Wie war dein Tag?" onOpen={() => setTagebuchOpen(true)} />;
@@ -485,13 +484,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
           {/* Einstellungen haben je Unterseite einen eigenen Titel */}
           {view !== "konto" && view !== "einstellungen" && (
-            <div className="page-head">
-              <h1>{TITLES[view]}</h1>
-              <span className="mono muted">
-                {formatDay(startOfToday())}
-                {heute && state.today !== null && ` · ${tasks.length} offen · ${doneCount} erledigt`}
-              </span>
-            </div>
+            <PageHead title={TITLES[view]} meta={heute && formatDay(startOfToday())} />
           )}
 
           {heute &&

@@ -167,6 +167,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       </div>
 
       <Kopf titel="Kontakte" />
+      <Hinzu text="Kontakt" onClick={() => setOffen({ art: "kontakt", kind, kontakt: null })} />
       {kontakte.map((k) => (
         <div key={k.id} className="panel kind-kontakt">
           <button type="button" className="kind-kontakt-text" aria-label={`${k.name || k.rolle} ansehen`} onClick={() => kontaktAnsehen(k)}>
@@ -191,7 +192,6 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
           )}
         </div>
       ))}
-      <Hinzu text="Kontakt" onClick={() => setOffen({ art: "kontakt", kind, kontakt: null })} />
 
       <Kopf titel={GRUPPEN.gesundheit} />
       {gefuellt("gesundheit").length === 0 && !warnung && leer("gesundheit")}
@@ -218,6 +218,7 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
       )}
 
       <Kopf titel="Gut zu wissen" />
+      <Hinzu text="Eigenes Feld" onClick={() => setOffen({ art: "feld", kind, id: null })} />
       {eigene.length > 0 && (
         <div className="panel kind-liste">
           {eigene.map(([fid, f]) => (
@@ -228,7 +229,6 @@ export function Kinder({ api, store }: { api: TodoApi; store: TodoStore }) {
           ))}
         </div>
       )}
-      <Hinzu text="Eigenes Feld" onClick={() => setOffen({ art: "feld", kind, id: null })} />
       {dialog}
     </section>
   );
@@ -310,6 +310,7 @@ export function KinderEinstellungen({ api, store }: { api: TodoApi; store: TodoS
       {data && (
         <div className="es-gruppe">
           <h2>Kinder</h2>
+          <Neu text="Kind anlegen" onClick={() => setOffen("neu")} />
           {data.kinder.length > 0 && (
             <div className="es-karte">
               {data.kinder.map((k) => (
@@ -320,7 +321,6 @@ export function KinderEinstellungen({ api, store }: { api: TodoApi; store: TodoS
               ))}
             </div>
           )}
-          <Neu text="Kind anlegen" onClick={() => setOffen("neu")} />
         </div>
       )}
       <AnmeldungGruppe basis={basis} />
@@ -375,9 +375,9 @@ function Blatt({ titel, zeilen, onEdit, onClose }: { titel: string; zeilen: Zeil
 
 function Hinzu({ text, onClick }: { text: string; onClick: () => void }) {
   return (
-    <button type="button" className="quick dashed kind-hinzu" onClick={onClick}>
+    <button type="button" className="quick" onClick={onClick}>
       <i className="bi bi-plus-lg" />
-      {text}
+      <span>{text}</span>
     </button>
   );
 }

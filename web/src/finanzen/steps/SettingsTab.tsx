@@ -114,6 +114,7 @@ function SplitEditor({ rules, from, onChange }: { rules: Settings["split_rules"]
   const [open, setOpen] = useState(false);
   return (
     <div className="es-gruppe">
+      <Neu text={`Neue Aufteilung ab ${monthLabel(from)}`} onClick={() => setOpen(true)} />
       {rules.length > 0 && (
         <div className="es-karte">
           {[...rules].reverse().map((r) => (
@@ -129,7 +130,6 @@ function SplitEditor({ rules, from, onChange }: { rules: Settings["split_rules"]
           ))}
         </div>
       )}
-      <Neu text={`Neue Aufteilung ab ${monthLabel(from)}`} onClick={() => setOpen(true)} />
       <p className="es-hinweis">So verteilt der Abschluss, was am Monatsende übrig ist.</p>
       {open && (
         <SplitDialog
@@ -204,6 +204,7 @@ function IncomeEditor({ lines, now, onChange }: { lines: IncomeLine[]; now: numb
   const eintrag = useEintrag<IncomeLine>(lines, { person: "", kind: "lohn", amount: 0, valid_from: shiftMonth(monthToClose(new Date()), 1) }, onChange);
   return (
     <div className="es-gruppe">
+      <Neu text="Einkunft" onClick={eintrag.neu} />
       {lines.length > 0 && (
         <div className="es-karte">
           {lines.map((l, i) => (
@@ -211,7 +212,6 @@ function IncomeEditor({ lines, now, onChange }: { lines: IncomeLine[]; now: numb
           ))}
         </div>
       )}
-      <Neu text="Einkunft" onClick={eintrag.neu} />
       <p className="es-hinweis">Zählt gerade zusammen: {eur(now, true)} im Monat.</p>
       {eintrag.dialog && <IncomeDialog {...eintrag.dialog} />}
     </div>
@@ -283,6 +283,7 @@ function GoalsEditor({ items, onChange, onMove }: { items: Settings["goals"]; on
   }, []);
   return (
     <div className="es-gruppe">
+      <Neu text="Sparziel" onClick={eintrag.neu} />
       <div className={items.length > 0 ? "es-karte" : ""} ref={list}>
         {items.map((item, i) => (
           <div className="es-ziel goal-row" key={i}>
@@ -304,7 +305,6 @@ function GoalsEditor({ items, onChange, onMove }: { items: Settings["goals"]; on
           </div>
         ))}
       </div>
-      <Neu text="Sparziel" onClick={eintrag.neu} />
       <p className="es-hinweis">Das oberste Ziel wird zuerst gefüllt. Am Griff ziehen ändert die Reihenfolge.</p>
       {eintrag.dialog && <GoalDialog {...eintrag.dialog} />}
     </div>
@@ -341,6 +341,7 @@ function SonderpostenEditor({ items, onChange }: { items: Settings["sonderposten
   return (
     <div className="es-gruppe">
       <h2>Sonderposten</h2>
+      <Neu text="Sonderposten" onClick={eintrag.neu} />
       {items.length > 0 && (
         <div className="es-karte">
           {items.map((item, i) => (
@@ -348,7 +349,6 @@ function SonderpostenEditor({ items, onChange }: { items: Settings["sonderposten
           ))}
         </div>
       )}
-      <Neu text="Sonderposten" onClick={eintrag.neu} />
       <p className="es-hinweis">Kommen zum Notgroschen dazu.</p>
       {eintrag.dialog && <SonderpostenDialog {...eintrag.dialog} />}
     </div>

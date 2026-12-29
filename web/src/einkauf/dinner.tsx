@@ -108,13 +108,14 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
 
       {tab === "alle" && (
         <>
+          <a className="quick" href={routeHash({ view: "rezept", id: "neu" })}>
+            <i className="bi bi-plus-lg" />
+            <span>Neues Essen</span>
+          </a>
           <div className="dinner-add">
-            <a href={routeHash({ view: "swipe" })}>
+            <a className="btn wide" href={routeHash({ view: "swipe" })}>
               <i className="bi bi-shuffle" />
               Was essen wir?
-            </a>
-            <a className="new" aria-label="Neues Essen" href={routeHash({ view: "rezept", id: "neu" })}>
-              <i className="bi bi-plus-lg" />
             </a>
           </div>
           {recipes.length === 0 && <div className="empty">Noch keine Essen</div>}

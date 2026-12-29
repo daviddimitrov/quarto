@@ -133,6 +133,19 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
         ))}
       </div>
 
+      <form
+        className="quick dashed date-neu"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const neu = parseEvent(text.trim());
+          if (!neu.name) return;
+          setText("");
+          save(null, { ...neu, notiz: "", eingeloest: false });
+        }}
+      >
+        <i className="bi bi-plus-lg" />
+        <input aria-label="Event oder Gutschein hinzufügen" placeholder="Lesung am 25.2., Massage bis 15.3." autoComplete="off" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
+      </form>
       {(["event", "gutschein"] as const).map((art) => {
         const liste = offene.filter((e) => e.art === art);
         return (
@@ -148,19 +161,6 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
           )
         );
       })}
-      <form
-        className="quick dashed date-neu"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const neu = parseEvent(text.trim());
-          if (!neu.name) return;
-          setText("");
-          save(null, { ...neu, notiz: "", eingeloest: false });
-        }}
-      >
-        <i className="bi bi-plus-lg" />
-        <input aria-label="Event oder Gutschein hinzufügen" placeholder="Lesung am 25.2., Massage bis 15.3." autoComplete="off" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
-      </form>
       {alt.length > 0 && (
         <>
           <button type="button" className="section-head date-head" aria-expanded={oldOpen} onClick={() => setOldOpen(!oldOpen)}>

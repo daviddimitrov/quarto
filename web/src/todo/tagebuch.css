@@ -1,48 +1,48 @@
 /* Tagebuch: Karte für den Phasenwechsel in Heute, Frage für Frage im Vollbild, Seite mit Auswertung */
-.tb-karte { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 66px; margin: 0 0 12px; padding: 10px 14px; border-radius: 24px; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -10px var(--glow); }
+.tb-karte { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 66px; margin: 0 0 12px; padding: 10px 14px; border-radius: var(--r-karte); color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -10px var(--glow); }
 .tb-karte span { flex: 1; min-width: 0; }
-.tb-karte strong { display: block; font-size: 17px; }
-.tb-karte small { font-size: 13.5px; color: var(--muted); }
+.tb-karte strong { display: block; font-size: var(--fs-text); }
+.tb-karte small { font-size: var(--fs-klein); color: var(--muted); }
 
 .gm-sheet.tb-sheet { background: radial-gradient(420px circle at 85% 0%, color-mix(in srgb, var(--glow) 28%, transparent), transparent 70%), linear-gradient(180deg, #140826, #2A0B3A 65%, #4A1240); }
-.tb-tag { margin: 0 52px 18px 0; font-size: 20px; font-weight: 700; }
+.tb-tag { margin: 0 52px 18px 0; font-size: var(--fs-gross); font-weight: 700; }
 .tb-schritte { display: flex; gap: 5px; margin-bottom: 18px; }
-.tb-schritte i { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .12); }
+.tb-schritte i { flex: 1; height: 6px; border-radius: var(--r-feld); background: rgba(255, 255, 255, .12); }
 .tb-schritte .on { background: var(--glow); box-shadow: 0 0 10px -1px var(--glow); }
 .tb-schritte .jetzt { background: #fff; }
-.tb-frage { padding: 30px 20px 22px; border-radius: 28px; text-align: center; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 34px -10px var(--glow); animation: gm-in .25s both; }
+.tb-frage { padding: 30px 20px 22px; border-radius: var(--r-karte); text-align: center; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 34px -10px var(--glow); animation: gm-in .25s both; }
 .tb-frage > i { font-size: 48px; color: var(--glow); filter: drop-shadow(0 0 16px var(--glow)); }
 /* Immer zwei Zeilen hoch, sonst springen die Knöpfe von Frage zu Frage */
-.gm-sheet .tb-frage h2 { display: grid; place-items: center; min-height: 2.24em; margin: 12px 0 20px; font-size: 27px; }
+.gm-sheet .tb-frage h2 { display: grid; place-items: center; min-height: 2.24em; margin: 12px 0 20px; font-size: var(--fs-zahl); }
 /* Platz für vier Antworten, damit „Zurück“ und „Weiter“ stehen bleiben */
 .tb-optionen { display: flex; flex-direction: column; gap: 11px; min-height: 273px; }
-.tb-optionen button { height: 60px; border-radius: 20px; font-size: 19px; font-weight: 600; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
+.tb-optionen button { height: 60px; border-radius: var(--r-karte); font-size: var(--fs-gross); font-weight: 600; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
 .tb-optionen button.on { color: #fff; background: var(--gr); border-color: transparent; box-shadow: 0 0 22px -4px var(--glow); }
 .tb-nav { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
-.tb-nav button { min-height: 44px; padding: 0 8px; font-size: 15px; }
+.tb-nav button { min-height: 44px; padding: 0 8px; font-size: var(--fs-text); }
 .tb-nav button:disabled { opacity: .3; }
-.tb-knopf { flex: none; width: 100%; height: 54px; border-radius: 999px; font-size: 16px; font-weight: 700; color: #fff; background: var(--gr); box-shadow: 0 0 28px -6px var(--glow); }
+.tb-knopf { flex: none; width: 100%; height: 54px; border-radius: 999px; font-size: var(--fs-text); font-weight: 700; color: #fff; background: var(--gr); box-shadow: 0 0 28px -6px var(--glow); }
 
 .tb { display: flex; flex-direction: column; gap: 14px; }
-.tb-block { padding: 16px; border-radius: 24px; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -12px var(--glow); }
-.tb-block h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 12px; font-size: 17px; font-weight: 700; }
-.tb-block h3 span { font-size: 13px; font-weight: 500; color: var(--muted); }
-.tb-block p { margin: 10px 0 0; font-size: 13px; }
-.tb-block dl { margin: 0; font-size: 14px; line-height: 1.35; }
+.tb-block { padding: 16px; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -12px var(--glow); }
+.tb-block h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 12px; font-size: var(--fs-text); font-weight: 700; }
+.tb-block h3 span { font-size: var(--fs-klein); font-weight: 500; color: var(--muted); }
+.tb-block p { margin: 10px 0 0; font-size: var(--fs-klein); }
+.tb-block dl { margin: 0; font-size: var(--fs-text); line-height: 1.35; }
 .tb-block dl div { display: grid; grid-template-columns: 124px 1fr; gap: 10px; }
 .tb-block dl div + div { margin-top: 9px; }
 .tb-block dt { color: var(--muted); }
 .tb-block dd { margin: 0; font-weight: 600; }
 .tb-tage { display: flex; flex-wrap: wrap; gap: 8px; }
-.tb-tage button { min-height: 44px; padding: 0 15px; border-radius: 999px; font-size: 14.5px; font-weight: 600; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 50%, transparent); }
+.tb-tage button { min-height: 44px; padding: 0 15px; border-radius: 999px; font-size: var(--fs-text); font-weight: 600; background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 50%, transparent); }
 .tb-tabelle { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
-.tb-tabelle table { border-collapse: collapse; font-size: 13.5px; white-space: nowrap; }
+.tb-tabelle table { border-collapse: collapse; font-size: var(--fs-klein); white-space: nowrap; }
 .tb-tabelle :is(th, td) { padding: 0 14px 0 0; text-align: left; border-bottom: 1px solid var(--border-soft); }
-.tb-tabelle th { height: 32px; font-size: 12px; color: var(--glow); }
+.tb-tabelle th { height: 32px; font-size: var(--fs-klein); color: var(--glow); }
 .tb-tabelle td button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.tb-frage .tb-hinweis { margin: -12px 0 16px; font-size: 14px; color: var(--muted); }
+.tb-frage .tb-hinweis { margin: -12px 0 16px; font-size: var(--fs-text); color: var(--muted); }
 .tb-mehrfach { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 16px; }
-.tb-mehrfach button { min-height: 50px; padding: 0 17px; border-radius: 999px; font-size: 16px; font-weight: 600; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
+.tb-mehrfach button { min-height: 50px; padding: 0 17px; border-radius: 999px; font-size: var(--fs-text); font-weight: 600; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
 .tb-mehrfach button.on { color: #fff; background: var(--gr); border-color: transparent; box-shadow: 0 0 22px -4px var(--glow); }
 
 /* Diagramme: schlecht, mittel, gut. Orange und Blau bleiben auch bei Farbsehschwäche unterscheidbar */
@@ -50,18 +50,18 @@
 .tb-s1 { background: #75688F; color: #fff; }
 .tb-s2 { background: #5B8CFF; color: #1B0B30; }
 .tb-s-1 { background: rgba(255, 255, 255, .07); }
-.tb-legende { display: flex; gap: 14px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+.tb-legende { display: flex; gap: 14px; margin-bottom: 14px; font-size: var(--fs-klein); color: var(--muted); }
 .tb-legende span { display: flex; align-items: center; gap: 6px; }
 .tb-legende i { width: 11px; height: 11px; border-radius: 3px; }
 .tb-feld + .tb-feld { margin-top: 15px; }
-.tb-feld strong { display: block; margin-bottom: 6px; font-size: 14.5px; }
+.tb-feld strong { display: block; margin-bottom: 6px; font-size: var(--fs-text); }
 .tb-zeile { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.tb-zeile span { width: 44px; font-size: 12.5px; color: var(--muted); }
+.tb-zeile span { width: 44px; font-size: var(--fs-klein); color: var(--muted); }
 .tb-zeile div { flex: 1; display: flex; gap: 2px; border-radius: 4px; overflow: hidden; }
 .tb-zeile i { flex: 1 1 0; min-width: 18px; font: 700 11px/18px var(--font); text-align: center; }
-.tb-verlauf { display: grid; grid-template-columns: auto 1fr; gap: 8px; font-size: 12.5px; line-height: 20px; }
+.tb-verlauf { display: grid; grid-template-columns: auto 1fr; gap: 8px; font-size: var(--fs-klein); line-height: 20px; }
 .tb-verlauf > div:first-child, .tb-raster > div { display: flex; flex-direction: column; gap: 6px; }
-.tb-verlauf b { height: 20px; font-size: 11.5px; }
+.tb-verlauf b { height: 20px; font-size: var(--fs-klein); }
 .tb-raster { display: flex; gap: 5px; min-width: 0; overflow-x: auto; }
 .tb-raster > div { flex: 1 0 0; }
 .tb-raster b { overflow: hidden; border-bottom: 2px solid rgba(255, 255, 255, .35); }

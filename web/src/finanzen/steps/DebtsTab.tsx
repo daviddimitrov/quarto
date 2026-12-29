@@ -95,12 +95,7 @@ function Debts({ api, debts, onChange }: { api: Api; debts: Debt[]; onChange: ()
 
   return (
     <>
-      <SectionHead extra={<span className="mono muted">{open.length} offen</span>}>Außenstände</SectionHead>
       {error && <p className="error small">{error}</p>}
-      <div className="list">
-        {open.length === 0 && <div className="empty">Nichts offen.</div>}
-        {open.map(row)}
-      </div>
       <div className="debt-form">
         <div className="seg seg-small">
           {DIRECTIONS.map(([key, label]) => (
@@ -117,6 +112,11 @@ function Debts({ api, debts, onChange }: { api: Api; debts: Debt[]; onChange: ()
             <i className="bi bi-plus-lg" /> Eintragen
           </button>
         </div>
+      </div>
+      <SectionHead extra={<span className="mono muted">{open.length} offen</span>}>Außenstände</SectionHead>
+      <div className="list">
+        {open.length === 0 && <div className="empty">Nichts offen.</div>}
+        {open.map(row)}
       </div>
       {settled.length > 0 && (
         <>
