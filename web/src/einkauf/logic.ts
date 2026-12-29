@@ -317,8 +317,8 @@ export function toggleStore(ids: string[], id: string): string[] {
 
 /** Nur die Artikel, deren gewählte Läden von den gemerkten abweichen. */
 export function storeChanges(rows: ({ name: string } & InStores)[], suggestions: Suggestion[]): { name: string; stores: string[] }[] {
-  const key = (ids: string[]) => [...ids].sort().join();
-  return rows.flatMap(({ name, stores }) => (name.trim() && stores && key(stores) !== key(storesFor(name, suggestions)) ? [{ name: name.trim(), stores }] : []));
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+  return rows.flatMap(({ name, stores }) => (name.trim() && stores && !same(stores, storesFor(name, suggestions)) ? [{ name: name.trim(), stores }] : []));
 }
 
 /** Namen der Läden eines Artikels in fester Reihenfolge. */
