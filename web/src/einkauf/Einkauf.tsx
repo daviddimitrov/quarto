@@ -17,14 +17,19 @@ import type {
   Store,
 } from "./api";
 import {
+  articles,
   byName,
   categoryFor,
   einkaufRoute,
   formatQty,
   groupByStore,
+  norm,
   routeHash,
   sectionsByCategory,
   storeChanges,
+  storeNames,
+  storesOf,
+  type Article,
   type EinkaufView,
   type Route,
 } from "./logic";
@@ -35,9 +40,9 @@ import {
   RecipeEditor,
   SwipeView,
 } from "./dinner";
-import { EinkaufStore, newId } from "./offline";
-import { StoreSettings } from "./laeden";
-import { AmountDialog, ItemDialog, QuickAdd, StoreSelect } from "./parts";
+import { EinkaufStore, newId, type Op } from "./offline";
+import { AddLink, Back, shopFor, ShopsView, shopTitle } from "./laeden";
+import { AmountDialog, ItemDialog, QuickAdd, StoreButton } from "./parts";
 import "./einkauf.css";
 import { EmptyState, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
@@ -52,6 +57,7 @@ const VIEWS: { view: MenuView; label: string; icon: string }[] = [
   { view: "swipe", label: "Was essen wir?", icon: "bi-shuffle" },
   { view: "haushalt", label: "Haushalt", icon: "bi-house" },
   { view: "lebensmittel", label: "Lebensmittel", icon: "bi-basket" },
+  { view: "laeden", label: "Läden", icon: "bi-shop" },
 ];
 
 /** Bereich aus rollen.json je Ansicht. Kochansicht und Rezepte gehören zu Family Dinner, Einstellungen hat jedes Konto. */
@@ -63,6 +69,7 @@ const VIEW_RIGHTS: Record<EinkaufView, Bereich | null> = {
   rezept: "dinner",
   haushalt: "vorrat",
   lebensmittel: "vorrat",
+  laeden: "einkauf",
   einstellungen: null,
 };
 
@@ -141,22 +148,29 @@ function partIcon(p: Part): string {
 function GroupRow({
   group,
   done,
+  shopId,
   stores,
   onCheck,
   onEdit,
-  onStore,
+  onStores,
   onNewStore,
 }: {
   group: Group;
   done: boolean;
+  /** Laden, unter dem die Zeile gerade steht. Die anderen stehen als Hinweis dabei. */
+  shopId?: string;
   stores: Store[];
   onCheck: () => void;
   onEdit: () => void;
-  onStore: (id: string) => void;
+  onStores: (ids: string[]) => void;
   onNewStore: (store: Store) => void;
 }) {
   const [open, setOpen] = useState(false);
   const qty = formatQty(group.qty, group.unit);
+  const others = done
+    ? []
+    : storeNames(storesOf(group).filter((id) => id !== shopId), stores);
+  const origins = [...group.origins, ...(others.length ? [`auch bei ${others.join(", ")}`] : [])];
   return (
     <div className={`row item-row${done ? " checked" : ""}${open ? " open" : ""}`}>
       <button
@@ -177,8 +191,8 @@ function GroupRow({
         >
           <span className="name">
             {group.name}
-            {group.origins.length > 0 && (
-              <span className="origin">{group.origins.join(", ")}</span>
+            {origins.length > 0 && (
+              <span className="origin">{origins.join(", ")}</span>
             )}
           </span>
           {qty && <span className="mono qty">{qty}</span>}
@@ -198,10 +212,11 @@ function GroupRow({
               ))}
             </ul>
             <div className="parts-actions">
-              <StoreSelect
-                value={group.store ?? ""}
+              <StoreButton
+                name={group.name}
+                value={storesOf(group)}
                 stores={stores}
-                onChange={onStore}
+                onChange={onStores}
                 onNew={onNewStore}
               />
               <button type="button" className="btn" onClick={onEdit}>
@@ -279,6 +294,12 @@ function useUndo(store: EinkaufStore) {
         () => void store.push({ type: "check", ids: g.ids, done: g.done }),
       );
     },
+    /** Artikel im Laden dazunehmen, `back` nimmt ihn wieder herunter. */
+    add(name: string, op: Op, back: Op) {
+      commitFinish();
+      void store.push(op);
+      show(`${name} auf der Liste`, () => void store.push(back));
+    },
     finish(ids: string[]) {
       commitFinish();
       setFinishing(ids);
@@ -324,11 +345,27 @@ function UndoBar({ undo, onUndo, onClose }: { undo: Undo | null; onUndo: () => v
   );
 }
 
+/** Artikel, den es im Laden gibt und der noch nicht auf der Einkaufsliste steht. */
+function OfferRow({ name, qty, onAdd }: { name: string; qty: string; onAdd: () => void }) {
+  return (
+    <button type="button" className="row item-row offer" aria-label={`${name} auf die Einkaufsliste`} onClick={onAdd}>
+      <span className="plus">
+        <i className="bi bi-plus-lg" />
+      </span>
+      <span className="name">{name}</span>
+      {qty && <span className="mono qty">{qty}</span>}
+    </button>
+  );
+}
+
+/** Die Einkaufsliste. Mit `shop` („Ich bin hier“) nur dieser Laden und darunter, was es dort sonst noch gibt. */
 function ListView({
+  shop,
   state,
   store,
   api,
 }: {
+  shop?: Store;
   state: State;
   store: EinkaufStore;
   api: EinkaufApi;
@@ -337,40 +374,103 @@ function ListView({
   const undo = useUndo(store);
   const categories = state.categories ?? [];
   const stores = state.stores ?? [];
-  const byStore = groupByStore(
-    state.list.filter((g) => !g.done),
-    stores,
-  );
+  const list = shop
+    ? state.list.filter((g) => storesOf(g).includes(shop.id))
+    : state.list;
+  const open = list.filter((g) => !g.done);
+  const byStore = shop ? [{ ...shop, items: open }] : groupByStore(open, stores);
+  const listed = new Set(state.list.map((g) => norm(g.name)));
+  const offers = shop
+    ? articles(state).filter((a) => storesOf(a).includes(shop.id) && !listed.has(norm(a.name)))
+    : [];
   // Während „Einkauf abschließen“ noch zurückgenommen werden kann, ist der Wagen schon leer
-  const done = state.list
+  const done = list
     .filter((g) => g.done && !g.ids.every((id) => undo.finishing.includes(id)))
     .sort(byName);
 
   const check = (g: Group) => undo.check(g);
-  const row = (g: Group, done = false) => (
+  const row = (g: Group, done = false, shopId?: string) => (
     <GroupRow
       key={g.key}
       group={g}
       done={done}
+      shopId={shopId}
       stores={stores}
       onCheck={() => check(g)}
       onEdit={() => setEditing(g)}
-      onStore={(id) =>
-        void store.run(() => api.saveItemStores([{ name: g.name, store: id }]))
+      onStores={(ids) =>
+        void store.push({ type: "stores", name: g.name, stores: ids })
       }
       onNewStore={(s) => void store.run(() => api.saveStore(s))}
     />
   );
 
+  const offer = (a: Article) => {
+    const staple = state.staples.find((s) => norm(s.name) === norm(a.name));
+    const line = newId();
+    const add = () =>
+      staple
+        ? undo.add(
+            a.name,
+            { type: "staple", id: staple.id, open: true, line },
+            { type: "staple", id: staple.id, open: false, line },
+          )
+        : undo.add(
+            a.name,
+            { type: "add", id: line, item: { name: a.name, qty: null, unit: "" } },
+            { type: "adjust", ids: [line], qty: null, unit: "" },
+          );
+    return (
+      <OfferRow key={a.name} name={a.name} qty={formatQty(staple?.qty, staple?.unit)} onAdd={add} />
+    );
+  };
+  // Nur der Supermarkt ist groß genug für Ladenkategorien
+  const rows = <T extends { name: string; category?: string }>(
+    shopId: string,
+    items: T[],
+    render: (item: T) => ReactNode,
+  ) =>
+    shopId ? (
+      <div className="list">{[...items].sort(byName).map(render)}</div>
+    ) : (
+      sectionsByCategory(items, categories).map((section) => (
+        <section
+          key={section.key}
+          className="category"
+          aria-label={section.label}
+        >
+          <div className="section-head category-head">
+            <span>{section.label}</span>
+            <span className="mono muted">{section.items.length}</span>
+            <span className="rule" />
+          </div>
+          <div className="list">{section.items.map(render)}</div>
+        </section>
+      ))
+    );
+  const storeHead = (icon: string, text: string) => (
+    <h2 className="store-head">
+      <i className={`bi ${icon}`} />
+      {text}
+    </h2>
+  );
+
   return (
     <>
-      <QuickAdd
+      {shop && <Back />}
+      {!shop && <QuickAdd
         placeholder="Artikel: 3 Eier, Quark 200 g"
         suggestions={state.suggestions}
         onAdd={(item) => void store.push({ type: "add", id: newId(), item })}
-      />
+      />}
+      {shop && list.length + offers.length === 0 && (
+        <>
+          <p className="hint">Noch keine Artikel für {shop.name}.</p>
+          <AddLink shop={shop} />
+        </>
+      )}
       <div className="list">
-        {state.list.length === 0 && (
+        {!shop && state.list.length === 0 && (
           <EmptyState
             icon="bi-cart-check"
             title="Die Liste ist leer"
@@ -399,35 +499,12 @@ function ListView({
           </EmptyState>
         )}
       </div>
-      {byStore.map((shop) => (
-        <Fragment key={shop.id}>
+      {byStore.map((s) => (
+        <Fragment key={s.id}>
           {/* Nur Supermarkt: die Liste sieht aus wie ohne Läden */}
-          {(shop.id || byStore.length > 1) && (
-            <h2 className="store-head">
-              <i className="bi bi-shop" />
-              {shop.name}
-            </h2>
-          )}
-          {shop.id ? (
-            <div className="list">
-              {[...shop.items].sort(byName).map((g) => row(g))}
-            </div>
-          ) : (
-            sectionsByCategory(shop.items, categories).map((section) => (
-              <section
-                key={section.key}
-                className="category"
-                aria-label={section.label}
-              >
-                <div className="section-head category-head">
-                  <span>{section.label}</span>
-                  <span className="mono muted">{section.items.length}</span>
-                  <span className="rule" />
-                </div>
-                <div className="list">{section.items.map((g) => row(g))}</div>
-              </section>
-            ))
-          )}
+          {!shop && (s.id || byStore.length > 1) && storeHead("bi-shop", s.name)}
+          {shop && open.length > 0 && storeHead("bi-cart3", "Auf der Liste")}
+          {rows(s.id, s.items, (g) => row(g, false, s.id))}
         </Fragment>
       ))}
       {done.length > 0 && (
@@ -448,6 +525,13 @@ function ListView({
             <i className="bi bi-bag-check" />
             Einkauf abschließen
           </button>
+        </>
+      )}
+      {shop && offers.length > 0 && (
+        <>
+          {storeHead("bi-shop", "Gibt es hier auch")}
+          <p className="hint">Antippen setzt den Artikel auf die Einkaufsliste.</p>
+          {rows(shop.id, offers, offer)}
         </>
       )}
       <UndoBar undo={undo.undo} onUndo={undo.run} onClose={undo.close} />
@@ -562,10 +646,10 @@ function StapleView({
           stores={state.stores ?? []}
           onNewStore={(s) => void run(() => api.saveStore(s))}
           onClose={() => setEditing(null)}
-          onSave={(item, storeId) => {
+          onSave={(item, stores) => {
             setEditing(null);
             const changes = storeChanges(
-              [{ name: item.name, store: storeId }],
+              [{ name: item.name, stores }],
               state.suggestions,
             );
             void run(async () => {
@@ -612,7 +696,9 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
       : route.id === "import"
         ? "Rezept importieren"
         : "Essen bearbeiten";
-  const title = route.view === "rezept" ? recipeTitle : view.label;
+  const shop = shopFor(route, state?.stores ?? []);
+  const shopLabel = shop ? shopTitle(shop, route.sub) : view.label;
+  const title = route.view === "rezept" ? recipeTitle : shopLabel;
   const headMeta = (): string | null => {
     const n = count[view.view];
     if (!n) return null;
@@ -705,19 +791,17 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
             </button>
           )}
           {einstellungen && (
-            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} bereich="einkauf">
-              {state && darf("einkauf") && (
-                <StoreSettings
-                  stores={state.stores ?? []}
-                  run={run}
-                  api={api}
-                />
-              )}
-            </KontoEinfach>
+            <KontoEinfach api={todoApi} basis={routeHash({ view: "einstellungen" })} bereich="einkauf" />
           )}
           {!state && !error && !einstellungen && <Skeleton rows={6} />}
           {state && route.view === "liste" && (
             <ListView state={state} store={store} api={api} />
+          )}
+          {state && shop && !route.sub && (
+            <ListView key={shop.id} shop={shop} state={state} store={store} api={api} />
+          )}
+          {state && route.view === "laeden" && (!shop || route.sub) && (
+            <ShopsView shop={shop} sub={route.sub} state={state} store={store} api={api} />
           )}
           {state && route.view === "dinner" && (
             <DinnerView state={state} run={run} api={api} />

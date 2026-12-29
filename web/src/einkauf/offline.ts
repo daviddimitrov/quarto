@@ -6,7 +6,7 @@
  */
 
 import { ApiError, OfflineError, type EinkaufApi, type Group, type ItemInput, type ListKind, type State } from "./api";
-import { categoryFor, largeUnit, norm, storeFor } from "./logic";
+import { categoryFor, largeUnit, norm, storesFor } from "./logic";
 
 export type Op =
   | { type: "check"; ids: string[]; done: boolean }
@@ -15,7 +15,9 @@ export type Op =
   | { type: "staple"; id: string; open: boolean; line: string }
   | { type: "finish"; ids: string[] }
   /** Menge einer Gruppe setzen, `qty` null entfernt sie. */
-  | { type: "adjust"; ids: string[]; qty: number | null; unit: string };
+  | { type: "adjust"; ids: string[]; qty: number | null; unit: string }
+  /** Läden eines Artikels, gilt überall. */
+  | { type: "stores"; name: string; stores: string[] };
 
 const LABELS: Record<ListKind, string> = { haushalt: "Haushalt", lebensmittel: "Lebensmittel" };
 
@@ -59,8 +61,8 @@ function addGroup(state: State, id: string, item: ItemInput, origins: string[]):
   const key = `${norm(item.name)}|${item.unit}|0`;
   const known = [...state.list, ...state.suggestions];
   const category = categoryFor(item.name, known);
-  const store = storeFor(item.name, known);
-  const group = { key, name: item.name, unit: item.unit, qty: item.qty, done: false, ids: [id], origins, editable: origins.length === 0, category, store };
+  const stores = storesFor(item.name, known);
+  const group = { key, name: item.name, unit: item.unit, qty: item.qty, done: false, ids: [id], origins, editable: origins.length === 0, category, stores };
   return merge([...state.list, group]);
 }
 
@@ -87,6 +89,10 @@ export function applyOp(state: State, op: Op): State {
         hit(g) ? { ...g, qty, unit: op.unit, parts: undefined, key: `${norm(g.name)}|${largeUnit(op.unit)}|${g.done ? 1 : 0}` } : g,
       );
       return { ...state, list: merge(list) };
+    }
+    case "stores": {
+      const set = <T extends { name: string }>(items: T[]) => items.map((i) => (norm(i.name) === norm(op.name) ? { ...i, stores: op.stores } : i));
+      return { ...state, list: set(state.list), suggestions: set(state.suggestions) };
     }
     case "staple": {
       const staple = state.staples.find((s) => s.id === op.id);
@@ -116,6 +122,8 @@ function send(api: EinkaufApi, op: Op): Promise<State> {
       return api.finish(op.ids);
     case "adjust":
       return api.adjustLines(op.ids, op.qty, op.unit);
+    case "stores":
+      return api.saveItemStores([{ name: op.name, stores: op.stores }]);
     case "staple":
       return api.toggleStaple(op.id, op.open, op.line);
   }
