@@ -2,7 +2,7 @@
 .az { position: relative; display: block; width: 100%; min-height: 66px; margin: 0 0 10px; padding: 10px 18px; border-radius: var(--r-karte); overflow: hidden; color: var(--text); text-align: left; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg, var(--von), var(--bis)) border-box; border: 1.5px solid transparent; box-shadow: 0 0 26px -12px var(--bis); }
 .az-tag { --von: #5B8CFF; --bis: #B37BFF; }
 .az-bauch { --von: #4FE3C1; --bis: #1B8FA8; }
-.az-glueck { --von: #FFD36B; --bis: #EC4FA8; }
+.az-glueck, .az-wahl { --von: #FFD36B; --bis: #EC4FA8; }
 .az-morgen { --von: #FFA84D; --bis: #EC4FA8; }
 /* Zum Text hin läuft die Szene aus */
 .az svg { position: absolute; right: 0; top: 0; width: min(52%, 190px); height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
