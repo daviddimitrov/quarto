@@ -41,8 +41,8 @@
 .gm-pills small { margin-right: 8px; font-size: var(--fs-klein); color: var(--muted); }
 .gm-pills button.on { color: #2b0d1c; background: linear-gradient(120deg, #FFD36B, #FFA84D); box-shadow: 0 0 30px -2px #FFA84D; }
 .gm-pills button.on small { color: #6b3a10; }
-.gm-go { position: sticky; bottom: 0; flex: none; height: 56px; margin-top: auto; border-radius: 999px; font-size: var(--fs-text); font-weight: 700; color: #2b0d1c; background: linear-gradient(120deg, #FFD36B, #FFA84D); box-shadow: 0 0 34px -4px #FFA84D; }
-.gm-go:disabled { opacity: 1; color: var(--muted); background: #3A1B4E; box-shadow: none; }
+.gm-go { position: sticky; bottom: 0; flex: none; margin-top: auto; border-radius: 999px; font-size: var(--fs-text); }
+.gm-go:disabled { opacity: 1; filter: grayscale(.7) brightness(.7); }
 
 .gm-page { max-width: 560px; }
 .gm-stage { position: relative; height: 440px; margin-bottom: 14px; border-radius: var(--r-karte); overflow: hidden; box-shadow: 0 0 40px -14px #EC4FA8; }
@@ -55,8 +55,8 @@
 .gm-wo { min-width: 0; text-align: center; }
 .gm-wo small { display: block; font-size: var(--fs-klein); color: var(--muted); }
 .gm-wo strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-text); line-height: 1.25; color: #FFE0A0; overflow-wrap: anywhere; }
-.gm-go.gm-flug { position: static; width: 100%; height: 50px; margin: 0 0 14px; font-size: var(--fs-text); }
-.gm-week button, .gm-list li { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; border-bottom: 1px solid var(--border-soft); font-size: var(--fs-text); text-align: left; }
+.gm-go.gm-flug { position: static; width: 100%; margin: 0 0 14px; }
+.gm-week button, .gm-list li { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 55px; margin-bottom: 8px; padding: 8px 14px; font-size: var(--fs-text); text-align: left; }
 .gm-week small, .gm-list small { flex: none; width: 26px; font-size: var(--fs-klein); color: var(--muted); }
 .gm-week span, .gm-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .gm-week i { color: var(--faint); }
