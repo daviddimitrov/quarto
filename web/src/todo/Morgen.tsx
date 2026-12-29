@@ -96,8 +96,8 @@ function Tageszeiten({ teile }: { teile: Teil[] }) {
   );
 }
 
-/** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. */
-function TerminListe({ daten }: { daten: Termine | null }) {
+/** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. Eigene haben kein `wer` und bekommen den eigenen Namen. */
+function TerminListe({ daten, name }: { daten: Termine | null; name: string }) {
   if (!daten || (!daten.termine.length && !daten.fehler)) return null;
   return (
     <section>
@@ -105,12 +105,10 @@ function TerminListe({ daten }: { daten: Termine | null }) {
       <ul className="mp-list mp-termine">
         {daten.termine.map((t, i) => (
           <li key={i}>
-            {t.von && <b className="mono">{uhr(t.von)}</b>}
             <span className="mp-name">
-              {t.name}
-              {t.wer && <small>{t.wer}</small>}
+              {t.name} <small className="mp-kalender">{t.wer ?? name}</small>
             </span>
-            <span className="mono muted">{t.bis ? `bis ${uhr(t.bis)}` : "ganztägig"}</span>
+            <span className="mono muted">{t.von && t.bis ? `${uhr(t.von)} bis ${uhr(t.bis)}` : "ganztägig"}</span>
           </li>
         ))}
       </ul>
@@ -211,7 +209,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     gruppiert(tasks).map(([titel, gruppe]) => (
       <section key={titel} className="mp-tageszeit">
         <Head title={titel} count={gruppe.length} />
-        <ul className={`mp-list${titel === "Arbeit" ? " work" : ""}`}>{gruppe.map((t) => zeile(t, removable))}</ul>
+        <ul className="mp-list">{gruppe.map((t) => zeile(t, removable))}</ul>
       </section>
     ));
 
@@ -220,7 +218,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
       <Sheet label="Morgen planen" className="mp-sheet mp-finished" onClose={onClose}>
         <Sky hello={`Alles bereit, ${name}`} title={`Dein ${day} steht`} art={wetter?.art} />
         {wetter && <Tageszeiten teile={wetter.teile} />}
-        <TerminListe daten={termine} />
+        <TerminListe daten={termine} name={name} />
         {list(false)}
         <button type="button" className="mp-go" onClick={onClose}>
           Gute Nacht
@@ -260,7 +258,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         {list(true)}
       </div>
       {wetter && <Tageszeiten teile={wetter.teile} />}
-      <TerminListe daten={termine} />
+      <TerminListe daten={termine} name={name} />
       <Group title="Von heute offen" tasks={rest.heute} onAdd={(id) => toggle(id)} />
       <Group title="Diese Woche" tasks={rest.woche} onAdd={(id) => toggle(id)} />
       {plan.evergreens.length > 0 && (
