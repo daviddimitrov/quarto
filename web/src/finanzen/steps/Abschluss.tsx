@@ -24,9 +24,9 @@ export interface AbschlussMonat {
 export function abschluesse(months: Record<string, MonthRecord>, today: Date): AbschlussMonat[] {
   const last = monthToClose(today);
   const begun = (r: MonthRecord) => r.life_spent != null || Object.values(r.steps ?? {}).some(Boolean);
-  const first = Object.keys(months).filter((m) => m < last && begun(months[m])).sort()[0] ?? last;
+  const first = Object.keys(months).filter((m) => m < last && begun(months[m])).sort((a, b) => a.localeCompare(b))[0] ?? last;
   // Monate aus der alten Google Sheet: Ausgaben, aber noch keine Schritte
-  const seitQuarto = Object.keys(months).filter((m) => Object.values(months[m].steps ?? {}).some(Boolean)).sort()[0] ?? last;
+  const seitQuarto = Object.keys(months).filter((m) => Object.values(months[m].steps ?? {}).some(Boolean)).sort((a, b) => a.localeCompare(b))[0] ?? last;
   const list: AbschlussMonat[] = [];
   for (let m = last; m >= first; m = shiftMonth(m, -1)) {
     const r = months[m];
@@ -271,16 +271,17 @@ function Ueberweisen({ view, weiter }: SeiteProps) {
     <>
       <h2>{transfers.length ? "Ist der Überschuss überwiesen?" : "Diesen Monat ist nichts zu überweisen"}</h2>
       <table className="kv ab-tabelle">
+        <thead><tr><th>Budget</th><th>übrig</th></tr></thead>
         <tbody>
-          <tr><td>LIFE übrig</td><td><Money value={r.life_rest} tone /></td></tr>
-          <tr><td>FUN übrig</td><td><Money value={r.fun_rest} tone /></td></tr>
+          <tr><td>LIFE</td><td><Money value={r.life_rest} tone /></td></tr>
+          <tr><td>FUN</td><td><Money value={r.fun_rest} tone /></td></tr>
           <tr className="total"><td>Bilanz</td><td><Money value={r.bilanz} tone /></td></tr>
         </tbody>
       </table>
       {transfers.length > 0 && (
         <>
-          <SectionHead>Überweisen an</SectionHead>
           <table className="kv ab-tabelle">
+            <thead><tr><th>Überweisen an</th><th>Betrag</th></tr></thead>
             <tbody>
               {transfers.map(([acc, amount]) => (
                 <tr key={acc}><td>{accountLabel(acc)}</td><td><Money value={amount} /></td></tr>

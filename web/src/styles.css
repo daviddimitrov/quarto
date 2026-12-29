@@ -339,7 +339,6 @@ a { color: var(--accent); text-decoration: none; }
 .contract-row select, .contract-row input { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-feld); padding: 5px 6px; font-size: var(--fs-klein); color-scheme: dark; outline: none; }
 .contract-row .amount { width: 84px; text-align: right; font-family: var(--mono); }
 .contract-row .monthly { width: 84px; text-align: right; }
-.contract-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; padding: 4px 0 10px; }
 .contract-row.ending .name::after { content: " · endet bald"; color: var(--overdue); font-size: 12px; }
 
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
