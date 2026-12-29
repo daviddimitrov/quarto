@@ -115,7 +115,6 @@ export function Abschluss({ api, onProgress }: { api: Api; onProgress: (progress
 // Fertiger Abschluss ----------------------------------------------------------- //
 function Ergebnis({ api, month, onBack, onEdit }: { api: Api; month: string; onBack: () => void; onEdit: () => void }) {
   const [view, setView] = useState<CloseView | null>(null);
-  const captureRef = useRef<HTMLDivElement>(null);
   const { error, run } = useAsync();
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -134,15 +133,11 @@ function Ergebnis({ api, month, onBack, onEdit }: { api: Api; month: string; onB
         <p className={error ? "error" : "loading"}>{error ?? "Lade …"}</p>
       ) : (
         <>
-          <div ref={captureRef} className="capture">
-            <Zusammenfassung view={view} />
-          </div>
-          <div className="actions">
+          <Zusammenfassung view={view}>
             <button type="button" className="btn" onClick={onEdit}>
               <i className="bi bi-pencil" /> Bearbeiten
             </button>
-            <ShareImageButton target={captureRef} filename={`abschluss-${month}.png`} version={JSON.stringify(view)} />
-          </div>
+          </Zusammenfassung>
         </>
       )}
     </>
@@ -515,13 +510,22 @@ export function spendingVerdict(bilanz: number, budget: number): { text: string;
   return { text: "Achtung, wir leben weit über Budget.", warn: true };
 }
 
-function Zusammenfassung({ view }: { view: CloseView }) {
+/** Der Abschluss selbst, darunter die Knöpfe: children und Teilen. */
+function Zusammenfassung({ view, children }: { view: CloseView; children?: ReactNode }) {
+  const captureRef = useRef<HTMLDivElement>(null);
   const r = view.result;
-  if (!r || !view.budget) return <p>Erst die Ausgaben eintragen.</p>;
+  if (!r || !view.budget)
+    return (
+      <>
+        <p>Erst die Ausgaben eintragen.</p>
+        <div className="actions">{children}</div>
+      </>
+    );
   const b = view.budget;
   const verdict = spendingVerdict(r.bilanz, b.life + b.fun);
   return (
     <>
+      <div ref={captureRef} className="capture">
       <div className="checkup-title">Abschluss {monthLabel(view.month)}</div>
       <Banner icon={verdict.warn ? "bi-exclamation-triangle" : "bi-check-circle"} warn={verdict.warn}>
         {verdict.text}
@@ -547,6 +551,11 @@ function Zusammenfassung({ view }: { view: CloseView }) {
           view.delta && `Vermögen ${eur(view.delta.alles, true)} (${signed(view.delta.deltas.alles)})`,
         ]}
       />
+      </div>
+      <div className="actions">
+        {children}
+        <ShareImageButton target={captureRef} filename={`abschluss-${view.month}.png`} version={JSON.stringify(view)} />
+      </div>
     </>
   );
 }
