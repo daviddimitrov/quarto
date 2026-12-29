@@ -144,9 +144,25 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 }
 
 /* Rezept: Formular in Neon-Gruppen */
-.recipe-form .field, .recipe-form .ing-list { background: linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box; border: 1.5px solid transparent; border-radius: var(--r-karte); padding: 12px; margin-bottom: 12px; display: block; }
-.recipe-form .field > span { text-transform: uppercase; letter-spacing: .12em; font-size: var(--fs-klein); color: var(--glow); font-weight: 700; }
-.recipe-form input, .recipe-form select, .recipe-form textarea { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.12) !important; }
+/* Die Karte ist das Feld, kein Kasten im Kasten. Stift und Pfeil zeigen, dass man tippen kann */
+.recipe-form > .field, .ing-row { position: relative; display: block; width: 100%; text-align: left; border: 1.5px solid transparent; border-radius: var(--r-karte); background: linear-gradient(#1B0B30,#1B0B30) padding-box, var(--gr) border-box; }
+.recipe-form > .field { padding: 14px 18px 12px; margin-bottom: 16px; }
+.recipe-form > .field > span { display: block; margin-bottom: 4px; font-size: var(--fs-klein); color: var(--muted); }
+.recipe-form > .field > :is(input, select, textarea) { width: 100%; min-height: 32px; padding: 4px 30px 4px 0; border: 0; border-radius: 0 !important; background: none; box-shadow: none; outline: none; appearance: none; -webkit-appearance: none; color: var(--text); font-size: var(--fs-text); font-weight: 600; }
+.recipe-form > .field > textarea { padding-right: 0; line-height: 1.6; resize: none; }
+.recipe-form > .field:not(.steps-field)::after { content: "\F4CB"; position: absolute; right: 18px; bottom: 18px; font-family: bootstrap-icons; line-height: 1; color: var(--glow); pointer-events: none; }
+.recipe-form > .field:not(.steps-field):has(select)::after { content: "\F282"; }
+.recipe-form > .field:focus-within { box-shadow: 0 0 22px -5px var(--glow); }
+.recipe-form .section-head { margin: 32px 0 14px; }
+.ing-list { display: grid; gap: 12px; margin-bottom: 32px; }
+.ing-row { display: grid; grid-template: "name name remove" "qty unit unit" / 1fr 1.2fr 44px; gap: 12px; padding: 16px; }
+.ing-row .name-field { grid-area: name; }
+.ing-row .ing-qty { grid-area: qty; }
+.ing-row .ing-unit { grid-area: unit; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23FFA84D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5l5 5 5-5'/%3E%3C/svg%3E") right 18px center / 14px no-repeat rgba(255,255,255,.05) !important; }
+.ing-row :is(input, select) { width: 100%; min-width: 0; min-height: 48px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent); border-radius: 999px !important; background: rgba(255,255,255,.05); outline: none; appearance: none; -webkit-appearance: none; color: var(--text); font-size: var(--fs-text); }
+.ing-row :is(input, select):focus { border-color: var(--glow); box-shadow: 0 0 16px -5px var(--glow); }
+.ing-row .name-field input { font-weight: 600; }
+.ing-row .icon-btn.small { grid-area: remove; width: 44px; height: 48px; border-color: transparent; background: none; }
 
 
 /* Finanzen Start: Heldenzahl + leuchtende Ringe */

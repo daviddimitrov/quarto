@@ -4,8 +4,8 @@ import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe
 import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, emptyIngredient, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, norm, storesFor, UNITS, urlHost, type IngredientForm } from "./logic";
-import { NameField, StoreCards, type StoreCard } from "./parts";
+import { byName, cookedAgo, cleanUrl, groupRecipes, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, norm, storesFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { NameField, QuickAdd, StoreCards, type StoreCard } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
 
@@ -243,20 +243,17 @@ function IngredientRow({
   suggestions,
   onChange,
   onRemove,
-  autoFocus,
 }: {
   row: IngredientForm;
   suggestions: State["suggestions"];
   onChange: (row: IngredientForm) => void;
   onRemove: () => void;
-  autoFocus: boolean;
 }) {
   return (
     <div className="ing-row">
       <NameField
         label="Zutat"
         placeholder="Zutat"
-        autoFocus={autoFocus}
         value={row.name}
         suggestions={suggestions}
         onChange={(name) => onChange({ ...row, name })}
@@ -271,16 +268,6 @@ function IngredientRow({
           </option>
         ))}
       </select>
-      <button
-        type="button"
-        className={`icon-btn small pantry${row.pantry ? " active" : ""}`}
-        aria-label="Hab ich meist da"
-        aria-pressed={row.pantry}
-        title="Hab ich meist da: kommt nicht auf die Einkaufsliste"
-        onClick={() => onChange({ ...row, pantry: !row.pantry })}
-      >
-        <i className={`bi ${row.pantry ? "bi-house-check-fill" : "bi-house"}`} />
-      </button>
       <button type="button" className="icon-btn small" aria-label="Zutat entfernen" onClick={onRemove}>
         <i className="bi bi-x-lg" />
       </button>
@@ -288,7 +275,7 @@ function IngredientRow({
   );
 }
 
-/** Rezept anlegen oder bearbeiten: Name und Zutaten mit Menge, Einheit und „hab ich meist da“. Mit `draft` als Vorschau eines Imports. */
+/** Rezept anlegen oder bearbeiten: Name und Zutaten mit Menge und Einheit. Mit `draft` als Vorschau eines Imports. */
 export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: string; state: State; run: Run; api: EinkaufApi; draft?: RecipeDraft; onBack?: () => void }) {
   const existing = state.recipes.find((r) => r.id === id);
   const start = existing ?? draft;
@@ -297,8 +284,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const [steps, setSteps] = useState(stepsText(start?.steps));
   const [group, setGroup] = useState(existing?.group ?? "");
   const [noSwipe, setNoSwipe] = useState(existing?.noSwipe ?? false);
-  const [rows, setRows] = useState<IngredientForm[]>(() => (start?.ingredients.length ? ingredientForms(start.ingredients) : [emptyIngredient()]));
-  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [rows, setRows] = useState<IngredientForm[]>(() => ingredientForms(start?.ingredients ?? []));
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Fest pro Formular: tippt man zweimal auf Speichern, legt der Server das Rezept trotzdem nur einmal an
@@ -344,12 +330,6 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       .then(() => go(routeHash({ view: "dinner" })))
       .finally(() => setSaving(false));
   };
-  const add = () => {
-    const row = emptyIngredient();
-    setRows([...rows, row]);
-    setFocusKey(row.key);
-  };
-
   if (asking)
     return (
       <StoreCards
@@ -364,14 +344,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
     );
 
   return (
-    <form
-      className="recipe-form"
-      autoComplete="off"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
+    <div className="recipe-form">
       {id === "neu" && !draft && (
         <a className="btn import-btn" href={routeHash({ view: "rezept", id: "import" })}>
           <i className="bi bi-magic" />
@@ -400,7 +373,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
         <input
           inputMode="url"
           value={link}
-          placeholder="https://www.chefkoch.de/rezepte/…"
+          placeholder="chefkoch.de/rezepte/…"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -412,25 +385,18 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
         <span className="mono muted">{rows.filter((r) => r.name.trim()).length || ""}</span>
         <span className="rule" />
       </div>
+      <QuickAdd placeholder="Neu: 250 g Rote Linsen" suggestions={state.suggestions} onAdd={(item) => setRows((r) => [...r, ...ingredientForms([item])])} addOnBlur />
       <div className="ing-list">
         {rows.map((row) => (
           <IngredientRow
             key={row.key}
             row={row}
-            autoFocus={row.key === focusKey}
             suggestions={state.suggestions}
             onChange={(next) => setRows(rows.map((r) => (r.key === row.key ? next : r)))}
             onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
           />
         ))}
       </div>
-      <button type="button" className="ghost-btn" onClick={add}>
-        <i className="bi bi-plus-lg" />
-        Zutat
-      </button>
-      <p className="hint">
-        <i className="bi bi-house-check-fill pantry-hint" /> heißt „hab ich meist da“: steht in der Kochansicht, kommt aber nicht auf die Einkaufsliste.
-      </p>
       <label className="field steps-field">
         <span>Zubereitung, ein Schritt pro Zeile (optional)</span>
         <textarea value={steps} rows={Math.min(12, Math.max(3, steps.split("\n").length + 1))} placeholder="Zwiebeln anbraten" onChange={(e) => setSteps(e.target.value)} />
@@ -460,12 +426,12 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
             Abbrechen
           </a>
         )}
-        <button type="submit" className="btn primary" disabled={saving}>
+        <button type="button" className="btn primary" disabled={saving} onClick={() => save()}>
           {saving && <span className="spinner" />}
           {saving ? "Speichert …" : saveLabel}
         </button>
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -599,7 +565,6 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
                 <span className="row-line">
                   <span className="name">
                     {ing.name}
-                    {ing.pantry && <span className="origin">Vorrat</span>}
                   </span>
                   {qty && <span className="mono qty">{qty}</span>}
                 </span>
