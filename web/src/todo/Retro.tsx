@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
 import { beantwortet, beide, beimThema, blaettern, datumText, entwurf, fragen, GEFUEHLE, mitgenommen, NAEHE, PAUSE_MINUTEN, pauseText, SCHRITT, seiten, tagText, WORTE, WUNSCH, zuDenWuenschen, type Seite } from "./retro";
+import { Ringe } from "./Ringe";
 import type { TodoStore } from "./store";
 import type { RetroAntworten, RetroData, RetroFrueher, RetroGespraech, RetroHerz, RetroRunde } from "./types";
 import "./tagebuch.css";
@@ -67,7 +68,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
         {runde && runde.bereit && (
           <>
             <h2>Ihr seid beide fertig</h2>
-            <Herz personen={runde.personen} />
+            <Fortschritt personen={runde.personen} />
             <button type="button" className="tb-knopf" onClick={() => setOffen("gespraech")}>
               {runde.gespraech.seite ? "Weitermachen" : "Zusammen starten"}
             </button>
@@ -76,7 +77,7 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
         {runde && !runde.bereit && (
           <>
             <h2>{ich?.fertig ? "Du bist fertig" : "Zeit für eure Retro"}</h2>
-            <Herz personen={runde.personen} />
+            <Fortschritt personen={runde.personen} />
             <button type="button" className="tb-knopf" onClick={() => setOffen(ich?.fertig ? "meine" : "ausfuellen")}>
               {ich?.fertig ? "Meine Antworten" : ich?.antworten ? "Weitermachen" : "Ausfüllen, etwa 10 Minuten"}
             </button>
@@ -132,27 +133,17 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
 
 // ---------- Bausteine ----------
 
-const HAELFTEN = ["M47 82 C16 58 2 42 2 24 C2 10 13 2 24 2 C34 2 43 7 47 15 Z", "M53 82 C84 58 98 42 98 24 C98 10 87 2 76 2 C66 2 57 7 53 15 Z"];
-
-/** Wer schon ausgefüllt hat: je Person leuchtet eine Hälfte. */
-function Herz({ personen }: { personen: RetroRunde["personen"] }) {
+/** Wer schon ausgefüllt hat: je Person leuchtet ein Ring. */
+function Fortschritt({ personen }: { personen: RetroRunde["personen"] }) {
   const namen = personen.map((p) => (
     <b key={p.name} className={p.fertig ? "on" : ""}>
       {p.name}
     </b>
   ));
   return (
-    <div className="rx-herz" role="img" aria-label={personen.map((p) => `${p.name} ${p.fertig ? "ist fertig" : "füllt noch aus"}`).join(", ")}>
+    <div className="rx-fertig" role="img" aria-label={personen.map((p) => `${p.name} ${p.fertig ? "ist fertig" : "füllt noch aus"}`).join(", ")}>
       {namen[0]}
-      <svg viewBox="0 0 100 84">
-        <linearGradient id="rx-verlauf" x2="1" y2="1">
-          <stop stopColor="#6BF5E0" />
-          <stop offset="1" stopColor="#1B8FA6" />
-        </linearGradient>
-        {HAELFTEN.map((d, i) => (
-          <path key={d} d={d} className={personen[i]?.fertig ? "on" : ""} />
-        ))}
-      </svg>
+      <Ringe links={!!personen[0]?.fertig} rechts={!!personen[1]?.fertig} />
       {namen[1]}
     </div>
   );
