@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import "./abendzeile.css";
 
-type Art = "tag" | "bauch" | "glueck" | "morgen";
+type Art = "tag" | "bauch" | "glueck" | "wahl" | "morgen";
 
 /** Gezeichnet auf 180 × 66. Die Mitte jeder Szene liegt rechts, links steht der Text. */
 const SZENEN: Record<Art, ReactNode> = {
@@ -52,6 +52,24 @@ const SZENEN: Record<Art, ReactNode> = {
         <circle cx="160" cy="40" r="3.4" />
         <circle cx="118" cy="34" r="6" fill="#FFF3CF" />
       </g>
+    </>
+  ),
+  // Ein Stern der Woche wird golden
+  wahl: (
+    <>
+      <radialGradient id="az-gold">
+        <stop stopColor="#FFD36B" stopOpacity=".55" />
+        <stop offset="1" stopColor="#EC4FA8" stopOpacity="0" />
+      </radialGradient>
+      <circle cx="120" cy="33" r="46" fill="url(#az-gold)" />
+      <path d="M58 46L84 18 120 33 152 12 170 48" fill="none" stroke="#FF5FB4" strokeWidth="1.4" opacity=".6" />
+      <g fill="#fff" opacity=".75">
+        <circle cx="58" cy="46" r="2.8" />
+        <circle cx="84" cy="18" r="2.8" />
+        <circle cx="152" cy="12" r="2.8" />
+        <circle cx="170" cy="48" r="2.8" />
+      </g>
+      <path className="az-glanz" d="M120 11Q123 30 142 33 123 36 120 55 117 36 98 33 117 30 120 11Z" fill="#FFE3A0" />
     </>
   ),
   // Sonnenaufgang hinter Hügeln

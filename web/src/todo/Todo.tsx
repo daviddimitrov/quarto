@@ -532,10 +532,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
           <div className="seg seg-small heute-tabs" role="tablist" aria-label="Heute oder Planen">
             <button type="button" role="tab" aria-selected={tab === "heute"} className={tab === "heute" ? "active" : ""} onClick={() => setTab("heute")}>
-              Heute · {tasks.length}
+              Heute
             </button>
             <button type="button" role="tab" aria-selected={tab === "planen"} className={tab === "planen" ? "active" : ""} onClick={() => setTab("planen")}>
-              Planen · {long.length}
+              Planen
             </button>
           </div>
 

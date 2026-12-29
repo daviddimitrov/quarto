@@ -13,7 +13,7 @@ const NO_NET = "Nicht gespeichert, bitte noch einmal versuchen.";
 const FLUG_MS = 3000;
 
 /** Bewegter Sternenhimmel. ort: im Flug die Woche, an der man gerade ist; Wischen meldet die nächste über onOrt. */
-function Sterne({ szene, label, className = "", ort = 0, onOrt, onTippe }: { szene: Szene; label: string; className?: string; ort?: number; onOrt?: (i: number) => void; onTippe?: (key: string) => void }) {
+function Sterne({ szene, label, ort = 0, onOrt, onTippe }: { szene: Szene; label: string; ort?: number; onOrt?: (i: number) => void; onTippe?: (key: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const props = { szene, ort, onOrt, onTippe };
   const jetzt = useRef(props);
@@ -100,7 +100,7 @@ function Sterne({ szene, label, className = "", ort = 0, onOrt, onTippe }: { sze
     };
   }, []);
 
-  return <canvas ref={ref} className={`gm-himmel ${className}`} role="img" aria-label={label} />;
+  return <canvas ref={ref} className="gm-himmel" role="img" aria-label={label} />;
 }
 
 /** Zeile in Heute, die beim Antippen zur Karte mit der Frage aufklappt. In Heute für heute, mit Knöpfen für verpasste Tage der Woche; auf der Seite für einen festen Tag. */
@@ -212,7 +212,7 @@ export function Sheet({ label, className = "", onClose, children }: { label: str
 const FRAGE = { 1: "Welcher war der schönste?", 2: "Welcher überstrahlt den Monat?", 3: "Dein Glücksmoment des Jahres?" };
 const FERTIG = { 1: "Moment der Woche", 2: "Moment des Monats", 3: "Moment des Jahres" };
 
-/** Karte „Glücksmoment der Woche/des Monats/des Jahres“ und die Wahl dahinter. */
+/** Zeile „Glücksmoment der Woche/des Monats/des Jahres“ und die Wahl dahinter. */
 export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Glueck; wahl: Wahl; api: TodoApi; store: TodoStore; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
@@ -244,14 +244,7 @@ export function GlueckWahl({ glueck, wahl, api, store, onDone }: { glueck: Gluec
 
   return (
     <>
-      <button type="button" className="gm-card gm-wahl" onClick={() => setOpen(true)}>
-        <Sterne szene={{ modus: "woche", wochen: bilder.slice(-1), ohneText: true }} label="Sternbild" className="klein" />
-        <span className="gm-body">
-          <span className="gm-kicker">{wahlTitel(wahl)}</span>
-          <span className="gm-q">{WAHL_NAMEN[wahl.stufe]} wählen</span>
-        </span>
-        <i className="bi bi-chevron-right" />
-      </button>
+      <AbendZeile art="wahl" name={WAHL_NAMEN[wahl.stufe]} text={FRAGE[1]} onOpen={() => setOpen(true)} />
       {open && (
         <Sheet label={WAHL_NAMEN[wahl.stufe]} onClose={() => setOpen(false)}>
           <div className="gm-kicker">{wahlTitel(wahl)}</div>
