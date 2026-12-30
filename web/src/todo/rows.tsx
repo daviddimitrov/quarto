@@ -202,7 +202,7 @@ export function TaskRow({
         <button type="button" className="row-line" onClick={onName}>
           {/* In Alle zeigt der Umschalter den Kontext, dort keine Farbe */}
           <span className={`name ${kind !== "all" && isWork(task) ? "kx-arbeit" : ""}`}>{task.name}</span>
-          {subs.length > 0 && (
+          {subs.length > 0 && !open && (
             <span
               className="sub-ring"
               role="img"
@@ -210,30 +210,19 @@ export function TaskRow({
               style={{ "--p": progress.pct } as CSSProperties}
             />
           )}
-          {task.notiz && <i className="bi bi-journal-text muted" />}
+          {task.notiz && !open && <i className="bi bi-journal-text muted" />}
         </button>
         {kind === "all" && task.zuletzt && (
           <button type="button" className="last" onClick={onName}>
             zuletzt {agoText(-daysUntil(task.zuletzt))}
           </button>
         )}
-        {open && detail && (
-          <div className="detail">
-            {subs.map((s) => (
-              <button key={s.id} type="button" className={`subtask${s.done ? " done" : ""}`} onClick={() => h.onSubtask(id, String(s.id))}>
-                <span className="box">{s.done && <i className="bi bi-check" />}</span>
-                <span className="sub-name">{s.name}</span>
-              </button>
-            ))}
-            {task.notiz && <Note text={task.notiz} />}
-            {subs.length > 0 && (
-              <button type="button" className="edit-pen" aria-label="Bearbeiten" disabled={tmp} onClick={() => h.onOpen(id)}>
-                <i className="bi bi-pencil" />
-              </button>
-            )}
-          </div>
-        )}
       </div>
+      {open && subs.length > 0 && (
+        <button type="button" className="edit-pen" aria-label="Bearbeiten" disabled={tmp} onClick={() => h.onOpen(id)}>
+          <i className="bi bi-pencil" />
+        </button>
+      )}
       <RowMeta task={task} kind={kind} />
       <button
         ref={moreRef}
@@ -245,6 +234,17 @@ export function TaskRow({
       >
         <i className="bi bi-three-dots" />
       </button>
+      {open && detail && (
+        <div className="detail">
+          {subs.map((s) => (
+            <button key={s.id} type="button" className={`subtask${s.done ? " done" : ""}`} onClick={() => h.onSubtask(id, String(s.id))}>
+              <span className="box">{s.done && <i className="bi bi-check" />}</span>
+              <span className="sub-name">{s.name}</span>
+            </button>
+          ))}
+          {task.notiz && <Note text={task.notiz} />}
+        </div>
+      )}
     </div>
   );
 }
