@@ -93,10 +93,6 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 /* Einkaufsliste: Kategorie mit Zähler-Pille, Mengen-Pille */
 .group-logo { width: 22px; height: 22px; flex: none; color: #FFC15E; }
 .item-row .qty { background: rgba(255,255,255,.08); border: 1px solid color-mix(in srgb, var(--glow) 50%, transparent); color: #fff !important; border-radius: 999px; padding: 3px 10px; font-weight: 600; }
-/* Einkaufsliste: Menge gefüllt vor dem Namen, im Laden sonst leicht übersehen */
-.item-row .row-line > .qty:first-child { min-width: 88px; padding: 6px 8px; border: 0; background: var(--gr); color: #1B0B30 !important; font-size: var(--fs-text); font-weight: 700; text-align: center; }
-.item-row .row-line > .qty:first-child + .name { flex: 1; min-width: 0; }
-.item-row.checked .row-line > .qty:first-child { background: rgba(255,255,255,.08); color: #fff !important; }
 .item-row .name { font-size: var(--fs-text); font-weight: 500; }
 .item-row { min-height: 58px; }
 .finish { width: 100%; height: 54px; font-size: var(--fs-text); font-weight: 700; margin-top: 14px; }
@@ -227,27 +223,25 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
     radial-gradient(90% 40% at 50% 100%, rgba(255,168,77,.16), transparent 70%) padding-box,
     linear-gradient(180deg, #140826, #2A0B3A 70%, #4A1240) padding-box,
     var(--gr) border-box; box-shadow: 0 0 30px -10px var(--glow); }
-/* Unterschritte: wie kleine Haupt-To-dos (runder leuchtender Haken, größere Schrift, eigene Karte) */
 .row.open > .check { align-self: flex-start; margin-top: 16px !important; }
-.subtask { gap: 12px; min-height: 48px; padding: 6px 12px; margin-bottom: 8px; font-size: var(--fs-text); border-radius: var(--r-karte);
-  background: linear-gradient(#241040, #241040) padding-box, linear-gradient(120deg, color-mix(in srgb, var(--glow) 55%, transparent), transparent) border-box;
-  border: 1px solid transparent; }
-.subtask .box { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--glow); box-shadow: 0 0 8px var(--glow); }
-.subtask .box i { font-size: 16px; color: #fff; }
-.subtask.done .box { background: var(--gr); border-color: transparent; }
-.subtask.done { opacity: .6; }
-/* Offene Karte: Meta-Zeile unter den Inhalt, damit Unterschritte die volle Breite haben */
+/* Aufgeklappte Aufgabe: Kopf wie zugeklappt, darunter hängen die Unterschritte an einer Linie unter dem Haken */
 .row.open { flex-wrap: wrap; }
-.row.open > .row-main { flex: 1 1 calc(100% - 110px); }
-.row.open > .more { order: 2; align-self: flex-start; margin-top: 12px; }
-.row.open > .meta { order: 3; flex-basis: 100%; justify-content: flex-start; padding: 0 0 12px 44px; }
+.row.has-detail.open { align-items: center; }
+.row.has-detail.open > .check { align-self: center; margin-top: 0 !important; }
+.row.has-detail.open .name { -webkit-line-clamp: none; line-clamp: none; }
+.todo .detail { flex: 0 0 100%; padding: 0 0 10px; }
+.subtask { position: relative; gap: 10px; min-height: 46px; padding: 6px 4px; font-size: var(--fs-text); }
+.subtask .box { box-shadow: 0 0 6px var(--glow); }
+.subtask .sub-name { flex: 1; min-width: 0; padding-left: 4px; overflow-wrap: anywhere; }
+.subtask::before { content: ""; position: absolute; left: 14px; bottom: calc(50% + 11px); width: 2px; height: calc(100% - 22px); background: color-mix(in srgb, var(--glow) 45%, transparent); }
+.subtask.done { opacity: .6; }
+.todo .detail .note { margin: 0; padding: 4px 0 0 40px; border: 0; }
 /* Fortschritt der Unterschritte als Ring, füllt sich im Uhrzeigersinn; leere Meta-Zeile in offener Karte weg */
 .sub-ring { flex: none; align-self: center; width: 26px; height: 26px; border-radius: 50%; margin-left: 8px;
   background: conic-gradient(var(--glow) calc(var(--p) * 1%), rgba(255,255,255,.12) 0);
   -webkit-mask: radial-gradient(circle, transparent 8px, #000 9px); mask: radial-gradient(circle, transparent 8px, #000 9px);
   filter: drop-shadow(0 0 5px var(--glow)); }
 .row.open > .meta:empty { display: none; }
-.todo .detail { padding-top: 8px; }
 /* Rückgängig-Leiste (To-Do + Einkauf): Neon-Karte mit Verlaufsrand, Haken links, leuchtender Umriss-Knopf */
 @media (max-width: 899px) { .toast { bottom: calc(env(safe-area-inset-bottom) + 96px) !important; } }
 .toast { background: linear-gradient(#1B0B30, #1B0B30) padding-box, var(--gr) border-box !important; border: 1.5px solid transparent !important; border-radius: var(--r-karte) !important; padding: 0 8px 0 16px !important; min-height: 60px !important; box-shadow: 0 0 30px -6px var(--glow), 0 16px 40px rgba(0,0,0,.55) !important; }

@@ -93,6 +93,36 @@ def test_gespraech_abschluss_und_naechste_runde(paar):
     assert (s["runde"]["nr"], s["naechste"], len(s["frueher"])) == (2, None, 1)
 
 
+def test_todo_kommt_mit_der_runde_und_geht_mit_dem_gespraech(paar):
+    def todos(uid=USER):
+        return [i for i in retro.query_all(f"USER#{uid}") if i["SK"].startswith("TASK#")]
+
+    [t] = todos()
+    assert (t["name"], t["long_term"], t["today"]) == ("Retro machen", True, 0)
+    assert not {"due_date", "deadline"} & t.keys()
+    # Judith hat keinen To-Do-Bereich
+    assert todos("j") == []
+    # Ausfüllen und ein halbes Gespräch ändern nichts, neu laden legt nichts doppelt an
+    antworten("david")
+    antworten("judith")
+    als("judith", "PUT", "/gespraech", {"nr": 1, "gespraech": {"seite": 2}})
+    als("david", "GET")
+    assert len(todos()) == 1
+    # Abschluss an Judiths Handy hakt es bei David ab
+    assert als("judith", "PUT", "/gespraech", {"nr": 1, "fertig": True})[0] == 200
+    als("david", "GET")
+    assert todos() == []
+    assert [i["name"] for i in retro.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")] == ["Retro machen"]
+    # Nach vier Wochen das nächste. Auch wenn es schon von Hand weg ist, geht der Abschluss
+    paar["heute"] = date(2027, 1, 29)
+    als("judith", "GET")
+    [t] = todos()
+    assert call("DELETE /user/{userId}/task/{taskId}", path={"taskId": t["id"]})[0] == 200
+    antworten("david", nr=2)
+    antworten("judith", nr=2)
+    assert als("david", "PUT", "/gespraech", {"nr": 2, "fertig": True})[0] == 200
+
+
 def test_eingaben_werden_gesaeubert(paar):
     wild = {
         "naehe": True,
