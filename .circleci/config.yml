@@ -112,6 +112,14 @@ jobs:
             pytest -q
             npx --yes aws-cdk@2 synth --quiet
 
+  # Einziger Pflicht-Check im Branch-Schutz: läuft nur, wenn alle Gates grün sind
+  checks:
+    docker:
+      - image: cimg/base:current
+    resource_class: small
+    steps:
+      - run: echo ok
+
   deploy:
     executor: py312
     steps:
@@ -141,8 +149,10 @@ workflows:
       - bereich:
           name: assistent
           dir: assistent
-      - deploy:
+      - checks:
           requires: [python, cdk, finanzen-backend, web, finanzen-infra, web-infra, einkauf, assistent]
+      - deploy:
+          requires: [checks]
           serial-group: << pipeline.project.slug >>/deploy
           filters:
             branches:
