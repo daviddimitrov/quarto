@@ -17,18 +17,7 @@
     {"type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": true,
       "required_status_checks": [
-        {"context": "Python (Ruff, Tests, Audit)"},
-        {"context": "Infrastruktur (TypeScript, CDK-Tests, Synth)"},
-        {"context": "Finanzen Backend (Ruff, Tests)"},
-        {"context": "Web (ESLint, tsc, Tests, Build)"},
-        {"context": "Finanzen Infrastruktur (Ruff, Stack-Tests, Synth)"},
-        {"context": "Web Infrastruktur (Ruff, Stack-Tests, Synth)"},
-        {"context": "Einkauf (Ruff, Tests, Stack-Tests, Synth)"},
-        {"context": "Assistent (Ruff, Tests, Stack-Tests, Synth)"},
-        {"context": "SonarQube Cloud"},
-        {"context": "CodeQL (python)"},
-        {"context": "CodeQL (javascript-typescript)"},
-        {"context": "CodeQL (actions)"}
+        {"context": "ci/circleci: checks"}
       ]
     }}
   ]
