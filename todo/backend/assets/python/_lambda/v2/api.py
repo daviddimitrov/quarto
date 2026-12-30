@@ -13,6 +13,7 @@ from boto3.dynamodb.conditions import Attr
 
 import aufbruch
 import bauchtagebuch
+import bestellungen
 import dates
 import geschenke
 import gluecksmomente
@@ -1441,7 +1442,41 @@ def termin_delete(p, body):
     return 200, {"message": "Gelöscht"}
 
 
+def bestellungen_get(p, body):
+    return 200, bestellungen.load(p["userId"])
+
+
+def bestellungen_put(p, body):
+    try:
+        offen = bestellungen.antworten(p["userId"], p["bestellId"], body.get("antwort"))
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    return (200, offen) if offen is not None else (404, {"message": "Bestellung nicht gefunden"})
+
+
+def bestellmail(event):
+    """POST /bestellmail vom Apps Script, ohne Cognito, mit eigenem Schlüssel. Gehört zum Hauptkonto.
+    503: später nochmal, 502: liegt vielleicht an dieser Mail."""
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    richtig = bestellungen.schluessel()
+    user_id = user_id_for(os.environ.get("HAUSHALT_USER", ""))
+    if (
+        not richtig
+        or not user_id
+        or not secrets.compare_digest(headers.get("x-quarto-key", "").encode(), richtig.encode())
+    ):
+        return 403, {"message": "Forbidden"}
+    try:
+        return 200, {"bestellung": bestellungen.eingang(user_id, json.loads(event.get("body") or "{}"))}
+    except ValueError:
+        return 400, {"message": "Mail unvollständig"}
+    except bestellungen.NichtGelesenError as e:
+        return (503 if e.spaeter else 502), {"message": "Mail nicht gelesen"}
+
+
 ROUTES = {
+    "GET /user/{userId}/bestellungen": bestellungen_get,
+    "PUT /user/{userId}/bestellungen/{bestellId}": bestellungen_put,
     "GET /user/{userId}/aufbruch": aufbruch_get,
     "PUT /user/{userId}/aufbruch": aufbruch_put,
     "DELETE /user/{userId}/aufbruch": aufbruch_delete,
@@ -1535,7 +1570,13 @@ def lambda_handler(event, context):
             status, text = 500, "Das hat nicht geklappt."
         return {"statusCode": status, "headers": {"Content-Type": "text/plain; charset=utf-8"}, "body": text}
     handler = ROUTES.get(event.get("routeKey", ""))
-    if handler is None:
+    if event.get("routeKey") == "POST /bestellmail":
+        try:
+            status, payload = bestellmail(event)
+        except Exception as e:
+            print(f"Error: {type(e).__name__}")
+            status, payload = 500, {"message": "An error occurred"}
+    elif handler is None:
         status, payload = 404, {"message": "Route not found"}
     else:
         try:
