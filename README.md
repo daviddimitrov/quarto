@@ -961,7 +961,7 @@ Neue wiederkehrende Aufgaben legt man in Alle an, Rhythmus und Dauer ehrlich sch
 
 ### Qualität und Quality Gates
 
-Jeder PR und jeder Push auf main läuft durch `.github/workflows/pipeline.yml`, eine Pipeline für To-Do und Finanzen. Der Branch-Schutz (`main-ruleset.json`) verlangt, dass alle Gate-Jobs grün sind, bevor gemergt werden kann. Deployt wird erst danach, nur auf main und nur, was sich geändert hat.
+Jeder PR und jeder Push auf main läuft durch CircleCI (`.circleci/config.yml`, Deploy in `.circleci/deploy.sh`, AWS-Rolle angelegt mit `infra/setup-circleci-deploy.sh` im Repo nook). `.github/workflows/pipeline.yml` läuft nur noch wöchentlich und als Reserve von Hand. Der Branch-Schutz (`main-ruleset.json`) verlangt, dass alle Gate-Jobs grün sind, bevor gemergt werden kann. Deployt wird erst danach, nur auf main und nur, was sich geändert hat.
 
 | Job | Prüft |
 |---|---|
