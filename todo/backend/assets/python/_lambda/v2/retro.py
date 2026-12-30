@@ -115,15 +115,15 @@ def gespraech_aus(raw):
 # ---------- Runden ----------
 
 
-def teilnehmer(profiles=None):
-    """Alle mit dem Bereich `retro`, als (Nutzer-ID, Name) nach Namen: David, Judith."""
+def teilnehmer(profiles=None, bereich="retro"):
+    """Alle mit dem Bereich, als (Nutzer-ID, Name) nach Namen: David, Judith."""
     if profiles is None:
         profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
     return sorted(
         (
             (p["PK"].removeprefix("USER#"), p.get("name", "?"))
             for p in profiles
-            if rechte.darf(rechte.bereiche({"cognito:groups": p.get("rolle")}), "retro")
+            if rechte.darf(rechte.bereiche({"cognito:groups": p.get("rolle")}), bereich)
         ),
         key=lambda p: p[1],
     )
@@ -137,6 +137,30 @@ def naechste(items):
     """Tag, an dem die nächste Runde öffnet. None, solange es noch kein Gespräch gab."""
     letzte = max((i["datum"] for i in items if i.get("datum")), default=None)
     return letzte and date.fromisoformat(letzte) + timedelta(weeks=wochen(items))
+
+
+def todo_id(nr):
+    return f"retro-{nr}"
+
+
+def todo_anlegen(nr):
+    """Einmaliges To-do ohne Datum für alle mit To-Do-Bereich. Beim Ausfüllen hakt api.py es ab."""
+    for uid, _ in teilnehmer(bereich="todo"):
+        pk = f"USER#{uid}"
+        ordnung = max((i.get("ordnung", 0) for i in query_all(pk) if i["SK"].startswith("TASK#")), default=0) + 1000
+        table.put_item(
+            Item={
+                "PK": pk,
+                "SK": f"TASK#{todo_id(nr)}",
+                "id": todo_id(nr),
+                "name": "Retro ausfüllen",
+                "kontext": "privat",
+                "long_term": True,
+                "spontan": False,
+                "today": 0,
+                "ordnung": ordnung,
+            }
+        )
 
 
 def offene_runde(items, tag):
@@ -154,6 +178,7 @@ def offene_runde(items, tag):
             raise
         # Der andere war im selben Moment schneller
         return table.get_item(Key={"PK": PK, "SK": neu["SK"]}, ConsistentRead=True)["Item"]
+    todo_anlegen(len(runden) + 1)
     return neu
 
 

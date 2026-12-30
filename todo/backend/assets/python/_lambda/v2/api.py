@@ -1318,7 +1318,11 @@ def retro_saved(p, save, *args):
 
 
 def retro_antworten(p, body):
-    return retro_saved(p, retro.save_antworten, p["userId"], body)
+    antwort = retro_saved(p, retro.save_antworten, p["userId"], body)
+    if antwort[0] == 200 and body.get("fertig") is True:
+        # Schon von Hand abgehakt: set_done findet nichts, das ist in Ordnung
+        set_done({**p, "taskId": retro.todo_id(body["nr"])}, {})
+    return antwort
 
 
 def retro_gespraech(p, body):

@@ -93,6 +93,39 @@ def test_gespraech_abschluss_und_naechste_runde(paar):
     assert (s["runde"]["nr"], s["naechste"], len(s["frueher"])) == (2, None, 1)
 
 
+def test_todo_kommt_mit_der_runde_und_geht_mit_den_antworten(paar, db):
+    def todos(uid=USER):
+        return [i for i in retro.query_all(f"USER#{uid}") if i["SK"].startswith("TASK#")]
+
+    [t] = todos()
+    assert (t["name"], t["long_term"], t["today"], "due_date" in t, "deadline" in t) == (
+        "Retro ausfüllen",
+        True,
+        0,
+        False,
+        False,
+    )
+    # Judith hat keinen To-Do-Bereich
+    assert todos("j") == []
+    # Ein Entwurf und Judiths Antworten ändern nichts, neu laden legt nichts doppelt an
+    antworten("david", {"naehe": 2}, fertig=False)
+    antworten("judith")
+    als("david", "GET")
+    assert len(todos()) == 1
+    assert antworten("david")[0] == 200
+    assert todos() == []
+    assert [i["name"] for i in retro.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")] == ["Retro ausfüllen"]
+    als("david", "PUT", "/gespraech", {"nr": 1, "fertig": True})
+    als("david", "GET")
+    assert todos() == []
+    # Nach vier Wochen das nächste, auch von Hand abgehakt lässt sich noch ausfüllen
+    paar["heute"] = date(2027, 1, 29)
+    als("judith", "GET")
+    [t] = todos()
+    assert call("DELETE /user/{userId}/task/{taskId}", path={"taskId": t["id"]})[0] == 200
+    assert antworten("david", nr=2)[0] == 200
+
+
 def test_eingaben_werden_gesaeubert(paar):
     wild = {
         "naehe": True,
