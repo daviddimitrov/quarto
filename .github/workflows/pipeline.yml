@@ -3,10 +3,8 @@ name: Pipeline
 # Eine Pipeline für das ganze Monorepo: erst alle Quality Gates, dann Deploy je Bereich.
 # Der Branch-Schutz verlangt, dass alle Gate-Jobs grün sind. Deploys laufen nur auf main
 # und nur für Bereiche, die sich geändert haben (von Hand gestartet: alle).
+# Checks und Deploys laufen über CircleCI (.circleci/config.yml). Hier nur wöchentlich und als Reserve von Hand.
 on:
-  pull_request:
-  push:
-    branches: [main]
   schedule:
     - cron: "17 4 * * 1" # wöchentlich, vor allem für CodeQL
   workflow_dispatch:

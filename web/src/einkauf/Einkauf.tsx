@@ -454,31 +454,24 @@ function ListView({
       <OfferRow key={a.name} name={a.name} qty={formatQty(staple?.qty, staple?.unit)} onAdd={add} />
     );
   };
-  // Überschriften der Ladenkategorien lohnen erst bei einem bunten Einkauf, etwa im Supermarkt
   const rows = <T extends { name: string; category?: string }>(
     items: T[],
     render: (item: T) => ReactNode,
-  ) => {
-    const sections = sectionsByCategory(items, categories);
-    return sections.length <= 3 ? (
-      <div className="list">{[...items].sort(byName).map(render)}</div>
-    ) : (
-      sections.map((section) => (
-        <section
-          key={section.key}
-          className="category"
-          aria-label={section.label}
-        >
-          <div className="section-head category-head">
-            <span>{section.label}</span>
-            <span className="mono muted">{section.items.length}</span>
-            <span className="rule" />
-          </div>
-          <div className="list">{section.items.map(render)}</div>
-        </section>
-      ))
-    );
-  };
+  ) =>
+    sectionsByCategory(items, categories).map((section) => (
+      <section
+        key={section.key}
+        className="category"
+        aria-label={section.label}
+      >
+        <div className="section-head category-head">
+          <span>{section.label}</span>
+          <span className="mono muted">{section.items.length}</span>
+          <span className="rule" />
+        </div>
+        <div className="list">{section.items.map(render)}</div>
+      </section>
+    ));
   const storeHead = (icon: string, text: string) => (
     <h2 className="store-head">
       <i className={`bi ${icon}`} />
