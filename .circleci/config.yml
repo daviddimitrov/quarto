@@ -1,0 +1,149 @@
+version: 2.1
+
+# Ersatz für .github/workflows/pipeline.yml: erst alle Quality Gates, dann Deploy (nur main).
+# Einrichtung in AWS: infra/setup-circleci-deploy.sh im Repo nook
+
+executors:
+  py312:
+    docker:
+      - image: cimg/python:3.12-node
+  py313:
+    docker:
+      - image: cimg/python:3.13-node
+  node:
+    docker:
+      - image: cimg/node:22.9
+
+jobs:
+  python:
+    executor: py313
+    steps:
+      - checkout
+      - run: pip install -r todo/backend/requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest --cov --cov-report=term --cov-fail-under=85
+      - run: pip-audit -r todo/backend/assets/python/layer/requirements.txt -r todo/backend/requirements-dev.txt
+
+  cdk:
+    executor: py313
+    working_directory: ~/project
+    environment:
+      JSII_SILENCE_WARNING_UNTESTED_NODE_VERSION: "1"
+    steps:
+      - checkout
+      - run:
+          working_directory: todo/backend
+          command: |
+            npm ci
+            npx tsc --noEmit
+            npx jest
+            npx cdk synth --quiet
+            npm audit --audit-level=high
+
+  finanzen-backend:
+    executor: py312
+    steps:
+      - checkout
+      - run:
+          working_directory: finanzen/backend
+          command: |
+            pip install -e '.[dev]'
+            ruff check .
+            ruff format --check .
+            pytest
+
+  web:
+    executor: node
+    steps:
+      - checkout
+      - run:
+          working_directory: web
+          command: |
+            npm ci
+            npm run lint
+            npm run typecheck
+            npm test
+            npm run build
+            npm audit --audit-level=high
+      - persist_to_workspace:
+          root: .
+          paths: [web/dist]
+
+  infra:
+    parameters:
+      dir:
+        type: string
+    executor: py312
+    environment:
+      CDK_DEFAULT_ACCOUNT: "123456789012"
+      # Ohne AWS-Zugang: Platzhalter statt Lookup der Hosted Zone
+      HOSTED_ZONE_ID: Z0000000TEST
+    steps:
+      - checkout
+      - run:
+          working_directory: << parameters.dir >>
+          command: |
+            pip install -r requirements-dev.txt
+            ruff check .
+            ruff format --check .
+            pytest -q
+            npx --yes aws-cdk@2 synth --quiet
+
+  # Backend und Infrastruktur in einem, für einkauf und assistent
+  bereich:
+    parameters:
+      dir:
+        type: string
+    executor: py312
+    environment:
+      CDK_DEFAULT_ACCOUNT: "123456789012"
+    steps:
+      - checkout
+      - run:
+          working_directory: << parameters.dir >>
+          command: |
+            pip install -e 'backend[dev]' -r infra/requirements-dev.txt
+            ruff check backend infra
+            ruff format --check backend infra
+            if [ -f backend/requirements.txt ]; then pip install -q pip-audit && pip-audit -r backend/requirements.txt; fi
+            (cd backend && pytest)
+            cd infra
+            pytest -q
+            npx --yes aws-cdk@2 synth --quiet
+
+  deploy:
+    executor: py312
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
+      - run:
+          command: .circleci/deploy.sh
+          no_output_timeout: 30m
+
+workflows:
+  pipeline:
+    jobs:
+      - python
+      - cdk
+      - finanzen-backend
+      - web
+      - infra:
+          name: finanzen-infra
+          dir: finanzen/infra
+      - infra:
+          name: web-infra
+          dir: web-infra
+      - bereich:
+          name: einkauf
+          dir: einkauf
+      - bereich:
+          name: assistent
+          dir: assistent
+      - deploy:
+          requires: [python, cdk, finanzen-backend, web, finanzen-infra, web-infra, einkauf, assistent]
+          serial-group: << pipeline.project.slug >>/deploy
+          filters:
+            branches:
+              only: main
