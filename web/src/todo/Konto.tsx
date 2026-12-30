@@ -535,7 +535,7 @@ export function Konto({ api, store }: { api: TodoApi; store: TodoStore }) {
         <Gruppe
           hinweis={
             <>
-              Für „Morgen planen“. Daten:{" "}
+              Für „Planen“ und „Morgen planen“. Daten:{" "}
               <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
                 Open-Meteo
               </a>
