@@ -40,6 +40,13 @@ export function formatQty(qty: number | null | undefined, unit = ""): string {
   return `${num} ${qty === 1 ? unit : (PLURALS[unit] ?? unit)}`;
 }
 
+/** Kurzform für die Einkaufsliste: „6×“ statt „6 Stück“, ein einzelnes Stück bleibt leer. */
+export function shortQty(qty: number | null | undefined, unit = ""): string {
+  if (unit && unit !== "Stück") return formatQty(qty, unit);
+  const num = formatQty(qty);
+  return num && num !== "1" ? `${num}×` : "";
+}
+
 /** Zahl aus einer Eingabe mit Komma oder Punkt, leer heißt keine Menge, ungültig heißt NaN. */
 export function parseQty(text: string): number | null {
   const t = text.trim().replace(",", ".");
@@ -309,12 +316,6 @@ export function storeChanges(rows: ({ name: string } & InStores)[], suggestions:
 
 /** Namen der Läden eines Artikels in fester Reihenfolge. */
 export const storeNames = (ids: string[], stores: Shop[]): string[] => stores.flatMap((s) => (ids.includes(s.id) ? [s.name] : []));
-
-/** Offene Zeilen je Laden, jede nur einmal: im ersten ihrer Läden. Zuletzt die ohne Laden (leere ID). Läden ohne Zeilen fallen weg. */
-export function groupByStore<T extends InStores>(items: T[], stores: Shop[]): (Shop & { items: T[] })[] {
-  const home = (item: T) => stores.find((s) => storesOf(item).includes(s.id))?.id ?? "";
-  return [...stores, { id: "", name: "Ohne Laden" }].map((s) => ({ ...s, items: items.filter((i) => home(i) === s.id) })).filter((s) => s.items.length > 0);
-}
 
 export type Source = "haushalt" | "lebensmittel" | "rezept";
 
