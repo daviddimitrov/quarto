@@ -346,7 +346,7 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 ### Retro Romantico
 
-`PK = RETRO`, für den ganzen Haushalt (`retro.py`). `SK = RUNDE#0001`: `start` (Tag, an dem sie aufging), je Person `antworten#<Nutzer-ID>` und `fertig#<Nutzer-ID>`, `gespraech` (Stand des gemeinsamen Teils: `seite`, `pause`, `schritte`, `wuensche`, `verschoben`, Listen in der Reihenfolge der Namen) und nach dem Abschluss `datum`. `SK = EINSTELLUNG`: `wochen` (Abstand, Standard 4).
+`PK = RETRO`, für den ganzen Haushalt (`retro.py`). `SK = RUNDE#0001`: `start` (Tag, an dem sie aufging), je Person `antworten#<Nutzer-ID>`, `fertig#<Nutzer-ID>` und `gemeldet#<Nutzer-ID>` (Mitteilung an den anderen ist raus), `gespraech` (Stand des gemeinsamen Teils: `seite`, `pause`, `schritte`, `wuensche`, `verschoben`, Listen in der Reihenfolge der Namen) und nach dem Abschluss `datum`. `SK = EINSTELLUNG`: `wochen` (Abstand, Standard 4).
 
 Dabei sind alle Konten mit dem Bereich `retro`. Jeder füllt still aus; die Antworten des anderen liefert die API erst, wenn beide fertig sind, und ab dann lassen sie sich nicht mehr ändern. Danach führt die App beide an einem Handy Seite für Seite durch (`seiten` in `web/src/todo/retro.ts`), der Stand bleibt beim Schließen und in der 20-Minuten-Pause erhalten. Ein verschobenes Thema ist beim nächsten Ausfüllen schon eingetragen. Die nächste Runde öffnet `wochen` nach `datum`, angelegt wird sie beim ersten Laden oder um 18 Uhr. Frühere Runden bleiben vollständig nachlesbar. Echte Antworten stehen nur in der Datenbank, nie in diesem öffentlichen Repo.
 
@@ -658,7 +658,7 @@ Jeder Bereich meldet sich selbst, immer nur mit einem kurzen Titel ohne weiteren
 | To-Do abends | `abend_ab`, Standard 18:00, auch der Beginn der Abend-To-dos | „Noch 4 To-dos · 25 min“: alles offene Private von heute |
 | Freizeit, Dates | 18:00 am 1., 7., 14., 17., 20. und ab dem 23. täglich, solange Dates offen sind | „Noch 3 Dates · 14 Tage“ |
 | Freizeit, Events und Gutscheine | 18:00, 7 und 1 Tag vorher, Gutscheine auch 30 | „Morgen: Lesung“, „Massage: noch 7 Tage“ |
-| Freizeit, Retro | 18:00 am ersten Tag und dann alle drei Tage an alle, die noch nicht ausgefüllt haben. Sind beide fertig, sofort an beide | „Zeit für eure Retro“, „Deine Retro ist noch offen“, „Eure Retro ist bereit“ |
+| Freizeit, Retro | 18:00 am ersten Tag und dann alle drei Tage an alle, die noch nicht ausgefüllt haben. Ist einer fertig, sofort und einmal je Runde an den anderen; sind beide fertig, sofort an beide | „Zeit für eure Retro“, „Deine Retro ist noch offen“, „Judith ist fertig mit der Retro“, „Eure Retro ist bereit“ |
 | Freizeit, Kino & TV | 9:00 | „Heute neu: Severance“, bei mehreren die Zahl |
 | Einkauf | gesammelt 30 Minuten, nachdem der andere Essen plant oder kocht | „Judith: 2 Essen geplant“, bei beidem „Judith: 3 Neuigkeiten“ |
 | Freizeit, Aktionen des anderen | ebenso bei gemeinsamen Filmen und geplanten Dates | „Judith: Date geplant“ |

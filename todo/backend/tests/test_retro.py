@@ -62,7 +62,9 @@ def test_still_ausfuellen_bleibt_geheim_bis_beide_fertig_sind(paar, no_network):
     # Solange Judith schreibt, darf David noch ändern, und gemeinsam geht es noch nicht los
     assert antworten("david", {**FERTIG, "naehe": 5})[0] == 200
     assert als("david", "PUT", "/gespraech", {"nr": 1, "gespraech": {"seite": 1}})[0] == 400
-    assert no_network == []
+    # Judith erfährt genau einmal, dass David fertig ist
+    assert [m["title"] for m in no_network] == ["David ist fertig mit der Retro"]
+    no_network.clear()
     status, s = antworten("judith", {**FERTIG, "herz": THEMA})
     assert (status, s["runde"]["bereit"]) == (200, True)
     assert [p["antworten"]["naehe"] for p in s["runde"]["personen"]] == [5, 4]
@@ -140,8 +142,20 @@ def test_erinnerung_alle_drei_tage_nur_an_offene(paar, db, no_network):
     assert retro.erinnerungen(profile[:1], "") == {}
 
 
-def test_bereit_mitteilung_scheitert_leise(paar, monkeypatch, capsys):
-    antworten("david")
+def test_fertig_mitteilung_nur_an_den_anderen(paar, db, monkeypatch):
+    an = []
+    monkeypatch.setattr(push, "send_to_user", lambda uid, m, *a: an.append((uid, m["title"])))
+    antworten("judith", fertig=False)
+    assert an == []
+    antworten("judith")
+    # Noch mal geöffnet und wieder fertig: keine zweite Mitteilung
+    antworten("judith", fertig=False)
+    antworten("judith")
+    assert an == [(USER, "Judith ist fertig mit der Retro")]
+
+
+def test_mitteilung_scheitert_leise(paar, monkeypatch, capsys):
     monkeypatch.setattr(push, "send_to_user", lambda *a: 1 / 0)
+    assert antworten("david")[0] == 200
     assert antworten("judith")[0] == 200
     assert "nicht gesendet" in capsys.readouterr().out

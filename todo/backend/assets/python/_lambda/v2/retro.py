@@ -2,8 +2,9 @@
 
 Alles liegt unter einem gemeinsamen Schlüssel (RETRO):
 - EINSTELLUNG: wochen (Abstand zwischen zwei Gesprächen)
-- RUNDE#0001: start (Tag, an dem sie aufging), je Person antworten#<Nutzer-ID> und fertig#<Nutzer-ID>, gespraech
-  (Stand des gemeinsamen Teils) und nach dem Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
+- RUNDE#0001: start (Tag, an dem sie aufging), je Person antworten#<Nutzer-ID>, fertig#<Nutzer-ID> und
+  gemeldet#<Nutzer-ID> (Mitteilung an den anderen ist raus), gespraech (Stand des gemeinsamen Teils) und nach dem
+  Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
 
 Was der andere geschrieben hat, verlässt den Server erst, wenn beide fertig sind.
 """
@@ -223,7 +224,7 @@ def aendern(nr, felder, bedingung):
 
 
 def save_antworten(user_id, body):
-    """Speichert eigene Antworten. True, wenn jetzt beide fertig sind."""
+    """Speichert eigene Antworten. Gibt zurück, wer davon erfährt: (Nutzer-IDs, Titel), sonst None."""
     antworten = antworten_aus(body.get("antworten"))
     fertig = body.get("fertig") is True
     if fertig and not vollstaendig(antworten):
@@ -235,7 +236,14 @@ def save_antworten(user_id, body):
         if uid != user_id:
             noch_offen |= Attr(f"fertig#{uid}").ne(True)
     runde = aendern(body.get("nr"), {f"antworten#{user_id}": antworten, f"fertig#{user_id}": fertig}, noch_offen)
-    return bereit(runde, personen)
+    if bereit(runde, personen):
+        return [uid for uid, _ in personen], "Eure Retro ist bereit"
+    # Nur beim ersten Mal, nicht nach jeder Änderung an den eigenen Antworten
+    if not fertig or runde.get(f"gemeldet#{user_id}"):
+        return None
+    aendern(body.get("nr"), {f"gemeldet#{user_id}": True}, Attr("start").exists())
+    name = next((n for uid, n in personen if uid == user_id), "?")
+    return [uid for uid, _ in personen if uid != user_id], f"{name} ist fertig mit der Retro"
 
 
 def save_gespraech(body, tag=None):
