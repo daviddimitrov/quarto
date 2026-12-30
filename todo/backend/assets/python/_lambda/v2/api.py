@@ -1266,10 +1266,10 @@ def morgen_put(p, body):
 
 
 def termine_get(p, body):
-    """Google-Termine für „Morgen planen“. Die Kalender gehören dem Hauptkonto, andere bekommen nichts."""
+    """Google-Termine von morgen oder heute. Die Kalender gehören dem Hauptkonto, andere bekommen nichts."""
     if p["userId"] != user_id_for(os.environ.get("HAUSHALT_USER", "")):
         return 200, {"termine": [], "fehler": False}
-    return 200, kalender.termine(morgen.morgen())
+    return 200, kalender.termine(today() if p.get("tag") == "heute" else morgen.morgen())
 
 
 def dates_get(p, body):

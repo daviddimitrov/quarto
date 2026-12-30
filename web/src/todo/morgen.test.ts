@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosen, evergreenIds, groups, gruppiert, minutesOf, planDay, planDone, planFor, planTasks, planText, platzText, uhr, type Plan } from "./morgen";
+import { chosen, evergreenIds, groups, gruppiert, minutesOf, nochOffen, planDay, planDone, planFor, planTasks, planText, platzText, uhr, type Plan } from "./morgen";
 import type { Task } from "./types";
 
 // Montag, 28. Dezember 2026, 21 Uhr
@@ -76,5 +76,19 @@ describe("Morgen planen", () => {
       irgendwann: ["steuer"],
       serien: ["kueche"],
     });
+  });
+});
+
+describe("nochOffen", () => {
+  const termin = (name: string, von: string | null, bis: string | null) => ({ name, wer: null, von, bis });
+  const TERMINE = [termin("Geburtstag", null, null), termin("Kita", "08:00", "09:00"), termin("Arzt", "11:30", "12:15"), termin("Party", "20:00", "01:00")];
+  const namen = (...zeit: [number, number, number, number?]) => nochOffen(TERMINE, new Date(2026, ...zeit).getTime()).map((t) => t.name);
+
+  it("zeigt nur Laufendes und Kommendes, auch über Mitternacht", () => {
+    expect(namen(11, 28, 7)).toEqual(["Geburtstag", "Kita", "Arzt", "Party"]);
+    expect(namen(11, 28, 12)).toEqual(["Geburtstag", "Arzt", "Party"]);
+    expect(namen(11, 28, 12, 15)).toEqual(["Geburtstag", "Party"]);
+    expect(namen(11, 29, 0, 30)).toEqual(["Geburtstag", "Party"]);
+    expect(namen(11, 29, 1, 30)).toEqual(["Geburtstag"]);
   });
 });

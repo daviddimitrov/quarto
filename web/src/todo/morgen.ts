@@ -48,6 +48,17 @@ export function platzText(minutes: number, budget: number): string {
 /** „09:00“ wird „9:00“ */
 export const uhr = (zeit: string) => zeit.replace(/^0/, "");
 
+/** Heutige Termine, die noch laufen oder kommen. Ganztägige bleiben den ganzen Tag, bis 2 Uhr nachts gilt noch der Vortag. */
+export function nochOffen(termine: Termin[], now: number): Termin[] {
+  const heute = startOfToday(now);
+  return termine.filter((t) => {
+    if (!t.von || !t.bis) return true;
+    const [h, m] = t.bis.split(":").map(Number);
+    // Endet er vor seinem Beginn, geht er über Mitternacht
+    return new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() + (t.bis < t.von ? 1 : 0), h, m).getTime() > now;
+  });
+}
+
 /** Ein Evergreen steht auch für seine offenen Kopien (heute noch da oder auf morgen verschoben), damit nichts doppelt kommt. */
 export const evergreenIds = (plan: Plan, evergreen: Task): string[] => [
   ...plan.aufgaben.filter((t) => t.spontan && t.name === evergreen.name).map((t) => String(t.id)),

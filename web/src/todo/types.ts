@@ -71,7 +71,7 @@ export interface Profile {
   travelTo?: string | null;
   /** Ab wann Abend-To-dos auf Heute groß stehen, "HH:MM". */
   abendAb?: string;
-  /** Ort für das Wetter in „Morgen planen“ */
+  /** Ort für das Wetter in „Morgen planen“ und „Planen“ */
   ort?: Ort | null;
   doneToday?: number;
   dailyLimit?: number;
