@@ -1309,11 +1309,11 @@ def retro_get(p, body):
 def retro_saved(p, save, *args):
     """Speichert und antwortet mit dem neuen Stand."""
     try:
-        beide_fertig = save(*args)
+        meldung = save(*args)
     except ValueError as e:
         return 400, {"message": str(e)}
-    if beide_fertig:
-        push.send_retro_bereit()
+    if meldung:
+        push.send_retro_fertig(*meldung)
     return retro_get(p, None)
 
 

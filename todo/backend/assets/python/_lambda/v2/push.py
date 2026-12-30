@@ -310,14 +310,14 @@ def send_retro(profiles):
     return {user_id: send_to_user(user_id, m) for user_id, m in messages.items() if user_id in an}
 
 
-def send_retro_bereit():
-    """Beide sind fertig. Darf das Speichern der letzten Antwort nie scheitern lassen."""
+def send_retro_fertig(user_ids, titel):
+    """Einer oder beide sind fertig. Darf das Speichern der Antworten nie scheitern lassen."""
     try:
         profiles = table.scan(FilterExpression=Attr("SK").eq("PROFILE"))["Items"]
         an = {p["PK"].removeprefix("USER#") for p in profiles if p.get("push_freizeit", True)}
-        for user_id, _ in retro.teilnehmer(profiles):
+        for user_id in user_ids:
             if user_id in an:
-                send_to_user(user_id, retro.nachricht("Eure Retro ist bereit", APP_URL + "#/freizeit/retro"))
+                send_to_user(user_id, retro.nachricht(titel, APP_URL + "#/freizeit/retro"))
     except Exception as e:
         print(f"Retro-Mitteilung nicht gesendet: {e}")
 
