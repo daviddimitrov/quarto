@@ -326,9 +326,9 @@ export class TodoApi {
     return this.request<Plan>("PUT", await this.userPath("/morgen"), { datum, drin });
   }
 
-  /** Google-Termine des Tages, den „Morgen planen“ zeigt. */
-  async termine(): Promise<Termine> {
-    return this.request<Termine>("GET", await this.userPath("/morgen/termine"));
+  /** Google-Termine von morgen oder heute. */
+  async termine(tag: "morgen" | "heute" = "morgen"): Promise<Termine> {
+    return this.request<Termine>("GET", await this.userPath("/morgen/termine" + (tag === "heute" ? "?tag=heute" : "")));
   }
 
   // ---------- Tickets ----------

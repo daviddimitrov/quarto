@@ -5,6 +5,7 @@ import { AbendZeile } from "./AbendZeile";
 import { AllView } from "./AllView";
 import type { TodoApi } from "./api";
 import { Aufbruch } from "./Aufbruch";
+import { HeuteNoch } from "./HeuteNoch";
 import { GlueckEintrag, GlueckWahl, Gluecksmomente } from "./Gluecksmomente";
 import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
 import { PlanCard, PlanSheet } from "./Morgen";
@@ -604,6 +605,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
             </section>
 
             <section className="col-long">
+              <HeuteNoch api={api} ort={state.profile?.ort} />
               {quickForm(quickRef)}
               <button type="button" className={`section-head${weekOpen ? "" : " folded"}`} aria-expanded={weekOpen} onClick={() => setWeekOpen(!weekOpen)}>
                 <span>Diese Woche</span>

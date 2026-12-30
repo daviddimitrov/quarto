@@ -53,6 +53,16 @@ describe("Wetter", () => {
     ]);
   });
 
+  it("lässt Vergangenes weg, auch innerhalb der Tageszeit", () => {
+    const s = tag({ 13: { prozent: 90, code: 61, grad: 20 } });
+    expect(zusammenfassen(s, 14).teile).toEqual([
+      { name: "Mittags", art: "wolken", grad: 4, prozent: 0 },
+      { name: "Abends", art: "wolken", grad: 4, prozent: 0 },
+    ]);
+    expect(zusammenfassen(s, 22).teile.map((t) => t.name)).toEqual(["Abends"]);
+    expect(zusammenfassen(s, 23).teile).toEqual([]);
+  });
+
   it("fragt genau den Zieltag ab, ohne den Ortsnamen, und wirft bei Fehlern", async () => {
     const ort = { name: "Musterstadt", lat: 52.5, lon: 13.4 };
     const f = antwort({ hourly: tag() });

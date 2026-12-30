@@ -1,4 +1,4 @@
-"""Google-Kalender: Termine eines Tages für „Morgen planen“, nur lesend.
+"""Google-Kalender: Termine eines Tages für „Morgen planen“ und „Planen“, nur lesend.
 
 Ein Apps Script im Google-Konto des Nutzers (todo/backend/google-kalender.gs) liefert die Termine. Seine Adresse ist
 geheim und liegt in SSM (siehe README). Termine werden nie gespeichert, sondern bei jedem Öffnen geholt.

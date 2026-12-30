@@ -64,3 +64,15 @@
 .mp-finished .mp-horizon { top: calc(env(safe-area-inset-top) + 34px + 16vh); }
 .mp-finished .mp-sky > svg { height: calc(env(safe-area-inset-top) + 16vh + 140px); }
 .mp-finished > :nth-last-child(2) { margin-bottom: 24px; }
+
+/* Oben in Planen: Wetter und Termine, die heute noch kommen */
+.heute-noch { margin: 0 4px 18px; font-size: var(--fs-klein); line-height: 1.4; color: var(--muted); }
+.heute-noch ul { list-style: none; margin: 0; padding: 0; }
+.heute-noch li { display: flex; align-items: center; gap: 8px; }
+.heute-noch .bi { font-size: var(--fs-text); color: #8FB8FF; }
+.heute-noch b, .hn-name { color: var(--text); }
+.hn-wetter { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.hn-termine { display: grid; gap: 7px; }
+.hn-wetter + .hn-termine { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.hn-zeit { flex: none; width: 38px; }
+.hn-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }

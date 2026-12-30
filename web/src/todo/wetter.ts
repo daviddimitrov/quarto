@@ -1,4 +1,4 @@
-/** Wetter für „Morgen planen“ von Open-Meteo. Der Browser fragt selbst: Das kostenlose Kontingent gilt je IP, und die der Lambdas teilen sich viele. */
+/** Wetter für „Morgen planen“ und „Planen“ von Open-Meteo. Der Browser fragt selbst: Das kostenlose Kontingent gilt je IP, und die der Lambdas teilen sich viele. */
 
 export type Ort = { name: string; lat: number; lon: number };
 export type Art = "sonne" | "heiter" | "wolken" | "nebel" | "regen" | "schnee" | "gewitter";
@@ -51,12 +51,13 @@ function artVon(stunden: Stunde[]): Art {
   return arten.reduce((a, b) => (anzahl(b) > anzahl(a) ? b : a), arten[0]);
 }
 
-export function zusammenfassen(s: Stunden): Wetter {
+/** Ab Stunde `ab`, ganz vergangene Tageszeiten fallen weg. */
+export function zusammenfassen(s: Stunden, ab = 0): Wetter {
   const alle = s.time.map((t, i) => ({ h: Number(t.slice(11, 13)), grad: s.temperature_2m[i], prozent: s.precipitation_probability[i] ?? 0, code: s.weather_code[i] }));
-  const zwischen = (von: number, bis: number) => alle.filter((x) => x.h >= von && x.h <= bis);
+  const zwischen = (von: number, bis: number) => alle.filter((x) => x.h >= Math.max(von, ab) && x.h <= bis);
   return {
     art: artVon(zwischen(6, 22)),
-    teile: TEILE.map(([name, von, bis]) => {
+    teile: TEILE.filter(([, , bis]) => bis >= ab).map(([name, von, bis]) => {
       const stunden = zwischen(von, bis);
       return {
         name,
@@ -75,7 +76,7 @@ async function holen<T>(url: string, params: Record<string, string>): Promise<T>
   return (await res.json()) as T;
 }
 
-export async function wetterAm(ort: Ort, datum: string): Promise<Wetter> {
+export async function wetterAm(ort: Pick<Ort, "lat" | "lon">, datum: string, ab = 0): Promise<Wetter> {
   const daten = await holen<{ hourly: Stunden }>("https://api.open-meteo.com/v1/forecast", {
     latitude: String(ort.lat),
     longitude: String(ort.lon),
@@ -84,7 +85,7 @@ export async function wetterAm(ort: Ort, datum: string): Promise<Wetter> {
     start_date: datum,
     end_date: datum,
   });
-  return zusammenfassen(daten.hourly);
+  return zusammenfassen(daten.hourly, ab);
 }
 
 /** Orte zum Auswählen, deutsche zuerst. Bundesland oder Land steht dabei, bei Gleichnamigen auch der Landkreis. */

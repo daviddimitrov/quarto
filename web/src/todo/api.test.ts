@@ -255,10 +255,12 @@ describe("TodoApi", () => {
     await api.plan();
     await api.savePlan("2026-12-29", ["a"]);
     await api.termine();
+    await api.termine("heute");
     expect(calls(fetch).slice(1)).toEqual([
       ["/api/todo/user/7/morgen", "GET"],
       ["/api/todo/user/7/morgen", "PUT"],
       ["/api/todo/user/7/morgen/termine", "GET"],
+      ["/api/todo/user/7/morgen/termine?tag=heute", "GET"],
     ]);
   });
 

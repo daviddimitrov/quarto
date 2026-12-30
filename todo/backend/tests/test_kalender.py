@@ -6,6 +6,7 @@ from datetime import date
 import boto3
 import pytest
 
+import api
 import kalender
 import morgen
 from conftest import call
@@ -67,6 +68,13 @@ def test_ganztaegig_zuerst_dann_nach_uhrzeit(google):
         "https://script.google.com/macros/s/x/exec"
         "?von=2026-12-29T00%3A00%3A00%2B01%3A00&bis=2026-12-30T00%3A00%3A00%2B01%3A00"
     ]
+
+
+def test_heute_statt_morgen(google, monkeypatch):
+    monkeypatch.setattr(api, "today", lambda: date(2026, 12, 28))
+    google["events"] = [ganztag("2026-12-28", "2026-12-29", "heute"), ganztag("2026-12-29", "2026-12-30", "morgen")]
+    assert [t["name"] for t in call(GET, query={"tag": "heute"})[1]["termine"]] == ["heute"]
+    assert "?von=2026-12-28T" in google["urls"][0]
 
 
 def test_gleicher_termin_nur_einmal(google):

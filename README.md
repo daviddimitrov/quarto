@@ -479,7 +479,7 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PUT /user/{userId}/bauchtagebuch/{datum}` | `bauchtagebuch_put` | Tag eintragen oder ersetzen |
 | `GET /user/{userId}/morgen` | `morgen_get` | Vorschlag oder Plan für morgen, mit allem zum Dazuholen |
 | `PUT /user/{userId}/morgen` | `morgen_put` | Plan speichern (`datum`, `drin`) |
-| `GET /user/{userId}/morgen/termine` | `termine_get` | Google-Termine für morgen, `fehler` wenn ein Kalender nicht lesbar war |
+| `GET /user/{userId}/morgen/termine` | `termine_get` | Google-Termine für morgen, mit `?tag=heute` für heute, `fehler` wenn ein Kalender nicht lesbar war |
 | `GET /user/{userId}/aufbruch` | `aufbruch_get` | aktueller Plan, Schritte mit Dauervorschlag, übliche Vorgänger (`before`) |
 | `PUT /user/{userId}/aufbruch` | `aufbruch_put` | Plan speichern, aktualisiert den Verlauf |
 | `DELETE /user/{userId}/aufbruch` | `aufbruch_delete` | Plan verwerfen |
@@ -817,6 +817,8 @@ Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächs
 ### Morgen planen
 
 Jeden Abend ab der Abend-Uhrzeit steht „Morgen planen“ fest ganz unten in Heute, nicht verschiebbar. Direkt darüber stehen genauso fest Phasenwechsel, Tagebuch, Bauchtagebuch und der Glücksmoment. Es öffnet eine Seite mit der Tageskarte: der Vorschlag ist genau das, was der Nachtlauf wählen würde. Darin sind die To-dos nach Morgens, Arbeit, Tagsüber (ohne Tageszeit) und Abends gruppiert. Das X nimmt etwas raus, darunter holt ein Tipp etwas dazu: „Von heute offen“, „Diese Woche“, Evergreens, „Ohne Datum“, „Irgendwann“ und Fälliges, das nicht ins Budget passt. „Neu für morgen“ steht ganz oben, legt Einmaliges an (Eingabe wie in Planen) und wählt es gleich aus. Offene Kopien eines Evergreens stehen nur unter Evergreens, nicht zusätzlich in den anderen Gruppen. Das Budget wird nur angezeigt (große Minutenzahl mit „noch 5 min Platz“), man darf darüber planen. Unter der Karte stehen die Google-Termine des Tages, ganztägige zuerst, mit kleinem Chip für den Kalender (`wer`, sonst der eigene Name) und Uhrzeit, nur zum Ansehen und ohne Einfluss aufs Budget; gibt es keine, fehlt der Abschnitt. Für den Ort aus den Einstellungen (Profilfeld `ort`) zeigt der Himmel im Kopf das Wetter des Tages (`Himmel.tsx`), über den Terminen stehen Morgens, Mittags und Abends mit Grad und Regenwahrscheinlichkeit. Regen, Schnee und Gewitter zählen ab 50 %, die Nacht zählt nicht. Der Browser holt es direkt von Open-Meteo (`wetter.ts`), weil das kostenlose Kontingent je IP gilt und Lambdas sich IPs mit anderen teilen. Ohne Ort oder bei einem Fehler fehlt beides. „Fertig“ steht ganz am Ende der Seite und schwebt nicht über den Listen. Danach zeigt der Abschluss-Bildschirm Wetter, Termine und die gewählten To-dos. Nach „Fertig“ steht unter Heute „Montag steht“ mit „Ändern“, bis 2 Uhr nachts.
+
+Oben in Planen stehen Wetter und Termine von heute (`HeuteNoch.tsx`), nur was noch kommt: vergangene Tageszeiten und beendete Termine fallen weg, laufende bleiben bis zum Ende, ganztägige bis zum Tagesende. Ist nichts übrig, fehlt der Block.
 
 Der Plan gilt fest, der Nachtlauf wählt nicht neu. Was nach dem Planen erledigt, verschoben oder neu angelegt wird, behandelt er wie sonst. Rausgenommenes bleibt fällig und kommt am Tag danach wieder infrage. Ohne Plan läuft alles wie bisher. Arbeit gibt es nur vor Werktagen, und Pflanzen aus Planta kommen von selbst dazu. Was am Zieltag wegen Urlaub oder Reise pausiert, fehlt; am letzten Abend rechnet der Vorschlag schon mit den verschobenen Terminen.
 
