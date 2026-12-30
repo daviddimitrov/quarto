@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useEffect,
   useRef,
   useState,
@@ -22,10 +21,10 @@ import {
   categoryFor,
   einkaufRoute,
   formatQty,
-  groupByStore,
   norm,
   routeHash,
   sectionsByCategory,
+  shortQty,
   storeChanges,
   storeNames,
   storesFor,
@@ -149,7 +148,7 @@ function partIcon(p: Part): string {
 function GroupRow({
   group,
   done,
-  shopId,
+  chips,
   stores,
   onCheck,
   onEdit,
@@ -158,8 +157,8 @@ function GroupRow({
 }: {
   group: Group;
   done: boolean;
-  /** Laden, unter dem die Zeile gerade steht. Die anderen stehen als Hinweis dabei. */
-  shopId?: string;
+  /** Läden des Artikels als kleine Chips unter dem Namen, im Reiter eines Ladens überflüssig. */
+  chips: boolean;
   stores: Store[];
   onCheck: () => void;
   onEdit: () => void;
@@ -168,10 +167,8 @@ function GroupRow({
 }) {
   const [open, setOpen] = useState(false);
   const qty = formatQty(group.qty, group.unit);
-  const others = done
-    ? []
-    : storeNames(storesOf(group).filter((id) => id !== shopId), stores);
-  const origins = [...group.origins, ...(others.length ? [`auch bei ${others.join(", ")}`] : [])];
+  const short = shortQty(group.qty, group.unit);
+  const shops = chips ? storeNames(storesOf(group), stores) : [];
   return (
     <div className={`row item-row${done ? " checked" : ""}${open ? " open" : ""}`}>
       <button
@@ -188,15 +185,20 @@ function GroupRow({
           className="row-line"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          aria-label={`${group.name}${qty ? `, ${qty}` : ""}: Herkunft zeigen`}
+          aria-label={`${[group.name, qty, ...shops].filter(Boolean).join(", ")}: Herkunft zeigen`}
         >
-          {qty && <span className="mono qty">{qty}</span>}
-          <span className="name">
-            {group.name}
-            {origins.length > 0 && (
-              <span className="origin">{origins.join(", ")}</span>
+          <span className="item-text">
+            <span className="name">{group.name}</span>
+            {shops.length > 0 && (
+              <span className="shop-chips">
+                {shops.slice(0, 2).map((name) => (
+                  <span key={name}>{name}</span>
+                ))}
+                {shops.length > 2 && <span>+{shops.length - 2}</span>}
+              </span>
             )}
           </span>
+          {short && <span className="mono amount-short">{short}</span>}
         </button>
         {open && (
           <div className="parts">
@@ -354,7 +356,7 @@ function OfferRow({ name, qty, onAdd }: { name: string; qty: string; onAdd: () =
         <i className="bi bi-plus-lg" />
       </span>
       <span className="name">{name}</span>
-      {qty && <span className="mono qty">{qty}</span>}
+      {qty && <span className="mono amount-short">{qty}</span>}
     </button>
   );
 }
@@ -408,7 +410,6 @@ function ListView({
     ? state.list.filter((g) => storesOf(g).includes(shop.id))
     : state.list;
   const open = list.filter((g) => !g.done);
-  const byStore = shop ? [{ ...shop, items: open }] : groupByStore(open, stores);
   const listed = new Set(state.list.map((g) => norm(g.name)));
   const offers = shop && here
     ? articles(state).filter((a) => storesOf(a).includes(shop.id) && !listed.has(norm(a.name)))
@@ -419,12 +420,12 @@ function ListView({
     .sort(byName);
 
   const check = (g: Group) => undo.check(g);
-  const row = (g: Group, done = false, shopId?: string) => (
+  const row = (g: Group, done = false) => (
     <GroupRow
       key={g.key}
       group={g}
       done={done}
-      shopId={shopId}
+      chips={!shop && !done}
       stores={stores}
       onCheck={() => check(g)}
       onEdit={() => setEditing(g)}
@@ -451,7 +452,7 @@ function ListView({
             { type: "adjust", ids: [line], qty: null, unit: "" },
           );
     return (
-      <OfferRow key={a.name} name={a.name} qty={formatQty(staple?.qty, staple?.unit)} onAdd={add} />
+      <OfferRow key={a.name} name={a.name} qty={shortQty(staple?.qty, staple?.unit)} onAdd={add} />
     );
   };
   const rows = <T extends { name: string; category?: string }>(
@@ -562,18 +563,13 @@ function ListView({
           </EmptyState>
         )}
       </div>
-      {byStore.map((s) => (
-        <Fragment key={s.id}>
-          {!shop && storeHead("bi-shop", s.name)}
-          {!s.id && (
-            <a className="btn wide" href={routeHash(ASSIGN)}>
-              Läden zuordnen
-            </a>
-          )}
-          {here && open.length > 0 && storeHead("bi-cart3", "Auf der Liste")}
-          {rows(s.items, (g) => row(g, false, s.id))}
-        </Fragment>
-      ))}
+      {open.some((g) => storeNames(storesOf(g), stores).length === 0) && (
+        <a className="btn wide" href={routeHash(ASSIGN)}>
+          Läden zuordnen
+        </a>
+      )}
+      {here && open.length > 0 && storeHead("bi-cart3", "Auf der Liste")}
+      {rows(open, (g) => row(g))}
       {done.length > 0 && (
         <>
           <div className="section-head">

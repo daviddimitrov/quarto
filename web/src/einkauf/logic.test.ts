@@ -6,6 +6,7 @@ import {
   einkaufRoute,
   emptyIngredient,
   formatQty,
+  shortQty,
   ingredientForms,
   matchSuggestions,
   norm,
@@ -29,7 +30,6 @@ import {
   toggleStore,
   storeNames,
   articles,
-  groupByStore,
   groupRecipes,
 } from "./logic";
 
@@ -61,6 +61,15 @@ describe("quantities", () => {
     expect(formatQty(1, "Packung")).toBe("1 Packung");
     expect(formatQty(null, "g")).toBe("");
     expect(formatQty(undefined)).toBe("");
+  });
+
+  it("shortens amounts for the shopping list", () => {
+    expect(shortQty(6, "Stück")).toBe("6×");
+    expect(shortQty(3)).toBe("3×");
+    expect(shortQty(1, "Stück")).toBe("");
+    expect(shortQty(1, "TL")).toBe("1 TL");
+    expect(shortQty(1.5, "kg")).toBe("1,5 kg");
+    expect(shortQty(null)).toBe("");
   });
 
   it("parses amounts", () => {
@@ -295,14 +304,8 @@ describe("stores", () => {
     expect(toggleStore(["dm"], "dm")).toEqual([]);
   });
 
-  it("lists every line once in its first store, those without a store last", () => {
-    const items = [{ stores: ["dm", "rossmann"] }, { stores: ["weg"] }, {}, { stores: ["dm"] }];
-    expect(groupByStore(items, stores).map((s) => [s.name, s.items])).toEqual([
-      ["Rossmann", [{ stores: ["dm", "rossmann"] }]],
-      ["dm", [{ stores: ["dm"] }]],
-      ["Ohne Laden", [{ stores: ["weg"] }, {}]],
-    ]);
-    expect(storeNames(["dm", "rossmann"], stores)).toEqual(["Rossmann", "dm"]);
+  it("names stores in their fixed order and skips deleted ones", () => {
+    expect(storeNames(["dm", "weg", "rossmann"], stores)).toEqual(["Rossmann", "dm"]);
   });
 
   it("collects all articles with their origin", () => {
