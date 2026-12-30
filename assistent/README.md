@@ -2,7 +2,8 @@
 
 Ordnet neue Einkaufsartikel einer Ladenkategorie zu, damit die Einkaufsliste nach Supermarkt-Gängen gruppiert ist,
 liest importierte Rezepte (Zutaten einer Rezeptseite, Seitentext oder Foto einer Kochbuchseite, siehe `rezept.py` und
-einkauf/README.md) und schreibt auf Knopfdruck den Rückblick im Check Up des Finanz-Abschlusses. Mehr macht die KI in
+einkauf/README.md) liest Bestellmails für To-Do
+und schreibt auf Knopfdruck den Rückblick im Check Up des Finanz-Abschlusses. Mehr macht die KI in
 Quarto nicht: Der Assistent mit Tab, Spracheingabe (Amazon Transcribe) und Siri-Kurzbefehl
 wurde am 04.12.2026 wieder entfernt, weil die Spracheingabe zu teuer war (mindestens 15 Sekunden Abrechnung pro Aufnahme).
 
@@ -13,6 +14,7 @@ assistent/
 │   ├── kategorie.py  Prompt, Schema und Prüfung der Zuordnung
 │   ├── rueckblick.py Prompt und Schema für den Monatsrückblick (Finanzen)
 │   ├── rezept.py     Prompt, Schema und Prüfung für den Rezept-Import
+│   ├── bestellung.py Prompt, Schema und Prüfung für Bestellmails (To-Do)
 │   ├── claude.py     Aufruf von Claude Haiku (5.5, sonst 4.5) über Amazon Bedrock, Kosten pro Anfrage
 │   └── budget.py     harte Monatsgrenze
 └── infra/            CDK (Python), Stack QuartoAssistent: Lambda „quarto-assistent“, Zählertabelle
@@ -39,6 +41,9 @@ rechnet Finanzen selbst aus, Claude formuliert daraus nur drei bis fünf Sätze:
 
 Antwort `{"saetze": ["…", "…"]}` oder `{"error": "budget" | "zugang" | "fehler" | "fakten"}`. Finanzen speichert die Sätze
 am Monat, erneutes Öffnen kostet also nichts.
+
+Die To-Do-Lambda ruft sie je Bestellmail auf (`{"aktion": "bestellung", "von", "betreff", "datum", "text"}`), Antwort siehe
+`bestellung.py`. Der Mailtext wird nicht gespeichert und nicht geloggt.
 
 ## Kosten
 

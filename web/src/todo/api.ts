@@ -9,7 +9,7 @@ import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
 import type { Ort } from "./wetter";
-import type { AufbruchData, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Profile, PushEinstellungen, RetroAntworten, RetroData, RetroGespraech, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, Bestellung, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Profile, PushEinstellungen, RetroAntworten, RetroData, RetroGespraech, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -314,6 +314,16 @@ export class TodoApi {
   /** Plan speichern, das To-do vor einem Wechsel abhaken (`wechsel` = erster Tag der Phase) oder das Bauchtagebuch schalten. */
   async changeBauch(body: { plan: string } | { wechsel: string } | { aus: boolean }): Promise<Bauchtagebuch> {
     return this.request<Bauchtagebuch>("PUT", await this.userPath("/bauchtagebuch"), body);
+  }
+
+  // ---------- Bestellungen ----------
+
+  async bestellungen(): Promise<Bestellung[]> {
+    return this.request<Bestellung[]>("GET", await this.userPath("/bestellungen"));
+  }
+
+  async bestellungAntwort(id: string, antwort: "behalten" | "zurueck"): Promise<Bestellung[]> {
+    return this.request<Bestellung[]>("PUT", await this.userPath(`/bestellungen/${safeId(id)}`), { antwort });
   }
 
   // ---------- Morgen planen ----------

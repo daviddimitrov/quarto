@@ -236,6 +236,17 @@ describe("TodoApi", () => {
     ]);
   });
 
+  it("reads open orders and answers one", async () => {
+    const fetch = mockFetch();
+    const api = new TodoApi(config, () => "david");
+    await api.bestellungen();
+    await api.bestellungAntwort("b1", "zurueck");
+    expect(calls(fetch).slice(1)).toEqual([
+      ["/api/todo/user/7/bestellungen", "GET"],
+      ["/api/todo/user/7/bestellungen/b1", "PUT"],
+    ]);
+  });
+
   it("reads, saves and changes the second diary", async () => {
     const fetch = mockFetch();
     const api = new TodoApi(config, () => "david");

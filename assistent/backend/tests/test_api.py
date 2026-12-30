@@ -197,3 +197,44 @@ def test_mengen():
     assert rezept._menge(-1) is None
     assert rezept._menge(0.3333) == 0.333
     assert rezept.ergebnis(None, UNITS, [], False) is None
+
+
+MAIL = {
+    "aktion": "bestellung",
+    "von": "Shop <a@example.com>",
+    "betreff": "Rechnung",
+    "datum": "2027-03-01",
+    "text": "Hi",
+}
+BESTELLUNG = {
+    "art": "rechnung",
+    "shop": " Zalando ",
+    "nummer": "100-1",
+    "betrag": 89.95,
+    "zu_bezahlen": True,
+    "bezahlen_bis": "2027-03-15",
+    "rueckgabe_bis": "bald",
+    "rueckgabe_tage": 0,
+    "rueckgabe_moeglich": True,
+}
+
+
+def test_bestellung(budget):
+    deps = deps_with(budget, data=BESTELLUNG)
+    assert api.handler(MAIL, deps=deps) == {
+        "bestellung": {**BESTELLUNG, "shop": "Zalando", "rueckgabe_bis": None, "rueckgabe_tage": None}
+    }
+    assert "Datum: 2027-03-01\n\nHi" in deps.claude.calls[0]["user"]
+
+
+def test_bestellung_keine(budget):
+    for data in (None, {**BESTELLUNG, "art": "sonstiges"}, {**BESTELLUNG, "shop": " "}):
+        assert api.handler(MAIL, deps=deps_with(budget, data=data)) == {"bestellung": None}
+    assert api.handler({**MAIL, "text": ""}, deps=deps_with(budget)) == {"bestellung": None}
+
+
+def test_bestellung_fehler(budget):
+    assert api.handler(MAIL, deps=deps_with(budget, error=NoAccess("x"))) == {"fehler": "kein-zugang"}
+    assert api.handler(MAIL, deps=deps_with(budget, error=Failed("x"))) == {"fehler": "fehler"}
+    budget.add(Decimal("5"))
+    assert api.handler(MAIL, deps=deps_with(budget)) == {"fehler": "budget"}

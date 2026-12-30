@@ -48,12 +48,12 @@ test('Zeitpläne nach deutscher Zeit, auch der Nachtlauf', () => {
   });
 });
 
-test('Nur /quick ist ohne Cognito erreichbar', () => {
+test('Nur /quick und /bestellmail sind ohne Cognito erreichbar', () => {
   const routes = template.findResources('AWS::ApiGatewayV2::Route');
   const open = Object.values(routes).filter(
     (r) => (r as { Properties: { AuthorizationType?: string } }).Properties.AuthorizationType !== 'JWT',
   );
-  expect(open.map((r) => (r as { Properties: { RouteKey: string } }).Properties.RouteKey)).toEqual(['POST /quick']);
+  expect(open.map((r) => (r as { Properties: { RouteKey: string } }).Properties.RouteKey)).toEqual(['POST /quick', 'POST /bestellmail']);
 });
 
 test('Pool-ID und Client-ID stehen für den Finanz-Stack in SSM', () => {
@@ -94,10 +94,13 @@ test('Logs der Lambdas werden nach einem Monat gelöscht', () => {
   }
 });
 
-test('API ist gedrosselt, /quick besonders eng', () => {
+test('API ist gedrosselt, ohne Cognito besonders eng', () => {
   template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
     DefaultRouteSettings: { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 50 },
-    RouteSettings: { 'POST /quick': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 } },
+    RouteSettings: {
+      'POST /quick': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 },
+      'POST /bestellmail': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 },
+    },
   });
 });
 

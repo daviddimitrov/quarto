@@ -1,0 +1,5 @@
+.best-karte { margin: 0 0 8px; padding: 14px 16px; border-radius: var(--r-karte); background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; border: 1.5px solid transparent; }
+.best-karte strong { display: block; font-size: var(--fs-text); font-weight: 600; }
+.best-karte small { display: block; margin-top: 3px; font-size: var(--fs-klein); color: var(--muted); }
+.best-karte div { display: flex; gap: 8px; margin-top: 12px; }
+.best-karte .btn { flex: 1; min-height: 44px; padding: 8px 10px; white-space: nowrap; }

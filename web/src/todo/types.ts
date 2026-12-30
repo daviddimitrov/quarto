@@ -48,6 +48,15 @@ export interface Task {
 /** PUT-Body: Felder der Aufgabe, dazu ein einzelner Unteraufgaben-Haken. */
 export type TaskPatch = Partial<Task> & { subtaskDone?: { id: string; done: boolean } };
 
+/** Bestellung mit der offenen Frage „Behalten oder zurück?“. `geschaetzt`: Die Frist stand nicht in der Mail. */
+export interface Bestellung {
+  id: string;
+  shop: string;
+  betrag: number | null;
+  bis: string;
+  geschaetzt: boolean;
+}
+
 /** Heute Erledigtes (`GET /tasks/done`). */
 export interface DoneItem {
   id: string;

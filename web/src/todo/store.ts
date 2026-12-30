@@ -15,7 +15,7 @@ import type { Glueck } from "./gluecksmomente";
 import type { Bauchtagebuch } from "./bauchtagebuch";
 import type { Tagebuch } from "./tagebuch";
 import type { Plan } from "./morgen";
-import type { DoneItem, Kontext, Profile, Tageszeit, Task, TaskPatch } from "./types";
+import type { Bestellung, DoneItem, Kontext, Profile, Tageszeit, Task, TaskPatch } from "./types";
 import { darf } from "../rechte";
 
 export const UNDO_MS = 5000;
@@ -81,6 +81,7 @@ export interface TodoState {
   glueck: Glueck | null;
   tagebuch: Tagebuch | null;
   bauch: Bauchtagebuch | null;
+  bestellungen: Bestellung[] | null;
   plan: Plan | null;
   pending: Pending | null;
   alts: Alts | null;
@@ -103,6 +104,7 @@ type Api = Pick<
   | "glueck"
   | "tagebuch"
   | "bauch"
+  | "bestellungen"
   | "plan"
   | "replacements"
   | "action"
@@ -115,7 +117,7 @@ type Api = Pick<
 type Snapshot = Pick<TodoState, "today" | "long" | "done" | "all">;
 type ListKey = "today" | "long";
 
-const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch", "glueck", "tagebuch", "bauch", "plan"] as const;
+const CACHED = ["today", "long", "evergreens", "done", "profile", "aufbruch", "glueck", "tagebuch", "bauch", "bestellungen", "plan"] as const;
 
 const settle = <T>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined);
 
@@ -152,6 +154,7 @@ export class TodoStore {
       glueck: this.read<Glueck>("glueck"),
       tagebuch: this.read<Tagebuch>("tagebuch"),
       bauch: this.read<Bauchtagebuch>("bauch"),
+      bestellungen: this.read<Bestellung[]>("bestellungen"),
       plan: this.read<Plan>("plan"),
       pending: null,
       alts: null,
@@ -204,6 +207,10 @@ export class TodoStore {
     this.set({ bauch });
   }
 
+  setBestellungen(bestellungen: Bestellung[]): void {
+    this.set({ bestellungen });
+  }
+
   setPlan(plan: Plan): void {
     this.set({ plan });
   }
@@ -254,6 +261,7 @@ export class TodoStore {
       take(this.api.glueck(), (glueck) => ({ glueck })),
       take(this.api.tagebuch(), (tagebuch) => ({ tagebuch })),
       take(this.api.bauch(), (bauch) => ({ bauch })),
+      take(this.api.bestellungen(), (bestellungen) => ({ bestellungen })),
       take(this.api.plan(), (plan) => ({ plan })),
     ])
       .then(() => undefined)

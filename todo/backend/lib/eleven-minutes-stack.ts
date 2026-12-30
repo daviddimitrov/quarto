@@ -98,6 +98,11 @@ export class ElevenMinutesStack extends cdk.Stack {
       parameterName: '/quarto/google-kalender',
     });
 
+    // Schlüssel des Apps Scripts für Bestellmails, einmalig von Hand angelegt (siehe README)
+    const bestellmail = ssm.StringParameter.fromSecureStringParameterAttributes(this, 'Bestellmail', {
+      parameterName: '/quarto/bestellmail',
+    });
+
     const common = {
       runtime: lambda.Runtime.PYTHON_3_13,
       architecture: lambda.Architecture.ARM_64,
@@ -159,6 +164,14 @@ export class ElevenMinutesStack extends cdk.Stack {
     table.grantReadWriteData(mediaFn);
     vapid.grantRead(apiFn);
     kalender.grantRead(apiFn);
+    bestellmail.grantRead(apiFn);
+    // Bestellmails liest der KI-Assistent (Stack QuartoAssistent)
+    apiFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.formatArn({ service: 'lambda', resource: 'function', resourceName: 'quarto-assistent', arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
+      }),
+    );
     tmdbToken.grantRead(apiFn);
     tmdbToken.grantRead(pushFn);
     vapid.grantRead(pushFn);
@@ -398,6 +411,8 @@ export class ElevenMinutesStack extends cdk.Stack {
       ['/user/{userId}/redistribute', [M.POST]],
       ['/user/{userId}/tasks/replacements', [M.GET]],
       ['/user/{userId}/tasks/done', [M.GET]],
+      ['/user/{userId}/bestellungen', [M.GET]],
+      ['/user/{userId}/bestellungen/{bestellId}', [M.PUT]],
       ['/user/{userId}/aufbruch', [M.GET, M.PUT, M.DELETE]],
       ['/user/{userId}/aufbruch/steps', [M.PUT]],
       ['/user/{userId}/tickets', [M.GET, M.POST]],
@@ -452,14 +467,17 @@ export class ElevenMinutesStack extends cdk.Stack {
 
     // Siri-Kurzbefehl: ohne Cognito, geprüft wird ein eigener Schlüssel in api.py
     const [quickRoute] = api.addRoutes({ path: '/quick', methods: [M.POST], integration });
+    // Bestellmails vom Apps Script, ebenso mit eigenem Schlüssel
+    const [mailRoute] = api.addRoutes({ path: '/bestellmail', methods: [M.POST], integration });
 
     // Drosselung: genug für Polling, mehrere Geräte und schnelles Abhaken, aber Missbrauch kostet kein Geld
     const stage = api.defaultStage!.node.defaultChild as apigw.CfnStage;
     stage.defaultRouteSettings = { throttlingRateLimit: 20, throttlingBurstLimit: 50 };
-    // Der Siri-Zugang ohne Cognito bekommt ein enges Limit, ein Kurzbefehl braucht höchstens einen Aufruf
+    // Die Zugänge ohne Cognito bekommen ein enges Limit: Ein Kurzbefehl braucht einen Aufruf, das Skript schickt nacheinander
     // RouteSettings ist in CloudFormation eine freie Map, daher Schlüssel wie im Template
-    stage.routeSettings = { 'POST /quick': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 } };
-    stage.node.addDependency(quickRoute);
+    const eng = { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5 };
+    stage.routeSettings = { 'POST /quick': eng, 'POST /bestellmail': eng };
+    stage.node.addDependency(quickRoute, mailRoute);
 
     // Für CloudFront im Stack QuartoWeb (/api/todo/*)
     new ssm.StringParameter(this, 'ApiHostParam', {

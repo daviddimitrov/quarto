@@ -170,6 +170,25 @@ Wichtig beim lokalen Deploy: vorher `export TMDB_TOKEN=…` setzen, sonst wird d
 
 Wer die Adresse kennt, kann die Termine lesen, deshalb steht sie nur in SSM. Ist sie doch bekannt geworden: Bereitstellung in Apps Script archivieren, neu anlegen, Parameter ändern. Fehlt der Parameter, zeigt die App keine Termine. Abgefragt wird nur für das Hauptkonto (`HAUSHALT_USER`), gespeichert wird nichts.
 
+### Bestellmails
+
+Aus Bestellmails werden To-dos (`bestellungen.py`). Quarto hat keinen Zugang zum Postfach: Ein Apps Script im eigenen Google-Konto ([`bestellmails.gs`](todo/backend/bestellmails.gs)) sucht stündlich mit reinem Leserecht nach neuen Bestellmails und schickt nur diese an `POST /bestellmail`. Claude Haiku (`quarto-assistent`) liest Shop, Nummer, Betrag und Fristen heraus. Nur die werden gespeichert, die Mail nicht. Mails von vor der Einrichtung bleiben außen vor.
+
+- **Bezahlen:** Ist etwas selbst zu bezahlen, steht „Shop bezahlen (Betrag)“ am nächsten Tag auf Heute, mit Zahlungsziel als Deadline (ohne Angabe 14 Tage), bis es abgehakt ist.
+- **Behalten oder zurück?** 5 Tage nach der Versandmail (ohne Versandmail 10 Tage nach der Bestellung) fragt eine Karte oben auf Heute. „Etwas zurück“ legt „Shop zurückschicken“ an und nennt ein offenes Bezahl-To-do „(minus Rückgabe)“. Ohne Antwort verschwindet die Frage nach der Frist.
+- **Frist:** aus der Mail, sonst 14 Tage ab Versand, angezeigt als „ca.“.
+- „Nicht heute“ schiebt diese To-dos nur auf den nächsten Tag. Eine Storno-Mail löscht Bestellung und To-dos.
+
+Einrichten:
+
+1. Schlüssel anlegen: `KEY=$(openssl rand -hex 24); aws ssm put-parameter --region eu-central-1 --name /quarto/bestellmail --type SecureString --value "$KEY"; echo $KEY`
+2. Auf script.google.com ein neues, eigenes Projekt anlegen und `bestellmails.gs` einfügen. Unter Projekteinstellungen „appsscript.json im Editor anzeigen“ einschalten und dort den Block aus dem Kopf der Datei einfügen.
+3. Unter Projekteinstellungen → Skripteigenschaften `SCHLUESSEL` mit dem Wert aus Schritt 1 anlegen.
+4. `testen` ausführen: listet die Betreffzeilen, die das Skript in den letzten 30 Tagen geschickt hätte, schickt aber nichts.
+5. `einrichten` ausführen: startet den stündlichen Lauf ab jetzt. `ausschalten` beendet ihn.
+
+Ist der Schlüssel bekannt geworden: Parameter mit `--overwrite` und Skripteigenschaft ändern.
+
 ### Cognito
 
 - User Pool `quarto`, Selbstregistrierung aus, Login nur per Benutzername, Groß- und Kleinschreibung egal
@@ -421,6 +440,9 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PUT /user/{userId}/auszeit` | `auszeit_put` | Urlaub und Reise setzen oder beenden, `zuhause` je Aufgabe |
 | `POST /user/{userId}/quick-key` | `create_quick_key` | neuen Schlüssel für den Siri-Kurzbefehl erzeugen |
 | `POST /quick` | `quick_add` | Siri-Kurzbefehl, ohne Cognito, siehe unten |
+| `POST /bestellmail` | `bestellmail` | Bestellmail vom Apps Script, ohne Cognito, Schlüssel im Header `X-Quarto-Key` |
+| `GET /user/{userId}/bestellungen` | `bestellungen_get` | offene Fragen „Behalten oder zurück?“ |
+| `PUT /user/{userId}/bestellungen/{bestellId}` | `bestellungen_put` | `{"antwort": "behalten" \| "zurueck"}` |
 | `GET /media/search?q=` | `media_search` | Filme und Serien bei TMDB suchen |
 | `GET /media/tv/{tmdbId}/seasons` | `media_seasons` | Staffeln einer Serie mit Startdatum |
 | `GET /user/{userId}/media` | `media_list` | eigene und gemeinsame Liste Kino & TV (`shared`, eigene `rating`/`year`, `others` = Herzen der anderen) |
@@ -533,7 +555,7 @@ Ein PUT ändert nur die mitgeschickten Felder. Das Frontend schickt beim Abhaken
 
 ### Siri-Kurzbefehl
 
-`POST /quick` ist die einzige Route ohne JWT-Authorizer, weil ein Kurzbefehl kein Cognito-Token erneuern kann. Stattdessen prüft `api.py` den Header `X-Quarto-Key`:
+`POST /quick` läuft (wie `POST /bestellmail`) ohne JWT-Authorizer, weil ein Kurzbefehl kein Cognito-Token erneuern kann. Stattdessen prüft `api.py` den Header `X-Quarto-Key`:
 
 - Auf der Konto-Seite erzeugt „Schlüssel erzeugen“ einen zufälligen Schlüssel (`secrets.token_urlsafe`). Gespeichert wird nur sein SHA-256-Hash im Profil, der Schlüssel selbst wird genau einmal angezeigt. Ein neuer Schlüssel macht den alten ungültig.
 - Der Kurzbefehl schickt `{"text": "…"}`. `quick_add` erkennt an festen Wörtern, was gemeint ist, und prüft in dieser Reihenfolge:

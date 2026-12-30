@@ -1,7 +1,8 @@
-"""Lambda-Handler: Ladenkategorien und Rezept-Import für Einkauf, Monatsrückblick für Finanzen.
+"""Lambda-Handler: Ladenkategorien und Rezept-Import für Einkauf, Monatsrückblick für Finanzen, Bestellmails für To-Do.
 
 Aufgerufen wird sie nur direkt von anderen Lambdas: Einkauf mit {"aktion": "kategorie", …} (kategorie.py) oder
-{"aktion": "rezept", …} (rezept.py), Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py).
+{"aktion": "rezept", …} (rezept.py), Finanzen mit {"aktion": "rueckblick", …} (rueckblick.py),
+To-Do mit {"aktion": "bestellung", …} (bestellung.py).
 Es gibt kein HTTP API.
 """
 
@@ -9,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from assistent import kategorie, rezept, rueckblick
+from assistent import bestellung, kategorie, rezept, rueckblick
 from assistent.budget import Budget
 from assistent.claude import Claude, Failed, NoAccess
 
@@ -79,6 +80,22 @@ def import_recipe(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     return {"rezept": result, "usd": float(answer.cost)}
 
 
+def read_order(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
+    content = bestellung.prompt(event)
+    if content is None:
+        return {"bestellung": None}
+    if deps.budget.exhausted():
+        return {"fehler": "budget"}
+    try:
+        answer = deps.claude.ask(bestellung.SYSTEM, content, bestellung.schema(), max_tokens=1000, timeout=18.0)
+    except NoAccess:
+        return {"fehler": "kein-zugang"}
+    except Failed:
+        return {"fehler": "fehler"}
+    deps.budget.add(answer.cost)
+    return {"bestellung": bestellung.ergebnis(answer.data)}
+
+
 _deps: Deps | None = None
 
 
@@ -93,4 +110,6 @@ def handler(event: dict[str, Any], context: Any = None, deps: Deps | None = None
         return review(event, deps)
     if event.get("aktion") == "rezept":
         return import_recipe(event, deps)
+    if event.get("aktion") == "bestellung":
+        return read_order(event, deps)
     return {"error": "unbekannte Aktion"}

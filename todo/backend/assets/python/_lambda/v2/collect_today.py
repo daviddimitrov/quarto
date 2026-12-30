@@ -226,7 +226,9 @@ def auswahl(plan, tasks, day, budget):
         t["SK"]
         for t in frei
         if t.get("spontan")
-        and (t.get("today") == 1 or (t.get("due_date") and t["due_date"] <= day.isoformat()))
+        and (
+            t.get("today") == 1 or (t["due_date"] <= day.isoformat() if t.get("due_date") else bool(t.get("deadline")))
+        )
         and (kontext(t) == "privat" or day.weekday() < 5)
     )
     return chosen, total, work, deadline_tasks
@@ -253,16 +255,25 @@ def collect_for_user(user_id, nightly):
     base = int(profile.get("default_duration", 15))
     maximum = int(profile.get("max_duration", 30))
     if nightly:
+        alt = (now.date() - timedelta(days=120)).isoformat()
         # Erledigt-Einträge von gestern und älter braucht niemand mehr.
         # ARBEIT#: Reste des zurückgebauten Deloitte-Connectors (Dez. 2026), werden einmal mit aufgeräumt.
         for old in (
             i
             for i in items
-            if (i["SK"].startswith(("DONE#", PLAN)) and i["SK"][5:15] < today) or i["SK"].startswith("ARBEIT#")
+            if (i["SK"].startswith(("DONE#", PLAN)) and i["SK"][5:15] < today)
+            or i["SK"].startswith("ARBEIT#")
+            # Bestellungen braucht nach der längsten üblichen Rückgabefrist niemand mehr
+            or (i["SK"].startswith("BESTELLUNG#") and i["bestellt"] < alt)
         ):
             table.delete_item(Key={"PK": pk, "SK": old["SK"]})
-        # Kopie eines Evergreens nach „Nicht heute“: ohne Termin käme sie nie zurück, der Evergreen selbst bleibt
-        reste = [t for t in tasks if t.get("spontan") and t.get("today") != 1 and not t.get("due_date")]
+        # Kopie eines Evergreens nach „Nicht heute“: ohne Termin käme sie nie zurück, der Evergreen selbst bleibt.
+        # Mit Deadline (bestellungen.py) kommt sie am nächsten Tag wieder, siehe auswahl.
+        reste = [
+            t
+            for t in tasks
+            if t.get("spontan") and t.get("today") != 1 and not t.get("due_date") and not t.get("deadline")
+        ]
         for t in reste:
             table.delete_item(Key={"PK": pk, "SK": t["SK"]})
         tasks = [t for t in tasks if t not in reste]

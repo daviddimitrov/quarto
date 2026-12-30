@@ -12,6 +12,7 @@ import { PlanCard, PlanSheet } from "./Morgen";
 import { PLAN_ID, planDay, planDone, planFor, planTasks } from "./morgen";
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
 import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
+import { BestellFrage } from "./Bestellungen";
 import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wechselId } from "./bauchtagebuch";
 import { TagebuchSeite, TagebuchSheet } from "./Tagebuch";
 import { Tickets } from "./Tickets";
@@ -541,6 +542,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
           <div className={`columns tab-${tab}`}>
             <section className="col-today">
+              {state.bestellungen?.map((b) => <BestellFrage key={b.id} bestellung={b} api={api} store={store} />)}
               <div className="list" ref={todayRef}>
                 {state.today === null && <Skeleton rows={6} />}
                 {state.today !== null && tasks.length === 0 &&
