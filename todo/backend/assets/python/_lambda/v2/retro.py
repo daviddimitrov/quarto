@@ -144,7 +144,7 @@ def todo_id(nr):
 
 
 def todo_anlegen(nr):
-    """Einmaliges To-do ohne Datum für alle mit To-Do-Bereich. Beim Ausfüllen hakt api.py es ab."""
+    """Einmaliges To-do ohne Datum für alle mit To-Do-Bereich. Nach dem Gespräch hakt api.py es ab."""
     for uid, _ in teilnehmer(bereich="todo"):
         pk = f"USER#{uid}"
         ordnung = max((i.get("ordnung", 0) for i in query_all(pk) if i["SK"].startswith("TASK#")), default=0) + 1000
@@ -153,7 +153,7 @@ def todo_anlegen(nr):
                 "PK": pk,
                 "SK": f"TASK#{todo_id(nr)}",
                 "id": todo_id(nr),
-                "name": "Retro ausfüllen",
+                "name": "Retro machen",
                 "kontext": "privat",
                 "long_term": True,
                 "spontan": False,

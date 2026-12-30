@@ -1318,15 +1318,16 @@ def retro_saved(p, save, *args):
 
 
 def retro_antworten(p, body):
-    antwort = retro_saved(p, retro.save_antworten, p["userId"], body)
-    if antwort[0] == 200 and body.get("fertig") is True:
-        # Schon von Hand abgehakt: set_done findet nichts, das ist in Ordnung
-        set_done({**p, "taskId": retro.todo_id(body["nr"])}, {})
-    return antwort
+    return retro_saved(p, retro.save_antworten, p["userId"], body)
 
 
 def retro_gespraech(p, body):
-    return retro_saved(p, retro.save_gespraech, body)
+    antwort = retro_saved(p, retro.save_gespraech, body)
+    if antwort[0] == 200 and body.get("fertig") is True:
+        # Bei allen, egal an wessen Handy. Schon von Hand abgehakt: set_done findet nichts, das ist in Ordnung
+        for uid, _ in retro.teilnehmer(bereich="todo"):
+            set_done({"userId": uid, "taskId": retro.todo_id(body["nr"])}, {})
+    return antwort
 
 
 def retro_wochen(p, body):
