@@ -29,6 +29,8 @@ import { Geschenke } from "./Geschenke";
 import { Kinder, KinderEinstellungen } from "./Kinder";
 import { Kino } from "./Kino";
 import { Konto, KontoEinfach } from "./Konto";
+import { KomboBlitz, komboEinschlag } from "./Kombo";
+import { komboWeiter, type Kombo } from "./kombo";
 import { updateBadge } from "./push";
 import type { TodoStore } from "./store";
 import type { Media, Task } from "./types";
@@ -200,6 +202,8 @@ type Ref = React.RefObject<HTMLDivElement | null>;
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const KOMBO_KEY = "quarto.kombo";
+
 const CONFETTI_COLORS = ["#7B6CF6", "#EC4FA8", "#FFA84D"];
 
 /** Kurzer Konfetti-Regen in den Logo-Farben, wenn die letzte Aufgabe des Tages abgehakt ist. */
@@ -263,6 +267,17 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   useEffect(() => setLohn([]), [view]);
   // Rückgängig gemacht: steht wieder normal in der Liste
   useEffect(() => setLohn((l) => (l.some((t) => store.find(String(t.id))?.today === 1) ? l.filter((t) => store.find(String(t.id))?.today !== 1) : l)), [store, state.today]);
+  // Kombo gilt je Gerät und läuft weiter, wenn die App zu ist
+  const [kombo, setKombo] = useState<Kombo | null>(() => JSON.parse(localStorage.getItem(KOMBO_KEY) ?? "null"));
+  useEffect(() => localStorage.setItem(KOMBO_KEY, JSON.stringify(kombo)), [kombo]);
+  // Rückgängig nimmt auch die Kombo-Stufe zurück
+  const vorKombo = useRef<{ id: string; kombo: Kombo | null } | null>(null);
+  useEffect(() => {
+    const vor = vorKombo.current;
+    if (!vor || store.find(vor.id)?.today !== 1) return;
+    vorKombo.current = null;
+    setKombo(vor.kombo);
+  }, [store, state.today]);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [weekOpen, setWeekOpen] = useState(false);
@@ -366,6 +381,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
       store.run("done", [String(task.id)]);
       setLohn((l) => [...l.filter((t) => t.id !== task.id), task]);
+      if (view !== "heute") return;
+      const next = komboWeiter(kombo, rest.filter((t) => !fixed(t) && String(t.id) !== String(task.id)), Date.now());
+      vorKombo.current = { id: String(task.id), kombo };
+      setKombo(next);
+      if (next.stufe > 1) komboEinschlag(next.stufe);
     },
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
     onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),
@@ -492,7 +512,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
 
           {/* Einstellungen haben je Unterseite einen eigenen Titel */}
           {view !== "konto" && view !== "einstellungen" && (
-            <PageHead title={TITLES[view]} meta={heute && formatDay(startOfToday())} />
+            <PageHead title={TITLES[view]} meta={heute && <>{kombo && <KomboBlitz kombo={kombo} />}{formatDay(startOfToday())}</>} />
           )}
 
           {heute &&
