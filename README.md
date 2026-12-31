@@ -64,6 +64,7 @@ Apple / Google Push-Dienst ──► Service Worker (sw.js) ──► Mitteilung
 - **Backend:** AWS CDK Stack in eu-central-1 mit HTTP API, zwei Python-Lambdas, einer DynamoDB-Tabelle und einem Cognito User Pool.
 - **Nachtlauf:** Der Collector stellt jede Nacht die Heute-Liste neu zusammen, und berechnet das Budget. Per Evergreen angelegte To-dos bleiben stehen, bis sie erledigt sind.
 - **Tagesgrenze 2 Uhr:** Bis 2 Uhr nachts gilt noch der Vortag. Wer um 0:30 die Zahnseide abhakt, erledigt sie für den Vortag: Sie zählt dort, und die nächste Fälligkeit wird ab dem Vortag berechnet. Backend (`api.today()`, Collector) und Frontend (Datum oben, „morgen“/„-1d“) nutzen dieselbe Grenze.
+- **Nacht-Modus:** Von 2 bis 5 Uhr zeigt der Reiter Heute nur Mond, Sterne und „Gute Nacht“ (`Nacht.tsx`), keine To-dos. Um 2 Uhr beginnt der neue Tag, die Liste füllt aber erst der Nachtlauf um 3 Uhr, und ein Haken würde schon für den neuen Tag zählen. Planen und die anderen Seiten bleiben nutzbar.
 - **Benachrichtigungen:** `push.py` schickt per Web Push kurze Mitteilungen, für To-Do morgens die Zahl der wichtigen To-dos und abends, was noch offen ist.
 
 ## Repository

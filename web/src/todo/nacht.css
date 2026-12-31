@@ -1,0 +1,7 @@
+/* Heute von 2 bis 5 Uhr */
+.col-today.nacht > :not(.nacht-bild) { display: none; }
+.nacht-bild { position: relative; max-width: 420px; margin: 0 auto; text-align: center; }
+.nacht-bild svg { display: block; width: 100%; }
+.nacht-bild h2, .nacht-bild p { position: absolute; left: 0; right: 0; margin: 0; }
+.nacht-bild h2 { top: 58%; font-size: 32px; line-height: 1.25; background: linear-gradient(90deg, #5B8CFF, #B37BFF) center / 190px no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nacht-bild p { top: 69%; font-size: var(--fs-text); color: var(--muted); }

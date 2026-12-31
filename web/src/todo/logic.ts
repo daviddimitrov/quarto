@@ -97,6 +97,9 @@ export function waitsForEvening(t: Task, now: Date = new Date(), from = "18:00")
   return t.tageszeit === "abends" && mins >= 120 && mins < h * 60 + m;
 }
 
+/** Nacht-Modus von 2 bis 5 Uhr: Der neue Tag läuft schon, seine Liste kommt aber erst mit dem Nachtlauf um 3 Uhr. */
+export const istNacht = (now: Date = new Date()) => now.getHours() >= 2 && now.getHours() < 5;
+
 export const isWork = (t: { kontext?: string }) => (t.kontext ?? "privat") === "arbeit";
 
 /** Rechte Spalte einer Zeile in Heute: Deadline, Überfälligkeit, Dauer. */

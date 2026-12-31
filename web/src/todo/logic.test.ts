@@ -12,6 +12,7 @@ import {
   sortByOrdnung,
   sortToday,
   waitsForEvening,
+  istNacht,
   hasDue,
   subProgress,
   toDoneItem,
@@ -134,6 +135,13 @@ describe("sortToday", () => {
       task({ id: "x", nach: "weg" }),
     ];
     expect(sortToday(list).map((t) => t.id)).toEqual(["a", "m", "j", "m2", "x"]);
+  });
+});
+
+describe("istNacht", () => {
+  it("gilt von 2 bis vor 5 Uhr", () => {
+    const at = (h: number, m: number) => istNacht(new Date(2026, 11, 31, h, m));
+    expect([at(1, 59), at(2, 0), at(4, 59), at(5, 0)]).toEqual([false, true, true, false]);
   });
 });
 
