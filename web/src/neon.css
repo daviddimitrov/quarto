@@ -478,20 +478,20 @@ input.switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .quer .quer-text { font-size: 32px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; background: linear-gradient(90deg, #7B8CFF, #B37BFF 30%, #FF5FB4 62%, #FFB84D); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .quer .quer-name { margin-top: 12px; font-size: 16px; font-weight: 600; color: var(--muted); }
 
-/* Belohnung beim Abhaken: Lichtkugel fliegt zur Meldung, dort zählt die freie Zeit groß hoch */
+/* Belohnung beim Abhaken: die Karte füllt sich mit Licht, die freie Zeit zählt groß hoch */
 .lohn-funke, .lohn-welle { position: fixed; z-index: 85; pointer-events: none; border-radius: 50%; }
 .lohn-funke { background: currentColor; box-shadow: 0 0 10px currentColor; }
-.lohn-kugel { background: #fff; box-shadow: 0 0 26px 8px currentColor; }
 .lohn-welle { border: 3px solid #fff; box-shadow: 0 0 24px var(--glow), inset 0 0 18px var(--glow); }
-.toast.lohn { flex-wrap: nowrap; gap: 14px; padding: 16px 16px 18px !important; animation: lohn-an .38s ease-out; }
-.toast.lohn::before { display: none; }
-.lohn-zahl { flex: none; font-size: 76px; line-height: .95; font-weight: 800; letter-spacing: -.05em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 26px rgba(255,255,255,.55); animation: lohn-zahl .13s ease-out; }
+.row.lohn { position: relative; flex: none; height: 78px; animation: lohn-auf .42s ease-out; }
+.lohn-glanz { position: absolute; inset: -1.5px; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 18px; border-radius: inherit; background: var(--gr); box-shadow: 0 0 34px -2px var(--glow); overflow: hidden; animation: lohn-licht .38s cubic-bezier(.3, .1, .2, 1); }
+.lohn-zahl { flex: none; font-size: 56px; line-height: .95; font-weight: 800; letter-spacing: -.05em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(255,255,255,.55); animation: lohn-zahl .13s ease-out; }
 .lohn-zahl.voll { animation: lohn-voll .42s cubic-bezier(.3, 1.6, .6, 1); }
-.lohn-zahl .bi { display: block; font-size: 58px; letter-spacing: 0; }
+.lohn-zahl .bi { display: block; font-size: 46px; letter-spacing: 0; }
 .lohn-text { flex: 1; min-width: 0; color: #fff; font-size: var(--fs-gross); font-weight: 700; line-height: 1.2; }
-.lohn-text small { display: block; margin-top: 3px; font-size: var(--fs-klein); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lohn-text small { display: block; margin-top: 2px; font-size: var(--fs-klein); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lohn-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .lohn .undo-x { width: 44px; height: 44px; font-size: var(--fs-gross); }
-@keyframes lohn-an { from { transform: translateX(-50%) scale(.86, .7); } 50% { transform: translateX(-50%) scale(1.04, 1.08); } to { transform: translateX(-50%); } }
+@keyframes lohn-auf { from { height: 55px; min-height: 55px; } 60% { height: 84px; transform: scale(1.03); } }
+@keyframes lohn-licht { from { clip-path: circle(0 at 30px 50%); } to { clip-path: circle(160% at 30px 50%); } }
 @keyframes lohn-zahl { from { transform: scale(1.22); } }
 @keyframes lohn-voll { from { transform: scale(1.4); } }

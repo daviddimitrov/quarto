@@ -101,7 +101,6 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 /* Morgen-Vorschau ab 20 Uhr */
 
 /* Belohnung beim Abhaken: Häkchen springt kurz auf, nach der letzten Aufgabe Konfetti */
-.todo .row.checked .check { animation: check-pop .3s cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes check-pop { 0% { transform: scale(.6); } 55% { transform: scale(1.45); } 100% { transform: scale(1); } }
 .confetti { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
 .confetti span { position: absolute; width: 10px; height: 16px; border-radius: 2px; opacity: 0; animation: confetti-fall 2.2s cubic-bezier(.25, .6, .45, 1) forwards; }
