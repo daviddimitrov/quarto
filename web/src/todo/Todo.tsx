@@ -20,9 +20,10 @@ import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
-import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, istNacht, openStepsQuestion, waitsForEvening, sortLong, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
+import { Nacht } from "./Nacht";
 import { Retro } from "./Retro";
 import { Geschenke } from "./Geschenke";
 import { Kinder, KinderEinstellungen } from "./Kinder";
@@ -541,7 +542,9 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           </div>
 
           <div className={`columns tab-${tab}`}>
-            <section className="col-today">
+            {/* Nachts blendet das CSS die Liste nur aus, sonst verlöre sie um 5 Uhr das Ziehen */}
+            <section className={`col-today${istNacht() ? " nacht" : ""}`}>
+              {istNacht() && <Nacht />}
               {state.bestellungen?.map((b) => <BestellFrage key={b.id} bestellung={b} api={api} store={store} />)}
               <div className="list" ref={todayRef}>
                 {state.today === null && <Skeleton rows={6} />}
