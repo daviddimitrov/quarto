@@ -376,17 +376,6 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 .aktiv-btn { flex: none; display: flex; align-items: center; gap: 7px; position: relative; padding: 8px 14px; border-radius: 999px; border: 1.5px solid #7C7192; background: rgba(160,150,185,.16); color: #C4BAD6; font-size: var(--fs-klein); font-weight: 600; }
 .aktiv-btn::after { content: ""; position: absolute; inset: -6px; }
 .aktiv-btn.on { border-color: #7B8CFF; background: none; color: #A9B6FF; box-shadow: 0 0 12px -2px #7B8CFF; }
-.evening-section.collapsed { position: relative; margin-bottom: 18px; }
-.evening-section.collapsed .section-head { position: relative; z-index: 1; min-height: 66px; padding: 12px 16px; border-radius: var(--r-karte); 
-  border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg,#EC4FA8,#7B6CF6) border-box; }
-.evening-section.collapsed::before, .evening-section.collapsed::after { content: ""; position: absolute; left: 0; right: 0; height: 66px; border-radius: var(--r-karte);
-  border: 1.5px solid #C45BDB; background: var(--card); }
-.evening-section.collapsed::before { top: 14px; transform: scale(.9); opacity: .35; }
-.evening-section.collapsed::after { top: 7px; transform: scale(.95); opacity: .6; }
-.evening-section.collapsed .section-head .rule { display: none; }
-.evening-section .section-head > .bi-moon-stars { color: #EC8BD0; font-size: 20px; }
-.eve-text { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
-.eve-names { font-size: var(--fs-klein); color: var(--faint); font-weight: 400; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 @media (max-width: 899px) {
   .todo .heute-tabs { margin: 0 0 16px; }
   .todo .columns.tab-heute .col-long, .todo .columns.tab-planen .col-today { display: none; }

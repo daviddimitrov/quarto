@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import "./abendzeile.css";
 
-type Art = "tag" | "bauch" | "glueck" | "wahl" | "morgen";
+type Art = "tag" | "bauch" | "glueck" | "wahl" | "morgen" | "abend";
 
 /** Gezeichnet auf 180 × 66. Die Mitte jeder Szene liegt rechts, links steht der Text. */
 const SZENEN: Record<Art, ReactNode> = {
@@ -89,17 +89,30 @@ const SZENEN: Record<Art, ReactNode> = {
       <path d="M0 70C40 56 72 58 104 62S150 62 180 52V66H0Z" fill="#43195F" />
     </>
   ),
+  // Abendrot hinter einem Hügel, der erste Stern steht schon
+  abend: (
+    <>
+      <linearGradient id="az-abendrot" x2="0" y2="1">
+        <stop stopColor="#2B1157" />
+        <stop offset=".55" stopColor="#A2357F" />
+        <stop offset="1" stopColor="#FF8A5C" />
+      </linearGradient>
+      <rect width="180" height="66" fill="url(#az-abendrot)" />
+      <path d="M0 62C30 56 50 55 72 51S140 38 180 48V66H0Z" fill="#2A0F45" />
+      <circle cx="142" cy="21" r="1.2" fill="#fff" opacity=".85" />
+    </>
+  ),
 };
 
-/** Zeile der festen Abend-To-dos in Heute: Text links, kleine Szene rechts. */
-export function AbendZeile({ art, name, text, onOpen }: { art: Art; name: string; text: string; onOpen: () => void }) {
+/** Zeile der festen Abend-To-dos und der eingeklappten Gruppe „Abends“ in Heute: Text links, kleine Szene rechts. offen: nur für Zeilen, die eine Liste aufklappen. */
+export function AbendZeile({ art, name, text, offen, onOpen }: { art: Art; name: string; text?: string; offen?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" className={`az az-${art}`} onClick={onOpen}>
+    <button type="button" className={`az az-${art}`} aria-expanded={offen} onClick={onOpen}>
       <svg viewBox="0 0 180 66" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         {SZENEN[art]}
       </svg>
       <strong>{name}</strong>
-      <small>{text}</small>
+      {text && <small>{text}</small>}
     </button>
   );
 }
