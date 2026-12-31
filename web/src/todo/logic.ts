@@ -169,9 +169,16 @@ export function pauseTage(t: Task, now: number = Date.now()): number | null {
   return tage(imMonat(0) > basis ? imMonat(0) : imMonat(1));
 }
 
-/** Meldung nach dem Abhaken: 7 „Tage frei“, 1 „Monat frei“. Unter zwei Wochen immer in Tagen. */
-export function frei(t: Task, now: number = Date.now()): { zahl: number | null; text: string } {
+/** Name ohne Tageszeit: „Geschirrspüler morgens“ und „Geschirrspüler abends“ gehören zusammen. */
+const paarName = (name: string) => name.toLowerCase().replace(/\b(am|morgens?|abends?)\b|[^\p{L}\d]/gu, "");
+
+/** Meldung nach dem Abhaken: 7 „Tage frei“, 1 „Monat frei“. Unter zwei Wochen immer in Tagen. Zweimal am Tag: frei bis Abend oder morgen. */
+export function frei(t: Task, now: number = Date.now(), offen: Task[] = [], erledigt: DoneItem[] = []): { zahl: number | null; text: string } {
   const tage = pauseTage(t, now);
+  const paar = (o: { id: string; name: string }) => String(o.id) !== String(t.id) && paarName(o.name) === paarName(t.name);
+  const andere = offen.filter(paar);
+  if (tage === 1 && t.tageszeit !== "abends" && andere.some((o) => o.tageszeit === "abends")) return { zahl: null, text: "Frei bis heute Abend" };
+  if (tage === 1 && (andere.length > 0 || erledigt.some(paar))) return { zahl: null, text: "Frei bis morgen" };
   // Pflanzen (Planta) und Kopien von Evergreens kommen wieder, nur echte Einmalige nicht
   if (!tage) return { zahl: null, text: !t.spontan && (t.longTerm || hasDue(t)) ? "Für immer weg" : "Geschafft" };
   const span = tage < 14 ? `${tage}d` : spanText(tage);

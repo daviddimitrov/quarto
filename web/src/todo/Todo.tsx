@@ -84,9 +84,10 @@ function useView(): TodoView {
 
 /** Rückgängig-Hinweis unten, mit ablaufendem Balken und Ersatz-Vorschlägen. */
 function UndoToast({ store }: { store: TodoStore }) {
-  const { pending, alts } = useSyncExternalStore(store.subscribe, store.getState);
+  const state = useSyncExternalStore(store.subscribe, store.getState);
+  const { pending, alts } = state;
   if (!pending && !alts?.locked) return null;
-  if (pending?.action === "done" && pending.task) return <Lohn key={pending.seq} pending={pending} task={pending.task} onUndo={() => store.undo()} />;
+  if (pending?.action === "done" && pending.task) return <Lohn key={pending.seq} pending={pending} task={pending.task} state={state} onUndo={() => store.undo()} />;
   const counting = alts && (alts.locked || alts.taken.length > 0);
   return (
     <div className={`toast${pending ? " run" : ""}`} key={pending?.seq ?? "alts"} role="status" style={{ ["--toast-ms" as string]: `${pending?.ms ?? 0}ms` }}>
