@@ -21,10 +21,10 @@ Eigene Tabelle (Löschschutz, Point-in-Time-Recovery), damit To-Do und Finanzen 
 
 | Sortierschlüssel | Inhalt |
 |---|---|
-| `RECIPE#<id>` | Rezept: Name, Zutaten (Name, Menge, Einheit), optional `url` und `steps` (Zubereitung) |
+| `RECIPE#<id>` | Rezept: Name, Zutaten (Name, Menge, Einheit), optional `url`, `steps` (Zubereitung) und `portions` |
 | `STAPLE#<id>` | Artikel der Liste Haushalt oder Lebensmittel mit Standardmenge |
 | `LINE#<id>` | Zeile der Einkaufsliste, Herkunft `manual`, `staple`, `meal` oder `extra` (von Hand erhöht) |
-| `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein |
+| `MEAL#<id>` | Aktives Essen (Family Dinner), ein Rezept darf mehrfach aktiv sein, optional `portions` (eingeplante Portionen) |
 | `STORES#all` | Läden `{id, name}`. Fehlt der Eintrag, gelten dm und Rossmann |
 | `ISTORE#<hash>` | Läden eines Artikelnamens in `stores` (ID aus dem normalisierten Namen), ältere Einträge haben einen einzelnen in `store`. Ohne Eintrag hat der Artikel noch keinen Laden |
 | `CAT#<hash>` | Ladenkategorie eines Artikelnamens (ID aus dem normalisierten Namen), `source` = `ki` oder `schaetzung` |
@@ -59,10 +59,10 @@ Alle Antworten liefern den ganzen Stand (`list`, `staples`, `recipes`, `meals`, 
 | POST | `/api/einkauf/staples` | Artikel in Haushalt/Lebensmittel `{list, name, qty?, unit?}` |
 | PUT/DELETE | `/api/einkauf/staples/{id}` | ändern, löschen |
 | POST | `/api/einkauf/staples/{id}/toggle` | auf die Einkaufsliste setzen oder herunternehmen, mit `{open, line?}` genau diesen Zustand |
-| POST | `/api/einkauf/recipes` | Rezept `{name, ingredients, url?, steps?}` |
+| POST | `/api/einkauf/recipes` | Rezept `{name, ingredients, url?, steps?, portions?}` |
 | POST | `/api/einkauf/recipes/import` | Rezept aus `{url}` oder `{bilder}` lesen, nur Vorschau (siehe unten) |
 | PUT/DELETE | `/api/einkauf/recipes/{id}` | ändern, löschen |
-| POST | `/api/einkauf/meals` | Essen aktivieren `{recipe}` |
+| POST | `/api/einkauf/meals` | Essen aktivieren `{recipe, portions?}`, Zutaten werden auf `portions` umgerechnet, ohne gilt die Größe des Rezepts |
 | DELETE | `/api/einkauf/meals/{id}` | deaktivieren oder gekocht |
 | POST | `/api/einkauf/quick` | Siri-Kurzbefehl, ohne Cognito, siehe unten |
 

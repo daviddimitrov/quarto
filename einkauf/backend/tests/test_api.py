@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from einkauf import api
+from einkauf import api, logic
 from einkauf.repo import DINNER_GROUPS
 
 
@@ -508,3 +508,46 @@ def test_deleted_default_stores_stay_deleted(repo):
 )
 def test_invalid_stores(repo, method, path, body):
     call(repo, method, path, body, status=400)
+
+
+@pytest.mark.parametrize(
+    ("qty", "unit", "portions", "expected"),
+    [
+        (200, "g", 6, 300),
+        (250, "g", 3, 188),
+        (7, "g", 2, 3.5),
+        (1, "Stück", 6, 1.5),
+        (1, "TL", 3, 0.75),
+        (1, "Prise", 1, 0.25),
+        ("0.5", "l", 6, 0.75),
+        (None, "", 8, None),
+        (3, "Stück", 4, 3),
+    ],
+)
+def test_scale_qty(qty, unit, portions, expected):
+    result = logic.scale_qty(qty, unit, portions, 4)
+    assert result is None if expected is None else float(result) == expected
+
+
+def test_portions_scale_shopping_list(repo):
+    recipe = call(repo, "POST", "/recipes", LASAGNE)["created"]
+    # Ohne Angabe im Rezept lässt sich nichts umrechnen, der Swipe plant trotzdem ein
+    call(repo, "POST", "/meals", {"recipe": recipe, "portions": 6}, status=400)
+    meal = call(repo, "POST", "/meals", {"recipe": recipe})["meals"][0]
+    assert "portions" not in meal
+    call(repo, "DELETE", f"/meals/{meal['id']}")
+
+    call(repo, "PUT", f"/recipes/{recipe}", {**LASAGNE, "portions": 4})
+    # Ein älterer App-Stand speichert ohne Portionen, sie bleiben erhalten
+    state = call(repo, "PUT", f"/recipes/{recipe}", LASAGNE)
+    assert state["recipes"][0]["portions"] == 4
+    state = call(repo, "POST", "/meals", {"recipe": recipe, "portions": 6})
+    assert group(state, "Quark")["qty"] == 300
+    assert group(state, "Eier")["qty"] == 4.5
+    # Plus legt ein ganzes Rezept drauf
+    state = call(repo, "POST", "/meals", {"recipe": recipe})
+    assert group(state, "Quark")["qty"] == 500
+    assert [m["portions"] for m in state["meals"]] == [6, 4]
+    for bad in (0, 100, 2.5, "4", True):
+        call(repo, "POST", "/meals", {"recipe": recipe, "portions": bad}, status=400)
+        call(repo, "PUT", f"/recipes/{recipe}", {**LASAGNE, "portions": bad}, status=400)

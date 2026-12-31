@@ -15,6 +15,7 @@ CHEFKOCH = """<html><head><title>Linsen-Dal | Chefkoch</title>
 {"@context": "https://schema.org", "@graph": [{"@type": "WebPage"},
  {"@type": ["Recipe"], "name": "Linsen-Dal &amp; Reis",
  "recipeIngredient": ["250 g rote Linsen", "1 Zwiebel(n), gewürfelt", " ", "½ TL Kurkuma"],
+ "recipeYield": ["4", "4 Portionen"],
  "recipeInstructions": [{"@type": "HowToSection",
    "itemListElement": [{"@type": "HowToStep", "text": "Linsen waschen."}]},
    "Zwiebel <b>anbraten</b>.\\nAlles köcheln."]}]}
@@ -76,6 +77,7 @@ def test_link_mit_rezeptdaten(repo, importer):
                 {"name": "Salz", "qty": None, "unit": ""},
             ],
             "steps": ["Linsen waschen.", "Zwiebel anbraten.", "Alles köcheln."],
+            "portions": 4,
         },
         "ki": True,
         "usd": 0.0004,
@@ -104,7 +106,7 @@ def test_link_ohne_ki_zerlegt_selbst(repo, importer):
 
 
 def test_link_ohne_rezeptdaten(repo, importer):
-    answer = {"rezept": {"name": "Gulasch", "zutaten": [], "schritte": ["Anbraten."]}, "usd": 0.001}
+    answer = {"rezept": {"name": "Gulasch", "zutaten": [], "schritte": ["Anbraten."], "portionen": 6}, "usd": 0.001}
     fake = importer(answer, page=OHNE_DATEN)
     res = call(repo, "POST", "/recipes/import", {"url": "https://oma.de/gulasch"})
     assert res["recipe"] == {
@@ -112,6 +114,7 @@ def test_link_ohne_rezeptdaten(repo, importer):
         "url": "https://oma.de/gulasch",
         "ingredients": [],
         "steps": ["Anbraten."],
+        "portions": 6,
     }
     text = fake.calls[0]["text"]
     assert text.startswith("Omas Gulasch\nOmas Gulasch\n500 g Rindfleisch")
@@ -265,12 +268,35 @@ def test_umleitung_wird_geprueft(monkeypatch):
     assert handler.redirect_request(req, None, 302, "", {}, "https://example.com/b").full_url == "https://example.com/b"
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (4, 4),
+        ("4 Portionen", 4),
+        (["4", "4 Personen"], 4),
+        ("für 2-3 Personen", 2),
+        ("Serves 6", 6),
+        ("12 Stück", None),
+        ("1 Blech", None),
+        ("0", None),
+        (None, None),
+    ],
+)
+def test_portionen_lesen(value, expected):
+    assert rezept_import.portions(value) == expected
+
+
 def test_rezeptdaten_varianten():
     def page(data):
         return f'<script type="application/ld+json">{json.dumps(data)}</script>'
 
     data = {"@type": "http://schema.org/Recipe", "name": "A", "ingredients": "1 Ei", "recipeInstructions": "Rühren"}
-    assert rezept_import.recipe_data(page(data)) == {"name": "A", "lines": ["1 Ei"], "steps": ["Rühren"]}
+    assert rezept_import.recipe_data(page(data)) == {
+        "name": "A",
+        "lines": ["1 Ei"],
+        "steps": ["Rühren"],
+        "portions": None,
+    }
     nested = {"@type": "WebPage", "mainEntity": [{"@type": "Recipe", "name": "B", "recipeIngredient": ["Mehl"]}]}
     assert rezept_import.recipe_data(page(nested))["steps"] == []
     assert rezept_import.recipe_data(page({"@type": "Recipe", "recipeIngredient": []})) is None

@@ -9,6 +9,7 @@ import {
   shortQty,
   ingredientForms,
   matchSuggestions,
+  missingPortions,
   norm,
   parseQty,
   qtyStep,
@@ -31,6 +32,9 @@ import {
   storeNames,
   articles,
   groupRecipes,
+  scaleQty,
+  totalPortions,
+  withPortions,
 } from "./logic";
 
 describe("route", () => {
@@ -327,5 +331,38 @@ describe("stores", () => {
     expect(einkaufRoute("#/einkauf/liste")).toEqual({ view: "liste" });
     expect(einkaufRoute("#/einkauf/unsinn/dm")).toEqual({ view: "liste" });
     expect(einkaufRoute("#/einkauf/laeden/dm/x")).toEqual({ view: "laeden", id: "dm" });
+  });
+
+  it("converts amounts to other portions like the server", () => {
+    // Gleiche Fälle wie test_scale_qty im Einkauf-Backend
+    const cases: [number | null, string, number, number | null][] = [
+      [200, "g", 6, 300],
+      [250, "g", 3, 188],
+      [7, "g", 2, 3.5],
+      [1, "Stück", 6, 1.5],
+      [1, "TL", 3, 0.75],
+      [1, "Prise", 1, 0.25],
+      [0.5, "l", 6, 0.75],
+      [null, "", 8, null],
+      [3, "Stück", 4, 3],
+    ];
+    for (const [qty, unit, portions, expected] of cases) expect(scaleQty(qty, unit, portions, 4)).toBe(expected);
+    expect(scaleQty(3, "Stück", 8, undefined)).toBe(3);
+  });
+
+  it("adds up portions and finds recipes without them", () => {
+    expect(totalPortions([{ portions: 4 }, {}], 4)).toBe(8);
+    expect(totalPortions([{ portions: 4 }, {}], undefined)).toBeNull();
+    expect(totalPortions([], 4)).toBeNull();
+    const pizza = { id: "p", cooked: "2026-12-01", name: "Pizza", noSwipe: true, ingredients: [{ name: "Mehl", qty: 500, unit: "g" }, { name: "Salz" }] };
+    expect(missingPortions([pizza, { ...pizza, portions: 2 }, { ingredients: [{ name: "Salz" }] }])).toEqual([pizza]);
+    expect(withPortions(pizza, 4)).toEqual({ name: "Pizza", noSwipe: true, portions: 4, ingredients: [{ name: "Mehl", qty: 500, unit: "g" }, { name: "Salz", qty: null, unit: "" }] });
+  });
+
+  it("reads portions from the recipe form", () => {
+    const form = (portions: string) => recipeFromForm("Pizza", [], "", "", "", false, portions);
+    expect(form(" 4 ")).toMatchObject({ portions: 4 });
+    expect(form("")).not.toHaveProperty("portions");
+    for (const bad of ["vier", "2,5", "-1", "100"]) expect(form(bad)).toBe("Portionen ungültig");
   });
 });

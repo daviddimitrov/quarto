@@ -2,9 +2,9 @@
 
 export const UNITS = ["Stück", "g", "kg", "ml", "l", "EL", "TL", "Packung", "Dose", "Bund", "Prise"] as const;
 
-export type EinkaufView = "liste" | "dinner" | "swipe" | "haushalt" | "lebensmittel" | "laeden" | "kochen" | "rezept" | "einstellungen";
+export type EinkaufView = "liste" | "dinner" | "swipe" | "portionen" | "haushalt" | "lebensmittel" | "laeden" | "kochen" | "rezept" | "einstellungen";
 
-const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "haushalt", "lebensmittel", "laeden", "kochen", "rezept", "einstellungen"];
+const VIEW_KEYS: EinkaufView[] = ["dinner", "swipe", "portionen", "haushalt", "lebensmittel", "laeden", "kochen", "rezept", "einstellungen"];
 
 export interface Route {
   view: EinkaufView;
@@ -28,6 +28,42 @@ export function einkaufRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   if (route.view === "liste" && !route.id) return "#/einkauf";
   return ["#/einkauf", route.view, ...(route.id ? [encodeURIComponent(route.id)] : []), ...(route.sub ? [route.sub] : [])].join("/");
+}
+
+/** Menge auf andere Portionen umrechnen. Dieselbe Rundung wie scale_qty im Einkauf-Backend, damit Einkaufsliste und Kochansicht gleich sind. */
+export function scaleQty(qty: number | null | undefined, unit: string | undefined, portions: number | null, base: number | undefined): number | null {
+  if (qty === null || qty === undefined) return null;
+  if (!portions || !base || portions === base) return qty;
+  const exact = (qty * portions) / base;
+  // Kehrwert der Schrittweite: g und ml ganz (unter 10 eine Nachkommastelle), kg und l auf Tausendstel, sonst Viertel
+  const per = unit === "kg" || unit === "l" ? 1000 : unit === "g" || unit === "ml" ? (exact >= 10 ? 1 : 10) : 4;
+  return Math.max(Math.round(exact * per + 1e-9), 1) / per;
+}
+
+export const DEFAULT_PORTIONS = 4;
+
+type Portioned = { ingredients: { name: string; qty?: number | null; unit?: string }[]; portions?: number };
+
+/** Nur mit Mengen gibt es etwas umzurechnen. */
+export const hasAmounts = (r: Portioned): boolean => r.ingredients.some((i) => i.qty);
+
+export const missingPortions = <T extends Portioned>(recipes: T[]): T[] => recipes.filter((r) => !r.portions && hasAmounts(r));
+
+/** Rezept zum Speichern mit neuer Portionszahl, alles andere bleibt. */
+export function withPortions(r: Omit<RecipeInput, "ingredients"> & Portioned, portions: number): RecipeInput {
+  const { name, url, steps, group, noSwipe } = r;
+  return { name, url, steps, group, noSwipe, portions, ingredients: r.ingredients.map((i) => ({ name: i.name, qty: i.qty ?? null, unit: i.unit ?? "" })) };
+}
+
+/** Portionen aller Essen eines Rezepts zusammen. null, solange das Rezept keine Portionszahl hat. */
+export function totalPortions(meals: { portions?: number }[], base: number | undefined): number | null {
+  let sum = 0;
+  for (const m of meals) {
+    const n = m.portions ?? base;
+    if (!n) return null;
+    sum += n;
+  }
+  return sum || null;
 }
 
 const PLURALS: Record<string, string> = { Packung: "Packungen", Dose: "Dosen", Prise: "Prisen" };
@@ -196,6 +232,7 @@ export interface RecipeInput {
   steps?: string[];
   group?: string;
   noSwipe?: boolean;
+  portions?: number;
 }
 
 /** Zubereitung im Formular: ein Schritt pro Zeile. */
@@ -232,10 +269,12 @@ export function urlHost(url: string): string {
 }
 
 /** Formular in Rezept umwandeln. Leere Zeilen fallen weg, eine Menge ohne Einheit zählt als Stück. Fehler als Text. */
-export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = "", group = "", noSwipe = false): RecipeInput | string {
+export function recipeFromForm(name: string, rows: IngredientForm[], link = "", steps = "", group = "", noSwipe = false, portions = ""): RecipeInput | string {
   if (!name.trim()) return "Name fehlt";
   const url = cleanUrl(link);
   if (url === null) return "Link ungültig";
+  const size = Number(portions.trim());
+  if (!Number.isInteger(size) || size < 0 || size > 99) return "Portionen ungültig";
   const ingredients: RecipeInput["ingredients"] = [];
   for (const row of rows) {
     if (!row.name.trim()) continue;
@@ -247,7 +286,7 @@ export function recipeFromForm(name: string, rows: IngredientForm[], link = "", 
   const list = stepsFromText(steps);
   if (list.length > 40) return "Höchstens 40 Schritte";
   if (list.some((s) => s.length > 1000)) return "Ein Schritt ist zu lang (höchstens 1000 Zeichen)";
-  return { name: name.trim(), ingredients, url, steps: list, ...(group ? { group } : {}), ...(noSwipe ? { noSwipe } : {}) };
+  return { name: name.trim(), ingredients, url, steps: list, ...(group ? { group } : {}), ...(noSwipe ? { noSwipe } : {}), ...(size ? { portions: size } : {}) };
 }
 
 /** Wie oft ein Rezept gerade eingeplant ist, je Rezept-ID. */
