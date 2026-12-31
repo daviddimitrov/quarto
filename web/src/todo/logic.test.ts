@@ -77,9 +77,8 @@ describe("frei", () => {
     expect(frei(morgens, NOW, [], [fertig(abends), fertig(morgens)]).text).toBe("Frei bis morgen");
     expect(frei(morgens, NOW, [task({ id: "x", name: "Küche", rhythm: 1, tageszeit: "abends" })], [fertig(morgens)])).toEqual({ zahl: 1, text: "Tag frei" });
   });
-  it("calls only real one-offs gone for good", () => {
-    expect([{ longTerm: true }, { deadline: "2026-12-07" }].map((t) => text(t))).toEqual(["Für immer weg", "Für immer weg"]);
-    expect([{}, { spontan: true }, { rhythm: 0 }].map((t) => text(t))).toEqual(["Geschafft", "Geschafft", "Geschafft"]);
+  it("says Geschafft without a rhythm", () => {
+    expect([{ longTerm: true }, { spontan: true }, { rhythm: 0 }].map((t) => text(t))).toEqual(["Geschafft", "Geschafft", "Geschafft"]);
   });
 });
 

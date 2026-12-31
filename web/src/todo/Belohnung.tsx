@@ -38,7 +38,7 @@ function welle(x: number, y: number, size: number) {
 
 /**
  * Abgehakte Aufgabe an ihrem alten Platz: Sie füllt sich vom Haken aus mit Licht, die freie Zeit bis zum nächsten Mal
- * zählt groß hoch, Einmaliges ist für immer weg. Ohne data-id, damit sie beim Ziehen nicht mitzählt.
+ * zählt groß hoch, ohne Rhythmus steht da „Geschafft“. Ohne data-id, damit sie beim Ziehen nicht mitzählt.
  */
 export function LohnKarte({ task, state, onUndo, onEnde }: { task: Task; state: TodoState; onUndo: () => void; onEnde: () => void }) {
   const [{ zahl, text }] = useState(() => frei(task, Date.now(), state.today ?? [], state.done));
