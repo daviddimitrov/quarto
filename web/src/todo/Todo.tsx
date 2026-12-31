@@ -12,6 +12,7 @@ import { PlanCard, PlanSheet } from "./Morgen";
 import { PLAN_ID, planDay, planDone, planFor, planTasks } from "./morgen";
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
 import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
+import { FLUG_MS, flieg, Lohn } from "./Belohnung";
 import { BestellFrage } from "./Bestellungen";
 import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wechselId } from "./bauchtagebuch";
 import { TagebuchSeite, TagebuchSheet } from "./Tagebuch";
@@ -85,6 +86,7 @@ function useView(): TodoView {
 function UndoToast({ store }: { store: TodoStore }) {
   const { pending, alts } = useSyncExternalStore(store.subscribe, store.getState);
   if (!pending && !alts?.locked) return null;
+  if (pending?.action === "done" && pending.task) return <Lohn key={pending.seq} pending={pending} task={pending.task} onUndo={() => store.undo()} />;
   const counting = alts && (alts.locked || alts.taken.length > 0);
   return (
     <div className={`toast${pending ? " run" : ""}`} key={pending?.seq ?? "alts"} role="status" style={{ ["--toast-ms" as string]: `${pending?.ms ?? 0}ms` }}>
@@ -352,14 +354,15 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
       if (question && !window.confirm(question)) return;
       setChecking(String(task.id));
+      flieg(String(task.id));
       // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
       const rest = openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
       if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
-      // Kurz warten, damit man das Aufspringen des Häkchens sieht
+      // Erst abhaken, wenn die Lichtkugel unten ankommt
       setTimeout(() => {
         setChecking(null);
         store.run("done", [String(task.id)]);
-      }, 360);
+      }, FLUG_MS);
     },
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
     onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),

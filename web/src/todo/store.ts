@@ -51,6 +51,8 @@ const REPLACE_ACTIONS: TaskAction[] = ["not-today", "tomorrow", "next-week"];
 export interface Pending {
   action: TaskAction;
   ids: string[];
+  /** Stand vor der Aktion, daraus rechnet die Meldung beim Abhaken die freie Zeit. */
+  task?: Task;
   label: string;
   /** Laufzeit des Balkens. */
   ms: number;
@@ -365,7 +367,7 @@ export class TodoStore {
   private startPending(action: TaskAction, ids: string[], first: Task | undefined): Pending {
     this.seq += 1;
     this.timer = setTimeout(() => void this.commit(), UNDO_MS);
-    return { action, ids, label: `${UNDO_LABELS[action]}: ${first?.name ?? ""}`, ms: UNDO_MS, seq: this.seq };
+    return { action, ids, task: first, label: `${UNDO_LABELS[action]}: ${first?.name ?? ""}`, ms: UNDO_MS, seq: this.seq };
   }
 
   private offerReplacements(task: Task, forPending: Pending): void {
