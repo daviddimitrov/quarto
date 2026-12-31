@@ -6,3 +6,25 @@
 .nacht h1 { position: relative; margin: 16px 0 0; font-size: 32px; line-height: 1.25; background: linear-gradient(90deg, #7B8CFF, #B37BFF 30%, #FF5FB4 62%, #FFB84D); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .nacht p { position: relative; margin: 6px 20px 0; text-wrap: balance; font-size: var(--fs-text); color: var(--muted); }
 .nacht-marke { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 28px); display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+
+/* Tipp auf das Bild: Mond pulsiert und schimmert, die Welle läuft durch die Ringe, jeder Punkt dreht eine Runde */
+.nacht { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.nacht-ring, .nacht-puls, .nacht-welle { transform-box: view-box; transform-origin: center; }
+.nacht-schweif, .nacht-welle, .nacht-band { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .welle .nacht-puls { animation: nacht-puls 1.1s ease-in-out; }
+  .welle .nacht-band { animation: nacht-band 1.5s ease-in-out .15s; }
+  .welle .nacht-welle { animation: nacht-welle 1.5s ease-out .25s; }
+  .welle .nacht-funkeln { animation: nacht-funkeln 1.4s ease-in-out .5s; }
+  .welle .nacht-linie { animation: nacht-linie 1.5s var(--nach); }
+  .welle .nacht-ring { animation: nacht-runde 2.9s cubic-bezier(.3, 0, .15, 1) var(--nach); }
+  .welle .nacht-ring.links { animation-direction: reverse; animation-timing-function: cubic-bezier(.85, 0, .7, 1); }
+  .welle .nacht-schweif { animation: nacht-schweif 2.9s var(--nach); }
+}
+@keyframes nacht-puls { 15% { transform: scale(.93); } 40% { transform: scale(1.09); } }
+@keyframes nacht-band { 0% { transform: translateX(-60px); } 30%, 70% { opacity: 1; } 100% { transform: translateX(230px); } }
+@keyframes nacht-welle { 0% { opacity: .9; } 100% { opacity: 0; transform: scale(2.95); } }
+@keyframes nacht-funkeln { 30% { opacity: .1; } }
+@keyframes nacht-linie { 18% { opacity: 1; stroke-width: 4px; } }
+@keyframes nacht-runde { to { transform: rotate(360deg); } }
+@keyframes nacht-schweif { 15%, 45% { opacity: 1; } 85% { opacity: 0; } }
