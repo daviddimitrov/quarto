@@ -1,3 +1,4 @@
+import { dauerText } from "./logic";
 import "./nacht.css";
 
 /** Je Bereich eine Farbe: To-Do, Freizeit, Einkauf, Kinder, Finanzen */
@@ -7,7 +8,7 @@ const FARBEN = ["#7B8CFF", "#3FE0D0", "#FFB84D", "#FF7F6B", "#FF5FB4"];
 const STERNE = Array.from({ length: 80 }, (_, i) => ({ x: 8 + ((i * 7919 + 13 * i * i) % 377), y: 8 + ((i * 1237 + 7 * i * i) % 404) }));
 
 /** Die ganze App von 2 bis 5 Uhr: nur Mond und Gruß. */
-export const Nacht = () => (
+export const Nacht = ({ rest }: { rest: number }) => (
   <main className="nacht">
     <svg className="nacht-sterne" aria-hidden="true">
       <pattern id="nacht-kachel" width="393" height="420" patternUnits="userSpaceOnUse">
@@ -45,6 +46,6 @@ export const Nacht = () => (
       </g>
     </svg>
     <h1>Gute Nacht</h1>
-    <p>Weiter geht's um 5 Uhr</p>
+    <p>Weiter geht's in {dauerText(rest)}</p>
   </main>
 );

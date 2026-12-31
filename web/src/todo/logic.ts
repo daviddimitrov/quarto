@@ -97,8 +97,17 @@ export function waitsForEvening(t: Task, now: Date = new Date(), from = "18:00")
   return t.tageszeit === "abends" && mins >= 120 && mins < h * 60 + m;
 }
 
-/** Nacht-Modus von 2 bis 5 Uhr: Der neue Tag läuft schon, seine Liste kommt aber erst mit dem Nachtlauf um 3 Uhr. */
-export const istNacht = (now: Date = new Date()) => now.getHours() >= 2 && now.getHours() < 5;
+/** Nacht-Modus von 2 bis 5 Uhr: Minuten bis zum Ende, sonst 0. Der neue Tag läuft schon, seine Liste kommt aber erst mit dem Nachtlauf um 3 Uhr. */
+export function nachtRest(now: Date = new Date()): number {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  return mins >= 120 && mins < 300 ? 300 - mins : 0;
+}
+
+/** „2 Stunden und 19 Minuten“, Teile mit 0 fallen weg. */
+export function dauerText(minuten: number): string {
+  const teil = (n: number, wort: string) => (n ? [`${n} ${wort}${n === 1 ? "" : "n"}`] : []);
+  return [...teil(Math.floor(minuten / 60), "Stunde"), ...teil(minuten % 60, "Minute")].join(" und ");
+}
 
 export const isWork = (t: { kontext?: string }) => (t.kontext ?? "privat") === "arbeit";
 
