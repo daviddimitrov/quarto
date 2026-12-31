@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { frei } from "./logic";
-import type { Pending } from "./store";
+import type { Pending, TodoState } from "./store";
 import type { Task } from "./types";
 
 const FARBEN = ["#5B8CFF", "#7B6CF6", "#B37BFF", "#EC4FA8", "#FF7A45", "#FFD36B"];
@@ -58,8 +58,8 @@ export function flieg(id: string) {
 }
 
 /** Meldung nach dem Abhaken: Die freie Zeit bis zum nächsten Mal zählt groß hoch, Einmaliges ist für immer weg. */
-export function Lohn({ pending, task, onUndo }: { pending: Pending; task: Task; onUndo: () => void }) {
-  const [{ zahl, text }] = useState(() => frei(task));
+export function Lohn({ pending, task, state, onUndo }: { pending: Pending; task: Task; state: TodoState; onUndo: () => void }) {
+  const [{ zahl, text }] = useState(() => frei(task, Date.now(), state.today ?? [], state.done));
   const [stand, setStand] = useState(zahl ? 0 : null);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {

@@ -69,6 +69,15 @@ describe("frei", () => {
     expect(text({ rhythm: "31." }, new Date(2027, 0, 31, 10).getTime())).toBe("4 Wochen frei");
     expect(text({ rhythm: "eom" }, new Date(2026, 11, 31, 10).getTime())).toBe("1 Monat frei");
   });
+  it("knows tasks that come twice a day", () => {
+    const morgens = task({ id: "m", name: "Geschirrspüler", rhythm: 1, tageszeit: "morgens" });
+    const abends = task({ id: "a", name: "Geschirrspüler abends", rhythm: 1, tageszeit: "abends" });
+    const fertig = (t: Task) => ({ id: t.id, name: t.name });
+    expect(frei(morgens, NOW, [abends], [fertig(morgens)]).text).toBe("Frei bis heute Abend");
+    expect(frei(abends, NOW, [], [fertig(morgens), fertig(abends)]).text).toBe("Frei bis morgen");
+    expect(frei(morgens, NOW, [], [fertig(abends), fertig(morgens)]).text).toBe("Frei bis morgen");
+    expect(frei(morgens, NOW, [task({ id: "x", name: "Küche", rhythm: 1, tageszeit: "abends" })], [fertig(morgens)])).toEqual({ zahl: 1, text: "Tag frei" });
+  });
   it("calls only real one-offs gone for good", () => {
     expect([{ longTerm: true }, { deadline: "2026-12-07" }].map((t) => text(t))).toEqual(["Für immer weg", "Für immer weg"]);
     expect([{}, { spontan: true }, { rhythm: 0 }].map((t) => text(t))).toEqual(["Geschafft", "Geschafft", "Geschafft"]);
