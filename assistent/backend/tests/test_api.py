@@ -154,6 +154,7 @@ def test_foto(budget):
         "name": "  Linsen-Dal ",
         "zutaten": [{"name": "Rote Linsen", "menge": 250, "einheit": "g"}],
         "schritte": ["Linsen waschen.", "", "Kochen."],
+        "portionen": 4,
     }
     deps = deps_with(budget, data=data)
     bild = {"media_type": "image/jpeg", "data": "aGFsbG8="}
@@ -163,6 +164,7 @@ def test_foto(budget):
         "zutaten": [{"name": "Rote Linsen", "menge": 250.0, "einheit": "g"}],
         "name": "Linsen-Dal",
         "schritte": ["Linsen waschen.", "Kochen."],
+        "portionen": 4,
     }
     content = deps.claude.calls[0]["user"]
     assert content[0] == {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "aGFsbG8="}}

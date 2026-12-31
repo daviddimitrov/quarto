@@ -4,7 +4,8 @@ import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe
 import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
 import { newId } from "./offline";
-import { byName, cookedAgo, cleanUrl, groupRecipes, formatQty, ingredientForms, nextSwipe, plannedCount, recipeFromForm, routeHash, stepsText, norm, storesFor, UNITS, urlHost, type IngredientForm } from "./logic";
+import { byName, cookedAgo, cleanUrl, groupRecipes, DEFAULT_PORTIONS, formatQty, hasAmounts, ingredientForms, missingPortions, nextSwipe, plannedCount, recipeFromForm, routeHash, scaleQty, stepsText, norm, storesFor, totalPortions, UNITS, urlHost, withPortions, type IngredientForm } from "./logic";
+import { Dialog } from "../todo/dialogs";
 import { NameField, QuickAdd, StoreCards, type StoreCard } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -12,6 +13,113 @@ type Run = (call: () => Promise<State>) => Promise<void>;
 const go = (hash: string) => {
   window.location.hash = hash;
 };
+
+/** Zahl mit Minus und Plus. */
+export function PortionStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="portion-stepper">
+      <button type="button" aria-label="Eine Portion weniger" disabled={value <= 1} onClick={() => onChange(value - 1)}>
+        <i className="bi bi-dash-lg" />
+      </button>
+      <b aria-live="polite">{value}</b>
+      <button type="button" aria-label="Eine Portion mehr" disabled={value >= 99} onClick={() => onChange(value + 1)}>
+        <i className="bi bi-plus-lg" />
+      </button>
+    </div>
+  );
+}
+
+/** Blatt von unten, fragt nach den Portionen. Kennt das Rezept seine eigene Größe noch nicht, kommt einmal zuerst diese Frage. */
+function PortionSheet({ recipe, value, action, run, api, onPick, onClose }: { recipe: Recipe; /** Vorauswahl, sonst die Größe des Rezepts. */ value: number | null; action: string; run: Run; api: EinkaufApi; onPick: (n: number) => void; onClose: () => void }) {
+  const base = recipe.portions;
+  const [picked, setPicked] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const n = picked ?? (base ? (value ?? base) : DEFAULT_PORTIONS);
+  const next = () => {
+    if (base) return onPick(n);
+    setBusy(true);
+    void run(async () => {
+      const saved = await api.editRecipe(recipe.id, withPortions(recipe, n));
+      setPicked(null);
+      return saved;
+    }).finally(() => setBusy(false));
+  };
+  return (
+    <Dialog title={recipe.name} onClose={onClose}>
+      <div className="portion-ask">
+        <p>{base ? "Wie viele Portionen?" : "Für wie viele Portionen ist das Rezept?"}</p>
+        <PortionStepper value={n} onChange={setPicked} />
+        <button type="button" className="btn primary wide" disabled={busy} onClick={next}>
+          {base ? action : "Weiter"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Einmal alle Rezepte ohne Portionszahl durchgehen, Karte für Karte. */
+export function PortionsView({ state, run, api }: { state: State; run: Run; api: EinkaufApi }) {
+  // Beim Öffnen festhalten, sonst rutschen die Karten nach jedem Speichern nach
+  const [ids] = useState(() => missingPortions(state.recipes).map((r) => r.id));
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const show = (i: number) => {
+    setPicked(null);
+    setIndex(i);
+    window.scrollTo(0, 0);
+  };
+  const recipes = ids.flatMap((id) => state.recipes.find((r) => r.id === id) ?? []);
+  const recipe = recipes[index];
+  if (!recipe)
+    return (
+      <div className="empty">
+        Fertig
+        <a className="ghost-btn" href={routeHash({ view: "dinner" })}>
+          Family Dinner
+        </a>
+      </div>
+    );
+  const n = picked ?? recipe.portions ?? DEFAULT_PORTIONS;
+  const save = () => {
+    setBusy(true);
+    void run(async () => {
+      const saved = await api.editRecipe(recipe.id, withPortions(recipe, n));
+      show(index + 1);
+      return saved;
+    }).finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <div className="cards-progress">
+        <b>
+          {index + 1} von {recipes.length}
+        </b>
+        <span>noch {recipes.length - index - 1}</span>
+        <progress max={recipes.length} value={index + 1} aria-label="Fortschritt" />
+      </div>
+      <div className="shop store-card">
+        <h2>{recipe.name}</h2>
+        <small>{recipe.ingredients.map((i) => [formatQty(i.qty, i.unit), i.name].filter(Boolean).join(" ")).join(", ")}</small>
+        <p className="portion-question">Für wie viele Portionen?</p>
+        <PortionStepper value={n} onChange={setPicked} />
+      </div>
+      <button type="button" className="btn primary wide" disabled={busy} onClick={save}>
+        {index === recipes.length - 1 ? "Speichern" : "Weiter"}
+      </button>
+      <div className="cards-more">
+        {index > 0 && (
+          <button type="button" className="btn" disabled={busy} onClick={() => show(index - 1)}>
+            <i className="bi bi-arrow-left" /> Zurück
+          </button>
+        )}
+        <button type="button" className="btn" disabled={busy} onClick={() => show(index + 1)}>
+          Später
+        </button>
+      </div>
+    </>
+  );
+}
 
 type Tab = "woche" | "geplant" | "alle";
 // Zurück aus Kochansicht oder Bearbeiten landet man wieder im selben Reiter
@@ -28,13 +136,18 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
   const groups = groupRecipes(recipes, state.dinnerGroups ?? []);
   const [tab, setTab] = useState<Tab>(() => lastTab ?? (week.length ? "woche" : plan.length ? "geplant" : "alle"));
   const [group, setGroup] = useState<string | null>(null);
+  // Essen, für das gerade nach den Portionen gefragt wird
+  const [asking, setAsking] = useState<string | null>(null);
+  const asked = recipes.find((r) => r.id === asking);
+  const portions = (r: Recipe, isBought: boolean) => totalPortions(state.meals.filter((m) => m.recipe === r.id && !!m.bought === isBought), r.portions);
 
   // Bis der Server antwortet, sind die Knöpfe des Essens gesperrt: sonst nähme schnelles Tippen dasselbe Essen zweimal heraus
   const change = (r: Recipe, by: 1 | -1, call: () => Promise<State>) => {
     setMarks((m) => ({ ...m, [r.id]: (planned[r.id] ?? 0) + by }));
     void run(call).finally(() => setMarks((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== r.id))));
   };
-  const more = (r: Recipe) => change(r, 1, () => api.activateMeal(r.id));
+  // Ohne Angabe kommt ein ganzes Rezept dazu: aus Pizza für 4 wird Pizza für 8
+  const more = (r: Recipe, n?: number) => change(r, 1, () => api.activateMeal(r.id, n));
   const less = (r: Recipe) => {
     // Das zuletzt geplante wieder herausnehmen
     const meal = [...state.meals].reverse().find((m) => m.recipe === r.id && !m.bought);
@@ -75,7 +188,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
             {week.map((r) => (
               <div key={r.id} className="dinner-line">
                 <span className="name">{r.name}</span>
-                {bought[r.id] > 1 && <span className="mono">{bought[r.id]}×</span>}
+                {portions(r, true) ? <span className="muted">{portions(r, true)} Portionen</span> : bought[r.id] > 1 && <span className="mono">{bought[r.id]}×</span>}
                 <a className="dinner-btn dinner-cook" aria-label={`${r.name} kochen`} href={routeHash({ view: "kochen", id: r.id })}>
                   <GroupLogo id="curry" />
                 </a>
@@ -96,7 +209,10 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
                   <button type="button" className="dinner-btn" aria-label={planned[r.id] > 1 ? `${r.name} einmal weniger` : `${r.name} nicht mehr einplanen`} disabled={r.id in marks} onClick={() => less(r)}>
                     <i className={`bi ${planned[r.id] > 1 ? "bi-dash-lg" : "bi-x-lg"}`} />
                   </button>
-                  <span className="mono">{planned[r.id]}</span>
+                  <span className="mono">
+                    {portions(r, false) ?? `${planned[r.id]}×`}
+                    {portions(r, false) && <small>Portionen</small>}
+                  </span>
                   <button type="button" className="dinner-btn" aria-label={`${r.name} noch einmal einplanen`} disabled={r.id in marks} onClick={() => more(r)}>
                     <i className="bi bi-plus-lg" />
                   </button>
@@ -144,7 +260,7 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
                     {planned[r.id] > 0 && <span className="dinner-mark planned">Geplant</span>}
                   </span>
                   {!planned[r.id] && (
-                    <button type="button" className="dinner-btn" aria-label={`${r.name} einplanen`} disabled={r.id in marks} onClick={() => more(r)}>
+                    <button type="button" className="dinner-btn" aria-label={`${r.name} einplanen`} disabled={r.id in marks} onClick={() => (hasAmounts(r) ? setAsking(r.id) : more(r))}>
                       <i className="bi bi-plus-lg" />
                     </button>
                   )}
@@ -153,6 +269,20 @@ export function DinnerView({ state, run, api }: { state: State; run: Run; api: E
             </div>
           )}
         </>
+      )}
+      {asked && (
+        <PortionSheet
+          recipe={asked}
+          value={null}
+          action="Einplanen"
+          run={run}
+          api={api}
+          onClose={() => setAsking(null)}
+          onPick={(n) => {
+            setAsking(null);
+            more(asked, n);
+          }}
+        />
       )}
     </>
   );
@@ -277,6 +407,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const [link, setLink] = useState(start?.url ?? "");
   const [steps, setSteps] = useState(stepsText(start?.steps));
   const [group, setGroup] = useState(existing?.group ?? "");
+  const [portions, setPortions] = useState(String(start?.portions ?? ""));
   const [noSwipe, setNoSwipe] = useState(existing?.noSwipe ?? false);
   const [rows, setRows] = useState<IngredientForm[]>(() => ingredientForms(start?.ingredients ?? []));
   const [problem, setProblem] = useState<string | null>(null);
@@ -304,7 +435,7 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
   const saveLabel = missing.size ? `Weiter: ${missing.size} ${missing.size === 1 ? "neue Zutat" : "neue Zutaten"}` : "Speichern";
 
   const save = (itemStores: { name: string; stores: string[] }[] = []) => {
-    const recipe = recipeFromForm(name, rows, link, steps, group, noSwipe);
+    const recipe = recipeFromForm(name, rows, link, steps, group, noSwipe, portions);
     if (typeof recipe === "string") {
       setProblem(recipe);
       return;
@@ -361,6 +492,10 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
               </option>
             ))}
         </select>
+      </label>
+      <label className="field">
+        <span>Portionen</span>
+        <input inputMode="numeric" value={portions} placeholder="4" onChange={(e) => setPortions(e.target.value)} />
       </label>
       <label className="field">
         <span>Link zum Originalrezept</span>
@@ -427,6 +562,25 @@ export function RecipeEditor({ id, state, run, api, draft, onBack }: { id: strin
       </div>
     </div>
   );
+}
+
+const PORTIONS_KEY = (id: string) => `quarto.einkauf.portionen.${id}`;
+
+function readPortions(id: string): number | null {
+  try {
+    return Number(sessionStorage.getItem(PORTIONS_KEY(id))) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writePortions(id: string, portions: number | null): void {
+  try {
+    if (portions) sessionStorage.setItem(PORTIONS_KEY(id), String(portions));
+    else sessionStorage.removeItem(PORTIONS_KEY(id));
+  } catch {
+    /* ohne Speicher gilt die Auswahl nur, solange die Seite offen ist */
+  }
 }
 
 const CHECKS_KEY = (id: string) => `quarto.einkauf.kochen.${id}`;
@@ -496,6 +650,9 @@ function useSlide() {
 export function CookView({ id, state, run, api }: { id: string; state: State; run: Run; api: EinkaufApi }) {
   const recipe = state.recipes.find((r) => r.id === id);
   const [checks, setChecks] = useState<string[]>(() => readChecks(id));
+  const [picked, setPicked] = useState<number | null>(() => readPortions(id));
+  // Mitten im Kochen (schon etwas abgehakt) nicht noch einmal fragen
+  const [asking, setAsking] = useState(() => !!recipe && hasAmounts(recipe) && !(readPortions(id) && readChecks(id).length));
   const listRef = useSlide();
   useWakeLock();
   // Gekocht-Pille nur zeigen, solange der untere Gekocht-Knopf nicht im Bild ist
@@ -513,7 +670,19 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
   const items = recipe.ingredients.map((ing, i) => ({ ing, key: `${i}:${ing.name}` }));
   const sorted = [...items.filter((x) => !checks.includes(x.key)), ...items.filter((x) => checks.includes(x.key))];
 
-  const meal = state.meals.find((m) => m.recipe === id && m.bought) ?? state.meals.find((m) => m.recipe === id);
+  const open = state.meals.filter((m) => m.recipe === id);
+  const bought = open.filter((m) => m.bought);
+  const ready = bought.length ? bought : open;
+  const planned = totalPortions(ready, recipe.portions);
+  // Mit Portionen kocht man alles Eingekaufte auf einmal (Pizza für 8), ohne bleibt es bei einem Essen je „Gekocht“
+  const meals = planned ? ready : ready.slice(0, 1);
+  const meal = meals[0];
+  const portions = recipe.portions ? (picked ?? planned ?? recipe.portions) : null;
+  const pick = (n: number) => {
+    setPicked(n);
+    writePortions(id, n);
+    setAsking(false);
+  };
   const toggle = (key: string) => {
     const next = checks.includes(key) ? checks.filter((k) => k !== key) : [...checks, key];
     setChecks(next);
@@ -522,8 +691,12 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
   const allDone = items.length > 0 && items.every((x) => checks.includes(x.key));
   const cooked = () => {
     writeChecks(id, []);
-    if (meal) void run(() => api.recipeCooked(id)).then(() => run(() => api.deactivateMeal(meal.id))).then(() => go(routeHash({ view: "dinner" })));
-    else go(routeHash({ view: "dinner" }));
+    writePortions(id, null);
+    void (async () => {
+      if (meals.length) await run(() => api.recipeCooked(id));
+      for (const m of meals) await run(() => api.deactivateMeal(m.id));
+      go(routeHash({ view: "dinner" }));
+    })();
   };
 
   return (
@@ -545,11 +718,18 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
           {urlHost(recipe.url) && <span className="muted">{urlHost(recipe.url)}</span>}
         </a>
       )}
+      {hasAmounts(recipe) && (
+        <button type="button" className="cook-portions" onClick={() => setAsking(true)}>
+          {portions ? `${portions} ${portions === 1 ? "Portion" : "Portionen"}` : "Portionen angeben"}
+          <i className="bi bi-pencil" />
+        </button>
+      )}
+      {asking && <PortionSheet recipe={recipe} value={portions} action="Los kochen" run={run} api={api} onPick={pick} onClose={() => setAsking(false)} />}
       <div className="list" ref={listRef}>
         {recipe.ingredients.length === 0 && <div className="empty">Keine Zutaten eingetragen</div>}
         {sorted.map(({ ing, key }) => {
           const done = checks.includes(key);
-          const qty = formatQty(ing.qty, ing.unit);
+          const qty = formatQty(scaleQty(ing.qty, ing.unit, portions, recipe.portions), ing.unit);
           return (
             <button key={key} data-key={key} type="button" className={`row item-row cook-row${done ? " checked" : ""}`} onClick={() => toggle(key)}>
               <span className="check">

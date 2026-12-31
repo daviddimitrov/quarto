@@ -10,7 +10,8 @@ Die Einkauf-Lambda ruft die Funktion „quarto-assistent“ mit einer von drei Q
 schon, Claude rechnet nur die Zutaten in die festen Einheiten um und ordnet sie dem Artikelkatalog zu. Das hält
 die Antwort kurz. Bei `text` (Seite ohne Rezeptdaten) und `bilder` (Kochbuchseite) liest Claude alles selbst.
 
-Antwort {"rezept": {"name": …, "zutaten": [{"name", "menge", "einheit"}], "schritte": [...]}, "usd": …}
+Antwort {"rezept": {"name": …, "zutaten": [{"name", "menge", "einheit"}], "schritte": [...],
+"portionen": 4 oder null}, "usd": …}
 oder {"fehler": "budget" | "kein-zugang" | "fehler" | "kein-rezept"}.
 """
 
@@ -86,6 +87,7 @@ def schema(units: list[str], ganz: bool) -> dict[str, Any]:
             "name": {"type": "string"},
             **props,
             "schritte": {"type": "array", "items": {"type": "string"}},
+            "portionen": {"type": "integer"},
         }
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
@@ -103,6 +105,7 @@ def inhalt(event: dict[str, Any], units: list[str], names: list[str]) -> tuple[s
         return f"{kopf}Bring diese Zutatenliste in das Format:\n<zutaten>\n{listed}\n</zutaten>", False
     auftrag = (
         "Lies das Rezept: Name, Zutaten und Zubereitungsschritte (knapp, ein Schritt pro Eintrag, ohne Nummer). "
+        "portionen: für wie viele Portionen oder Personen es gedacht ist, 0 wenn es nicht dasteht. "
         "Ist kein Rezept zu erkennen, setze ist_rezept auf false und lass den Rest leer."
     )
     if images := bilder(event.get("bilder")):
@@ -160,6 +163,7 @@ def ergebnis(data: dict[str, Any] | None, units: list[str], names: list[str], ga
         rezept["name"] = _name(data.get("name"))
         steps = [" ".join(str(s).split())[:MAX_SCHRITT] for s in data.get("schritte") or []]
         rezept["schritte"] = [s for s in steps if s][:MAX_SCHRITTE]
+        rezept["portionen"] = data.get("portionen") or None
         if not rezept["name"] and not out:
             return None
     return rezept

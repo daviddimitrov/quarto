@@ -408,8 +408,9 @@ def edit_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> An
     old = repo.get(RECIPE, recipe_id)
     if old is None:
         raise HttpError(404, "not found")
-    kept = {"cooked": old["cooked"]} if old.get("cooked") else {}
-    repo.put(RECIPE, {"id": recipe_id, **logic.clean_recipe(parse_body(event)), **kept})
+    # Portionen fehlen bei älteren App-Ständen und bleiben dann, wie sie waren
+    kept = {k: old[k] for k in ("cooked", "portions") if old.get(k)}
+    repo.put(RECIPE, {"id": recipe_id, **kept, **logic.clean_recipe(parse_body(event))})
     return quick_view(repo)
 
 
@@ -454,6 +455,7 @@ def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
     state = repo.state()
     url = ""
     steps: list[Any] = []
+    portions: Any = None
     found: dict[str, Any] | None = None
     try:
         if body.get("bilder") or body.get("text"):
@@ -472,7 +474,7 @@ def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
             page = rezept_import.fetch(url)
             found = rezept_import.recipe_data(page)
             if found:
-                name, steps = found["name"], found["steps"]
+                name, steps, portions = found["name"], found["steps"], found["portions"]
                 answer = _importer.ask({**import_payload(state), "zutaten": found["lines"]})
             else:
                 name, answer = "", _importer.ask({**import_payload(state), "text": rezept_import.page_text(page)})
@@ -484,6 +486,7 @@ def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
         ingredients = rezept_import.from_ki(result.get("zutaten") or [])
         name = name or str(result.get("name") or "")
         steps = steps or result.get("schritte") or []
+        portions = portions or result.get("portionen")
     elif url and found:
         # Ohne KI: Zutaten einfach zerlegen, der Rest kommt aus den Rezeptdaten der Seite
         ingredients = [rezept_import.simple_ingredient(line) for line in found["lines"]]
@@ -497,6 +500,7 @@ def import_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
             "url": url,
             "ingredients": ingredients[: logic.MAX_INGREDIENTS],
             "steps": rezept_import.clean_steps(steps),
+            "portions": rezept_import.portions(portions),
         },
         "ki": result is not None,
         "usd": usd if isinstance(usd, int | float) else None,
@@ -527,15 +531,28 @@ def delete_recipe(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> 
 
 @route("POST", "/meals", "dinner")
 def activate_meal(repo: Repo, event: dict[str, Any], params: dict[str, str]) -> Any:
-    """Essen für diese Woche aktivieren: alle Zutaten landen auf der Einkaufsliste."""
+    """Essen für diese Woche aktivieren: alle Zutaten landen auf der Einkaufsliste, umgerechnet auf `portions`.
+
+    Ohne `portions` (Essen-Swipe) gilt die normale Größe des Rezepts.
+    """
     body = parse_body(event)
     recipe_id = body.get("recipe")
     recipe = repo.get(RECIPE, check_id(recipe_id)) if isinstance(recipe_id, str) else None
     if recipe is None:
         raise HttpError(404, "recipe not found")
+    base = int(recipe["portions"]) if recipe.get("portions") else None
+    portions = logic.clean_portions(body.get("portions"))
+    if portions and not base:
+        raise HttpError(400, "Rezept hat noch keine Portionen")
+    portions = portions or base
     meal = {"id": new_id(), "recipe": recipe["id"], "label": recipe["name"], "created": now()}
+    if portions:
+        meal["portions"] = portions
     source = {"kind": "meal", "meal": meal["id"], "recipe": recipe["id"], "label": recipe["name"]}
-    lines = [line(i["name"], i.get("qty"), i.get("unit", ""), source) for i in recipe.get("ingredients", [])]
+    lines = [
+        line(i["name"], logic.scale_qty(i.get("qty"), i.get("unit", ""), portions, base), i.get("unit", ""), source)
+        for i in recipe.get("ingredients", [])
+    ]
     repo.put_many([(MEAL, meal), *((LINE, x) for x in lines)])
     news.add(rechte.claims(event), "meal", meal["id"], recipe["name"])
     return fresh(repo)

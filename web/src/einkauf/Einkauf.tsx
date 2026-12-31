@@ -21,6 +21,7 @@ import {
   categoryFor,
   einkaufRoute,
   formatQty,
+  missingPortions,
   norm,
   routeHash,
   sectionsByCategory,
@@ -37,6 +38,7 @@ import {
   CookView,
   DinnerView,
   ImportView,
+  PortionsView,
   RecipeEditor,
   SwipeView,
 } from "./dinner";
@@ -55,6 +57,7 @@ const VIEWS: { view: MenuView; label: string; icon: string }[] = [
   { view: "liste", label: "Einkaufsliste", icon: "bi-cart3" },
   { view: "dinner", label: "Family Dinner", icon: "bi-egg-fried" },
   { view: "swipe", label: "Was essen wir?", icon: "bi-shuffle" },
+  { view: "portionen", label: "Portionen", icon: "bi-people" },
   { view: "haushalt", label: "Haushalt", icon: "bi-house" },
   { view: "lebensmittel", label: "Lebensmittel", icon: "bi-basket" },
   { view: "laeden", label: "Läden", icon: "bi-shop" },
@@ -65,6 +68,7 @@ const VIEW_RIGHTS: Record<EinkaufView, Bereich | null> = {
   liste: "einkauf",
   dinner: "dinner",
   swipe: "dinner",
+  portionen: "dinner",
   kochen: "dinner",
   rezept: "dinner",
   haushalt: "vorrat",
@@ -756,6 +760,7 @@ function counts(state: State | null): Partial<Record<MenuView, number>> {
     haushalt: openStaples("haushalt"),
     lebensmittel: openStaples("lebensmittel"),
     dinner: state.meals.length,
+    portionen: missingPortions(state.recipes).length,
   };
 }
 
@@ -784,12 +789,13 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
     if (!n) return null;
     if (view.view === "liste") return `${n} offen`;
     // Family Dinner zählt in seinen Reitern
-    if (view.view === "dinner") return null;
+    if (view.view === "dinner" || view.view === "portionen") return null;
     return `${n} auf der Liste`;
   };
 
   const links = (onClick?: () => void) =>
-    menuViews().map((v) => (
+    // „Portionen“ steht nur da, solange einem Rezept die Portionszahl fehlt
+    menuViews().filter((v) => v.view !== "portionen" || count.portionen).map((v) => (
       <a
         key={v.view}
         className={`side-link${view.view === v.view && !einstellungen ? " active" : ""}`}
@@ -880,6 +886,9 @@ export function Einkauf({ api, todoApi, nav, brand }: { api: EinkaufApi; todoApi
           )}
           {state && route.view === "swipe" && (
             <SwipeView state={state} run={run} api={api} />
+          )}
+          {state && route.view === "portionen" && (
+            <PortionsView state={state} run={run} api={api} />
           )}
           {state && route.view === "rezept" && route.id === "import" && (
             <ImportView state={state} run={run} api={api} />

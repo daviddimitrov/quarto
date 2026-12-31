@@ -62,6 +62,8 @@ export interface Recipe {
   group?: string;
   /** true = nicht im Essen-Swipe „Was essen wir?“ (z. B. Plätzchen) */
   noSwipe?: boolean;
+  /** Für wie viele Portionen die Zutaten gelten. Fehlt, bis man es beim ersten Einplanen oder Kochen angibt. */
+  portions?: number;
   /** Datum (JJJJ-MM-TT) des letzten „Gekocht“, fehlt bei nie gekochten */
   cooked?: string;
 }
@@ -78,6 +80,7 @@ export interface RecipeDraft {
   url: string;
   ingredients: Ingredient[];
   steps: string[];
+  portions?: number | null;
 }
 
 export interface ImportResult {
@@ -99,6 +102,8 @@ export interface Meal {
   recipe: string;
   name: string;
   created: string;
+  /** Eingeplante Portionen, fehlt bei Rezepten ohne Portionszahl. */
+  portions?: number;
   /** Keine Zutat mehr auf der Einkaufsliste: steht unter „Diese Woche“, sonst „Geplant“. */
   bought?: boolean;
 }
@@ -224,7 +229,8 @@ export class EinkaufApi {
   /** Rezept aus Link, eingefügtem Text oder Fotos lesen. Bei Text und Fotos kommt ein mitgeschickter Link ins Rezept. Speichert nichts, das Ergebnis ist eine Vorschau. */
   importRecipe = (source: { url: string } | { bilder: ImportImage[]; url?: string } | { text: string; url?: string }) =>
     this.request<ImportResult>("POST", "/recipes/import", source, IMPORT_TIMEOUT_MS);
-  activateMeal = (recipe: string) => this.request("POST", "/meals", { recipe });
+  /** Ohne Portionen gilt die normale Größe des Rezepts. */
+  activateMeal = (recipe: string, portions?: number) => this.request("POST", "/meals", portions ? { recipe, portions } : { recipe });
   recipeCooked = (id: string) => this.request("POST", `/recipes/${encodeURIComponent(id)}/cooked`);
   deactivateMeal = (id: string) => this.request("DELETE", `/meals/${encodeURIComponent(id)}`);
 }

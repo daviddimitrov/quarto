@@ -75,6 +75,18 @@
 .dinner-btn.dinner-cook .group-logo { color: #1B0B30; }
 .dinner-count { display: flex; align-items: center; gap: 2px; }
 .dinner-count .mono { min-width: 18px; font-size: var(--fs-text); text-align: center; font-weight: 700; }
+.dinner-count .mono small { display: block; font-size: var(--fs-klein); font-weight: 400; color: var(--muted); }
+.dialog:has(.portion-ask) { box-sizing: border-box; width: 100%; max-width: 100%; margin: auto auto 0; padding: 28px 24px calc(env(safe-area-inset-bottom) + 28px); border: 0; border-top: 2px solid var(--glow); border-radius: 28px 28px 0 0; background: var(--card); text-align: center; box-shadow: 0 -10px 50px -10px var(--glow); }
+@media (min-width: 900px) { .dialog:has(.portion-ask) { width: 420px; margin: auto; border: 2px solid var(--glow); border-radius: 28px; } }
+.dialog:has(.portion-ask) .dialog-head { justify-content: center; margin-bottom: 4px; }
+.portion-ask p, .store-card .portion-question { margin: 0; color: var(--muted); font-size: var(--fs-text); }
+.store-card .portion-question { margin-top: 22px; }
+.portion-stepper { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 22px 0 26px; }
+.portion-stepper button { display: grid; place-items: center; width: 60px; height: 60px; border: 2px solid var(--glow); border-radius: 50%; color: var(--glow); font-size: 26px; }
+.portion-stepper button:disabled { opacity: .35; }
+.portion-stepper b { min-width: 88px; font-size: 64px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cook-portions { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 14px 0 18px; padding: 0 16px; border: 1.5px solid color-mix(in srgb, var(--glow) 45%, transparent); border-radius: 999px; color: var(--text); font-size: var(--fs-text); font-weight: 600; }
+.cook-portions .bi { color: var(--glow); font-size: var(--fs-klein); }
 .dinner-marks { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .dinner-mark { padding: 3px 9px; border: 1px solid transparent; border-radius: 999px; background: var(--gr) border-box; color: #1B0B30; font-size: var(--fs-klein); font-weight: 700; white-space: nowrap; }
 .dinner-mark.planned { background: none; border-color: var(--glow); color: var(--glow); }

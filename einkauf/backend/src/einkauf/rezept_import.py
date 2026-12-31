@@ -161,6 +161,20 @@ def _steps(node: Any, depth: int = 0) -> list[str]:
     return []
 
 
+YIELD = re.compile(r"\D*?(\d+)(?:\s*(?:[-–]|bis)\s*\d+)?\s*(portion\w*|person\w*|serving\w*)?\.?", re.I)
+
+
+def portions(value: Any) -> int | None:
+    """Portionen aus recipeYield (4, "4 Portionen", ["4", "4 Personen"]) oder von der KI. „1 Blech“ zählt nicht."""
+    for v in value if isinstance(value, list) else [value]:
+        m = re.fullmatch(
+            r"\D*?(\d+)(?:\s*(?:[-–]|bis)\s*\d+)?\s*(portion\w*|person\w*|serving\w*)?\.?", str(v).strip(), re.I
+        )
+        if m and 1 <= int(m[1]) <= logic.MAX_PORTIONS:
+            return int(m[1])
+    return None
+
+
 def recipe_data(page: str) -> dict[str, Any] | None:
     """Name, Zutatenzeilen und Schritte, wenn die Seite ein schema.org-Rezept mit Zutaten enthält."""
     for block in LD_JSON.findall(page):
@@ -176,7 +190,12 @@ def recipe_data(page: str) -> dict[str, Any] | None:
         if not lines:
             continue
         name = clean_text(node.get("name"))[: logic.MAX_NAME]
-        return {"name": name, "lines": lines[: logic.MAX_INGREDIENTS], "steps": _steps(node.get("recipeInstructions"))}
+        return {
+            "name": name,
+            "lines": lines[: logic.MAX_INGREDIENTS],
+            "steps": _steps(node.get("recipeInstructions")),
+            "portions": portions(node.get("recipeYield")),
+        }
     return None
 
 

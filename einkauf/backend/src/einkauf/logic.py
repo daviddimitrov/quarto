@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from einkauf import categories as cat
@@ -20,6 +20,7 @@ MAX_INGREDIENTS = 60
 MAX_URL = 2000
 MAX_STEPS = 40
 MAX_STEP = 1000
+MAX_PORTIONS = 99
 
 
 class InvalidInput(ValueError):
@@ -95,6 +96,32 @@ def clean_url(value: Any) -> str:
     return url
 
 
+def clean_portions(value: Any) -> int | None:
+    """Portionen sind optional, ganze Zahl ab 1."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PORTIONS:
+        raise InvalidInput(f"portions muss eine ganze Zahl von 1 bis {MAX_PORTIONS} sein")
+    return value
+
+
+def scale_qty(qty: Any, unit: str, portions: int | None, base: int | None) -> Decimal | None:
+    """Menge auf andere Portionen umrechnen, gerundet wie in der Küche (g und ml ganz, Stück und Löffel auf Viertel).
+
+    Dieselbe Rundung steht in web/src/einkauf/logic.ts (scaleQty) für die Kochansicht.
+    """
+    if qty is None or not portions or not base or portions == base:
+        return qty
+    exact = Decimal(str(qty)) * portions / base
+    if unit in ("kg", "l"):
+        step = Decimal("0.001")
+    elif unit in ("g", "ml"):
+        step = Decimal(1) if exact >= 10 else Decimal("0.1")
+    else:
+        step = Decimal("0.25")
+    return tidy_qty(max((exact / step).quantize(Decimal(1), ROUND_HALF_UP), Decimal(1)) * step)
+
+
 def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
     raw = body.get("ingredients", [])
     if not isinstance(raw, list) or len(raw) > MAX_INGREDIENTS:
@@ -116,6 +143,9 @@ def clean_recipe(body: dict[str, Any]) -> dict[str, Any]:
         raise InvalidInput("noSwipe muss true oder false sein")
     if no_swipe:
         recipe["noSwipe"] = True
+    portions = clean_portions(body.get("portions"))
+    if portions:
+        recipe["portions"] = portions
     return recipe
 
 
