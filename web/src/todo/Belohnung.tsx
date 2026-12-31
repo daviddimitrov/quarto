@@ -19,7 +19,7 @@ function licht(className: string, x: number, y: number, size: number, farbe: str
   return e;
 }
 
-function funken(x: number, y: number, anzahl: number, weite: number) {
+export function funken(x: number, y: number, anzahl: number, weite: number) {
   for (let i = 0; i < anzahl; i++) {
     const winkel = ((i + Math.random() / 2) / anzahl) * 2 * Math.PI;
     const d = weite * (0.45 + Math.random() * 0.75);
@@ -32,7 +32,7 @@ function funken(x: number, y: number, anzahl: number, weite: number) {
   }
 }
 
-function welle(x: number, y: number, size: number) {
+export function welle(x: number, y: number, size: number) {
   licht("lohn-welle", x, y, size, "#fff", [{ transform: "scale(.08)", opacity: 1 }, { transform: "none", opacity: 0 }], { duration: 560, easing: "cubic-bezier(.1, .7, .3, 1)" });
 }
 

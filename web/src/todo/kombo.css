@@ -1,0 +1,19 @@
+/* Countdown im Kopf: Blitz entlädt sich, in den letzten Minuten pulst er sanft */
+.topbar-extra .mono:has(.kombo-blitz), .page-head .mono:has(.kombo-blitz) { display: flex; align-items: center; gap: 10px; }
+.kombo-blitz { position: relative; flex: none; line-height: 1; }
+.kombo-blitz .bi { display: block; color: rgba(201, 169, 230, .25); }
+.kombo-blitz .bi::before { display: block; }
+.kombo-blitz .voll { position: absolute; inset: 0; color: inherit; transition: clip-path 1s linear; }
+.kombo-blitz.knapp .voll { animation: kombo-puls 1.4s ease-in-out infinite; }
+@keyframes kombo-puls { 50% { opacity: .4; } }
+
+/* Einschlag in der Bildschirmmitte */
+.kombo-fx { position: fixed; inset: 0; z-index: 84; pointer-events: none; overflow: hidden; }
+.kombo-fx > * { position: absolute; inset: 0; }
+.kombo-fx canvas { width: 100%; height: 100%; }
+.kombo-licht { background: radial-gradient(circle at 50% 45%, var(--a), transparent 75%); }
+.kombo-fx .kombo-strahlen { inset: auto; left: 50%; top: 45%; width: 180vmax; height: 180vmax; margin: -90vmax; background: repeating-conic-gradient(var(--a) 0 5deg, transparent 5deg 20deg); -webkit-mask: radial-gradient(circle, #000, transparent 38%); mask: radial-gradient(circle, #000, transparent 38%); }
+.kombo-text { display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 10vh; color: #fff; background: radial-gradient(circle 210px at 50% 45%, rgba(20, 8, 38, .88) 35%, transparent); }
+.kombo-text span { font-size: 30px; font-weight: 800; letter-spacing: -.02em; text-shadow: 0 0 18px var(--a); }
+.kombo-text b { font-weight: 800; line-height: 1; letter-spacing: -.06em; filter: drop-shadow(0 0 10px var(--a)) drop-shadow(0 0 34px var(--b)); }
+@media (prefers-reduced-motion: reduce) { .kombo-blitz.knapp .voll { animation: none; } }
