@@ -21,7 +21,7 @@ import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
-import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Retro } from "./Retro";
@@ -566,17 +566,8 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
               {tasks.filter(fixed).map(todayRow)}
               {/* Abend-To-dos warten eingeklappt bis zur eingestellten Uhrzeit */}
               {abends.length > 0 && (
-                <div className={`done-section evening-section${eveningOpen ? "" : " collapsed"}`}>
-                  <button type="button" className="section-head" aria-expanded={eveningOpen} onClick={() => setEveningOpen(!eveningOpen)}>
-                    <i className="bi bi-moon-stars" />
-                    <span className="eve-text">
-                      <span>Abends · ab {abendAb.replace(/^0/, "").replace(":00", "")} Uhr</span>
-                      {!eveningOpen && <span className="eve-names">{evening.map((t) => t.name).join(", ")}</span>}
-                    </span>
-                    <span className="mono muted">{eveningText(evening)}</span>
-                    <span className="rule" />
-                    <i className="bi bi-chevron-down chevron" />
-                  </button>
+                <div className="done-section">
+                  <AbendZeile art="abend" name="Abends" offen={eveningOpen} onOpen={() => setEveningOpen(!eveningOpen)} />
                   {eveningOpen && (
                     <div className="list">
                       {abends.map(todayRow)}

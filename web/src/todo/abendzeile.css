@@ -4,9 +4,12 @@
 .az-bauch { --von: #4FE3C1; --bis: #1B8FA8; }
 .az-glueck, .az-wahl { --von: #FFD36B; --bis: #EC4FA8; }
 .az-morgen { --von: #FFA84D; --bis: #EC4FA8; }
+.az-abend { --von: #FF7A59; --bis: #7B6CF6; }
 /* Zum Text hin läuft die Szene aus */
 .az svg { position: absolute; right: 0; top: 0; width: min(52%, 190px); height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
 .az-glanz { filter: drop-shadow(0 0 4px var(--bis)); }
 .az strong, .az small { position: relative; display: block; }
 .az strong { font-size: var(--fs-text); line-height: 1.3; }
 .az small { max-width: 72%; text-wrap: balance; font-size: var(--fs-klein); line-height: 1.35; color: #D9C3EE; text-shadow: 0 0 6px var(--card), 0 0 3px var(--card); }
+/* Gruppe „Abends“: nur der Name, das Abendrot reicht weiter nach links */
+.az-abend svg { width: min(75%, 270px); }
