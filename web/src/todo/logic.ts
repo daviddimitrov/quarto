@@ -173,8 +173,7 @@ export function frei(t: Task, now: number = Date.now(), offen: Task[] = [], erle
   const andere = offen.filter(paar);
   if (tage === 1 && t.tageszeit !== "abends" && andere.some((o) => o.tageszeit === "abends")) return { zahl: null, text: "Frei bis heute Abend" };
   if (tage === 1 && (andere.length > 0 || erledigt.some(paar))) return { zahl: null, text: "Frei bis morgen" };
-  // Pflanzen (Planta) und Kopien von Evergreens kommen wieder, nur echte Einmalige nicht
-  if (!tage) return { zahl: null, text: !t.spontan && (t.longTerm || hasDue(t)) ? "Für immer weg" : "Geschafft" };
+  if (!tage) return { zahl: null, text: "Geschafft" };
   const span = tage < 14 ? `${tage}d` : spanText(tage);
   const zahl = Number.parseInt(span, 10);
   const [eins, viele] = { d: ["Tag", "Tage"], w: ["Woche", "Wochen"], m: ["Monat", "Monate"], y: ["Jahr", "Jahre"] }[span.slice(-1)] as [string, string];
