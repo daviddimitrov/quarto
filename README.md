@@ -65,6 +65,7 @@ Apple / Google Push-Dienst ──► Service Worker (sw.js) ──► Mitteilung
 - **Nachtlauf:** Der Collector stellt jede Nacht die Heute-Liste neu zusammen, und berechnet das Budget. Per Evergreen angelegte To-dos bleiben stehen, bis sie erledigt sind.
 - **Tagesgrenze 2 Uhr:** Bis 2 Uhr nachts gilt noch der Vortag. Wer um 0:30 die Zahnseide abhakt, erledigt sie für den Vortag: Sie zählt dort, und die nächste Fälligkeit wird ab dem Vortag berechnet. Backend (`api.today()`, Collector) und Frontend (Datum oben, „morgen“/„-1d“) nutzen dieselbe Grenze.
 - **Nacht-Modus:** Von 2 bis 5 Uhr zeigt die ganze App in allen Bereichen und für alle Konten nur Mond, Sterne „Gute Nacht“, die Restzeit bis 5 Uhr und unten das Logo, ein Tipp schickt eine Lichtwelle durch die Ringe (`Nacht.tsx`, eingebunden in `Shell.tsx`), ohne Kopfzeile und Tab-Leiste. Um 2 Uhr beginnt der neue Tag, die Heute-Liste füllt aber erst der Nachtlauf um 3 Uhr, und ein Haken würde schon für den neuen Tag zählen. Die Seite dahinter ist nur ausgeblendet, Angefangenes steht um 5 Uhr wieder da. Die Anmeldung bleibt erreichbar.
+- **Hochformat:** Android hält die installierte App über `orientation` im Manifest hochkant. iOS kann das bei Web-Apps nicht, dort verdeckt quer ein Hinweis die App (`.quer` in `index.html` und `neon.css`).
 - **Benachrichtigungen:** `push.py` schickt per Web Push kurze Mitteilungen, für To-Do morgens die Zahl der wichtigen To-dos und abends, was noch offen ist.
 
 ## Repository
