@@ -7,6 +7,8 @@ import { Einkauf } from "./einkauf/Einkauf";
 import type { Api } from "./finanzen/api";
 import { App as Finanzen } from "./finanzen/App";
 import type { TodoApi } from "./todo/api";
+import { istNacht } from "./todo/logic";
+import { Nacht } from "./todo/Nacht";
 import type { TodoStore } from "./todo/store";
 import { Todo } from "./todo/Todo";
 import { withTransition } from "./motion";
@@ -57,6 +59,17 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  const [nacht, setNacht] = useState(() => istNacht());
+  useEffect(() => {
+    const check = () => setNacht(istNacht());
+    const timer = setInterval(check, 15_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
   // Akzentfarbe des Bereichs, siehe styles.css. Am <html>, damit auch Dialoge und Menüs sie bekommen
   useEffect(() => {
     document.documentElement.dataset.area = area;
@@ -83,12 +96,16 @@ export function Shell({ api, todo, todoApi, einkauf }: { api: Api; todo: TodoSto
   );
 
   return (
-    <div className="shell">
+    <>
+    {nacht && <Nacht />}
+    {/* Nur ausgeblendet, damit um 2 Uhr nichts Angefangenes verloren geht */}
+    <div className="shell" hidden={nacht}>
       {(area === "todo" || area === "freizeit" || area === "kinder") && <Todo key={home} store={todo} api={todoApi} area={area} nav={nav} brand={brand} />}
       {area === "einkauf" && <Einkauf key={home} api={einkauf} todoApi={todoApi} nav={nav} brand={brand} />}
       {area === "finanzen" && <Finanzen key={home} api={api} nav={nav} brand={brand} />}
       <TabBar area={area} />
       <div className="statusbar-fill" aria-hidden="true" />
     </div>
+    </>
   );
 }
