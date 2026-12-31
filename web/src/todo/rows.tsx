@@ -96,14 +96,12 @@ export function TaskRow({
   task,
   kind,
   open,
-  checking,
   pendingDone = false,
   h,
 }: {
   task: Task;
   kind: RowKind;
   open: boolean;
-  checking: boolean;
   pendingDone?: boolean;
   h: RowHandlers;
 }) {
@@ -123,7 +121,6 @@ export function TaskRow({
     long ? "long-row" : "",
     open && detail ? "open" : "",
     detail ? "has-detail" : "",
-    checking ? "checked" : "",
     pendingDone ? "pending-done" : "",
     dx > 50 ? "swipe-today" : "",
     task.inaktiv ? "inaktiv" : "",

@@ -33,7 +33,6 @@ const KONTEXTE: { key: Kontext; label: string }[] = [
 export function AllView({
   store,
   open,
-  checking,
   h,
   onNew,
   onEdit,
@@ -41,7 +40,6 @@ export function AllView({
 }: {
   store: TodoStore;
   open: Set<string>;
-  checking: string | null;
   h: RowHandlers;
   onNew: () => void;
   onEdit: (id: string) => void;
@@ -66,7 +64,6 @@ export function AllView({
       task={t}
       kind="all"
       open={open.has(String(t.id))}
-      checking={checking === String(t.id)}
       pendingDone={done.includes(String(t.id))}
       h={h}
     />

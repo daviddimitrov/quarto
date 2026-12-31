@@ -12,7 +12,7 @@ import { PlanCard, PlanSheet } from "./Morgen";
 import { PLAN_ID, planDay, planDone, planFor, planTasks } from "./morgen";
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
 import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
-import { FLUG_MS, flieg, Lohn } from "./Belohnung";
+import { LohnKarte } from "./Belohnung";
 import { BestellFrage } from "./Bestellungen";
 import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wechselId } from "./bauchtagebuch";
 import { TagebuchSeite, TagebuchSheet } from "./Tagebuch";
@@ -21,7 +21,7 @@ import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
-import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, eveningText, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Retro } from "./Retro";
@@ -84,10 +84,8 @@ function useView(): TodoView {
 
 /** Rückgängig-Hinweis unten, mit ablaufendem Balken und Ersatz-Vorschlägen. */
 function UndoToast({ store }: { store: TodoStore }) {
-  const state = useSyncExternalStore(store.subscribe, store.getState);
-  const { pending, alts } = state;
+  const { pending, alts } = useSyncExternalStore(store.subscribe, store.getState);
   if (!pending && !alts?.locked) return null;
-  if (pending?.action === "done" && pending.task) return <Lohn key={pending.seq} pending={pending} task={pending.task} state={state} onUndo={() => store.undo()} />;
   const counting = alts && (alts.locked || alts.taken.length > 0);
   return (
     <div className={`toast${pending ? " run" : ""}`} key={pending?.seq ?? "alts"} role="status" style={{ ["--toast-ms" as string]: `${pending?.ms ?? 0}ms` }}>
@@ -260,7 +258,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
     if (versteckt) window.location.hash = viewHash("heute");
   }, [versteckt]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const [checking, setChecking] = useState<string | null>(null);
+  // Eben Abgehaktes leuchtet noch kurz an seinem Platz
+  const [lohn, setLohn] = useState<Task[]>([]);
+  useEffect(() => setLohn([]), [view]);
+  // Rückgängig gemacht: steht wieder normal in der Liste
+  useEffect(() => setLohn((l) => (l.some((t) => store.find(String(t.id))?.today === 1) ? l.filter((t) => store.find(String(t.id))?.today !== 1) : l)), [store, state.today]);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [weekOpen, setWeekOpen] = useState(false);
@@ -301,6 +303,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const abendAb = state.profile?.abendAb ?? "18:00";
   const evening = allToday.filter((t) => waitsForEvening(t, new Date(), abendAb));
   const tasks = allToday.filter((t) => !waitsForEvening(t, new Date(), abendAb));
+  // Zum Anzeigen mit den noch leuchtenden, gezählt werden nur offene
+  const leuchtet = lohn.filter((t) => !allToday.some((o) => o.id === t.id));
+  const gezeigt = leuchtet.length ? [...sortToday([...(state.today ?? []), ...leuchtet]), ...allToday.filter(fixed)] : allToday;
+  const abends = gezeigt.filter((t) => waitsForEvening(t, new Date(), abendAb));
+  const jetzt = gezeigt.filter((t) => !waitsForEvening(t, new Date(), abendAb));
   const [eveningOpen, setEveningOpen] = useState(false);
   // Zahl am App-Icon: offene Aufgaben von heute ohne wartende Abend-To-dos, erst wenn Heute geladen ist
   const badge = state.today === null ? null : tasks.length;
@@ -354,16 +361,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       const question = openStepsQuestion(task);
       // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
       if (question && !window.confirm(question)) return;
-      setChecking(String(task.id));
-      flieg(String(task.id));
       // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
       const rest = openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
       if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
-      // Erst abhaken, wenn die Lichtkugel unten ankommt
-      setTimeout(() => {
-        setChecking(null);
-        store.run("done", [String(task.id)]);
-      }, FLUG_MS);
+      store.run("done", [String(task.id)]);
+      setLohn((l) => [...l.filter((t) => t.id !== task.id), task]);
     },
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
     onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),
@@ -398,6 +400,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
   const chips = evergreenChips(state.evergreens, state.today ?? []);
   const todayRow = (t: Task) => {
+    if (leuchtet.includes(t)) return <LohnKarte key={`lohn-${t.id}`} task={t} state={state} onUndo={() => store.undo()} onEnde={() => setLohn((l) => l.filter((o) => o !== t))} />;
     if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
     if (t.id === TAGEBUCH_ID) return <AbendZeile key={t.id} art="tag" name="Tagebuch" text="Wie war dein Tag?" onOpen={() => setTagebuchOpen(true)} />;
     if (state.bauch && t.id === BAUCH_ID) return <AbendZeile key={t.id} art="bauch" name="Bauchtagebuch" text={phaseText(phaseAm(state.bauch.phasen, state.bauch.heute), state.bauch.heute) ?? "Wie geht es deinem Bauch?"} onOpen={() => setBauchOpen(true)} />;
@@ -405,7 +408,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
     if (wechsel) return <WechselKarte key={t.id} wechsel={wechsel} api={api} store={store} />;
     if (state.glueck && t.id === GLUECK_TAG) return <GlueckEintrag key={t.id} glueck={state.glueck} api={api} store={store} />;
     if (state.glueck?.wahl && String(t.id).startsWith("glueck-")) return <GlueckWahl key={t.id} glueck={state.glueck} wahl={state.glueck.wahl} api={api} store={store} onDone={() => setConfetti(true)} />;
-    return <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />;
+    return <TaskRow key={t.id} task={t} kind="today" open={open.has(String(t.id))} h={h} />;
   };
   // Hilfe steht direkt unter dem Feld
   const quickForm = (ref?: React.RefObject<HTMLInputElement>) => (
@@ -529,7 +532,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {(view === "tickets" || view === "changelog") && <Tickets api={api} store={store} log={view === "changelog"} />}
           {view === "konto" && (area === "todo" && darf("todo") ? <Konto api={api} store={store} /> : <KontoEinfach api={api} basis={settingsHash} bereich="freizeit" />)}
           {alle && (
-            <AllView store={store} open={open} checking={checking} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
+            <AllView store={store} open={open} h={h} onNew={() => setDialog({ kind: "new" })} onEdit={(id) => setDialog({ kind: "edit", id })} onMenu={h.onMenu} />
           )}
           {heute && (
             <>
@@ -549,7 +552,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
               {state.bestellungen?.map((b) => <BestellFrage key={b.id} bestellung={b} api={api} store={store} />)}
               <div className="list" ref={todayRef}>
                 {state.today === null && <Skeleton rows={6} />}
-                {state.today !== null && tasks.length === 0 &&
+                {state.today !== null && jetzt.length === 0 &&
                   (evening.length > 0 ? (
                     <EmptyState icon="bi-check2-circle" tone="celebrate" title={`Abends noch ${evening.length}`} />
                   ) : done.length > 0 ? (
@@ -557,12 +560,12 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   ) : (
                     <EmptyState icon="bi-sun" title="Heute frei" />
                   ))}
-                {tasks.filter((t) => !fixed(t)).map(todayRow)}
+                {jetzt.filter((t) => !fixed(t)).map(todayRow)}
               </div>
               {/* Außerhalb der Liste, damit beim Ziehen nichts darunter landet */}
               {tasks.filter(fixed).map(todayRow)}
               {/* Abend-To-dos warten eingeklappt bis zur eingestellten Uhrzeit */}
-              {evening.length > 0 && (
+              {abends.length > 0 && (
                 <div className={`done-section evening-section${eveningOpen ? "" : " collapsed"}`}>
                   <button type="button" className="section-head" aria-expanded={eveningOpen} onClick={() => setEveningOpen(!eveningOpen)}>
                     <i className="bi bi-moon-stars" />
@@ -576,7 +579,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   </button>
                   {eveningOpen && (
                     <div className="list">
-                      {evening.map(todayRow)}
+                      {abends.map(todayRow)}
                     </div>
                   )}
                 </div>
@@ -622,7 +625,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
               <div className={`list long${weekOpen ? "" : " folded"}`} ref={weekRef}>
                 {weekOpen && state.long !== null && week.length === 0 && <div className="empty">Nichts diese Woche</div>}
                 {week.map((t) => (
-                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} h={h} />
                 ))}
               </div>
               <button type="button" className={`section-head later-head${laterOpen ? "" : " folded"}`} aria-expanded={laterOpen} onClick={() => setLaterOpen(!laterOpen)}>
@@ -635,7 +638,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
               <div className={`list long later${laterOpen ? "" : " folded"}`} ref={laterRef}>
                 {laterOpen && state.long !== null && later.length === 0 && <div className="empty">Nichts</div>}
                 {later.map((t) => (
-                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} h={h} />
                 ))}
               </div>
               <button type="button" className={`section-head later-head${noDateOpen ? "" : " folded"}`} aria-expanded={noDateOpen} onClick={() => setNoDateOpen(!noDateOpen)}>
@@ -647,7 +650,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
               <div className={`list long later${noDateOpen ? "" : " folded"}`} ref={noDateRef}>
                 {noDateOpen && state.long !== null && noDate.length === 0 && <div className="empty">Nichts</div>}
                 {noDate.map((t) => (
-                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} checking={checking === String(t.id)} h={h} />
+                  <TaskRow key={t.id} task={t} kind="long" open={open.has(String(t.id))} h={h} />
                 ))}
               </div>
               <div className="drag-hint">← heute</div>
@@ -730,7 +733,8 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           }}
         />
       )}
-      <UndoToast store={store} />
+      {/* Beim Abhaken in Heute steckt Rückgängig in der leuchtenden Karte */}
+      {!(heute && state.pending?.action === "done") && <UndoToast store={store} />}
       {confetti && <Confetti onDone={endConfetti} />}
     </div>
   );
