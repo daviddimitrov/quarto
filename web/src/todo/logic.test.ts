@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, agoText, daysUntil, formatDay, isoDate, parseIso, shortDays, startOfToday } from "./dates";
 import {
   eveningText,
+  frei,
   hasDetail,
   isWork,
   linkParts,
@@ -46,6 +47,31 @@ describe("dates", () => {
       ["heute", "gestern", "vor 3 Tagen", "vor 1 Woche", "vor 2 Wochen", "vor 1 Monat", "vor 2 Monaten", "vor 1 Jahr", "vor 2 Jahren"],
     );
     expect(formatDay(parseIso("2026-12-03"))).toMatch(/3\. Dez/);
+  });
+});
+
+describe("frei", () => {
+  const text = (extra: Partial<Task>, now = NOW) => {
+    const { zahl, text } = frei(task(extra), now);
+    return zahl ? `${zahl} ${text}` : text;
+  };
+  it("counts from today like next_due in the backend", () => {
+    expect([1, 7, 13, 14, 30, 180, 365].map((rhythm) => text({ rhythm }))).toEqual(
+      ["1 Tag frei", "7 Tage frei", "13 Tage frei", "2 Wochen frei", "1 Monat frei", "6 Monate frei", "1 Jahr frei"],
+    );
+    // Überfällig zählt ab heute, Vorgezogenes ab dem Termin (Do 3.12. / Fr 4.12.)
+    expect(text({ rhythm: "do", dueDate: "2026-11-26" })).toBe("7 Tage frei");
+    expect(text({ rhythm: "fr" })).toBe("1 Tag frei");
+    expect(text({ rhythm: "fr", dueDate: "2026-12-04" })).toBe("8 Tage frei");
+    expect(text({ rhythm: "15.", dueDate: "2026-11-15" })).toBe("12 Tage frei");
+    expect(text({ rhythm: "3." })).toBe("1 Monat frei");
+    expect(text({ rhythm: "eom" })).toBe("4 Wochen frei");
+    expect(text({ rhythm: "31." }, new Date(2027, 0, 31, 10).getTime())).toBe("4 Wochen frei");
+    expect(text({ rhythm: "eom" }, new Date(2026, 11, 31, 10).getTime())).toBe("1 Monat frei");
+  });
+  it("calls only real one-offs gone for good", () => {
+    expect([{ longTerm: true }, { deadline: "2026-12-07" }].map((t) => text(t))).toEqual(["Für immer weg", "Für immer weg"]);
+    expect([{}, { spontan: true }, { rhythm: 0 }].map((t) => text(t))).toEqual(["Geschafft", "Geschafft", "Geschafft"]);
   });
 });
 

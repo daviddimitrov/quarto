@@ -1,6 +1,6 @@
 /** Reine Fachlogik der Heute-Ansicht, ohne React. Übernommen aus todo/frontend/js/main.js. */
 
-import { daysUntil, parseDeadline, shortDays, spanText } from "./dates";
+import { addDays, daysUntil, isoDate, parseDeadline, parseIso, shortDays, spanText, startOfToday } from "./dates";
 import type { AufbruchPlan, AufbruchStep, DoneItem, Subtask, Task } from "./types";
 
 /** Standardreihenfolge wie im Backend (ordering.py): Spontanes oben, Serien in der Mitte, Einmaliges unten. */
@@ -148,6 +148,36 @@ export function openStepsQuestion(t: Task): string | null {
   if (!open.length) return null;
   const what = open.length === 1 ? `1 Schritt offen (${open[0].name})` : `${open.length} Schritte offen`;
   return `${what}. Trotzdem fertig?`;
+}
+
+/** Tage bis zum nächsten Mal, wenn die Serie heute abgehakt wird. Rechnet wie next_due im Backend, null ohne Rhythmus. */
+export function pauseTage(t: Task, now: number = Date.now()): number | null {
+  const r = String(t.rhythm ?? "").toLowerCase();
+  if (/^\d+$/.test(r)) return Number(r) || null;
+  const heute = startOfToday(now);
+  const faellig = t.dueDate ? parseIso(t.dueDate) : heute;
+  const basis = faellig > heute ? faellig : heute;
+  const tage = (d: Date) => daysUntil(isoDate(d), now);
+  const wochentag = ["so", "mo", "di", "mi", "do", "fr", "sa"].indexOf(r);
+  if (wochentag >= 0) return tage(addDays(basis, (wochentag - basis.getDay() + 7) % 7 || 7));
+  const tag = r === "eom" ? 31 : Number.parseInt(r, 10);
+  if (!tag) return null;
+  const imMonat = (plus: number) => {
+    const letzter = new Date(basis.getFullYear(), basis.getMonth() + plus + 1, 0);
+    return letzter.getDate() < tag ? letzter : new Date(letzter.getFullYear(), letzter.getMonth(), tag);
+  };
+  return tage(imMonat(0) > basis ? imMonat(0) : imMonat(1));
+}
+
+/** Meldung nach dem Abhaken: 7 „Tage frei“, 1 „Monat frei“. Unter zwei Wochen immer in Tagen. */
+export function frei(t: Task, now: number = Date.now()): { zahl: number | null; text: string } {
+  const tage = pauseTage(t, now);
+  // Pflanzen (Planta) und Kopien von Evergreens kommen wieder, nur echte Einmalige nicht
+  if (!tage) return { zahl: null, text: !t.spontan && (t.longTerm || hasDue(t)) ? "Für immer weg" : "Geschafft" };
+  const span = tage < 14 ? `${tage}d` : spanText(tage);
+  const zahl = Number.parseInt(span, 10);
+  const [eins, viele] = { d: ["Tag", "Tage"], w: ["Woche", "Wochen"], m: ["Monat", "Monate"], y: ["Jahr", "Jahre"] }[span.slice(-1)] as [string, string];
+  return { zahl, text: `${zahl === 1 ? eins : viele} frei` };
 }
 
 export function toDoneItem(t: Task): DoneItem {
