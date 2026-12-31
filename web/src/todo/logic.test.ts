@@ -12,7 +12,8 @@ import {
   sortByOrdnung,
   sortToday,
   waitsForEvening,
-  istNacht,
+  nachtRest,
+  dauerText,
   hasDue,
   subProgress,
   toDoneItem,
@@ -138,10 +139,13 @@ describe("sortToday", () => {
   });
 });
 
-describe("istNacht", () => {
+describe("Nacht-Modus", () => {
   it("gilt von 2 bis vor 5 Uhr", () => {
-    const at = (h: number, m: number) => istNacht(new Date(2026, 11, 31, h, m));
-    expect([at(1, 59), at(2, 0), at(4, 59), at(5, 0)]).toEqual([false, true, true, false]);
+    const at = (h: number, m: number) => nachtRest(new Date(2026, 11, 31, h, m));
+    expect([at(1, 59), at(2, 0), at(4, 59), at(5, 0)]).toEqual([0, 180, 1, 0]);
+  });
+  it("nennt die Restzeit", () => {
+    expect([180, 139, 61, 60, 1].map(dauerText)).toEqual(["3 Stunden", "2 Stunden und 19 Minuten", "1 Stunde und 1 Minute", "1 Stunde", "1 Minute"]);
   });
 });
 

@@ -1,7 +1,9 @@
-/* Heute von 2 bis 5 Uhr */
-.col-today.nacht > :not(.nacht-bild) { display: none; }
-.nacht-bild { position: relative; max-width: 420px; margin: 0 auto; text-align: center; }
-.nacht-bild svg { display: block; width: 100%; }
-.nacht-bild h2, .nacht-bild p { position: absolute; left: 0; right: 0; margin: 0; }
-.nacht-bild h2 { top: 58%; font-size: 32px; line-height: 1.25; background: linear-gradient(90deg, #5B8CFF, #B37BFF) center / 190px no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
-.nacht-bild p { top: 69%; font-size: var(--fs-text); color: var(--muted); }
+/* Die ganze App von 2 bis 5 Uhr */
+.nacht { --leer: radial-gradient(circle at 50% calc(50% - 40px), transparent 105px, #000 112px), radial-gradient(190px 60px at 50% calc(50% + 200px), transparent 85%, #000); position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+/* Hinter Mond und Text bleibt der Himmel leer */
+.nacht-sterne { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: var(--leer); -webkit-mask-composite: source-in; mask-image: var(--leer); mask-composite: intersect; }
+.nacht-glanz { filter: drop-shadow(0 0 6px currentColor); }
+.nacht-schein { filter: drop-shadow(0 0 16px #FF5FB4); }
+.nacht-mond { position: relative; width: min(380px, 100vw); overflow: visible; }
+.nacht h1 { position: relative; margin: 16px 0 0; font-size: 32px; line-height: 1.25; background: linear-gradient(90deg, #7B8CFF, #B37BFF 30%, #FF5FB4 62%, #FFB84D); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nacht p { position: relative; margin: 6px 20px 0; text-wrap: balance; font-size: var(--fs-text); color: var(--muted); }
