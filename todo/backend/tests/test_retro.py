@@ -102,6 +102,9 @@ def todos(uid=USER):
 
 def test_erst_ausfuellen_dann_machen(paar):
     assert todos() == {"Retro ausfüllen": "2027-01-01"}
+    # Steht sofort auf Heute
+    heute = call("GET /user/{userId}/tasks/today", query={"kontext": "alle"})[1]
+    assert [t["name"] for t in heute] == ["Retro ausfüllen"]
     # Judith hat keinen To-Do-Bereich
     assert todos("j") == {}
     # Ein Entwurf und Judiths Antworten ändern nichts, neu laden legt nichts doppelt an
