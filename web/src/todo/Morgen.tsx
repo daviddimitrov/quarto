@@ -96,7 +96,7 @@ function Tageszeiten({ teile }: { teile: Teil[] }) {
   );
 }
 
-/** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. Eigene haben kein `wer` und bekommen den eigenen Namen. */
+/** Google-Termine, nur zum Ansehen. Ohne Termine steht hier nichts. Die Farbe sagt, wessen Kalender es ist, eigene haben kein `wer`. */
 function TerminListe({ daten, name }: { daten: Termine | null; name: string }) {
   if (!daten || (!daten.termine.length && !daten.fehler)) return null;
   return (
@@ -104,10 +104,8 @@ function TerminListe({ daten, name }: { daten: Termine | null; name: string }) {
       <Head title="Termine" count={daten.termine.length || undefined} />
       <ul className="mp-list mp-termine">
         {daten.termine.map((t, i) => (
-          <li key={i}>
-            <span className="mp-name">
-              {t.name} <small className="mp-kalender">{t.wer ?? name}</small>
-            </span>
+          <li key={i} className={t.wer ? "termin anderer" : "termin"} title={t.wer ?? name}>
+            <span className="mp-name">{t.name}</span>
             <span className="mono muted">{t.von && t.bis ? `${uhr(t.von)} bis ${uhr(t.bis)}` : "ganztägig"}</span>
           </li>
         ))}

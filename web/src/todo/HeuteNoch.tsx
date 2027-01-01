@@ -69,10 +69,9 @@ export function HeuteNoch({ api, ort }: { api: TodoApi; ort?: Ort | null }) {
       {(offen.length > 0 || termine?.fehler) && (
         <ul className="hn-termine" aria-label="Termine heute">
           {offen.map((t, i) => (
-            <li key={i}>
+            <li key={i} className={t.wer ? "termin anderer" : "termin"} title={t.wer ?? undefined}>
               <span className="hn-zeit">{t.von ? uhr(t.von) : <i className="bi bi-calendar4" role="img" aria-label="Ganztägig" />}</span>
               <span className="hn-name">{t.name}</span>
-              {t.wer}
             </li>
           ))}
           {termine?.fehler && <li>Kalender offline</li>}
