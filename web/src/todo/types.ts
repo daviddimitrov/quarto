@@ -62,6 +62,8 @@ export interface DoneItem {
   id: string;
   name: string;
   kontext?: Kontext;
+  /** Die Aufgabe, wie sie wieder auf Heute käme. Fehlt, wenn man es nicht zurücknehmen kann. */
+  task?: Task | null;
 }
 
 /** Mitteilungen: Schalter je Bereich, Uhrzeit am Morgen ("HH:MM") und Name des anderen. */

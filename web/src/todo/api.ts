@@ -16,10 +16,11 @@ export const TODO_BASE = "/api/todo";
 const TIMEOUT_MS = 30_000;
 
 /** Aktionen, die wie in der bisherigen App erst nach Ablauf von Rückgängig an den Server gehen. */
-export type TaskAction = "done" | "yesterday" | "not-today" | "to-today" | "tomorrow" | "next-week";
+export type TaskAction = "done" | "undone" | "yesterday" | "not-today" | "to-today" | "tomorrow" | "next-week";
 
 const ACTION_PATH: Record<TaskAction, string> = {
   done: "done",
+  undone: "done",
   yesterday: "done",
   "not-today": "today",
   "to-today": "today",
@@ -48,6 +49,7 @@ export class OfflineError extends Error {
 function actionBody(action: TaskAction, op: string): Record<string, unknown> {
   if (action === "to-today") return { op, today: 1 };
   if (action === "not-today") return { op, today: 0 };
+  if (action === "undone") return { op, undone: true };
   if (action === "yesterday") return { op, yesterday: true };
   return { op };
 }

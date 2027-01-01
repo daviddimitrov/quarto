@@ -667,8 +667,8 @@ def delete_task(p, body):
     return 200, {"message": "Task deleted successfully"}
 
 
-def count_done(user_id, item):
-    """Zählt erledigte private Minuten für den Fortschrittsbalken, pro Tag neu."""
+def count_done(user_id, item, vorzeichen=1):
+    """Zählt erledigte private Minuten für den Fortschrittsbalken, pro Tag neu. Mit -1 wieder abgezogen."""
     minutes = int(item.get("duration") or 0)
     if minutes <= 0 or item.get("kontext", "privat") != "privat" or item.get("long_term"):
         return
@@ -678,7 +678,7 @@ def count_done(user_id, item):
     table.update_item(
         Key={"PK": f"USER#{user_id}", "SK": "PROFILE"},
         UpdateExpression="SET done_minutes = :m, done_date = :d",
-        ExpressionAttributeValues={":m": done + minutes, ":d": day},
+        ExpressionAttributeValues={":m": max(0, done + vorzeichen * minutes), ":d": day},
     )
 
 
@@ -694,8 +694,27 @@ def record_done(user_id, item):
             "name": item.get("name", ""),
             "kontext": item.get("kontext", "privat"),
             "done_at": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(),
+            # Stand vor dem Abhaken, damit man es den ganzen Tag zurücknehmen kann
+            "task": item,
         }
     )
+
+
+def wieder_offen(user_id, eintrag):
+    """Aufgabe, wie sie vor dem Abhaken war, wieder auf Heute. None bei Planta: Dort ist das Gießen schon gemeldet."""
+    jetzt = get_item(user_id, eintrag["task_id"])
+    # Einträge aus der Zeit vor diesem Feld (nur am 01.01.2027) kennen Name und Kontext, mehr nicht
+    vorher = eintrag.get("task") or {
+        **(jetzt or {**key(user_id, eintrag["task_id"]), "id": eintrag["task_id"], "long_term": True}),
+        "name": eintrag["name"],
+        "kontext": eintrag["kontext"],
+        "due_date": today().isoformat() if jetzt else None,
+    }
+    if vorher.get("planta_key"):
+        return None
+    # Bei Serien nur zurückdrehen, was das Abhaken geändert hat, sonst gingen spätere Änderungen verloren
+    felder = {k: vorher.get(k) for k in ("due_date", "zuletzt", "subtasks")}
+    return {k: v for k, v in {**(jetzt or vorher), **felder, "today": 1}.items() if v is not None}
 
 
 def done_today(p, body):
@@ -704,10 +723,37 @@ def done_today(p, body):
     prefix = f"DONE#{today().isoformat()}#"
     items = [i for i in query_all(f"USER#{user_id}") if i["SK"].startswith(prefix) and visible_today(i)]
     items.sort(key=lambda i: i.get("done_at", ""))
-    return 200, [{"id": i["task_id"], "name": i["name"], "kontext": i.get("kontext", "privat")} for i in items]
+    profile = get_profile(user_id)
+    result = []
+    for i in items:
+        offen = wieder_offen(user_id, i)
+        result.append(
+            {
+                "id": i["task_id"],
+                "name": i["name"],
+                "kontext": i.get("kontext", "privat"),
+                "task": to_dto(offen, user_id, profile) if offen else None,
+            }
+        )
+    return 200, result
+
+
+def undo_done(user_id, task_id):
+    """Nimmt ein Abhaken von heute zurück. Ein zweiter Versuch findet den Eintrag nicht mehr und ändert nichts."""
+    done_key = {"PK": f"USER#{user_id}", "SK": f"DONE#{today().isoformat()}#{task_id}"}
+    eintrag = table.get_item(Key=done_key).get("Item")
+    offen = eintrag and wieder_offen(user_id, eintrag)
+    if not offen:
+        return 404, {"message": "Nothing to undo"}
+    table.put_item(Item=offen)
+    count_done(user_id, offen, -1)
+    table.delete_item(Key=done_key)
+    return 202, {"message": "Task reopened successfully"}
 
 
 def set_done(p, body):
+    if isinstance(body, dict) and body.get("undone") is True:
+        return undo_done(p["userId"], p["taskId"])
     item = get_item(p["userId"], p["taskId"])
     if item is None:
         return 404, {"message": "Task not found"}

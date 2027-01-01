@@ -39,6 +39,7 @@ export const ALTS_MS = 20000;
 
 const UNDO_LABELS: Record<TaskAction, string> = {
   done: "Erledigt",
+  undone: "Wieder öffnen",
   yesterday: "Am Vortag erledigt",
   "not-today": "Nicht heute",
   "to-today": "Auf heute",
@@ -413,6 +414,21 @@ export class TodoStore {
     this.clearTimer();
     this.set({ ...this.snapshot, pending: null, alts: null });
     this.snapshot = null;
+  }
+
+  /** Heute Erledigtes wieder öffnen: steht sofort wieder in Heute. */
+  reopen(id: string): void {
+    const p = this.state.pending;
+    // Noch nicht gesendet: dasselbe wie Rückgängig
+    if (p?.action === "done" && p.ids.includes(id)) {
+      this.undo();
+      return;
+    }
+    const task = this.state.done.find((d) => d.id === id)?.task;
+    if (!task) return;
+    void this.commit();
+    this.set({ today: [...(this.state.today ?? []), task], done: this.state.done.filter((d) => d.id !== id) });
+    this.send("undone", [id]);
   }
 
   /** Wartende Aktion sofort senden. */
