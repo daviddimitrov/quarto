@@ -148,7 +148,7 @@ def todo_id(schritt, nr):
 
 
 def todos_anlegen(runde, tag):
-    """Das einmalige To-do zum Stand der Runde, fällig heute, für alle mit To-Do-Bereich: „Retro ausfüllen“, und wenn
+    """Das einmalige To-do zum Stand der Runde, sofort auf Heute, für alle mit To-Do-Recht: „Retro ausfüllen“, und wenn
     beide fertig sind „Retro machen“. `todo` merkt sich den Schritt, damit Abgehaktes nicht wiederkommt."""
     schritt = "machen" if bereit(runde, teilnehmer()) else "ausfuellen"
     if runde.get("todo") == schritt:
@@ -171,7 +171,7 @@ def todos_anlegen(runde, tag):
                 "kontext": "privat",
                 "long_term": True,
                 "spontan": False,
-                "today": 0,
+                "today": 1,
                 "ordnung": ordnung,
                 "deadline": tag.isoformat(),
             }
