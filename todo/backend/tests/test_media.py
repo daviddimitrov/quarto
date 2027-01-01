@@ -211,3 +211,34 @@ def test_gemeinsame_liste_meldet_sich_bei_allen_mit_kino(profile, db, no_network
     result = media.scheduled_handler({}, None)
     assert [m["title"] for m in no_network] == ["Heute neu: Zusammen"] * 2
     assert "u3" not in result
+
+
+def test_offene_filme_fuer_date_nights(profile):
+    def film(owner, nr, title, tag="2026-01-01", kind="movie", watched=False, where="kino"):
+        media.store(
+            owner,
+            kind,
+            nr,
+            {"title": title, "releaseDate": tag, "where": where, "season": 1 if kind == "tv" else None},
+            watched,
+        )
+
+    media.table.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "judith"})
+    film(media.SHARED, 1, "Zusammen")
+    film(USER, 1, "Zusammen")
+    film(USER, 2, "Beide", "2099-01-01")
+    film("u2", 2, "Beide", "2099-01-01")
+    film(USER, 3, "Schon gesehen", watched=True)
+    film("u2", 3, "Schon gesehen")
+    film("u2", 4, "Serie", kind="tv")
+    film("u2", 5, "Ohne Termin", None)
+    film(media.SHARED, 6, "Geschaut", watched=True)
+    film("u2", 7, "Nur Judith", "2026-05-01")
+    film(media.SHARED, 8, "Auf Netflix", where="stream")
+    name = media.profile_names()[USER].capitalize()
+    assert [(f["title"], f["wer"]) for f in media.offene_filme()] == [
+        ("Schon gesehen", ["Judith"]),
+        ("Zusammen", []),
+        ("Nur Judith", ["Judith"]),
+        ("Beide", sorted([name, "Judith"])),
+    ]

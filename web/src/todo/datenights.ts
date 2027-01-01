@@ -1,7 +1,7 @@
 /** Date Nights ohne React: Resttage, Gültigkeit, Schnelleingabe und Texte. „Heute“ kommt immer von der API. */
 
 import { parseDeadline, parseIso } from "./dates";
-import type { DateEvent } from "./types";
+import type { DateEvent, DateFilm } from "./types";
 
 const monat = new Intl.DateTimeFormat("de-DE", { month: "long" });
 const kurz = new Intl.DateTimeFormat("de-DE", { month: "short" });
@@ -40,6 +40,9 @@ export function restText(e: DateEvent, heute: string): string {
   if (e.art === "event") return n === 1 ? "morgen" : `in ${n} Tagen`;
   return n === 1 ? "noch 1 Tag" : `noch ${n} Tage`;
 }
+
+/** Film als Event am Starttag, damit Tage und Farbe gleich gerechnet werden. */
+export const filmEvent = (f: DateFilm): DateEvent => ({ id: f.id, art: "event", name: f.title, datum: f.releaseDate ?? "", notiz: "", eingeloest: false });
 
 const MONATE = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
 

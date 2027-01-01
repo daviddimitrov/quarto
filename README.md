@@ -365,6 +365,8 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 `PK = DATES`, für den ganzen Haushalt (`dates.py`). `SK = MONAT#YYYY-MM`: je Punkt (`paar`, `david_1`, `david_2`, `judith_1`, `judith_2`) true, wenn das Date geplant ist. `SK = EVENT#<id>`: `art` (`event` oder `gutschein`), `name`, `datum` (Tag des Events oder Ablauf, leer nur bei Gutscheinen), `notiz`, `eingeloest`. Wer mit der Idee fürs Paar-Date dran ist, wechselt jeden Monat und wird aus dem Monat gerechnet (gerade Monate Judith). Mitteilungen um 18 Uhr deutscher Zeit an alle mit dem Bereich `dates`: am 1., 7., 14., 17., 20. und ab dem 23. täglich, solange etwas offen ist, dazu 30, 7 und 1 Tag vor Ablauf eines Gutscheins sowie 7 und 1 Tag vor einem Event.
 
+Bei den Events stehen auch alle ungeschauten Kinofilme aus Kino & TV mit bekanntem Termin (`filme` in der Antwort, `media.offene_filme`), keine Serien und nichts, was schon im Streaming läuft (`where` = `kino`). Sie kommen aus der gemeinsamen Liste und aus den eigenen Listen aller Konten, jede Zeile nennt, wer den Film vorgemerkt hat. Gespeichert wird dafür nichts, gepflegt werden die Filme nur in Kino & TV.
+
 ### Retro Romantico
 
 `PK = RETRO`, für den ganzen Haushalt (`retro.py`). `SK = RUNDE#0001`: `start` (Tag, an dem sie aufging), `todo` (Schritt, dessen To-do angelegt ist), je Person `antworten#<Nutzer-ID>`, `fertig#<Nutzer-ID>` und `gemeldet#<Nutzer-ID>` (Mitteilung an den anderen ist raus), `gespraech` (Stand des gemeinsamen Teils: `seite`, `pause`, `schritte`, `wuensche`, `verschoben`, Listen in der Reihenfolge der Namen) und nach dem Abschluss `datum`. `SK = EINSTELLUNG`: `wochen` (Abstand, Standard 4).
