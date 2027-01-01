@@ -2,7 +2,7 @@
 
 Alles liegt unter einem gemeinsamen Schlüssel (RETRO):
 - EINSTELLUNG: wochen (Abstand zwischen zwei Gesprächen)
-- RUNDE#0001: start (Tag, an dem sie aufging), todo (To-do ist angelegt), je Person antworten#<Nutzer-ID>,
+- RUNDE#0001: start (Tag, an dem sie aufging), todo (Tag, an dem das To-do entstand), je Person antworten#<Nutzer-ID>,
   fertig#<Nutzer-ID> und gemeldet#<Nutzer-ID> (Mitteilung an den anderen ist raus), gespraech (Stand des
   gemeinsamen Teils) und nach dem Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
 
@@ -144,8 +144,8 @@ def todo_id(nr):
     return f"retro-{nr}"
 
 
-def todo_anlegen(nr):
-    """Einmaliges To-do ohne Datum für alle mit To-Do-Bereich. Nach dem Gespräch hakt api.py es ab."""
+def todo_anlegen(nr, tag):
+    """Einmaliges To-do, fällig heute, für alle mit To-Do-Bereich. Nach dem Gespräch hakt api.py es ab."""
     for uid, _ in teilnehmer(bereich="todo"):
         pk = f"USER#{uid}"
         ordnung = max((i.get("ordnung", 0) for i in query_all(pk) if i["SK"].startswith("TASK#")), default=0) + 1000
@@ -160,8 +160,24 @@ def todo_anlegen(nr):
                 "spontan": False,
                 "today": 0,
                 "ordnung": ordnung,
+                "deadline": tag.isoformat(),
             }
         )
+
+
+def todo_datieren(nr, tag):
+    """To-do vom 01.01.2027, noch ohne Datum. Abgehakte und von Hand datierte bleiben, wie sie sind."""
+    for uid, _ in teilnehmer(bereich="todo"):
+        try:
+            table.update_item(
+                Key={"PK": f"USER#{uid}", "SK": f"TASK#{todo_id(nr)}"},
+                UpdateExpression="SET deadline = :d",
+                ExpressionAttributeValues={":d": tag.isoformat()},
+                ConditionExpression=Attr("PK").exists() & Attr("deadline").not_exists(),
+            )
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
 
 
 def offene_runde(items, tag):
@@ -180,13 +196,14 @@ def offene_runde(items, tag):
                 raise
             # Der andere war im selben Moment schneller
             offen = table.get_item(Key={"PK": PK, "SK": offen["SK"]}, ConsistentRead=True)["Item"]
-    if not offen.get("todo"):
-        todo_anlegen(int(offen["SK"].removeprefix("RUNDE#")))
+    if not isinstance(offen.get("todo"), str):
+        # True stammt aus der Zeit, als das To-do noch kein Datum hatte
+        (todo_datieren if offen.get("todo") else todo_anlegen)(int(offen["SK"].removeprefix("RUNDE#")), tag)
         # Gemerkt, damit ein von Hand abgehaktes To-do nicht wiederkommt
         table.update_item(
             Key={"PK": PK, "SK": offen["SK"]},
             UpdateExpression="SET todo = :t",
-            ExpressionAttributeValues={":t": True},
+            ExpressionAttributeValues={":t": tag.isoformat()},
         )
     return offen
 

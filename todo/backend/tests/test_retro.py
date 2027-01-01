@@ -101,7 +101,7 @@ def test_todo_kommt_mit_der_runde_und_geht_mit_dem_gespraech(paar):
 
     [t] = todos()
     assert (t["name"], t["long_term"], t["today"]) == ("Retro machen", True, 0)
-    assert not {"due_date", "deadline"} & t.keys()
+    assert t["deadline"] == "2027-01-01"
     # Judith hat keinen To-Do-Bereich
     assert todos("j") == []
     # Ausfüllen und ein halbes Gespräch ändern nichts, neu laden legt nichts doppelt an
@@ -132,11 +132,31 @@ def test_schon_offene_runde_bekommt_ihr_todo_nachtraeglich_genau_einmal(profile,
     db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "Judith"})
     profile = [p for p in db.scan()["Items"] if p["SK"] == "PROFILE"]
     assert retro.erinnerungen(profile, "", date(2026, 12, 30)) == {}
-    assert db.get_item(Key=key)["Item"]["name"] == "Retro machen"
+    t = db.get_item(Key=key)["Item"]
+    assert (t["name"], t["deadline"]) == ("Retro machen", "2026-12-30")
     db.delete_item(Key=key)
     runde = retro.load(USER, date(2027, 1, 1))["runde"]
     assert (runde["nr"], runde["personen"][0]["fertig"]) == (1, True)
     assert "Item" not in db.get_item(Key=key)
+
+
+def test_todo_ohne_datum_bekommt_es_nachtraeglich(profile, db):
+    runde, key = {"PK": "RETRO", "SK": "RUNDE#0001"}, {"PK": f"USER#{USER}", "SK": "TASK#retro-1"}
+
+    def laden(tag, **felder):
+        """Stand vom 01.01.: To-do angelegt, aber ohne Datum gemerkt."""
+        db.put_item(Item={**runde, "start": "2026-12-29", "todo": True})
+        db.delete_item(Key=key)
+        if felder:
+            db.put_item(Item={**key, "id": "retro-1", **felder})
+        retro.load(USER, tag)
+        retro.load(USER, date(2027, 1, 5))
+        return db.get_item(Key=key).get("Item", {}).get("deadline")
+
+    assert laden(date(2027, 1, 1), name="Retro machen") == "2027-01-01"
+    assert laden(date(2027, 1, 1), name="Retro machen", deadline="2027-01-09") == "2027-01-09"
+    # Schon abgehakt: kommt nicht wieder
+    assert laden(date(2027, 1, 1)) is None
 
 
 def test_eingaben_werden_gesaeubert(paar):
