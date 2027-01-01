@@ -72,10 +72,10 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
   const offen = werte.length - done;
   const rest = resttage(data.heute);
   const offene = data.events.filter((e) => aktuell(e, data.heute));
-  // Filme bis zum Starttag zwischen den Events, erschienene darunter, neueste zuerst
+  // Erschienene Filme ganz oben, neueste zuerst, kommende nach Datum zwischen den Events
   const filme = data.filme ?? [];
-  const kommende = filme.filter((f) => aktuell(filmEvent(f), data.heute));
-  const erschienene = filme.filter((f) => !aktuell(filmEvent(f), data.heute)).reverse();
+  const kommende = filme.filter((f) => !f.available);
+  const erschienene = filme.filter((f) => f.available).reverse();
   const alt = data.events.filter((e) => !aktuell(e, data.heute));
 
   const punkt = (key: DatePunkt, label: string, note?: string) => (
@@ -99,15 +99,14 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const filmRow = (f: DateFilm) => {
     const e = filmEvent(f);
-    const kommt = aktuell(e, data.heute);
     return (
-      <a key={f.id} href="#/freizeit/kino" className={`gift-row date-ticket${diesenMonat(e, data.heute) ? " now" : ""}`} onClick={() => store.remember("mediaTab", !f.wer.length)}>
-        {kommt ? tag(e.datum) : <i className="bi bi-film" />}
+      <a key={f.id} href="#/freizeit/kino" className={`gift-row date-ticket${!f.available && diesenMonat(e, data.heute) ? " now" : ""}`} onClick={() => store.remember("mediaTab", !f.wer.length)}>
+        {f.available ? <i className="bi bi-film" /> : tag(e.datum)}
         <span className="gift-main">
           <span className="gift-title">{f.title}</span>
           <span className="gift-sub">{filmText(f)}</span>
         </span>
-        {kommt && <span className="date-left">{restText(e, data.heute)}</span>}
+        <span className="date-left">{f.available ? "läuft" : restText(e, data.heute)}</span>
       </a>
     );
   };
@@ -177,8 +176,8 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
         const liste =
           art === "event"
             ? [
-                ...[...eintraege, ...kommende.map((f) => ({ datum: f.releaseDate ?? "", zeile: filmRow(f) }))].sort((a, b) => a.datum.localeCompare(b.datum)),
                 ...erschienene.map((f) => ({ datum: "", zeile: filmRow(f) })),
+                ...[...eintraege, ...kommende.map((f) => ({ datum: f.releaseDate ?? "", zeile: filmRow(f) }))].sort((a, b) => a.datum.localeCompare(b.datum)),
               ]
             : eintraege;
         return (
