@@ -214,9 +214,13 @@ def test_gemeinsame_liste_meldet_sich_bei_allen_mit_kino(profile, db, no_network
 
 
 def test_offene_filme_fuer_date_nights(profile):
-    def film(owner, nr, title, tag="2026-01-01", kind="movie", watched=False):
+    def film(owner, nr, title, tag="2026-01-01", kind="movie", watched=False, where="kino"):
         media.store(
-            owner, kind, nr, {"title": title, "releaseDate": tag, "season": 1 if kind == "tv" else None}, watched
+            owner,
+            kind,
+            nr,
+            {"title": title, "releaseDate": tag, "where": where, "season": 1 if kind == "tv" else None},
+            watched,
         )
 
     media.table.put_item(Item={"PK": "USER#u2", "SK": "PROFILE", "name": "judith"})
@@ -230,6 +234,7 @@ def test_offene_filme_fuer_date_nights(profile):
     film("u2", 5, "Ohne Termin", None)
     film(media.SHARED, 6, "Geschaut", watched=True)
     film("u2", 7, "Nur Judith", "2026-05-01")
+    film(media.SHARED, 8, "Auf Netflix", where="stream")
     name = media.profile_names()[USER].capitalize()
     assert [(f["title"], f["wer"]) for f in media.offene_filme()] == [
         ("Schon gesehen", ["Judith"]),

@@ -186,7 +186,7 @@ export interface DateData {
   dran: string;
   punkte: Record<DatePunkt, boolean>;
   events: DateEvent[];
-  /** Ungeschaute Filme mit Termin aus Kino & TV. Fehlt im alten Cache */
+  /** Ungeschaute Kinofilme mit Termin aus Kino & TV. Fehlt im alten Cache */
   filme?: DateFilm[];
 }
 

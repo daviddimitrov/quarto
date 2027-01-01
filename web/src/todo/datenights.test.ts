@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aktuell, diesenMonat, filmEvent, filmText, monatName, parseEvent, restText, resttage, wann } from "./datenights";
+import { aktuell, diesenMonat, filmEvent, monatName, parseEvent, restText, resttage, wann } from "./datenights";
 import type { DateEvent, DateFilm } from "./types";
 
 const e = (art: DateEvent["art"], datum: string, eingeloest = false): DateEvent => ({ id: "1", art, name: "x", datum, notiz: "", eingeloest });
@@ -32,8 +32,6 @@ describe("Date Nights", () => {
 
   it("Filme aus Kino & TV", () => {
     const f: DateFilm = { id: "movie-1", type: "movie", title: "Film", releaseDate: "2027-01-14", where: "kino", providers: [], wer: [] };
-    expect(filmText(f)).toBe("Kino · Gemeinsam");
-    expect(filmText({ ...f, where: "stream", providers: ["Netflix", "MUBI"], wer: ["David", "Judith"] })).toBe("Netflix · David + Judith");
     expect(restText(filmEvent(f), "2027-01-01")).toBe("in 13 Tagen");
   });
 

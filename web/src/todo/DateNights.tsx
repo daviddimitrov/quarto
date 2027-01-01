@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { aktuell, diesenMonat, filmEvent, filmText, monatKurz, monatName, parseEvent, restText, resttage, wann } from "./datenights";
+import { aktuell, diesenMonat, filmEvent, monatKurz, monatName, parseEvent, restText, resttage, wann } from "./datenights";
 import { Dialog } from "./dialogs";
 import type { TodoStore } from "./store";
 import type { DateData, DateEvent, DateFilm, DatePunkt } from "./types";
@@ -104,7 +104,7 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
         {f.available ? <i className="bi bi-film" /> : tag(e.datum)}
         <span className="gift-main">
           <span className="gift-title">{f.title}</span>
-          <span className="gift-sub">{filmText(f)}</span>
+          <span className="gift-sub">{f.wer.join(" + ") || "Gemeinsam"}</span>
         </span>
         <span className="date-left">{f.available ? "läuft" : restText(e, data.heute)}</span>
       </a>

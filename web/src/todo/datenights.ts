@@ -44,12 +44,6 @@ export function restText(e: DateEvent, heute: string): string {
 /** Film als Event am Starttag, damit Tage und Farbe gleich gerechnet werden. */
 export const filmEvent = (f: DateFilm): DateEvent => ({ id: f.id, art: "event", name: f.title, datum: f.releaseDate ?? "", notiz: "", eingeloest: false });
 
-/** „Kino · Gemeinsam“, „Netflix · Judith“ */
-export function filmText(f: DateFilm): string {
-  const ort = f.providers?.[0] ?? (f.where === "kino" ? "Kino" : "Film");
-  return `${ort} · ${f.wer.join(" + ") || "Gemeinsam"}`;
-}
-
 const MONATE = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
 
 /** „Lesung am 25. Februar“ ist ein Event, „Massage bis 15.3.“ ein Gutschein, ohne Datum ein Gutschein ohne Ablauf. */

@@ -311,8 +311,8 @@ def list_media(user_id):
 
 
 def offene_filme():
-    """Ungeschaute Filme mit Termin aus allen Listen für Date Nights, je Film einmal. wer = Namen der Vormerkenden,
-    leer = gemeinsame Liste."""
+    """Ungeschaute Kinofilme mit Termin aus allen Listen für Date Nights, ohne Streaming, je Film einmal.
+    wer = Namen der Vormerkenden, leer = gemeinsame Liste."""
     filme = {i["SK"]: {**to_dto(i), "wer": []} for i in media_items(SHARED)}
     for user_id, name in sorted(profile_names().items(), key=lambda p: p[1]):
         for i in media_items(user_id):
@@ -320,7 +320,11 @@ def offene_filme():
             if not film["shared"] and not i.get("watched"):
                 film.update(to_dto(i))
                 film["wer"].append(name[:1].upper() + name[1:])
-    offen = [f for f in filme.values() if f["type"] == "movie" and not f["watched"] and f["releaseDate"]]
+    offen = [
+        f
+        for f in filme.values()
+        if f["type"] == "movie" and f["where"] == "kino" and not f["watched"] and f["releaseDate"]
+    ]
     return sorted(offen, key=lambda f: (f["releaseDate"], f["title"]))
 
 
