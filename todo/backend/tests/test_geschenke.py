@@ -183,4 +183,79 @@ def test_post_versand_todo(profile, db, monkeypatch):
         {"name": "Geburtstag", "regel": "12-20", "personen": [oma["id"]]},
         path={"terminId": termin["id"]},
     )
-    assert geschenke.create_todos(date(2028, 12, 14)) == ["Geschenke Geburtstag"]
+    assert geschenke.create_todos(date(2028, 12, 14)) == ["Geschenke Geburtstag Oma"]
+
+
+def test_besorgt_und_bewertung(profile):
+    mama = add_person("Mama")
+    path = {"personId": mama["id"], "ideaId": add_idea(mama["id"], name="Schal")["id"]}
+    route = f"PUT {BASE}/personen/{{personId}}/ideen/{{ideaId}}"
+    assert call(route, {"besorgt": True}, path=path)[1]["besorgt"] is True
+    given = {"anlass": "Ostern", "datum": "2026", "gut": False}
+    saved = call(route, {"verschenkt": given}, path=path)[1]
+    assert saved["verschenkt"] == given
+    assert saved["besorgt"] is True
+    assert call(route, {"verschenkt": {**given, "gut": "ja"}}, path=path)[1]["verschenkt"] == {
+        "anlass": "Ostern",
+        "datum": "2026",
+    }
+
+
+def test_geburtstag_legt_anlass_an_und_folgt_der_person(profile):
+    from datetime import date
+
+    import geschenke
+
+    route = f"PUT {BASE}/personen/{{personId}}"
+    assert call(f"POST {BASE}/personen", {"name": "Mama", "geburtstag": "02-30"})[0] == 400
+    assert call(f"POST {BASE}/personen", {"name": "Mama", "geburtstag": "ostern"})[0] == 400
+    unbekannt = add_person("Mama", geburtstag=None)
+    path = {"personId": unbekannt["id"]}
+    assert unbekannt["geburtstag"] is None
+    assert call(f"GET {BASE}")[1]["termine"] == []
+
+    # Nachgetragen: Anlass entsteht, umbenennen und verschieben legt keinen zweiten an
+    assert call(route, {"name": "Mama", "geburtstag": "05-12"}, path=path)[1]["geburtstag"] == "05-12"
+    assert call(route, {"name": "Mutti", "geburtstag": "05-13"}, path=path)[0] == 200
+    body = call(f"GET {BASE}")[1]
+    assert [(t["name"], t["regel"], t["geburtstag"]) for t in body["termine"]] == [
+        ("Geburtstag Mutti", "05-13", unbekannt["id"])
+    ]
+    assert body["personen"][0]["geburtstag"] == "05-13"
+    assert "Geburtstag Mutti" not in body["anlaesse"]
+    assert geschenke.create_todos(date(2027, 3, 13)) == ["Geschenke Geburtstag Mutti"]
+
+    # Ohne Angabe bleibt er, mit „Weiß ich nicht“ oder ohne Person ist er weg
+    assert call(route, {"name": "Mutti"}, path=path)[1]["geburtstag"] == "05-13"
+    assert call(route, {"name": "Mutti", "geburtstag": None}, path=path)[1]["geburtstag"] is None
+    assert call(f"GET {BASE}")[1]["termine"] == []
+    call(route, {"name": "Mutti", "geburtstag": "05-13"}, path=path)
+    assert call(f"DELETE {BASE}/personen/{{personId}}", path=path)[0] == 200
+    assert call(f"GET {BASE}")[1]["termine"] == []
+
+
+def test_von_hand_angelegte_geburtstage_werden_uebernommen(profile):
+    otto = add_person("Otto")
+    lina = add_person("Lina")
+    for name, regel, personen in [
+        ("Otto", "07-01", [otto]),
+        ("Linas Geburtstag", "08-01", [lina]),
+        ("Lina Namenstag", "09-01", [lina]),
+        ("Ostern", "ostern", [lina]),
+        ("Geburtstag", "06-01", [otto, lina]),
+    ]:
+        body = {"name": name, "regel": regel, "personen": [p["id"] for p in personen]}
+        assert call(f"POST {BASE}/termine", body)[0] == 201
+    body = call(f"GET {BASE}")[1]
+    assert {p["name"]: p["geburtstag"] for p in body["personen"]} == {"Otto": "07-01", "Lina": "08-01"}
+    assert sum(bool(t["geburtstag"]) for t in body["termine"]) == 2
+
+    path = {"personId": otto["id"]}
+    call(f"PUT {BASE}/personen/{{personId}}", {"name": "Ottilie", "geburtstag": "07-02"}, path=path)
+    after = call(f"GET {BASE}")[1]["termine"]
+    assert len(after) == 5
+    assert next(t for t in after if t["geburtstag"] == otto["id"])["name"] == "Geburtstag Ottilie"
+
+    # Löschen nimmt nur den eigenen Geburtstag mit, nicht den gemeinsamen Anlass
+    assert call(f"DELETE {BASE}/personen/{{personId}}", path=path)[0] == 200
+    assert len(call(f"GET {BASE}")[1]["termine"]) == 4

@@ -359,7 +359,8 @@ Ein Eintrag pro Gerät. Antwortet der Push-Dienst mit 404 oder 410, ist das Abo 
 Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 - `SK = PERSON#<id>`: `id`, `name`, `created`, `hidden_from` (Nutzer-IDs, die diese Person samt Ideen nicht sehen und nicht ändern können, die API antwortet dann mit 404).
-- `SK = IDEE#<personId>#<id>`: `id`, `person`, `name`, `link` (nur http/https, ohne Schema wird `https://` ergänzt), `notiz`, `created`, `by` und nach dem Verschenken `verschenkt` mit `anlass` und `datum` (YYYY-MM-DD).
+- `SK = IDEE#<personId>#<id>`: `id`, `person`, `name`, `link` (nur http/https, ohne Schema wird `https://` ergänzt), `notiz`, `created`, `by`, `besorgt` und nach dem Verschenken `verschenkt` mit `anlass`, `datum` (Jahr) und `gut` (true/false, fehlt ohne Bewertung).
+- `SK = TERMIN#<id>`: wiederkehrender Anlass mit `name`, `regel` (`MM-TT`, `ostern`, `muttertag`) und `personen`. Der Geburtstag einer Person ist auch ein TERMIN, mit `geburtstag` = Personen-ID. Früher von Hand angelegte Geburtstage („Otto“, „Geburtstag Otto“, nur mit dieser Person) erkennt `geburtstag_von` am Namen.
 
 ### Date Nights
 
@@ -489,11 +490,11 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PUT /user/{userId}/kinder/kontakte/{kontaktId}` | `kontakt_save` | Kontakt ändern |
 | `DELETE /user/{userId}/kinder/kontakte/{kontaktId}` | `kontakt_delete` | Kontakt löschen |
 | `GET /user/{userId}/geschenke` | `geschenke_get` | Personen mit Ideen (ohne die vor einem verborgenen), Anlässe (Standard plus bisher benutzte), Mitglieder für „Verbergen vor …“ |
-| `POST /user/{userId}/geschenke/personen` | `person_add` | Person anlegen (`name`, `hiddenFrom`) |
-| `PUT /user/{userId}/geschenke/personen/{personId}` | `person_put` | umbenennen, Sichtbarkeit ändern |
+| `POST /user/{userId}/geschenke/personen` | `person_add` | Person anlegen (`name`, `geburtstag` als `MM-TT` oder `null`, `post`, `privat`, `hiddenFrom`) |
+| `PUT /user/{userId}/geschenke/personen/{personId}` | `person_put` | dieselben Felder ändern |
 | `DELETE /user/{userId}/geschenke/personen/{personId}` | `person_delete` | Person mit allen Ideen löschen |
 | `POST /user/{userId}/geschenke/personen/{personId}/ideen` | `idee_add` | Idee anlegen (`name`, `link`, `notiz`) |
-| `PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_put` | Idee ändern, `verschenkt` setzen (`{anlass, datum}`) oder mit `null` zurücknehmen |
+| `PUT /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_put` | Idee ändern, `besorgt` setzen, `verschenkt` setzen (`{anlass, datum, gut}`) oder mit `null` zurücknehmen |
 | `DELETE /user/{userId}/geschenke/personen/{personId}/ideen/{ideaId}` | `idee_delete` | Idee löschen |
 | `GET /user/{userId}/gluecksmomente` | `gluecksmomente_get` | alle Momente, ob heute noch offen ist und die fällige Wahl |
 | `PUT /user/{userId}/gluecksmomente/{datum}` | `gluecksmomente_put` | eintragen (`text`) oder wählen (`stufe`) |
@@ -635,7 +636,12 @@ Unteraufgaben werden nie automatisch erledigt, auch wenn alle abgehakt sind. Die
 
 ### Geschenke
 
-Geschenkideen pro Person, für den ganzen Haushalt. Oben legt man Personen an, jede Person ist eine aufklappbare Karte (offene Karten gemerkt unter `quarto.todo.<name>.giftsOpen`). Darin die offenen Ideen mit Link (nur der Host, daneben ein Knopf zum Öffnen) und Notiz, darunter ein Feld für neue Ideen. Der Geschenk-Knopf markiert eine Idee als verschenkt: Anlass als Chip (Geburtstag, Weihnachten, Jahrestag, Hochzeit, Mitbringsel und alle bisher benutzten) oder frei eingetippt, dazu das Datum (Standard heute). Vorgeschlagen ist bis zum 26. Dezember Weihnachten, sonst der letzte Anlass dieser Person. Verschenktes steht unter „Verschenkt“ mit Anlass und Datum, das Neueste zuerst. Antippen einer Idee öffnet Name, Link, Notiz, Verschenkt zurücknehmen und Löschen. Das Menü einer Person ändert den Namen, löscht sie samt Ideen und kann sie vor anderen Konten verbergen (etwa die eigene Liste vor Judith); verborgene Personen zeigt ein durchgestrichenes Auge.
+Geschenke pro Person, für den ganzen Haushalt, mit zwei Reitern (Konten mit Rolle sehen nur Personen):
+
+- **Anlässe**: der nächste groß mit Countdown, alle bis 30 Tage danach klein, der Rest eingeklappt. Ein Geburtstag öffnet die Person, jeder andere Anlass sein Formular.
+- **Personen**: alphabetisch, mit Geburtstag und Ideenzahl. Das Formular fragt Name, Geburtstag (Tag und Monat oder „Weiß ich nicht“), „Per Post“ und „Nur ich sehe diese Liste“. Ein Geburtstag legt den Anlass automatisch an, auch nachgetragen; „Weiß ich nicht“ entfernt ihn.
+
+Auf der Seite einer Person gibt es je Status einen Reiter (Ideen, Besorgt, Verschenkt) mit Kacheln. Die Tasche setzt eine Idee auf besorgt, das Paket auf verschenkt: Anlass, Jahr und ob es gut ankam (Smiley, freiwillig und unter „Verschenkt“ nachtragbar). Nach dem Bewerten springt das Paket auf. Antippen einer Kachel öffnet Name, Link, Notiz, Status und Löschen.
 
 ### Aufbruch
 

@@ -286,7 +286,7 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .gift-msg { margin: -6px 0 12px; }
 .gift-name { margin: 0; font-size: var(--fs-text); font-weight: 700; }
 .gift-kreis { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--gr); color: var(--card); font-size: var(--fs-gross); font-weight: 800; }
-.gift-wahl { margin-bottom: 8px; padding: 6px 16px 6px 12px; text-decoration: none; }
+.gift-wahl { margin-bottom: 8px; padding: 6px 14px 6px 12px; text-decoration: none; }
 .gift-kopf { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
 .gift-kopf .gift-kreis { width: 58px; height: 58px; font-size: 24px; }
 .gift-kopf .gift-name { font-size: var(--fs-gross); font-weight: 800; }
@@ -301,6 +301,36 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .gift-zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 4px; text-align: left; color: var(--text); }
 .gift-zeile b { flex: none; width: 52px; color: var(--glow); }
 .gift-wer { flex: 1; min-width: 72px; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-klein); color: var(--muted); }
+.gift-wahl .gift-tage { min-width: 0; text-align: right; font-size: var(--fs-klein); font-weight: 400; color: var(--muted); }
+.gift-wahl .gift-tage b { font-size: var(--fs-gross); line-height: 1.1; color: var(--glow); }
+.gift-kreise { flex: none; display: flex; }
+.gift-kreise .gift-kreis { width: 34px; height: 34px; border: 2px solid var(--card); font-size: var(--fs-klein); }
+.gift-kreise .gift-kreis + .gift-kreis { margin-left: -10px; }
+.gift-fuer { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.gift-held .gift-kreis { width: 28px; height: 28px; border: 0; background: var(--card); color: var(--glow); }
+.gift-held .gift-kreis + .gift-kreis { margin-left: -6px; box-shadow: 0 0 0 2px var(--glow); }
+.gift-tabs button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
+.seg.seg-small.gift-tabs button { font-size: var(--fs-klein); }
+.seg.seg-small.gift-tabs button.active { color: var(--card); font-weight: 700; }
+.gift-tabs span { opacity: .7; }
+.gift-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(160px, 48%), 1fr)); gap: 8px; }
+.gift-kachel { display: flex; flex-wrap: wrap; min-width: 0; min-height: 80px; border-radius: var(--r-karte); border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gr) border-box; }
+.gift-kachel .gift-main { flex: 1 1 0; justify-content: flex-start; padding: 12px 0 10px 14px; }
+.gift-kachel .gift-title { line-height: 1.25; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+.gift-kachel .gift-title + span { max-width: 100%; font-size: var(--fs-klein); color: var(--muted); }
+.gift-tun { flex: none; display: flex; flex-direction: column; justify-content: space-between; width: 40px; }
+.gift-tun > * { display: grid; place-items: center; width: 40px; height: 40px; color: var(--accent); font-size: 18px; }
+.gift-tun a { font-size: var(--fs-klein); color: var(--muted); }
+.gift-tun :is(button, .gift-ankam) { margin-top: auto; }
+.gift-smileys { display: flex; gap: 10px; }
+.gift-smileys button { display: grid; place-items: center; width: 48px; height: 48px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 24px; }
+.gift-smileys button[aria-checked="true"] { box-shadow: 0 0 18px -3px currentColor; }
+.gift-smileys:has([aria-checked="true"]) button[aria-checked="false"] { opacity: .45; }
+.gift-smileys .gut, .gift-tun .gut { color: var(--accent); }
+.gift-smileys .schlecht, .gift-tun .schlecht { color: var(--danger); }
+.gift-kachel .gift-smileys { flex-basis: 100%; padding: 0 14px 12px; }
+.gift-kachel .gift-smileys button { width: 40px; height: 40px; font-size: 20px; }
+.gift-geburtstag { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
 .gift-hidden { color: var(--faint); font-size: var(--fs-klein); }
 .gift-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 48px; border-bottom: 1px solid var(--border-soft); text-align: left; color: var(--text); }
 .gift-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 0 8px 4px; text-align: left; color: var(--text); }
@@ -308,21 +338,13 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .gift-sub { display: flex; gap: 10px; font-size: var(--fs-klein); color: var(--muted); min-width: 0; }
 .gift-sub .mono { flex: none; font-size: var(--fs-klein); color: var(--accent); }
 .gift-notiz { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.todo .gift-link { display: grid; place-items: center; width: 36px; height: 40px; font-size: var(--fs-text); }
 .gift-give { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--r-karte); color: var(--accent); font-size: var(--fs-text); transition: background .12s, border-color .12s; }
 @media (hover: hover) { .gift-give:hover { background: var(--hover); border-color: var(--accent-dim); } }
 .gift-give:active { background: var(--accent-dim); }
-.gift-row.given { border-bottom-color: transparent; min-height: 44px; }
-.gift-row.given .gift-title { color: var(--muted); }
-.gift-row.given .gift-sub { color: var(--faint); font-size: var(--fs-klein); }
 .gift-check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: var(--fs-text); color: var(--text); }
 .gift-anlaesse { margin-bottom: 4px; }
 .gift-jahr { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gift-jahr strong { font-size: var(--fs-gross); }
-.gift-done { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--accent-dim); border-radius: var(--radius); font-size: var(--fs-klein); }
-.gift-done i { color: var(--accent); }
-.gift-done .link-btn { margin-left: auto; }
-.gift-give-btn { margin: 0 0 14px; }
 .gifts .actions .spacer, .dialog .actions .spacer { flex: 1; }
 .gifts .field textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 10px; font-size: var(--fs-text); outline: none; resize: vertical; color: var(--text); font-family: var(--font); }
 .gifts .field textarea:focus { border-color: #4A4D55; }

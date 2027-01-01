@@ -5,7 +5,12 @@ import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
 
 /** Noch offene Ideen in der Reihenfolge, in der sie notiert wurden. */
 export function openIdeas(p: GiftPerson): GiftIdea[] {
-  return p.ideen.filter((i) => !i.verschenkt).sort((a, b) => a.created.localeCompare(b.created));
+  return p.ideen.filter((i) => !i.verschenkt && !i.besorgt).sort((a, b) => a.created.localeCompare(b.created));
+}
+
+/** Besorgt, aber noch nicht verschenkt. */
+export function boughtIdeas(p: GiftPerson): GiftIdea[] {
+  return p.ideen.filter((i) => !i.verschenkt && i.besorgt).sort((a, b) => a.created.localeCompare(b.created));
 }
 
 /** Schon Verschenktes, das Neueste zuerst. */
@@ -18,13 +23,21 @@ export function verschenktText(i: GiftIdea): string {
   return i.verschenkt ? `${i.verschenkt.anlass} · ${i.verschenkt.datum.slice(0, 4)}` : "";
 }
 
-/** „3 Ideen · 2 verschenkt“ */
+const ideenText = (n: number) => (n === 0 ? "keine Idee" : n === 1 ? "1 Idee" : `${n} Ideen`);
+
+/** „3 Ideen · 1 besorgt · 2 verschenkt“ */
 export function personSummary(p: GiftPerson): string {
-  const open = openIdeas(p).length;
-  const given = p.ideen.length - open;
-  const parts = [open === 1 ? "1 Idee" : `${open} Ideen`];
+  const [besorgt, given] = [boughtIdeas(p).length, givenIdeas(p).length];
+  const parts = [ideenText(openIdeas(p).length)];
+  if (besorgt) parts.push(`${besorgt} besorgt`);
   if (given) parts.push(`${given} verschenkt`);
   return parts.join(" · ");
+}
+
+/** Wie weit man für diese Personen ist: „1 besorgt“, sonst „3 Ideen“ */
+export function stand(people: GiftPerson[]): string {
+  const besorgt = people.reduce((sum, p) => sum + boughtIdeas(p).length, 0);
+  return besorgt ? `${besorgt} besorgt` : ideenText(people.reduce((sum, p) => sum + openIdeas(p).length, 0));
 }
 
 /** Nur der Host ohne www, damit der Link in eine Zeile passt. */
@@ -36,15 +49,9 @@ export function linkHost(link: string): string {
   }
 }
 
-/** Anderen Konten, vor denen eine Person verborgen werden kann (nicht man selbst). */
-export function hideOptions(data: GiftData, me: string | null): { id: string; name: string }[] {
-  return data.mitglieder.filter((m) => m.id !== me);
-}
-
-/** „Vor Judith verborgen“ für die Kopfzeile, leer wenn für alle sichtbar. */
-export function hiddenText(p: GiftPerson, data: GiftData): string {
-  const names = data.mitglieder.filter((m) => p.hiddenFrom.includes(m.id)).map((m) => m.name);
-  return names.length ? `Vor ${names.join(" und ")} verborgen` : "";
+/** Nur für mich sichtbar. Ältere Personen haben stattdessen `hiddenFrom`. */
+export function istPrivat(p: GiftPerson): boolean {
+  return !!p.privat || p.hiddenFrom.length > 0;
 }
 
 export function sortPeople(people: GiftPerson[]): GiftPerson[] {
@@ -90,6 +97,11 @@ export function regelText(regel: string): string {
   return `${Number(d)}.${Number(m)}.`;
 }
 
+/** „25. Februar“ für "02-25" */
+export function regelLang(regel: string): string {
+  return parseIso(`2024-${regel}`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+}
+
 const namen = (t: GiftTermin, data: GiftData) => data.personen.filter((p) => t.personen.includes(p.id));
 
 /** „24.12.“ für das nächste Mal, auch bei Ostern und Muttertag */
@@ -104,15 +116,6 @@ export function terminPersonen(t: GiftTermin, data: GiftData): string {
       .map((p) => p.name)
       .join(", ") || "noch niemand"
   );
-}
-
-/** „2 Ideen für Mama“, „Noch keine Idee für Judith und Rosa“ */
-export function terminIdeen(t: GiftTermin, data: GiftData): string {
-  const people = namen(t, data);
-  if (!people.length) return "Noch niemand eingetragen";
-  const n = people.reduce((sum, p) => sum + openIdeas(p).length, 0);
-  const anzahl = n === 0 ? "Noch keine Idee" : n === 1 ? "1 Idee" : `${n} Ideen`;
-  return `${anzahl} für ${new Intl.ListFormat("de").format(people.map((p) => p.name))}`;
 }
 
 /** Der nächste Anlass, alle bis 30 Tage nach ihm und der Rest. Erwartet nach Datum sortierte Termine. */

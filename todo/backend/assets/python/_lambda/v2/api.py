@@ -1437,9 +1437,10 @@ def geschenke_get(p, body):
 
 
 def person_body(p, body):
-    """Konten mit Rolle dürfen die Sichtbarkeit nicht ändern, sonst könnten sie verborgene Listen freilegen."""
+    """Konten mit Rolle dürfen die Sichtbarkeit nicht ändern, sonst könnten sie verborgene Listen freilegen.
+    Geburtstage auch nicht: Anlässe mit Erinnerungs-To-dos sind Sache des Hauptkontos."""
     if p.get("eingeschraenkt"):
-        body = {k: v for k, v in body.items() if k != "hiddenFrom"}
+        body = {k: v for k, v in body.items() if k not in ("hiddenFrom", "geburtstag")}
     return body
 
 

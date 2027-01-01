@@ -160,8 +160,10 @@ export interface Season {
 /** Geschenke (`geschenke.py`): Ideen pro Person, für den ganzen Haushalt. */
 export interface Verschenkt {
   anlass: string;
-  /** YYYY-MM-DD */
+  /** YYYY, alte Einträge YYYY-MM-DD */
   datum: string;
+  /** Kam gut an. Fehlt bei allem, was vor der Bewertung verschenkt wurde */
+  gut?: boolean;
 }
 
 /** Event mit Tickets oder Gutschein, beides in einer Liste */
@@ -263,6 +265,7 @@ export interface GiftIdea {
   link: string;
   notiz: string;
   created: string;
+  besorgt?: boolean;
   verschenkt: Verschenkt | null;
 }
 
@@ -277,8 +280,13 @@ export interface GiftPerson {
   privat?: boolean;
   /** Dieses Konto darf „Privat“ schalten. */
   eigen?: boolean;
+  /** "MM-TT". Fehlt, wenn unbekannt */
+  geburtstag?: string | null;
   ideen: GiftIdea[];
 }
+
+/** Was das Formular einer Person speichert. Konten mit Rolle schicken keinen Geburtstag. */
+export type PersonFelder = Pick<GiftPerson, "name" | "post" | "privat" | "geburtstag"> & { hiddenFrom?: string[] };
 
 /** Wiederkehrender Anlass: 2 Monate vorher entsteht ein To-do, fällig 1 Monat vorher. */
 export interface GiftTermin {
@@ -288,6 +296,8 @@ export interface GiftTermin {
   regel: string;
   /** Personen-IDs */
   personen: string[];
+  /** Geburtstag dieser Person. Geändert wird er bei der Person */
+  geburtstag?: string | null;
   /** Nächstes Datum, YYYY-MM-DD */
   naechster: string;
 }
