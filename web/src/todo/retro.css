@@ -4,10 +4,7 @@
 .rx-panel > p { margin: 0 0 18px; font-size: var(--fs-text); line-height: 1.5; color: var(--muted); }
 :is(.rx, .rx-sheet) .tb-knopf { color: #04201D; }
 .rx-panel h2:has(+ .rx-fertig) { text-align: center; }
-.rx-fertig { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 18px 0 22px; }
-.rx-fertig b { flex: 1; font-size: var(--fs-text); color: var(--muted); }
-.rx-fertig b:first-child { text-align: right; }
-.rx-fertig .on { color: var(--text); }
+.rx-fertig { display: flex; justify-content: center; margin: 18px 0 22px; }
 .rx-ringe { flex: none; width: 94px; overflow: visible; }
 .rx-ringe .schein { filter: blur(2.6px); }
 .rx-ringe g:not(.on) [stroke] { stroke: #75668A; }
