@@ -188,7 +188,6 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     void attempt("save", async () => {
       store.setPlan(await api.savePlan(plan.datum, drin));
       setFinished(true);
-      feiern("sonne", `${day} steht`, countText(tasks.length));
       card.current?.closest("dialog")?.scrollTo(0, 0);
       void store.load();
     });
@@ -220,7 +219,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
         {wetter && <Tageszeiten teile={wetter.teile} />}
         <TerminListe daten={termine} name={name} />
         {list(false)}
-        <button type="button" className="mp-go" onClick={onClose}>
+        <button type="button" className="mp-go" onClick={() => feiern("sonne", `${day} steht`, countText(tasks.length), onClose)}>
           Gute Nacht
         </button>
       </Sheet>
