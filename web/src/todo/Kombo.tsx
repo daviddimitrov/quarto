@@ -47,13 +47,13 @@ function zacken(von: Punkt, bis: Punkt, rau: number): Punkt[] {
   return punkte;
 }
 
-function strich(cx: CanvasRenderingContext2D, punkte: Punkt[], breite: number, farbe: string) {
+function strich(cx: CanvasRenderingContext2D, punkte: Punkt[], breite: number, farbe: string, leuchten = 1) {
   cx.lineJoin = "round";
   cx.shadowColor = farbe;
   for (const [faktor, ton, schein] of [[3.2, farbe, 34], [1.5, farbe, 16], [1, "#fff", 8]] as const) {
     cx.lineWidth = breite * faktor;
     cx.strokeStyle = ton;
-    cx.shadowBlur = schein;
+    cx.shadowBlur = schein * leuchten;
     cx.globalAlpha = ton === farbe ? 0.55 : 1;
     cx.beginPath();
     punkte.forEach(([x, y]) => cx.lineTo(x, y));
@@ -122,6 +122,47 @@ function teil(eltern: HTMLElement, tag: string, className: string, frames: Keyfr
   eltern.append(e);
   e.animate(frames, { duration, fill: "both" });
   return e;
+}
+
+/** Beim Abhaken einer Unteraufgabe läuft Strom die Linie entlang zu den direkt anliegenden offenen Unteraufgaben. */
+export function unterBlitz(sub: HTMLElement) {
+  const box = sub.querySelector<HTMLElement>(".box");
+  const liste = sub.parentElement;
+  if (!box || !liste || reducedMotion()) return;
+  box.animate([{ transform: "scale(.7)" }, { transform: "scale(1.18)", offset: 0.45 }, { transform: "none" }], { duration: 280, easing: "ease-out" });
+  const farbe = getComputedStyle(sub).getPropertyValue("--glow").trim();
+  const oben = liste.getBoundingClientRect();
+  const von = box.getBoundingClientRect();
+  for (const nachbar of [sub.previousElementSibling, sub.nextElementSibling]) {
+    const ziel = nachbar?.matches(".subtask:not(.done)") && nachbar.querySelector(".box");
+    if (!ziel) continue;
+    const bis = ziel.getBoundingClientRect();
+    const runter = bis.top > von.top;
+    const [start, ende] = runter ? [von.bottom, bis.top] : [bis.bottom, von.top];
+    const dauer = 420;
+    const canvas = teil(liste, "canvas", "unter-blitz", [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], dauer) as HTMLCanvasElement;
+    const [w, h, dpr] = [40, ende - start, window.devicePixelRatio];
+    Object.assign(canvas.style, { left: `${von.left + von.width / 2 - w / 2 - oben.left}px`, top: `${start - oben.top}px`, width: `${w}px`, height: `${h}px` });
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const cx = canvas.getContext("2d");
+    cx?.scale(dpr, dpr);
+    const male = (t: number) => {
+      if (!cx) return;
+      const weit = h * Math.min(1, 0.35 + t * 1.6);
+      cx.clearRect(0, 0, w, h);
+      strich(cx, zacken([w / 2, runter ? 0 : h], [w / 2, runter ? weit : h - weit], 9), 1.1, farbe, 0.35);
+    };
+    male(0);
+    let bild = 0;
+    const timer = setInterval(() => male((++bild * 55) / dauer), 55);
+    setTimeout(() => {
+      clearInterval(timer);
+      canvas.remove();
+    }, dauer);
+    const ruhe = { boxShadow: `0 0 6px ${farbe}`, transform: "none" };
+    ziel.animate([ruhe, { boxShadow: `0 0 18px 4px ${farbe}`, transform: "scale(1.15)", offset: 0.35 }, ruhe], { duration: 520, delay: 170 });
+  }
 }
 
 /** Blitz in der Bildschirmmitte, mit jeder Stufe krasser. Entfernt sich selbst. */

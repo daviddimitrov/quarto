@@ -17,3 +17,7 @@
 .kombo-text span { font-size: 30px; font-weight: 800; letter-spacing: -.02em; text-shadow: 0 0 18px var(--a); }
 .kombo-text b { font-weight: 800; line-height: 1; letter-spacing: -.06em; filter: drop-shadow(0 0 10px var(--a)) drop-shadow(0 0 34px var(--b)); }
 @media (prefers-reduced-motion: reduce) { .kombo-blitz.knapp .voll { animation: none; } }
+
+/* Unteraufgabe abgehakt: Strom zu den anliegenden offenen Punkten */
+.detail:has(> .subtask) { position: relative; }
+.unter-blitz { position: absolute; z-index: 1; pointer-events: none; }
