@@ -895,7 +895,7 @@ In Alle ist Ziehen aus, dort wird nach Fälligkeit sortiert.
 
 ### Dialoge
 
-Native `<dialog>`-Elemente, ein Klick auf den Hintergrund schließt sie.
+Formulare sind in allen Bereichen eigene Seiten (`Dialog` in `todo/dialogs.tsx`): Zurück oben links oder Zurückwischen verwirft, „Speichern“ klebt unten, „Löschen“ steht am Ende. Nur kurze Rückfragen (`small`: Löschen, Menge, Portionen, Deadline, Läden) bleiben native `<dialog>`-Popups, ein Klick auf den Hintergrund schließt sie.
 
 - **Neue Aufgabe / Bearbeiten:** Name, Fälligkeit, Rhythmus (mit Info zur Syntax), Priorität, Dauer, Unteraufgaben (eine pro Zeile), Notiz. Bei Arbeit sind Priorität und Dauer ausgeblendet.
 - **Details:** nur Unteraufgaben und Notiz, für Heute und Einmalig.
@@ -909,7 +909,7 @@ Beim Bearbeiten der Unteraufgaben als Text behalten unveränderte Zeilen ihr Hä
 |---|---|
 | `N` oder `L` | in Heute ins Einmalig-Feld, in Alle (nur `N`) neue Aufgabe |
 | `⌘Z` | letzte Aktion rückgängig, solange der Hinweis sichtbar ist |
-| `Esc` | Menü und Popover schließen, Feld verlassen |
+| `Esc` | Menü, Popover und Formular schließen, Feld verlassen |
 
 Auf Touch-Geräten sind die Tastenhinweise ausgeblendet.
 

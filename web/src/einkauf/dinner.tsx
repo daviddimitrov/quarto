@@ -46,7 +46,7 @@ function PortionSheet({ recipe, value, action, run, api, onPick, onClose }: { re
     }).finally(() => setBusy(false));
   };
   return (
-    <Dialog title={recipe.name} onClose={onClose}>
+    <Dialog title={recipe.name} small onClose={onClose}>
       <div className="portion-ask">
         <p>{base ? "Wie viele Portionen?" : "Für wie viele Portionen ist das Rezept?"}</p>
         <PortionStepper value={n} onChange={setPicked} />

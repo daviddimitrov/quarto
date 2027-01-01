@@ -1,7 +1,7 @@
 /* Kinder: Steckbrief mit Kacheln, Warnkarte für Allergien, Kontakte mit runden Knöpfen */
 .kinder .panel { width: 100%; margin: 0 0 12px; padding: 16px 18px; border-radius: var(--r-karte); text-align: left; color: var(--text); }
-.kinder small { display: block; font-size: var(--fs-klein); font-weight: 500; line-height: 1.4; color: var(--muted); white-space: pre-line; }
-.kinder b { overflow-wrap: anywhere; }
+:is(.kinder, .kind-blatt) small { display: block; font-size: var(--fs-klein); font-weight: 500; line-height: 1.4; color: var(--muted); white-space: pre-line; }
+:is(.kinder, .kind-blatt) b { overflow-wrap: anywhere; }
 .kind-label { display: block; font-size: var(--fs-klein); font-weight: 600; color: var(--glow); }
 
 .kind-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -35,13 +35,13 @@
 .kind-liste span { flex: none; max-width: 45%; color: var(--muted); }
 .kind-liste b { flex: 1; min-width: 0; font-weight: 600; text-align: right; white-space: pre-line; }
 .kind-liste .bi { color: var(--glow); }
-.kinder .kind-blatt { margin-bottom: 18px; padding: 0; }
+.dialog .kind-blatt { margin-bottom: 18px; padding: 0; }
 .kind-blatt b { font-size: var(--fs-text); }
 .kind-blatt b:only-child { text-align: left; }
 
 .kind-head button { width: 40px; height: 40px; margin-right: -8px; color: var(--glow); font-size: var(--fs-text); }
 
-.kinder .dialog .field .field { margin-bottom: 0; }
+.dialog .field .field { margin-bottom: 0; }
 .kind-stimmt { align-self: flex-start; min-height: 36px; font-size: var(--fs-klein); color: #FFA84D; }
 .kind-stimmt[aria-pressed="true"] { color: var(--glow); }
 .kind-gilt { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,13 +1,29 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { PRIORITIES, formFields, formProblem, formOf, formTitle, emptyForm, type TaskForm } from "./alle";
 import { errorText } from "./api";
 import { isWork } from "./logic";
 import type { Kontext, Tageszeit, Task } from "./types";
 import "./auszeit.css";
+import "./dialogs.css";
+
+interface DialogProps {
+  title: string;
+  /** Kurze Rückfrage (Löschen, Menge, Portionen): bleibt ein Popup. Alles andere ist eine eigene Seite. */
+  small?: boolean;
+  /** Knopf rechts neben dem Titel. */
+  action?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Dialog({ small, ...props }: DialogProps) {
+  return small ? <Popup {...props} /> : <FormSeite {...props} />;
+}
 
 /** Nativer Dialog, ein Klick auf den Hintergrund schließt ihn. */
-export function Dialog({ title, small, action, onClose, children }: { title: string; small?: boolean; /** Knopf rechts neben dem Titel. */ action?: ReactNode; onClose: () => void; children: ReactNode }) {
+function Popup({ title, action, onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -16,7 +32,7 @@ export function Dialog({ title, small, action, onClose, children }: { title: str
   return (
     <dialog
       ref={ref}
-      className={`dialog${small ? " dialog-small" : ""}`}
+      className="dialog dialog-small"
       onClose={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
@@ -31,7 +47,73 @@ export function Dialog({ title, small, action, onClose, children }: { title: str
   );
 }
 
-/** Rahmen für Formulare im Dialog: speichert, zeigt Fehler im Dialog und sperrt so lange die Knöpfe. */
+let offeneSeiten = 0;
+/** Wohin es nach dem Schließen zurückgeht. Bleibt stehen, wenn eine Seite die andere ablöst (Kinder: Lesen, dann Bearbeiten). */
+let rueckweg: { url: string; y: number } | null = null;
+const imVerlauf = () => !!(window.history.state as { formSeite?: boolean } | null)?.formSeite;
+
+/**
+ * Formular als eigene Seite. Liegt im normalen Seitenfluss, damit das iPhone sie auch mit offener Tastatur scrollt.
+ * Die Ansicht dahinter bleibt ausgeblendet stehen (dialogs.css). Zurückwischen schließt die Seite, dafür gibt es einen Eintrag im Verlauf.
+ */
+function FormSeite({ title, action, onClose, children }: DialogProps) {
+  // Im Abschluss-Wizard liegt alles in einem Vollbild-Dialog, dort muss auch die Seite hinein
+  const [ziel] = useState(() => document.querySelector(".gm-sheet[open]") ?? document.querySelector(".topbar")?.parentElement);
+  const [zurueck] = useState(() => (!ziel?.matches(".gm-sheet") && document.querySelector("#kopf-titel > h1:not(.form-kopf)")?.textContent) || "Zurück");
+  const scroller = ziel?.matches(".gm-sheet") ? ziel : document.documentElement;
+  // Vor dem Einblenden merken: ist die Ansicht dahinter erst weg, rutscht die Position nach oben
+  const [y] = useState(() => scroller.scrollTop);
+  const schliessen = useRef(onClose);
+  useEffect(() => {
+    schliessen.current = onClose;
+  });
+  useEffect(() => {
+    offeneSeiten++;
+    rueckweg ??= { url: window.location.href, y };
+    if (!imVerlauf()) window.history.pushState({ formSeite: true }, "");
+    scroller.scrollTo(0, 0);
+    const onPop = () => {
+      if (!imVerlauf()) schliessen.current();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && schliessen.current();
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("keydown", onKey);
+      offeneSeiten--;
+      // Erst danach aufräumen: löst eine Seite die andere ab, übernimmt sie Verlauf und Rückweg
+      setTimeout(() => {
+        if (offeneSeiten > 0 || !rueckweg) return;
+        const weg = rueckweg;
+        rueckweg = null;
+        if (window.location.href !== weg.url) return;
+        scroller.scrollTo(0, weg.y);
+        if (imVerlauf()) window.history.back();
+      });
+    };
+  }, [scroller, y]);
+  const kopf = document.getElementById("kopf-titel");
+  const rechts = document.getElementById("kopf-rechts");
+  if (!ziel) return null;
+  return createPortal(
+    <section className="dialog dialog-seite" aria-label={title}>
+      <button type="button" className="es-zurueck" onClick={onClose}>
+        <i className="bi bi-chevron-left" /> {zurueck}
+      </button>
+      <div className="page-head">
+        <h1>{title}</h1>
+        {action}
+      </div>
+      {kopf && createPortal(<h1 className="form-kopf">{title}</h1>, kopf)}
+      {rechts && action && createPortal(<div className="form-kopf">{action}</div>, rechts)}
+      {children}
+    </section>,
+    ziel,
+  );
+}
+
+/** Rahmen für Formulare auf eigener Seite: speichert, zeigt Fehler und sperrt so lange die Knöpfe. */
 export function Formular({ title, frage, gesperrt = false, onSave, onDelete, onClose, children }: { title: string; /** Rückfrage vor dem Löschen. */ frage?: string; /** Speichern erst möglich, wenn die Eingaben passen. */ gesperrt?: boolean; onSave: () => Promise<unknown>; onDelete?: () => Promise<unknown>; onClose: () => void; children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,10 +145,6 @@ export function Formular({ title, frage, gesperrt = false, onSave, onDelete, onC
               Löschen
             </button>
           )}
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary" disabled={busy || gesperrt}>
             Speichern
           </button>
@@ -121,8 +199,9 @@ export function DetailsDialog({ task, onSave, onClose }: { task: Task; onSave: (
     onSave(subtasks, notiz, tageszeit, zuhause);
   };
   return (
-    <Dialog title={task.name} onClose={onClose}>
+    <Dialog title="Details" onClose={onClose}>
       <form onSubmit={submit}>
+        <h2>{task.name}</h2>
         <TageszeitPicker value={tageszeit} onChange={setTageszeit} />
         {!isWork(task) && <ZuhauseSchalter value={zuhause} onChange={setZuhause} />}
         <label className="field">
@@ -134,9 +213,6 @@ export function DetailsDialog({ task, onSave, onClose }: { task: Task; onSave: (
           <textarea rows={4} value={notiz} onChange={(e) => setNotiz(e.target.value)} />
         </label>
         <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary">
             Speichern
           </button>
@@ -317,9 +393,6 @@ export function TaskDialog({
           </p>
         )}
         <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           {/* Klick direkt behandeln: iOS-Safari schickt das Formular im Dialog teils gar nicht ab */}
           <button type="submit" className="btn primary" disabled={saving} onClick={submit}>
             Speichern

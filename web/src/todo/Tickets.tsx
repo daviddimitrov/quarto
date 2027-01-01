@@ -295,7 +295,6 @@ function TicketDialog({ t, labelOptions, onSave, onClose }: { t: Ticket; labelOp
           <button type="button" className="btn" onClick={() => onSave({ archiviert: true })}>
             <i className="bi bi-archive" /> Archivieren
           </button>
-          <span className="spacer" />
           <button type="submit" className="btn primary">
             Speichern
           </button>

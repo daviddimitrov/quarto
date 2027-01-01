@@ -357,7 +357,7 @@ function PersonDialog({
   const [post, setPost] = useState(!!person.post);
   const [privat, setPrivat] = useState(!!person.privat);
   return (
-    <Dialog title={person.name} small onClose={onClose}>
+    <Dialog title={person.name} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -402,10 +402,6 @@ function PersonDialog({
         <div className="actions">
           <button type="button" className="btn danger" onClick={onDelete}>
             Löschen
-          </button>
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
           </button>
           <button type="submit" className="btn primary">
             Speichern
@@ -472,10 +468,6 @@ function IdeaDialog({
           <button type="button" className="btn danger" onClick={onDelete}>
             Löschen
           </button>
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary">
             Speichern
           </button>
@@ -502,13 +494,14 @@ function GiveDialog({
   const thisYear = new Date().getFullYear();
   const [jahr, setJahr] = useState(thisYear);
   return (
-    <Dialog title={`${idea.name} verschenkt`} small onClose={onClose}>
+    <Dialog title="Verschenkt" onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (anlass.trim()) onSave({ anlass: anlass.trim(), datum: String(jahr) });
         }}
       >
+        <h2>{idea.name}</h2>
         <div className="field">
           <span>Anlass</span>
           <div className="chips gift-anlaesse">
@@ -533,9 +526,6 @@ function GiveDialog({
           </div>
         </div>
         <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary">
             Speichern
           </button>
@@ -609,7 +599,7 @@ function TerminDialog({
   const [datum, setDatum] = useState(termin && fest ? `${year}-${termin.regel}` : "");
   const [picked, setPicked] = useState(termin?.personen ?? []);
   return (
-    <Dialog title={termin?.name ?? "Neuer Anlass"} onClose={onClose}>
+    <Dialog title={termin ? "Anlass" : "Neuer Anlass"} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -657,10 +647,6 @@ function TerminDialog({
               Löschen
             </button>
           )}
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary">
             Speichern
           </button>

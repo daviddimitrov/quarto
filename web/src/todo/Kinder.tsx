@@ -361,12 +361,8 @@ function Blatt({ titel, zeilen, onEdit, onClose }: { titel: string; zeilen: Zeil
         ))}
       </div>
       <div className="actions">
-        <button type="button" className="btn" onClick={onEdit}>
+        <button type="button" className="btn primary" onClick={onEdit}>
           <i className="bi bi-pencil" /> Bearbeiten
-        </button>
-        <span className="spacer" />
-        <button type="button" className="btn primary" onClick={onClose}>
-          Schließen
         </button>
       </div>
     </Dialog>

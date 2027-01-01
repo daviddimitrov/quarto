@@ -373,7 +373,7 @@ export function ItemDialog({
     if (valid) onSave({ name: name.trim(), qty: parsed, unit: parsed === null && unit === "Stück" ? "" : unit }, itemStores);
   };
   return (
-    <Dialog title={title} small onClose={onClose}>
+    <Dialog title={title} onClose={onClose}>
       <form onSubmit={submit}>
         {nameEditable && (
           <label className="field">
@@ -390,13 +390,10 @@ export function ItemDialog({
         <StorePicker value={itemStores} stores={stores} onChange={setPicked} onNew={onNewStore} />
         <div className="actions">
           {onDelete && (
-            <button type="button" className="btn danger" onClick={onDelete} style={{ marginRight: "auto" }}>
+            <button type="button" className="btn danger" onClick={onDelete}>
               Löschen
             </button>
           )}
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary" disabled={!valid}>
             Speichern
           </button>
