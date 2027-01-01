@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 
 import { reducedMotion } from "../motion";
-import { funken, welle } from "./Belohnung";
+import { funken, welle } from "./funken";
 import type { Kombo } from "./kombo";
 import "./kombo.css";
 
 /** Farben je Stufe, von kühl bis heiß. Ab Stufe 6 bleibt Gold. */
 const STUFEN = [["#5B8CFF", "#7B6CF6"], ["#5B8CFF", "#B37BFF"], ["#B37BFF", "#EC4FA8"], ["#EC4FA8", "#FF7A45"], ["#FF7A45", "#FFD36B"], ["#FF9A3D", "#FFD36B"]];
-const farben = (stufe: number) => STUFEN[Math.min(stufe, STUFEN.length) - 1];
+export const farben = (stufe: number) => STUFEN[Math.min(stufe, STUFEN.length) - 1];
 
 /** Countdown ohne Zahl: Der Blitz im Kopf entlädt sich von oben nach unten. */
 export function KomboBlitz({ kombo }: { kombo: Kombo }) {
@@ -92,6 +92,28 @@ function male(canvas: HTMLCanvasElement, stufe: number) {
       strich(cx, zacken(ab, [ab[0] + Math.cos(winkel) * weit, ab[1] + Math.sin(winkel) * weit], weit * 0.18), breite * 0.5, b);
     }
   });
+}
+
+/** Kleiner Einschlag quer durch die abgehakte Karte. Die Zeichenfläche ragt über ihren Rand, seitlich nur bis zum Seitenrand, sonst ließe sich die Seite schieben. */
+export function kartenEinschlag(karte: HTMLElement, stufe: number) {
+  if (reducedMotion()) return;
+  const st = Math.min(stufe, 7);
+  const canvas = teil(karte, "canvas", "lohn-blitz", [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], 650 + st * 60) as HTMLCanvasElement;
+  const [w, h, dpr] = [canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio];
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const cx = canvas.getContext("2d");
+  if (!cx) return;
+  cx.scale(dpr, dpr);
+  const [a, b] = farben(stufe);
+  for (let i = 0; i < 1 + Math.ceil(st / 2); i++) {
+    const haupt = zacken([40, h / 2], [w - 16, h / 2 + (Math.random() - 0.5) * 50], 34);
+    strich(cx, haupt, 1.4 + st * 0.3, i % 2 ? b : a);
+    for (let j = 0; j < Math.min(st, 4); j++) {
+      const [x, y] = haupt[Math.floor(Math.random() * haupt.length)];
+      strich(cx, zacken([x, y], [x + 30 + Math.random() * 30, y + (Math.random() - 0.5) * 60], 12), 0.8, b);
+    }
+  }
 }
 
 function teil(eltern: HTMLElement, tag: string, className: string, frames: Keyframe[], duration: number): HTMLElement {
