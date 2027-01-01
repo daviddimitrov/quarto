@@ -1319,8 +1319,12 @@ def termine_get(p, body):
     return 200, kalender.termine(today() if p.get("tag") == "heute" else morgen.morgen())
 
 
+def dates_stand():
+    return {**dates.load(), "filme": media.offene_filme()}
+
+
 def dates_get(p, body):
-    return 200, dates.load()
+    return 200, dates_stand()
 
 
 def dates_put(p, body):
@@ -1333,7 +1337,7 @@ def dates_put(p, body):
         push.add_news(p["user_name"], "date", f"{monat}-{punkt}", dates.PUNKTE[punkt])
     else:
         push.remove_news("date", f"{monat}-{punkt}")
-    return 200, dates.load()
+    return 200, dates_stand()
 
 
 def event_save(p, body):

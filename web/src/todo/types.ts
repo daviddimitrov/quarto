@@ -177,12 +177,17 @@ export interface DateEvent {
 
 export type DatePunkt = "paar" | "david_1" | "david_2" | "judith_1" | "judith_2";
 
+/** Film aus Kino & TV, wer = Namen der Vormerkenden, leer = gemeinsame Liste */
+export type DateFilm = Media & { wer: string[] };
+
 export interface DateData {
   heute: string;
   /** Wer sich das Paar-Date ausdenkt */
   dran: string;
   punkte: Record<DatePunkt, boolean>;
   events: DateEvent[];
+  /** Ungeschaute Filme mit Termin aus Kino & TV. Fehlt im alten Cache */
+  filme?: DateFilm[];
 }
 
 export interface RetroHerz {

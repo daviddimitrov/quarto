@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { aktuell, diesenMonat, monatName, parseEvent, restText, resttage, wann } from "./datenights";
-import type { DateEvent } from "./types";
+import { aktuell, diesenMonat, filmEvent, filmText, monatName, parseEvent, restText, resttage, wann } from "./datenights";
+import type { DateEvent, DateFilm } from "./types";
 
 const e = (art: DateEvent["art"], datum: string, eingeloest = false): DateEvent => ({ id: "1", art, name: "x", datum, notiz: "", eingeloest });
 
@@ -28,6 +28,13 @@ describe("Date Nights", () => {
     // Über die Zeitumstellung Ende März
     expect(["2027-02-28", "2027-03-01", "2027-03-02", "2027-04-01"].map((d) => restText(e("event", d), heute))).toEqual(["vorbei", "heute", "morgen", "in 31 Tagen"]);
     expect(["2027-02-28", "2027-03-01", "2027-03-02", "2027-04-01", ""].map((d) => restText(e("gutschein", d), heute))).toEqual(["abgelaufen", "nur heute", "noch 1 Tag", "noch 31 Tage", ""]);
+  });
+
+  it("Filme aus Kino & TV", () => {
+    const f: DateFilm = { id: "movie-1", type: "movie", title: "Film", releaseDate: "2027-01-14", where: "kino", providers: [], wer: [] };
+    expect(filmText(f)).toBe("Kino · Gemeinsam");
+    expect(filmText({ ...f, where: "stream", providers: ["Netflix", "MUBI"], wer: ["David", "Judith"] })).toBe("Netflix · David + Judith");
+    expect(restText(filmEvent(f), "2027-01-01")).toBe("in 13 Tagen");
   });
 
   it("Schnelleingabe: am = Event, bis = Gutschein", () => {

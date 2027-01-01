@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
 import { errorText, type TodoApi } from "./api";
-import { aktuell, diesenMonat, monatKurz, monatName, parseEvent, restText, resttage, wann } from "./datenights";
+import { aktuell, diesenMonat, filmEvent, filmText, monatKurz, monatName, parseEvent, restText, resttage, wann } from "./datenights";
 import { Dialog } from "./dialogs";
 import type { TodoStore } from "./store";
-import type { DateData, DateEvent, DatePunkt } from "./types";
+import type { DateData, DateEvent, DateFilm, DatePunkt } from "./types";
 import { feiern } from "../erfolg";
 import "./datenights.css";
 
@@ -70,6 +70,10 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
   const offen = werte.length - done;
   const rest = resttage(data.heute);
   const offene = data.events.filter((e) => aktuell(e, data.heute));
+  // Filme bis zum Starttag zwischen den Events, erschienene darunter, neueste zuerst
+  const filme = data.filme ?? [];
+  const kommende = filme.filter((f) => aktuell(filmEvent(f), data.heute));
+  const erschienene = filme.filter((f) => !aktuell(filmEvent(f), data.heute)).reverse();
   const alt = data.events.filter((e) => !aktuell(e, data.heute));
 
   const punkt = (key: DatePunkt, label: string, note?: string) => (
@@ -84,15 +88,34 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
     </button>
   );
 
+  const tag = (datum: string) => (
+    <span className="date-day" aria-hidden="true">
+      <b>{Number(datum.slice(8))}</b>
+      {monatKurz(datum)}
+    </span>
+  );
+
+  const filmRow = (f: DateFilm) => {
+    const e = filmEvent(f);
+    const kommt = aktuell(e, data.heute);
+    return (
+      <a key={f.id} href="#/freizeit/kino" className={`gift-row date-ticket${diesenMonat(e, data.heute) ? " now" : ""}`} onClick={() => store.remember("mediaTab", !f.wer.length)}>
+        {kommt ? tag(e.datum) : <i className="bi bi-film" />}
+        <span className="gift-main">
+          <span className="gift-title">{f.title}</span>
+          <span className="gift-sub">{filmText(f)}</span>
+        </span>
+        {kommt && <span className="date-left">{restText(e, data.heute)}</span>}
+      </a>
+    );
+  };
+
   const row = (e: DateEvent) => {
     const rest = restText(e, data.heute);
     return (
       <button key={e.id} type="button" className={`gift-row date-ticket${diesenMonat(e, data.heute) ? " now" : ""}`} onClick={() => setEdit(e)}>
         {e.art === "event" ? (
-          <span className="date-day" aria-hidden="true">
-            <b>{Number(e.datum.slice(8))}</b>
-            {monatKurz(e.datum)}
-          </span>
+          tag(e.datum)
         ) : (
           <i className="bi bi-ticket-perforated" />
         )}
@@ -148,7 +171,14 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
         <input aria-label="Event oder Gutschein hinzufügen" placeholder="Lesung am 25.2., Massage bis 15.3." autoComplete="off" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
       </form>
       {(["event", "gutschein"] as const).map((art) => {
-        const liste = offene.filter((e) => e.art === art);
+        const eintraege = offene.filter((e) => e.art === art).map((e) => ({ datum: e.datum, zeile: row(e) }));
+        const liste =
+          art === "event"
+            ? [
+                ...[...eintraege, ...kommende.map((f) => ({ datum: f.releaseDate ?? "", zeile: filmRow(f) }))].sort((a, b) => a.datum.localeCompare(b.datum)),
+                ...erschienene.map((f) => ({ datum: "", zeile: filmRow(f) })),
+              ]
+            : eintraege;
         return (
           liste.length > 0 && (
             <div key={art} className="date-gruppe">
@@ -157,7 +187,7 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
                 <span className="mono muted">{liste.length}</span>
                 <span className="rule" />
               </div>
-              {liste.map(row)}
+              {liste.map((l) => l.zeile)}
             </div>
           )
         );
