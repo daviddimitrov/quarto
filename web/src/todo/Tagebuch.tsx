@@ -3,6 +3,7 @@ import { useState } from "react";
 import { errorText, type TodoApi } from "./api";
 import { formatDay, parseIso } from "./dates";
 import { Sheet } from "./Gluecksmomente";
+import { feiern } from "../erfolg";
 import { shareFile } from "../finanzen/snapshot";
 import type { TodoStore } from "./store";
 import { auswertung, BEWERTET, fehlend, FELDER, fertig, naechste, NICHTS, sichtbar, STUFEN, tageText, umgeschaltet, vergleich, verlauf, type Eintrag, type Feld, type Tagebuch, type Werte } from "./tagebuch";
@@ -14,11 +15,11 @@ const NO_NET = "Nicht gespeichert";
 const ANTWORT_MS = 220;
 
 export function TagebuchSheet({ tagebuch, datum, api, store, onClose }: { tagebuch: Tagebuch; datum: string; api: TodoApi; store: TodoStore; onClose: () => void }) {
-  return <FragenSheet label="Tagebuch" stand={tagebuch} datum={datum} felderFuer={sichtbar} onSave={async (w) => store.setTagebuch(await api.saveTagebuch(datum, w))} onClose={onClose} />;
+  return <FragenSheet label="Tagebuch" szene="kurve" stand={tagebuch} datum={datum} felderFuer={sichtbar} onSave={async (w) => store.setTagebuch(await api.saveTagebuch(datum, w))} onClose={onClose} />;
 }
 
 /** Frage für Frage im Vollbild. Die letzte Antwort speichert. Auch fürs Bauchtagebuch. */
-export function FragenSheet({ label, stand, datum, felderFuer, onSave, onClose }: { label: string; stand: Pick<Tagebuch, "heute" | "eintraege">; datum: string; felderFuer: (werte: Werte) => Feld[]; onSave: (werte: Werte) => Promise<void>; onClose: () => void }) {
+export function FragenSheet({ label, szene, stand, datum, felderFuer, onSave, onClose }: { label: string; szene: "kurve" | "kugel"; stand: Pick<Tagebuch, "heute" | "eintraege">; datum: string; felderFuer: (werte: Werte) => Feld[]; onSave: (werte: Werte) => Promise<void>; onClose: () => void }) {
   const [werte, setWerte] = useState<Werte>(() => stand.eintraege.find((e) => e.datum === datum)?.werte ?? {});
   const [key, setKey] = useState(() => felderFuer({})[0].key);
   const [busy, setBusy] = useState(false);
@@ -32,8 +33,11 @@ export function FragenSheet({ label, stand, datum, felderFuer, onSave, onClose }
     setBusy(true);
     setError(null);
     try {
+      // Nur ein neuer Eintrag wird gefeiert, nicht das Ändern
+      const neu = !stand.eintraege.some((e) => e.datum === datum);
       await onSave(w);
-      onClose();
+      if (neu) feiern(szene, label, "Ausgefüllt", onClose);
+      else onClose();
     } catch (e) {
       setError(errorText(e, NO_NET));
       setBusy(false);

@@ -105,6 +105,13 @@ export class Buehne {
     this.licht(() => this.punkt(farbe, x, y, s, deckung));
   }
 
+  /** Funkelnder Sternenhimmel. */
+  sterne(t: number, deckung: number) {
+    this.licht(() => {
+      for (let i = 0; i < 60; i++) this.punkt(i % 4 ? "#E6E0FF" : this.farben[2], (((i * 173) % 997) / 997) * this.w, (((i * 311) % 991) / 991) * this.h * 0.8, 3 + (i % 5) * 2, deckung * (0.45 + 0.45 * Math.sin(t * 3 + i)));
+    });
+  }
+
   teil(t: NeuesTeil) {
     if (this.teile.length < MAX_TEILE) this.teile.push({ alter: 0, fall: 0, bremse: 0, waechst: 0, deckung: 1, form: "funke", ...t });
   }
@@ -221,7 +228,7 @@ export class Buehne {
   }
 
   /** Leuchtende Linie, gefüllt mit der Kartenfarbe oder `fuellung` (null = leer). */
-  neon(pfad: () => void, { breite = 7, glanz = 24, farbe, fuellung = "#1B0B30" }: { breite?: number; glanz?: number; farbe?: string; fuellung?: string | null } = {}) {
+  neon(pfad: () => void, { breite = 7, glanz = 24, farbe, fuellung = "#1B0B30" }: { breite?: number; glanz?: number; farbe?: string; fuellung?: string | CanvasGradient | null } = {}) {
     const { g } = this;
     g.save();
     Object.assign(g, { strokeStyle: farbe ?? this.verlauf(), lineWidth: breite, lineCap: "round", lineJoin: "round", shadowColor: farbe ?? this.farben[1], shadowBlur: glanz });
