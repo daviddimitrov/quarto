@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from
 import { allMeta } from "./alle";
 import { agoText, daysUntil } from "./dates";
 import { ART_ICON, ART_NAME } from "./auszeit";
+import { unterBlitz } from "./Kombo";
 import { hasDetail, isWork, linkParts, menuItems, subProgress, todayMeta, type MenuAction, type MenuKind, type Meta } from "./logic";
 import type { DoneItem, Task } from "./types";
 
@@ -234,7 +235,15 @@ export function TaskRow({
       {open && detail && (
         <div className="detail">
           {subs.map((s) => (
-            <button key={s.id} type="button" className={`subtask${s.done ? " done" : ""}`} onClick={() => h.onSubtask(id, String(s.id))}>
+            <button
+              key={s.id}
+              type="button"
+              className={`subtask${s.done ? " done" : ""}`}
+              onClick={(e) => {
+                if (!s.done) unterBlitz(e.currentTarget);
+                h.onSubtask(id, String(s.id));
+              }}
+            >
               <span className="box">{s.done && <i className="bi bi-check" />}</span>
               <span className="sub-name">{s.name}</span>
             </button>
