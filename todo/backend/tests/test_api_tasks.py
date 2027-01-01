@@ -223,6 +223,51 @@ def test_heute_erledigt_liste_und_aufraeumen(profile, db):
     assert len(keys) == 2
 
 
+DONE = "PATCH /user/{userId}/task/{taskId}/done"
+
+
+def test_erledigtes_wieder_oeffnen(profile, db):
+    schritte = [{"id": "s", "name": "Ecke", "done": True}]
+    add_task(db, "serie", today=1, duration=5, rhythm=7, due_date="2026-11-20", zuletzt="2026-11-13", subtasks=schritte)
+    add_task(db, "einmal", today=1, notiz="Link", long_term=True)
+    for tid in ("serie", "einmal"):
+        call(DONE, {"op": tid}, {"taskId": tid})
+    call("PUT /user/{userId}/task/{taskId}", {"name": "Umbenannt"}, {"taskId": "serie"})
+    assert [d["task"]["today"] for d in call("GET /user/{userId}/tasks/done")[1]] == [1, 1]
+
+    for tid in ("serie", "einmal"):
+        assert call(DONE, {"undone": True}, {"taskId": tid})[0] == 202
+    serie = api.get_item(USER, "serie")
+    assert (serie["today"], serie["due_date"], serie["zuletzt"]) == (1, "2026-11-20", "2026-11-13")
+    assert serie["subtasks"] == schritte
+    # Änderungen nach dem Abhaken bleiben
+    assert serie["name"] == "Umbenannt"
+    assert api.get_item(USER, "einmal")["notiz"] == "Link"
+    assert call("GET /user/{userId}/tasks/done")[1] == []
+    assert api.get_profile(USER)["done_minutes"] == 0
+    # Zweiter Versuch ändert nichts, danach geht Abhaken wieder
+    assert call(DONE, {"undone": True}, {"taskId": "serie"})[0] == 404
+    assert call(DONE, {"op": "neu"}, {"taskId": "serie"})[0] == 202
+    assert api.get_item(USER, "serie")["today"] == 0
+
+
+def test_wieder_oeffnen_ohne_gemerkten_stand(profile, db):
+    add_task(db, "serie", today=0, rhythm=7, due_date="2099-01-01")
+    for tid in ("serie", "weg"):
+        sk = f"DONE#{api.today().isoformat()}#{tid}"
+        db.put_item(Item={"PK": f"USER#{USER}", "SK": sk, "task_id": tid, "name": tid, "kontext": "privat"})
+        assert call(DONE, {"undone": True}, {"taskId": tid})[0] == 202
+    assert api.get_item(USER, "serie")["due_date"] == api.today().isoformat()
+    assert api.get_item(USER, "weg")["today"] == 1
+
+
+def test_planta_laesst_sich_nicht_wieder_oeffnen(profile, db):
+    item = add_task(db, "p", today=1, planta_key="x")
+    api.record_done(USER, item)
+    assert call("GET /user/{userId}/tasks/done")[1][0]["task"] is None
+    assert call(DONE, {"undone": True}, {"taskId": "p"})[0] == 404
+
+
 def test_verschobene_evergreen_kopie_unter_einmalig(profile, db):
     add_task(db, "weg", spontan=True, today=0, due_date="2099-01-01")
     add_task(db, "heute", spontan=True, today=1)

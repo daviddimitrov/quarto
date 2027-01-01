@@ -330,3 +330,6 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .last { display: block; width: 100%; margin: 0 0 7px; text-align: left; font-size: var(--fs-klein); color: var(--muted); opacity: .8; }
 .todo .row-line:has(+ .last) { min-height: 0; padding: 6px 0 0; }
 .todo .row-line:has(+ .last) .name { margin: 2px 0; }
+/* Erledigtes wieder öffnen: Haken so groß antippbar wie beim Abhaken */
+button.tick { position: relative; cursor: pointer; }
+button.tick::after { content: ""; position: absolute; inset: -14px; }

@@ -143,6 +143,27 @@ describe("TodoStore", () => {
     store.undo();
   });
 
+  it("reopens finished tasks at once and tells the server", async () => {
+    await store.load();
+    // Noch in der Wartezeit: nur Rückgängig
+    store.run("done", ["a"]);
+    store.reopen("a");
+    expect(ids(store.openToday())).toEqual(["a", "b", "c"]);
+    expect(api.action).not.toHaveBeenCalled();
+
+    store.run("done", ["a"]);
+    store.run("done", ["b"]);
+    store.reopen("a");
+    expect(ids(store.openToday())).toContain("a");
+    expect(store.getState().done.map((d) => d.id)).toEqual(["x", "b"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.action.mock.calls.map((c) => c.slice(0, 2))).toEqual([["done", "a"], ["done", "b"], ["undone", "a"]]);
+    // Ohne gemerkte Aufgabe (Planta) passiert nichts
+    api.action.mockClear();
+    store.reopen("x");
+    expect(api.action).not.toHaveBeenCalled();
+  });
+
   it("moves tasks between Heute and Einmalig", async () => {
     await store.load();
     store.run("to-today", ["l2"]);

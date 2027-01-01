@@ -610,7 +610,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
                   {doneOpen && (
                     <div className="list done-list">
                       {done.map((d) => (
-                        <DoneRow key={d.id} item={d} />
+                        <DoneRow key={d.id} item={d} onReopen={(id) => store.reopen(id)} />
                       ))}
                     </div>
                   )}

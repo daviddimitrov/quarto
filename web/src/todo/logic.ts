@@ -181,7 +181,7 @@ export function frei(t: Task, now: number = Date.now(), offen: Task[] = [], erle
 }
 
 export function toDoneItem(t: Task): DoneItem {
-  return { id: String(t.id), name: t.name, kontext: t.kontext ?? "privat" };
+  return { id: String(t.id), name: t.name, kontext: t.kontext ?? "privat", task: { ...t, today: 1 } };
 }
 
 /** Text der Notiz in Stücke zerlegt, Links klickbar. */

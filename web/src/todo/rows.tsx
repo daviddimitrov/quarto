@@ -246,13 +246,18 @@ export function TaskRow({
   );
 }
 
-export function DoneRow({ item }: { item: DoneItem }) {
+/** Antippen des Hakens öffnet die Aufgabe wieder, wo das geht. */
+export function DoneRow({ item, onReopen }: { item: DoneItem; onReopen: (id: string) => void }) {
   return (
     <div className="row done-row">
       <span className="grip" aria-hidden="true" />
-      <span className="tick" aria-label="erledigt">
-        <i className="bi bi-check-lg" />
-      </span>
+      {item.task ? (
+        <button type="button" className="tick" aria-label={`${item.name} wieder öffnen`} onClick={() => onReopen(item.id)} />
+      ) : (
+        <span className="tick" aria-label="erledigt">
+          <i className="bi bi-check-lg" />
+        </span>
+      )}
       <div className="row-main">
         <div className="row-line">
           <span className={`name ${isWork(item) ? "kx-arbeit" : ""}`}>{item.name}</span>

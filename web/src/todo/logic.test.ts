@@ -127,7 +127,7 @@ describe("logic", () => {
   });
 
   it("turns tasks into done items and links into parts", () => {
-    expect(toDoneItem(task({ id: 5 as unknown as string }))).toEqual({ id: "5", name: "Küche", kontext: "privat" });
+    expect(toDoneItem(task({ id: 5 as unknown as string }))).toEqual({ id: "5", name: "Küche", kontext: "privat", task: { id: 5, name: "Küche", today: 1 } });
     expect(linkParts("Siehe https://a.de/x und mehr")).toEqual([
       { text: "Siehe " },
       { text: "https://a.de/x", href: "https://a.de/x" },
