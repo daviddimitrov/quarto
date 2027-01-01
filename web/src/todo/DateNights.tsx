@@ -100,7 +100,7 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
   const filmRow = (f: DateFilm) => {
     const e = filmEvent(f);
     return (
-      <a key={f.id} href="#/freizeit/kino" className={`gift-row date-ticket${!f.available && diesenMonat(e, data.heute) ? " now" : ""}`} onClick={() => store.remember("mediaTab", !f.wer.length)}>
+      <a key={f.id} href="#/freizeit/kino" className={`gift-row date-ticket${f.available || diesenMonat(e, data.heute) ? " now" : ""}`} onClick={() => store.remember("mediaTab", !f.wer.length)}>
         {f.available ? <i className="bi bi-film" /> : tag(e.datum)}
         <span className="gift-main">
           <span className="gift-title">{f.title}</span>
