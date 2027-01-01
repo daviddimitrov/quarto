@@ -1,11 +1,12 @@
 import json
 import urllib.error
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+import dates
 import push
 from conftest import USER, add_task
 
@@ -218,6 +219,8 @@ def test_abend_todos_zaehlen_erst_ab_abend(profile, db, monkeypatch):
 
 def test_lambda_handler_abendmitteilung(profile, db, no_network, monkeypatch):
     monkeypatch.setattr(push, "datetime", Monday1800)
+    # Tag ohne Date-Erinnerung, die meldet sich auch um 18 Uhr
+    monkeypatch.setattr(dates, "heute", lambda: date(2026, 11, 3))
     push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
     push.lambda_handler({}, None)
     assert not no_network
@@ -238,6 +241,8 @@ def test_arbeit_morgens_nur_werktags_abends_nie(profile, db, monkeypatch):
 
 def test_todo_abgeschaltet(profile, db, no_network, monkeypatch):
     monkeypatch.setattr(push, "datetime", Monday1800)
+    # Tag ohne Date-Erinnerung, die meldet sich auch um 18 Uhr
+    monkeypatch.setattr(dates, "heute", lambda: date(2026, 11, 3))
     db.update_item(
         Key={"PK": profile["PK"], "SK": "PROFILE"},
         UpdateExpression="SET push_todo = :f",

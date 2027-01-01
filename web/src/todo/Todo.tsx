@@ -265,8 +265,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   // Eben Abgehaktes leuchtet noch kurz an seinem Platz
   const [lohn, setLohn] = useState<Task[]>([]);
   useEffect(() => setLohn([]), [view]);
-  // Rückgängig gemacht: steht wieder normal in der Liste
-  useEffect(() => setLohn((l) => (l.some((t) => store.find(String(t.id))?.today === 1) ? l.filter((t) => store.find(String(t.id))?.today !== 1) : l)), [store, state.today]);
+  // Rückgängig gemacht: steht wieder normal in der Liste. Nur Heute zählt, in Alle steht Abgehaktes bis zum nächsten Laden weiter mit today = 1
+  useEffect(() => {
+    const zurueck = (t: Task) => !!state.today?.some((o) => o.id === t.id);
+    setLohn((l) => (l.some(zurueck) ? l.filter((t) => !zurueck(t)) : l));
+  }, [state.today]);
   // Kombo gilt je Gerät und läuft weiter, wenn die App zu ist
   const [kombo, setKombo] = useState<Kombo | null>(() => JSON.parse(localStorage.getItem(KOMBO_KEY) ?? "null"));
   useEffect(() => localStorage.setItem(KOMBO_KEY, JSON.stringify(kombo)), [kombo]);
@@ -274,10 +277,10 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const vorKombo = useRef<{ id: string; kombo: Kombo | null } | null>(null);
   useEffect(() => {
     const vor = vorKombo.current;
-    if (!vor || store.find(vor.id)?.today !== 1) return;
+    if (!vor || !state.today?.some((t) => String(t.id) === vor.id)) return;
     vorKombo.current = null;
     setKombo(vor.kombo);
-  }, [store, state.today]);
+  }, [state.today]);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [weekOpen, setWeekOpen] = useState(false);
