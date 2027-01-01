@@ -863,6 +863,8 @@ Direkt unter dem Tagebuch, mit derselben Bedienung. Vor jeder Phase mit Hinweis 
 
 Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben. Ton und Vibration gibt es bewusst nicht.
 
+Die abgehakte Karte bleibt kurz dunkel stehen und zeigt groß die freie Zeit („7 Tage frei“), in ihr schlägt ein kleiner Blitz ein. Farbe und Stärke folgen der Kombo-Stufe, wie beim Blitz in der Bildschirmmitte.
+
 ### Ersatz statt verschobener Aufgabe
 
 Wird in Heute eine einzelne Aufgabe auf Nicht heute, Morgen oder Nächste Woche gesetzt, zeigt der Hinweis darunter bis zu zehn Aufgaben unter „Stattdessen:“, und der Balken läuft 20 statt 5 Sekunden. Vorgeschlagen wird nur, was heute oder früher fällig ist, nie etwas von morgen oder später, und ohne Zeitgrenze: Es lassen sich beliebig viele dazunehmen. Ein Tipp schickt die Verschiebung ab und holt die Aufgabe auf heute, ein zweiter nimmt sie wieder runter. Danach bleibt der Hinweis ohne Zeitlimit stehen, bis „Fertig“ kommt, und zählt mit, etwa „2 dazu · 25 min“.

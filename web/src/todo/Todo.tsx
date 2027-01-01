@@ -423,7 +423,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const counts: Partial<Record<TodoView, number>> = { heute: tasks.length, kino: mediaCount };
   const chips = evergreenChips(state.evergreens, state.today ?? []);
   const todayRow = (t: Task) => {
-    if (leuchtet.includes(t)) return <LohnKarte key={`lohn-${t.id}`} task={t} state={state} onUndo={() => store.undo()} onEnde={() => setLohn((l) => l.filter((o) => o !== t))} />;
+    if (leuchtet.includes(t)) return <LohnKarte key={`lohn-${t.id}`} task={t} state={state} stufe={kombo?.stufe ?? 1} onUndo={() => store.undo()} onEnde={() => setLohn((l) => l.filter((o) => o !== t))} />;
     if (plan && t.id === PLAN_ID) return <PlanCard key={t.id} plan={plan} onOpen={() => setPlanOpen(true)} />;
     if (t.id === TAGEBUCH_ID) return <AbendZeile key={t.id} art="tag" name="Tagebuch" text="Wie war dein Tag?" onOpen={() => setTagebuchOpen(true)} />;
     if (state.bauch && t.id === BAUCH_ID) return <AbendZeile key={t.id} art="bauch" name="Bauchtagebuch" text={phaseText(phaseAm(state.bauch.phasen, state.bauch.heute), state.bauch.heute) ?? "Wie geht es deinem Bauch?"} onOpen={() => setBauchOpen(true)} />;

@@ -467,20 +467,20 @@ input.switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .quer .quer-text { font-size: 32px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; background: linear-gradient(90deg, #7B8CFF, #B37BFF 30%, #FF5FB4 62%, #FFB84D); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .quer .quer-name { margin-top: 12px; font-size: 16px; font-weight: 600; color: var(--muted); }
 
-/* Belohnung beim Abhaken: die Karte füllt sich mit Licht, die freie Zeit zählt groß hoch */
+/* Belohnung beim Abhaken: in der dunklen Karte schlägt ein kleiner Blitz in der Farbe der Kombo-Stufe ein */
 .lohn-funke, .lohn-welle { position: fixed; z-index: 85; pointer-events: none; border-radius: 50%; }
 .lohn-funke { background: currentColor; box-shadow: 0 0 10px currentColor; }
 .lohn-welle { border: 3px solid #fff; box-shadow: 0 0 24px var(--glow), inset 0 0 18px var(--glow); }
 .row.lohn { position: relative; flex: none; height: 78px; animation: lohn-auf .42s ease-out; }
-.lohn-glanz { position: absolute; inset: -1.5px; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 18px; border-radius: inherit; background: var(--gr); box-shadow: 0 0 34px -2px var(--glow); overflow: hidden; animation: lohn-licht .38s cubic-bezier(.3, .1, .2, 1); }
-.lohn-zahl { flex: none; font-size: 56px; line-height: .95; font-weight: 800; letter-spacing: -.05em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(255,255,255,.55); animation: lohn-zahl .13s ease-out; }
-.lohn-zahl.voll { animation: lohn-voll .42s cubic-bezier(.3, 1.6, .6, 1); }
+.lohn-glanz { position: absolute; inset: -1.5px; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 18px; border-radius: inherit; background: radial-gradient(circle at 44px 50%, color-mix(in srgb, var(--b) calc(40% + var(--s) * 6%), transparent), transparent 62%), #140826; box-shadow: 0 0 0 1.5px var(--b), 0 0 calc(10px + var(--s) * 5px) -2px var(--b); }
+/* Über dem Kartengrund, unter der Schrift */
+.lohn-blitz { position: absolute; left: -16px; top: -24px; width: calc(100% + 32px); height: calc(100% + 48px); pointer-events: none; }
+.lohn-glanz > * { position: relative; z-index: 1; }
+.lohn-zahl { flex: none; font-size: 56px; line-height: .95; font-weight: 800; letter-spacing: -.05em; color: #fff; font-variant-numeric: tabular-nums; filter: drop-shadow(0 0 calc(4px + var(--s) * 1px) var(--a)) drop-shadow(0 0 calc(10px + var(--s) * 3px) var(--b)); animation: lohn-zahl .3s ease-out; }
 .lohn-zahl .bi { display: block; font-size: 46px; letter-spacing: 0; }
-.lohn-text { flex: 1; min-width: 0; color: #fff; font-size: var(--fs-gross); font-weight: 700; line-height: 1.2; }
-.lohn-text small { display: block; margin-top: 2px; font-size: var(--fs-klein); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lohn-text { flex: 1; min-width: 0; color: #fff; font-size: var(--fs-gross); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; text-shadow: 0 0 18px var(--a); }
+.lohn-text small { display: block; margin-top: 2px; font-size: var(--fs-klein); font-weight: 500; letter-spacing: 0; text-shadow: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lohn-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .lohn .undo-x { width: 44px; height: 44px; font-size: var(--fs-gross); }
 @keyframes lohn-auf { from { height: 55px; min-height: 55px; } 60% { height: 84px; transform: scale(1.03); } }
-@keyframes lohn-licht { from { clip-path: circle(0 at 30px 50%); } to { clip-path: circle(160% at 30px 50%); } }
-@keyframes lohn-zahl { from { transform: scale(1.22); } }
-@keyframes lohn-voll { from { transform: scale(1.4); } }
+@keyframes lohn-zahl { from { opacity: 0; transform: scale(2.4); } 60% { opacity: 1; transform: scale(.9); } }
