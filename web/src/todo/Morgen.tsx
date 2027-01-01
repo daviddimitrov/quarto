@@ -10,6 +10,7 @@ import type { TodoStore } from "./store";
 import type { Task } from "./types";
 import { ARTEN, wetterAm, type Art, type Ort, type Teil, type Wetter } from "./wetter";
 import { daysUntil, shortDays } from "./dates";
+import { feiern } from "../erfolg";
 import "./morgen.css";
 
 const NO_NET = "Nicht gespeichert";
@@ -187,6 +188,7 @@ export function PlanSheet({ plan, api, store, name, ort, onClose }: { plan: Plan
     void attempt("save", async () => {
       store.setPlan(await api.savePlan(plan.datum, drin));
       setFinished(true);
+      feiern("sonne", `${day} steht`, countText(tasks.length));
       card.current?.closest("dialog")?.scrollTo(0, 0);
       void store.load();
     });

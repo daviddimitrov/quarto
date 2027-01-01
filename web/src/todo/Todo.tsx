@@ -9,7 +9,7 @@ import { HeuteNoch } from "./HeuteNoch";
 import { GlueckEintrag, GlueckWahl, Gluecksmomente } from "./Gluecksmomente";
 import { GLUECK_TAG, glueckDone, glueckTasks } from "./gluecksmomente";
 import { PlanCard, PlanSheet } from "./Morgen";
-import { PLAN_ID, planDay, planDone, planFor, planTasks } from "./morgen";
+import { countText, PLAN_ID, planDay, planDone, planFor, planTasks } from "./morgen";
 import { tagebuchDone, TAGEBUCH_ID, tagebuchTasks } from "./tagebuch";
 import { BauchSeite, BauchSheet, WechselKarte } from "./Bauchtagebuch";
 import { LohnKarte } from "./Belohnung";
@@ -36,6 +36,7 @@ import type { TodoStore } from "./store";
 import type { Media, Task } from "./types";
 import "./todo.css";
 import { EmptyState, PageHead, Skeleton } from "../ui";
+import { feiern } from "../erfolg";
 import { darf } from "../rechte";
 import { FREIZEIT_VIEWS } from "../area";
 
@@ -206,7 +207,7 @@ const KOMBO_KEY = "quarto.kombo";
 
 const CONFETTI_COLORS = ["#7B6CF6", "#EC4FA8", "#FFA84D"];
 
-/** Kurzer Konfetti-Regen in den Logo-Farben, wenn die letzte Aufgabe des Tages abgehakt ist. */
+/** Kurzer Konfetti-Regen in den Logo-Farben, wenn die Glücksmomente gewählt sind. */
 function Confetti({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const timer = setTimeout(onDone, 2800);
@@ -379,9 +380,13 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       const question = openStepsQuestion(task);
       // Offene Unteraufgaben gingen beim Abhaken verloren, darum vorher nachfragen
       if (question && !window.confirm(question)) return;
-      // Letzte offene Aufgabe von Heute: kleiner Konfetti-Moment
-      const rest = openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
-      if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id)) setConfetti(true);
+      const offen = () => openToday().filter((t) => !waitsForEvening(t, new Date(), abendAb));
+      const rest = offen();
+      // Letzte offene Aufgabe von Heute: erst leuchtet die Karte, dann geht es durch die Sterne, außer sie wurde zurückgeholt
+      if (view === "heute" && rest.length === 1 && String(rest[0].id) === String(task.id))
+        setTimeout(() => {
+          if (offen().length === 0) feiern("sternenflug", "Alles erledigt", evening.length ? `Abends noch ${evening.length}` : countText(done.length + 1));
+        }, 900);
       store.run("done", [String(task.id)]);
       setLohn((l) => [...l.filter((t) => t.id !== task.id), task]);
       if (view !== "heute") return;

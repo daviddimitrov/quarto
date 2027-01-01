@@ -24,6 +24,7 @@ import {
   verschenktText,
 } from "./geschenke";
 import { useUnterseite } from "../Einstellungsliste";
+import { feiern } from "../erfolg";
 import { eingeschraenkt } from "../rechte";
 import type { TodoStore } from "./store";
 import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
@@ -214,6 +215,7 @@ export function Geschenke({ api, store }: { api: TodoApi; store: TodoStore }) {
           onClose={() => setEdit(null)}
           onSave={(verschenkt) => {
             setEdit(null);
+            feiern("paket", edit.idea.name, "Verschenkt");
             keep(upsertIdea(all, edit.person.id, { ...edit.idea, verschenkt }));
             api.saveIdea(edit.person.id, edit.idea.id, { verschenkt }).catch(fail("Nicht gespeichert"));
           }}

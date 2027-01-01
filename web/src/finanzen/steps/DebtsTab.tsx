@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { Api, Debt } from "../api";
 import { eur, signed, slug } from "../format";
+import { feiern } from "../../erfolg";
 import { Dialog, Formular } from "../../todo/dialogs";
 import { AmountInput, PageHead, SectionHead, useAsync } from "../ui";
 import "../../todo/todo.css";
@@ -96,6 +97,7 @@ function Abzahlen({ api, debt, onSaved, onClose }: { api: Api; debt: Debt; onSav
       await onSaved();
       onClose();
     });
+  const begleichen = (d: Debt) => fertig(api.saveDebt(d).then(() => void (d.settled && feiern("kette", "Beglichen", `${d.person} · ${eur(debt.amount)}`))));
   const rest = betrag && betrag > 0 ? abgezahlt(debt, betrag) : null;
   return (
     <Dialog title={debt.reason ? `${debt.person} · ${debt.reason}` : debt.person} onClose={onClose}>
@@ -106,7 +108,7 @@ function Abzahlen({ api, debt, onSaved, onClose }: { api: Api; debt: Debt; onSav
       {error && <p className="error small">{error}</p>}
       {!debt.settled && !teil && (
         <div className="ab-zahlen">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void fertig(api.saveDebt(abgezahlt(debt, debt.amount)))}>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void begleichen(abgezahlt(debt, debt.amount))}>
             Ganz abgezahlt
           </button>
           <button type="button" className="btn wide" disabled={busy} onClick={() => setTeil(true)}>
@@ -118,7 +120,7 @@ function Abzahlen({ api, debt, onSaved, onClose }: { api: Api; debt: Debt; onSav
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (rest) void fertig(api.saveDebt(rest));
+            if (rest) void begleichen(rest);
           }}
         >
           <div className="ab-felder">

@@ -5,6 +5,7 @@ import { Hearts, Rueckblick, type Step } from "./Rueckblick";
 import { fmtDate, mediaGroups, mediaLabel, mediaShelves, mediaWhere, mediaYears, nextSeason, reviewYear, toRate, toggledWatched, type MediaYear } from "./media";
 import type { TodoStore } from "./store";
 import type { Media, MediaSearchResult, Season } from "./types";
+import { feiern } from "../erfolg";
 import "./kino.css";
 
 const MEDIA = "media";
@@ -136,6 +137,8 @@ export function Kino({ api, store }: { api: TodoApi; store: TodoStore }) {
 
   const save = (m: Media, patch: { rating?: number | null; year?: number; shared?: boolean }) => {
     showSheet(null);
+    // Nur beim ersten Bewerten, 0 heißt abgebrochen
+    if (m.rating == null && patch.rating) feiern("klappe", m.title, "Gesehen");
     replace({ ...m, ...patch, watched: m.watched || "rating" in patch });
     api.updateMedia(m.id, patch).then(replace).catch(failed);
   };

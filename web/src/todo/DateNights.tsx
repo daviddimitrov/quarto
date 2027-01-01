@@ -5,6 +5,7 @@ import { aktuell, diesenMonat, monatKurz, monatName, parseEvent, restText, restt
 import { Dialog } from "./dialogs";
 import type { TodoStore } from "./store";
 import type { DateData, DateEvent, DatePunkt } from "./types";
+import { feiern } from "../erfolg";
 import "./datenights.css";
 
 const CACHE = "dates";
@@ -227,6 +228,7 @@ function EventDialog({ event, onSave, onDelete, onClose }: { event: DateEvent; o
             disabled={!form.name.trim()}
             onClick={() => {
               if (form.eingeloest && !window.confirm("Doch nicht eingelöst?")) return;
+              if (!form.eingeloest) feiern("herz", form.name.trim(), "Eingelöst");
               onSave({ ...form, eingeloest: !form.eingeloest });
             }}
           >

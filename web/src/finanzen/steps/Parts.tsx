@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { accountLabel, type Goal } from "../api";
+import { feiern } from "../../erfolg";
 import { eur, percent, signed } from "../format";
 import { Banner, Dot } from "../ui";
+import { neuVolle } from "../ziele";
 
 /** Kompakte Kachel: Überschrift, großer Wert, kleine Zeile darunter. */
 export function Tile(props: { label: string; value: ReactNode; sub?: ReactNode; tone?: "pos" | "neg"; dot?: boolean; children?: ReactNode }) {
@@ -97,6 +99,10 @@ export function DeltaList({ deltas, balances = {} }: { deltas: Record<string, nu
 
 /** Sparziele als Ringe, mittig: Prozent in der Mitte, darunter Name und Restbetrag. */
 export function GoalRings({ goals }: { goals: Goal[] }) {
+  useEffect(() => {
+    const neu = neuVolle(goals);
+    if (neu.length) feiern("ring", neu.map((g) => g.name).join(", "), neu.length > 1 ? "Ziele erreicht" : "Ziel erreicht");
+  }, [goals]);
   const R = 26;
   const C = 2 * Math.PI * R;
   // Jede Reihe ist voll: drei je Reihe, der Rest zu zweit (4 = 2+2, 5 = 3+2, 7 = 3+2+2)
