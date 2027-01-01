@@ -3,9 +3,10 @@
 Alles liegt unter einem gemeinsamen Schlüssel (GESCHENKE), damit alle Nutzer dieselbe Liste sehen:
 - PERSON#<id>: name, hidden_from (Nutzer-IDs, die die Person nicht sehen, etwa für Geschenke an die Partnerin),
   post (wohnt weiter weg, Geschenk muss verschickt werden), owner (wer sie angelegt hat), privat (nur owner sieht sie)
-- IDEE#<personId>#<id>: name, link, notiz, verschenkt (Anlass und Jahr) oder nichts
+- IDEE#<personId>#<id>: name, link, notiz, besorgt, verschenkt (Anlass, Jahr, gut = kam gut an) oder nichts
 - TERMIN#<id>: wiederkehrender Anlass (name, regel "MM-TT", "ostern" oder "muttertag", personen, owner,
-  erstellt, post_erstellt = {personId: Datum} für die Versand-To-dos)
+  erstellt, post_erstellt = {personId: Datum} für die Versand-To-dos). Der Geburtstag einer Person ist auch
+  ein TERMIN, mit geburtstag = personId
 """
 
 import re
@@ -57,6 +58,7 @@ def idea_dto(item):
         "link": item.get("link", ""),
         "notiz": item.get("notiz", ""),
         "created": item.get("created", ""),
+        "besorgt": bool(item.get("besorgt")),
         "verschenkt": item.get("verschenkt") or None,
     }
 
@@ -74,9 +76,17 @@ def load(user_id, claim=True):
         anlass = (i.get("verschenkt") or {}).get("anlass")
         if anlass and anlass.lower() not in {a.lower() for a in anlaesse}:
             anlaesse.append(anlass)
-    for t in items:
-        if t["SK"].startswith("TERMIN#") and t["name"].lower() not in {a.lower() for a in anlaesse}:
+    geburtstage = {}
+    termine = []
+    for t in (i for i in items if i["SK"].startswith("TERMIN#")):
+        person = geburtstag_von(t, people)
+        if person:
+            geburtstage[person["id"]] = t["regel"]
+            if not visible(person, user_id):
+                continue
+        elif t["name"].lower() not in {a.lower() for a in anlaesse}:
             anlaesse.append(t["name"])
+        termine.append(termin_dto(t, people))
     result = []
     for p in sorted(people.values(), key=lambda p: p["name"].lower()):
         if not visible(p, user_id):
@@ -90,10 +100,10 @@ def load(user_id, claim=True):
                 "post": bool(p.get("post")),
                 "privat": bool(p.get("privat")),
                 "eigen": eigen(p, user_id, claim),
+                "geburtstag": geburtstage.get(p["id"]),
                 "ideen": own,
             }
         )
-    termine = [termin_dto(t, people) for t in items if t["SK"].startswith("TERMIN#")]
     termine.sort(key=lambda t: t["naechster"])
     return {"personen": result, "anlaesse": anlaesse, "mitglieder": members(), "termine": termine}
 
@@ -113,6 +123,8 @@ def save_person(user_id, body, person_id=None, claim=True):
     name = text(body.get("name"), 60)
     if not name:
         return None, "Name fehlt"
+    if body.get("geburtstag") and not _valid_day(body["geburtstag"]):
+        return None, "Datum fehlt"
     existing = None
     if person_id:
         existing = get_person(user_id, person_id)
@@ -120,6 +132,7 @@ def save_person(user_id, body, person_id=None, claim=True):
             return None, None
     item = existing or {"PK": PK, "SK": "", "id": uuid.uuid4().hex[:12], "created": now(), "owner": user_id}
     item["SK"] = f"PERSON#{item['id']}"
+    geburtstag = save_geburtstag(user_id, item, name, body)  # vor dem Umbenennen: alte Anlässe erkennt man am Namen
     item["name"] = name
     if "hiddenFrom" in body or not existing:
         item["hidden_from"] = clean_hidden(body.get("hiddenFrom"), user_id)
@@ -136,17 +149,65 @@ def save_person(user_id, body, person_id=None, claim=True):
         "post": bool(item.get("post")),
         "privat": bool(item.get("privat")),
         "eigen": eigen(item, user_id, claim),
+        "geburtstag": geburtstag,
         "ideen": [],
     }
     return dto, None
 
 
+def geburtstag_von(t, people):
+    """Die Person, deren Geburtstag dieser TERMIN ist, sonst None.
+    Früher legte man Geburtstage von Hand an: „Otto“ oder „Geburtstag Otto“, nur mit dieser Person."""
+    if t.get("geburtstag"):
+        return people.get(t["geburtstag"])
+    personen = [people[pid] for pid in t.get("personen") or [] if pid in people]
+    if len(personen) != 1 or t["regel"] in BEWEGLICH:
+        return None
+    rest = re.sub(r"\bgeburtstag\b|\bvon\b|[^\w\s]", " ", t["name"].lower()).split()
+    name = personen[0]["name"].lower()
+    return personen[0] if " ".join(rest) in ("", name, f"{name}s") else None
+
+
+def geburtstage_von(person, items):
+    people = {i["id"]: i for i in items if i["SK"].startswith("PERSON#")} | {person["id"]: person}
+    termine = [i for i in items if i["SK"].startswith("TERMIN#")]
+    return [t for t in termine if (geburtstag_von(t, people) or {}).get("id") == person["id"]]
+
+
+def termin_name(t, people):
+    person = geburtstag_von(t, people)
+    return f"Geburtstag {person['name']}" if person else t["name"]
+
+
+def save_geburtstag(user_id, person, name, body):
+    """Legt den Geburtstagsanlass an, ändert oder löscht ihn (unbekannt = None). Rückgabe: "MM-TT" oder None."""
+    termine = geburtstage_von(person, query_all(PK))
+    bisher = termine[0]["regel"] if termine else None
+    regel = body.get("geburtstag", bisher) or None
+    for t in termine if regel is None else termine[1:]:
+        table.delete_item(Key={"PK": PK, "SK": t["SK"]})
+    if regel is None:
+        return None
+    new_id = uuid.uuid4().hex[:12]
+    item = (
+        termine[0]
+        if termine
+        else {"PK": PK, "SK": f"TERMIN#{new_id}", "id": new_id, "created": now(), "owner": user_id}
+    )
+    item.update(name=f"Geburtstag {name}"[:80], regel=regel, personen=[person["id"]], geburtstag=person["id"])
+    table.put_item(Item=item)
+    return regel
+
+
 def delete_person(user_id, person_id):
-    if not get_person(user_id, person_id):
+    person = get_person(user_id, person_id)
+    if not person:
         return False
     with table.batch_writer() as batch:
-        for i in query_all(PK):
-            if i["SK"] == f"PERSON#{person_id}" or i["SK"].startswith(f"IDEE#{person_id}#"):
+        items = query_all(PK)
+        geburtstage = geburtstage_von(person, items)
+        for i in items:
+            if i in geburtstage or i["SK"] == f"PERSON#{person_id}" or i["SK"].startswith(f"IDEE#{person_id}#"):
                 batch.delete_item(Key={"PK": PK, "SK": i["SK"]})
     return True
 
@@ -158,7 +219,8 @@ def clean_verschenkt(value):
     datum = str(value.get("datum") or "")
     if not anlass or not DATE.match(datum):
         return None, "Anlass und Jahr sind nötig"
-    return {"anlass": anlass, "datum": datum}, None
+    gut = value.get("gut")
+    return {"anlass": anlass, "datum": datum, **({"gut": gut} if isinstance(gut, bool) else {})}, None
 
 
 def clean_link(value):
@@ -199,6 +261,8 @@ def save_idea(user_id, person_id, body, idea_id=None):
         item["link"] = link
     if not item.get("name"):
         return None, "Name fehlt"
+    if "besorgt" in body:
+        item["besorgt"] = bool(body["besorgt"])
     if "verschenkt" in body:
         verschenkt, error = clean_verschenkt(body.get("verschenkt"))
         if error:
@@ -270,7 +334,8 @@ def termin_dto(t, people):
     today_date = datetime.now(UTC).date()
     return {
         "id": t["id"],
-        "name": t["name"],
+        "name": termin_name(t, people),
+        "geburtstag": (geburtstag_von(t, people) or {}).get("id"),
         "regel": t["regel"],
         "personen": [pid for pid in t.get("personen") or [] if pid in people],
         "naechster": next_date(t["regel"], today_date).isoformat(),
@@ -293,11 +358,13 @@ def save_termin(user_id, body, termin_id=None):
     item["SK"] = f"TERMIN#{item['id']}"
     item.update(name=name, regel=regel, personen=[text(x, 20) for x in body.get("personen") or []][:50])
     table.put_item(Item=item)
-    people = {i["id"] for i in query_all(PK) if i["SK"].startswith("PERSON#")}
+    people = {i["id"]: i for i in query_all(PK) if i["SK"].startswith("PERSON#")}
     return termin_dto(item, people), None
 
 
 def _valid_day(regel):
+    if not re.match(r"^\d{2}-\d{2}$", str(regel)):
+        return False
     try:
         date(2024, int(regel[:2]), int(regel[3:]))
         return True
@@ -322,11 +389,12 @@ def create_todos(today_date):
         pk = f"USER#{t['owner']}"
         ordnung = max((i.get("ordnung", 0) for i in query_all(pk) if i["SK"].startswith("TASK#")), default=0)
         personen = [people[pid] for pid in t.get("personen") or [] if pid in people]
-        notiz = f"{t['name']} am {when.day}.{when.month}.{when.year}"
+        name = termin_name(t, people)
+        notiz = f"{name} am {when.day}.{when.month}.{when.year}"
         if t.get("erstellt") != when.isoformat():
             ordnung += 1000
             subtasks = [{"id": uuid.uuid4().hex[:8], "name": p["name"], "done": False} for p in personen]
-            created.append(_add_task(pk, f"Geschenke {t['name']}", months_before(when, 1), notiz, ordnung, subtasks))
+            created.append(_add_task(pk, f"Geschenke {name}", months_before(when, 1), notiz, ordnung, subtasks))
             _mark(t, "SET erstellt = :e", {":e": when.isoformat()})
         post_due = when - timedelta(days=7)
         done = t.get("post_erstellt") or {}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, terminGruppen, terminIdeen, terminPersonen, terminTag, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
+import { boughtIdeas, givenIdeas, istPrivat, linkHost, openIdeas, personSummary, regelLang, removeIdea, stand, suggestedAnlass, terminGruppen, terminPersonen, terminTag, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
 import type { GiftData, GiftIdea, GiftPerson } from "./types";
 
 const idea = (id: string, extra: Partial<GiftIdea> = {}): GiftIdea => ({ id, name: id, link: "", notiz: "", created: `2026-01-0${id.length}`, verschenkt: null, ...extra });
@@ -38,10 +38,21 @@ describe("Geschenke", () => {
     expect(linkHost("kaputt")).toBe("");
   });
 
-  it("offers hiding only from other accounts", () => {
-    expect(hideOptions(data, "u1")).toEqual([{ id: "u2", name: "Judith" }]);
-    expect(hiddenText({ ...mama, hiddenFrom: ["u2"] }, data)).toBe("Vor Judith verborgen");
-    expect(hiddenText(mama, data)).toBe("");
+  it("counts old hidden lists as private", () => {
+    expect(istPrivat({ ...mama, hiddenFrom: ["u2"] })).toBe(true);
+    expect(istPrivat({ ...mama, privat: true })).toBe(true);
+    expect(istPrivat(mama)).toBe(false);
+  });
+
+  it("keeps bought gifts apart until they are given", () => {
+    const p = { ...mama, ideen: [idea("a"), idea("bb", { besorgt: true }), idea("ccc", { besorgt: true, verschenkt: { anlass: "Ostern", datum: "2026", gut: true } })] };
+    expect(openIdeas(p).map((i) => i.id)).toEqual(["a"]);
+    expect(boughtIdeas(p).map((i) => i.id)).toEqual(["bb"]);
+    expect(givenIdeas(p).map((i) => i.id)).toEqual(["ccc"]);
+    expect(personSummary(p)).toBe("1 Idee · 1 besorgt · 1 verschenkt");
+    expect(stand([mama, p])).toBe("1 besorgt");
+    expect(stand([mama])).toBe("2 Ideen");
+    expect(stand([])).toBe("keine Idee");
   });
 
   it("updates people and ideas in place", () => {
@@ -69,10 +80,8 @@ describe("Anlässe", () => {
     const t = { id: "t", name: "Ostern", regel: "ostern", personen: ["p1", "p2"], naechster: "2027-03-28" };
     expect(terminTag(t)).toBe("28.3.");
     expect(terminPersonen(t, zwei)).toBe("Anton, Mama");
-    expect(terminIdeen(t, zwei)).toBe("2 Ideen für Anton und Mama");
-    expect(terminIdeen({ ...t, personen: ["p2"] }, zwei)).toBe("Noch keine Idee für Anton");
     expect(terminPersonen({ ...t, personen: [] }, zwei)).toBe("noch niemand");
-    expect(terminIdeen({ ...t, personen: [] }, zwei)).toBe("Noch niemand eingetragen");
+    expect(regelLang("02-29")).toBe("29. Februar");
   });
 
   it("zeigt alle Anlässe bis 30 Tage nach dem nächsten", () => {

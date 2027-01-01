@@ -9,7 +9,7 @@ import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
 import type { Ort } from "./wetter";
-import type { AufbruchData, Bestellung, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, Profile, PushEinstellungen, RetroAntworten, RetroData, RetroGespraech, Season, Task, TaskPatch } from "./types";
+import type { AufbruchData, Bestellung, DateData, DateEvent, DatePunkt, DoneItem, GiftData, GiftIdea, GiftPerson, GiftTermin, Kind, KinderData, KindKontakt, KindPatch, Kontext, Media, MediaSearchResult, PersonFelder, Profile, PushEinstellungen, RetroAntworten, RetroData, RetroGespraech, Season, Task, TaskPatch } from "./types";
 
 export const TODO_BASE = "/api/todo";
 /** Länger als das Lambda-Limit (25 s) warten lohnt nicht, dann gilt die Anfrage als offline. */
@@ -431,11 +431,8 @@ export class TodoApi {
     return this.request<GiftData>("GET", await this.userPath("/geschenke"));
   }
 
-  async addPerson(name: string, hiddenFrom: string[] = []): Promise<GiftPerson> {
-    return this.request<GiftPerson>("POST", await this.userPath("/geschenke/personen"), { name, hiddenFrom });
-  }
-
-  async savePerson(id: string, fields: { name: string; hiddenFrom: string[]; post: boolean; privat?: boolean }): Promise<GiftPerson> {
+  async savePerson(id: string | null, fields: PersonFelder): Promise<GiftPerson> {
+    if (!id) return this.request<GiftPerson>("POST", await this.userPath("/geschenke/personen"), fields);
     return this.request<GiftPerson>("PUT", await this.userPath(`/geschenke/personen/${safeId(id)}`), fields);
   }
 
@@ -447,7 +444,7 @@ export class TodoApi {
     return this.request<GiftIdea>("POST", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen`), fields);
   }
 
-  async saveIdea(personId: string, id: string, fields: Partial<Pick<GiftIdea, "name" | "link" | "notiz" | "verschenkt">>): Promise<GiftIdea> {
+  async saveIdea(personId: string, id: string, fields: Partial<Pick<GiftIdea, "name" | "link" | "notiz" | "besorgt" | "verschenkt">>): Promise<GiftIdea> {
     return this.request<GiftIdea>("PUT", await this.userPath(`/geschenke/personen/${safeId(personId)}/ideen/${safeId(id)}`), fields);
   }
 
