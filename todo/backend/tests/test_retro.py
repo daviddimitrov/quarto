@@ -125,6 +125,20 @@ def test_todo_kommt_mit_der_runde_und_geht_mit_dem_gespraech(paar):
     assert als("david", "PUT", "/gespraech", {"nr": 2, "fertig": True})[0] == 200
 
 
+def test_schon_offene_runde_bekommt_ihr_todo_nachtraeglich_genau_einmal(profile, db):
+    db.put_item(Item={"PK": "RETRO", "SK": "RUNDE#0001", "start": "2026-12-29", f"fertig#{USER}": True})
+    key = {"PK": f"USER#{USER}", "SK": "TASK#retro-1"}
+    # Die Erinnerung um 18 Uhr läuft auch an Tagen ohne Mitteilung und reicht dafür
+    db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "Judith"})
+    profile = [p for p in db.scan()["Items"] if p["SK"] == "PROFILE"]
+    assert retro.erinnerungen(profile, "", date(2026, 12, 30)) == {}
+    assert db.get_item(Key=key)["Item"]["name"] == "Retro machen"
+    db.delete_item(Key=key)
+    runde = retro.load(USER, date(2027, 1, 1))["runde"]
+    assert (runde["nr"], runde["personen"][0]["fertig"]) == (1, True)
+    assert "Item" not in db.get_item(Key=key)
+
+
 def test_eingaben_werden_gesaeubert(paar):
     wild = {
         "naehe": True,

@@ -2,9 +2,9 @@
 
 Alles liegt unter einem gemeinsamen Schlüssel (RETRO):
 - EINSTELLUNG: wochen (Abstand zwischen zwei Gesprächen)
-- RUNDE#0001: start (Tag, an dem sie aufging), je Person antworten#<Nutzer-ID>, fertig#<Nutzer-ID> und
-  gemeldet#<Nutzer-ID> (Mitteilung an den anderen ist raus), gespraech (Stand des gemeinsamen Teils) und nach dem
-  Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
+- RUNDE#0001: start (Tag, an dem sie aufging), todo (To-do ist angelegt), je Person antworten#<Nutzer-ID>,
+  fertig#<Nutzer-ID> und gemeldet#<Nutzer-ID> (Mitteilung an den anderen ist raus), gespraech (Stand des
+  gemeinsamen Teils) und nach dem Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
 
 Was der andere geschrieben hat, verlässt den Server erst, wenn beide fertig sind.
 """
@@ -169,18 +169,26 @@ def offene_runde(items, tag):
     runden = [i for i in items if i["SK"].startswith("RUNDE#")]
     offen = next((r for r in runden if not r.get("datum")), None)
     faellig = naechste(items)
-    if offen or (faellig and faellig > tag):
-        return offen
-    neu = {"PK": PK, "SK": f"RUNDE#{len(runden) + 1:04d}", "start": tag.isoformat()}
-    try:
-        table.put_item(Item=neu, ConditionExpression=Attr("PK").not_exists())
-    except ClientError as e:
-        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
-            raise
-        # Der andere war im selben Moment schneller
-        return table.get_item(Key={"PK": PK, "SK": neu["SK"]}, ConsistentRead=True)["Item"]
-    todo_anlegen(len(runden) + 1)
-    return neu
+    if not offen:
+        if faellig and faellig > tag:
+            return None
+        offen = {"PK": PK, "SK": f"RUNDE#{len(runden) + 1:04d}", "start": tag.isoformat()}
+        try:
+            table.put_item(Item=offen, ConditionExpression=Attr("PK").not_exists())
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            # Der andere war im selben Moment schneller
+            offen = table.get_item(Key={"PK": PK, "SK": offen["SK"]}, ConsistentRead=True)["Item"]
+    if not offen.get("todo"):
+        todo_anlegen(int(offen["SK"].removeprefix("RUNDE#")))
+        # Gemerkt, damit ein von Hand abgehaktes To-do nicht wiederkommt
+        table.update_item(
+            Key={"PK": PK, "SK": offen["SK"]},
+            UpdateExpression="SET todo = :t",
+            ExpressionAttributeValues={":t": True},
+        )
+    return offen
 
 
 def bereit(runde, personen):
