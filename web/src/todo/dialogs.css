@@ -1,0 +1,21 @@
+/* Formular als eigene Seite, siehe FormSeite in dialogs.tsx. Die Ansicht dahinter bleibt stehen, nur unsichtbar. */
+:is(.main, .content, .gm-sheet):has(> .dialog-seite) > :not(.topbar, .dialog-seite), .shell:has(.topbar ~ .dialog-seite) :is(.tabbar, :is(#kopf-titel, #kopf-rechts) > :not(.form-kopf)) { display: none; }
+.dialog.dialog-seite { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; max-width: 620px; max-height: none; padding: 0; border: 0 !important; border-radius: 0; background: none; box-shadow: none; }
+.dialog-seite > form { flex: 1 0 auto; display: flex; flex-direction: column; }
+.dialog-seite .es-zurueck { align-self: flex-start; margin-bottom: 12px; }
+.dialog-seite form > h2 { font-size: var(--fs-gross); overflow-wrap: anywhere; }
+.dialog-seite .field { gap: 8px; margin-bottom: 20px; }
+.dialog-seite .field :is(input:not([type="checkbox"]), select, textarea) { min-height: 55px; padding-inline: 16px; }
+.dialog-seite .gift-check { min-height: 44px; }
+.dialog-seite :is(.ghost-btn, .kind-stimmt) { align-self: flex-start; }
+/* Speichern klebt unten, Löschen steht als Text am Ende des Formulars */
+.dialog-seite .actions { display: contents; }
+.dialog-seite .actions .btn { flex: none; }
+.dialog-seite .actions .btn.danger { align-self: center; min-height: 44px; margin: 8px 0 20px; border: 0; background: none; }
+.dialog-seite .actions .btn.primary { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 30; margin: auto 0 calc(env(safe-area-inset-bottom) + 16px); }
+.gm-sheet .dialog-seite .page-head { display: flex; }
+@media (max-width: 899px) {
+  .shell .main:has(.topbar ~ .dialog-seite) { box-sizing: border-box; min-height: 100dvh; padding-bottom: 0; }
+  .main:has(.topbar ~ .dialog-seite), .content:has(> .dialog-seite) { display: flex; flex-direction: column; }
+  .content:has(> .dialog-seite) { flex: 1 0 auto; }
+}

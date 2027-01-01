@@ -352,7 +352,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
         store.undo();
         return;
       }
-      if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open], .dialog-seite")) return;
       const current = store.getState().view;
       if (current === "alle" && e.key.toLowerCase() === "n") {
         e.preventDefault();

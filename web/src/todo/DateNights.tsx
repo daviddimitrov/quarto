@@ -270,10 +270,6 @@ function EventDialog({ event, onSave, onDelete, onClose }: { event: DateEvent; o
           <button type="button" className="btn danger" onClick={onDelete}>
             Löschen
           </button>
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
           <button type="submit" className="btn primary">
             Speichern
           </button>
