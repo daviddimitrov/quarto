@@ -6,6 +6,7 @@ import { beantwortet, beide, beimThema, blaettern, datumText, entwurf, fragen, G
 import { Ringe } from "./Ringe";
 import type { TodoStore } from "./store";
 import type { RetroAntworten, RetroData, RetroFrueher, RetroGespraech, RetroHerz, RetroRunde } from "./types";
+import { feiern } from "../erfolg";
 import "./tagebuch.css";
 import "./auszeit.css";
 import "./retro.css";
@@ -525,7 +526,7 @@ function Gespraech({ runde, data, api, keep, onClose }: { runde: RetroRunde; dat
     setBusy(true);
     const ok = await speichern(() => api.retroGespraech(runde.nr, g, true));
     setBusy(false);
-    if (ok) onClose();
+    if (ok) feiern("ringe", "Retro Romantico", "Geschafft", onClose);
   };
 
   const namen = runde.personen.map((p) => p.name);

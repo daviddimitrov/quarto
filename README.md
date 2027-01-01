@@ -861,7 +861,7 @@ Direkt unter dem Tagebuch, mit derselben Bedienung. Vor jeder Phase mit Hinweis 
 
 ### Belohnung
 
-Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute fällt Konfetti in den Logo-Farben. Ton und Vibration gibt es bewusst nicht.
+Beim Abhaken springt das Häkchen kurz auf, nach der letzten offenen Aufgabe von Heute geht es durch die Sterne. Solche Erfolgs-Animationen (`feiern` in `web/src/erfolg.ts`, 3 Sekunden, ein Tipp überspringt) gibt es auch nach Gekocht, Einkauf, Monatsabschluss, Sparziel, abgezahlten Schulden, Film, Geschenk, Gutschein, Retro und „Morgen planen“. Ton und Vibration gibt es bewusst nicht.
 
 Die abgehakte Karte bleibt kurz dunkel stehen und zeigt groß die freie Zeit („7 Tage frei“), in ihr schlägt ein kleiner Blitz ein. Farbe und Stärke folgen der Kombo-Stufe, wie beim Blitz in der Bildschirmmitte.
 

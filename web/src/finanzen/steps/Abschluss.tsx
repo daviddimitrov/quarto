@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { accountLabel, type Api, type CloseView, type MonthRecord, type State } from "../api";
 import { eur, monthLabel, monthShort, monthToClose, shiftMonth, signed } from "../format";
+import { feiern } from "../../erfolg";
 import { Sheet } from "../../todo/Gluecksmomente";
 import { AmountInput, Banner, Money, PageHead, SectionHead, ShareImageButton, useAsync } from "../ui";
 import { AboBanners, Bullets, DeltaList, GoalRings, RestTiles } from "./Parts";
@@ -199,7 +200,10 @@ function Wizard({ api, monat, onClose, onDone }: { api: Api; monat: AbschlussMon
     const letzte = seite === "check_up";
     const steps = letzte ? Object.fromEntries(STEPS.map((s) => [s, true])) : !fertig && seite && seite !== "abos" ? { [seite]: true } : undefined;
     if (steps || Object.keys(patch).length) await api.saveMonth(month, { ...patch, ...(steps && { steps }) });
-    if (letzte) return onDone();
+    if (letzte) {
+      if (!fertig) feiern("tresor", monthLabel(month), "Abgeschlossen");
+      return onDone();
+    }
     await reload();
     setSeite(folge[nr + 1]);
   };

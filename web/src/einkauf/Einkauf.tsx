@@ -45,6 +45,7 @@ import {
 import { EinkaufStore, newId, type Op } from "./offline";
 import { AddLink, ASSIGN, ShopsView, shopTitle } from "./laeden";
 import { AmountDialog, ItemDialog, QuickAdd, StoreButton, StoreCards } from "./parts";
+import { ERFOLG_MS, feiern } from "../erfolg";
 import "./einkauf.css";
 import { EmptyState, PageHead, Skeleton } from "../ui";
 import { darf, type Bereich } from "../rechte";
@@ -243,11 +244,14 @@ interface Undo {
   seq: number;
   label: string;
   undo: () => void;
+  /** So lange lässt es sich zurücknehmen. */
+  ms: number;
 }
 
 /**
  * Rückgängig nach Abhaken und Abschließen, 5 Sekunden lang. Abhaken geht sofort raus und wird bei Bedarf
- * zurückgedreht. „Einkauf abschließen“ löscht endgültig, darum wartet es die 5 Sekunden ab (beim Verlassen sofort).
+ * zurückgedreht. „Einkauf abschließen“ löscht endgültig, darum wartet es die 5 Sekunden nach der
+ * Animation ab (beim Verlassen sofort).
  */
 function useUndo(store: EinkaufStore) {
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -273,7 +277,7 @@ function useUndo(store: EinkaufStore) {
     if (!undo) return;
     const timer = setTimeout(
       () => setUndo((u) => (u?.seq === undo.seq ? null : u)),
-      UNDO_MS,
+      undo.ms,
     );
     return () => clearTimeout(timer);
   }, [undo]);
@@ -287,8 +291,8 @@ function useUndo(store: EinkaufStore) {
     };
   }, []);
 
-  const show = (label: string, revert: () => void) =>
-    setUndo({ seq: ++seq.current, label, undo: revert });
+  const show = (label: string, revert: () => void, ms = UNDO_MS) =>
+    setUndo({ seq: ++seq.current, label, undo: revert, ms });
 
   return {
     undo,
@@ -307,18 +311,21 @@ function useUndo(store: EinkaufStore) {
       void store.push(op);
       show(`${name} auf der Liste`, () => void store.push(back));
     },
-    finish(ids: string[]) {
+    finish(groups: Group[]) {
       commitFinish();
+      const ids = groups.flatMap((g) => g.ids);
+      const ms = UNDO_MS + ERFOLG_MS;
+      feiern("wagen", "Eingekauft", `${groups.length} Artikel`);
       setFinishing(ids);
       pending.current = {
         ids,
-        timer: setTimeout(() => commitRef.current(), UNDO_MS),
+        timer: setTimeout(() => commitRef.current(), ms),
       };
       show("Einkauf abgeschlossen", () => {
         if (pending.current) clearTimeout(pending.current.timer);
         pending.current = null;
         setFinishing([]);
-      });
+      }, ms);
     },
     run() {
       undo?.undo();
@@ -338,7 +345,7 @@ function UndoBar({ undo, onUndo, onClose }: { undo: Undo | null; onUndo: () => v
       className="toast run"
       key={undo.seq}
       role="status"
-      style={{ ["--toast-ms" as string]: `${UNDO_MS}ms` }}
+      style={{ ["--toast-ms" as string]: `${undo.ms}ms` }}
     >
       <span className="undo-text">{undo.label}</span>
       <button type="button" className="undo-x" aria-label="Schließen" onClick={onClose}>
@@ -587,7 +594,7 @@ function ListView({
           <button
             type="button"
             className="btn primary finish"
-            onClick={() => undo.finish(done.flatMap((g) => g.ids))}
+            onClick={() => undo.finish(done)}
           >
             <i className="bi bi-bag-check" />
             Einkauf abschließen
