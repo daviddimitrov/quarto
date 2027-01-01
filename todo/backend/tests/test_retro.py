@@ -95,48 +95,61 @@ def test_gespraech_abschluss_und_naechste_runde(paar):
     assert (s["runde"]["nr"], s["naechste"], len(s["frueher"])) == (2, None, 1)
 
 
-def test_todo_kommt_mit_der_runde_und_geht_mit_dem_gespraech(paar):
-    def todos(uid=USER):
-        return [i for i in retro.query_all(f"USER#{uid}") if i["SK"].startswith("TASK#")]
+def todos(uid=USER):
+    tasks = [i for i in retro.query_all(f"USER#{uid}") if i["SK"].startswith("TASK#")]
+    return {t["name"]: t.get("deadline") for t in tasks}
 
-    [t] = todos()
-    assert (t["name"], t["long_term"], t["today"]) == ("Retro machen", True, 0)
-    assert not {"due_date", "deadline"} & t.keys()
+
+def test_erst_ausfuellen_dann_machen(paar):
+    assert todos() == {"Retro ausfüllen": "2027-01-01"}
     # Judith hat keinen To-Do-Bereich
-    assert todos("j") == []
-    # Ausfüllen und ein halbes Gespräch ändern nichts, neu laden legt nichts doppelt an
-    antworten("david")
+    assert todos("j") == {}
+    # Ein Entwurf und Judiths Antworten ändern nichts, neu laden legt nichts doppelt an
+    antworten("david", {"naehe": 2}, fertig=False)
     antworten("judith")
-    als("judith", "PUT", "/gespraech", {"nr": 1, "gespraech": {"seite": 2}})
     als("david", "GET")
-    assert len(todos()) == 1
+    assert todos() == {"Retro ausfüllen": "2027-01-01"}
+    # Beide fertig: jetzt das Gespräch, fällig ab diesem Tag
+    paar["heute"] = date(2027, 1, 3)
+    assert antworten("david")[0] == 200
+    als("judith", "PUT", "/gespraech", {"nr": 1, "gespraech": {"seite": 2}})
+    assert todos() == {"Retro machen": "2027-01-03"}
     # Abschluss an Judiths Handy hakt es bei David ab
     assert als("judith", "PUT", "/gespraech", {"nr": 1, "fertig": True})[0] == 200
     als("david", "GET")
-    assert todos() == []
-    assert [i["name"] for i in retro.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")] == ["Retro machen"]
-    # Nach vier Wochen das nächste. Auch wenn es schon von Hand weg ist, geht der Abschluss
-    paar["heute"] = date(2027, 1, 29)
-    als("judith", "GET")
-    [t] = todos()
-    assert call("DELETE /user/{userId}/task/{taskId}", path={"taskId": t["id"]})[0] == 200
-    antworten("david", nr=2)
-    antworten("judith", nr=2)
-    assert als("david", "PUT", "/gespraech", {"nr": 2, "fertig": True})[0] == 200
+    assert todos() == {}
+    erledigt = {i["name"] for i in retro.query_all(f"USER#{USER}") if i["SK"].startswith("DONE#")}
+    assert erledigt == {"Retro ausfüllen", "Retro machen"}
 
 
-def test_schon_offene_runde_bekommt_ihr_todo_nachtraeglich_genau_einmal(profile, db):
-    db.put_item(Item={"PK": "RETRO", "SK": "RUNDE#0001", "start": "2026-12-29", f"fertig#{USER}": True})
-    key = {"PK": f"USER#{USER}", "SK": "TASK#retro-1"}
-    # Die Erinnerung um 18 Uhr läuft auch an Tagen ohne Mitteilung und reicht dafür
-    db.put_item(Item={"PK": "USER#j", "SK": "PROFILE", "name": "Judith"})
-    profile = [p for p in db.scan()["Items"] if p["SK"] == "PROFILE"]
-    assert retro.erinnerungen(profile, "", date(2026, 12, 30)) == {}
-    assert db.get_item(Key=key)["Item"]["name"] == "Retro machen"
-    db.delete_item(Key=key)
-    runde = retro.load(USER, date(2027, 1, 1))["runde"]
-    assert (runde["nr"], runde["personen"][0]["fertig"]) == (1, True)
-    assert "Item" not in db.get_item(Key=key)
+def test_david_zuerst_fertig_und_von_hand_abgehakt(paar, db):
+    antworten("david")
+    als("david", "GET")
+    assert todos() == {}
+    antworten("judith")
+    assert list(todos()) == ["Retro machen"]
+    assert call("DELETE /user/{userId}/task/{taskId}", path={"taskId": "retro-machen-1"})[0] == 200
+    als("david", "GET")
+    assert todos() == {}
+    assert als("david", "PUT", "/gespraech", {"nr": 1, "fertig": True})[0] == 200
+
+
+@pytest.mark.parametrize(
+    ("fertig", "erwartet"),
+    [
+        (["j"], {"Retro ausfüllen": "2027-01-01"}),
+        ([USER], {}),
+        (["j", USER], {"Retro machen": "2027-01-01"}),
+    ],
+)
+def test_laufende_runde_vom_ersten_januar_wird_nachgezogen(paar, db, fertig, erwartet):
+    db.delete_item(Key={"PK": f"USER#{USER}", "SK": "TASK#retro-ausfuellen-1"})
+    db.put_item(Item={"PK": f"USER#{USER}", "SK": "TASK#retro-1", "id": "retro-1", "name": "Retro machen"})
+    runde = {"PK": "RETRO", "SK": "RUNDE#0001", "start": "2026-12-29", "todo": True}
+    db.put_item(Item={**runde, **{f"fertig#{uid}": True for uid in fertig}})
+    # Die Erinnerung um 18 Uhr läuft auch ohne Mitteilung und reicht dafür
+    retro.erinnerungen([p for p in db.scan()["Items"] if p["SK"] == "PROFILE"], "")
+    assert todos() == erwartet
 
 
 def test_eingaben_werden_gesaeubert(paar):

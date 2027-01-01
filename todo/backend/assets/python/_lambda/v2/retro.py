@@ -2,9 +2,9 @@
 
 Alles liegt unter einem gemeinsamen Schlüssel (RETRO):
 - EINSTELLUNG: wochen (Abstand zwischen zwei Gesprächen)
-- RUNDE#0001: start (Tag, an dem sie aufging), todo (To-do ist angelegt), je Person antworten#<Nutzer-ID>,
-  fertig#<Nutzer-ID> und gemeldet#<Nutzer-ID> (Mitteilung an den anderen ist raus), gespraech (Stand des
-  gemeinsamen Teils) und nach dem Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
+- RUNDE#0001: start (Tag, an dem sie aufging), todo (Schritt, dessen To-do angelegt ist), je Person
+  antworten#<Nutzer-ID>, fertig#<Nutzer-ID> und gemeldet#<Nutzer-ID> (Mitteilung an den anderen ist raus),
+  gespraech (Stand des gemeinsamen Teils) und nach dem Abschluss datum. Die nächste Runde öffnet `wochen` nach `datum`
 
 Was der andere geschrieben hat, verlässt den Server erst, wenn beide fertig sind.
 """
@@ -140,28 +140,47 @@ def naechste(items):
     return letzte and date.fromisoformat(letzte) + timedelta(weeks=wochen(items))
 
 
-def todo_id(nr):
-    return f"retro-{nr}"
+TODOS = {"ausfuellen": "Retro ausfüllen", "machen": "Retro machen"}
 
 
-def todo_anlegen(nr):
-    """Einmaliges To-do ohne Datum für alle mit To-Do-Bereich. Nach dem Gespräch hakt api.py es ab."""
+def todo_id(schritt, nr):
+    return f"retro-{schritt}-{nr}"
+
+
+def todos_anlegen(runde, tag):
+    """Das einmalige To-do zum Stand der Runde, fällig heute, für alle mit To-Do-Bereich: „Retro ausfüllen“, und wenn
+    beide fertig sind „Retro machen“. `todo` merkt sich den Schritt, damit Abgehaktes nicht wiederkommt."""
+    schritt = "machen" if bereit(runde, teilnehmer()) else "ausfuellen"
+    if runde.get("todo") == schritt:
+        return
+    nr = int(runde["SK"].removeprefix("RUNDE#"))
     for uid, _ in teilnehmer(bereich="todo"):
         pk = f"USER#{uid}"
+        if runde.get("todo") is True:
+            # Stand vom 01.01.2027: „Retro machen“ kam schon vor dem Ausfüllen und ohne Datum
+            table.delete_item(Key={"PK": pk, "SK": f"TASK#retro-{nr}"})
+        if schritt == "ausfuellen" and runde.get(f"fertig#{uid}"):
+            continue
         ordnung = max((i.get("ordnung", 0) for i in query_all(pk) if i["SK"].startswith("TASK#")), default=0) + 1000
         table.put_item(
             Item={
                 "PK": pk,
-                "SK": f"TASK#{todo_id(nr)}",
-                "id": todo_id(nr),
-                "name": "Retro machen",
+                "SK": f"TASK#{todo_id(schritt, nr)}",
+                "id": todo_id(schritt, nr),
+                "name": TODOS[schritt],
                 "kontext": "privat",
                 "long_term": True,
                 "spontan": False,
                 "today": 0,
                 "ordnung": ordnung,
+                "deadline": tag.isoformat(),
             }
         )
+    table.update_item(
+        Key={"PK": PK, "SK": runde["SK"]},
+        UpdateExpression="SET todo = :t",
+        ExpressionAttributeValues={":t": schritt},
+    )
 
 
 def offene_runde(items, tag):
@@ -180,14 +199,7 @@ def offene_runde(items, tag):
                 raise
             # Der andere war im selben Moment schneller
             offen = table.get_item(Key={"PK": PK, "SK": offen["SK"]}, ConsistentRead=True)["Item"]
-    if not offen.get("todo"):
-        todo_anlegen(int(offen["SK"].removeprefix("RUNDE#")))
-        # Gemerkt, damit ein von Hand abgehaktes To-do nicht wiederkommt
-        table.update_item(
-            Key={"PK": PK, "SK": offen["SK"]},
-            UpdateExpression="SET todo = :t",
-            ExpressionAttributeValues={":t": True},
-        )
+    todos_anlegen(offen, tag)
     return offen
 
 
