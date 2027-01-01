@@ -15,6 +15,7 @@ import {
   removePerson,
   removeTermin,
   suggestedAnlass,
+  terminGruppen,
   terminIdeen,
   terminPersonen,
   terminTag,
@@ -545,10 +546,27 @@ function GiveDialog({
   );
 }
 
-/** Der nächste Anlass groß mit Countdown, die weiteren als schlichte Zeilen. */
+function Tage({ termin }: { termin: GiftTermin }) {
+  const tage = Math.max(0, daysUntil(termin.naechster));
+  return (
+    <span className="gift-tage">
+      {tage === 0 ? (
+        "Heute"
+      ) : (
+        <>
+          <b>{tage}</b> {tage === 1 ? "Tag" : "Tage"}
+        </>
+      )}
+    </span>
+  );
+}
+
+const langesDatum = (t: GiftTermin) => parseIso(t.naechster).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+
+/** Der nächste Anlass groß mit Countdown, alle bis 30 Tage danach als kleine Karten, der Rest eingeklappt. */
 function Termine({ data, onEdit }: { data: GiftData; onEdit: (t: GiftTermin | null) => void }) {
-  const [erster, ...weitere] = data.termine ?? [];
-  const tage = erster ? Math.max(0, daysUntil(erster.naechster)) : 0;
+  const { erster, bald, weitere } = terminGruppen(data.termine ?? []);
+  const [offen, setOffen] = useState(false);
   return (
     <>
       <div className="section-head static">
@@ -560,31 +578,45 @@ function Termine({ data, onEdit }: { data: GiftData; onEdit: (t: GiftTermin | nu
       </div>
       {erster ? (
         <button type="button" className="gift-held" onClick={() => onEdit(erster)}>
-          <span className="gift-tage">
-            {tage === 0 ? (
-              "Heute"
-            ) : (
-              <>
-                <b>{tage}</b> {tage === 1 ? "Tag" : "Tage"}
-              </>
-            )}
-          </span>
+          <Tage termin={erster} />
           <span className="gift-main">
             <span className="gift-name">{erster.name}</span>
-            <span>{parseIso(erster.naechster).toLocaleDateString("de-DE", { day: "numeric", month: "long" })}</span>
+            <span>{langesDatum(erster)}</span>
             <span>{terminIdeen(erster, data)}</span>
           </span>
         </button>
       ) : (
         <div className="small muted">Noch keine Anlässe. Mit + anlegen.</div>
       )}
-      {weitere.map((t) => (
-        <button key={t.id} type="button" className="gift-zeile" onClick={() => onEdit(t)}>
-          <b>{terminTag(t)}</b>
-          <span className="gift-title">{t.name}</span>
-          <span className="gift-wer">{terminPersonen(t, data)}</span>
+      {bald.map((t) => (
+        <button key={t.id} type="button" className="gift-row gift-bald" onClick={() => onEdit(t)}>
+          <Tage termin={t} />
+          <span className="gift-main">
+            <span className="gift-name">{t.name}</span>
+            <span className="gift-sub">
+              {langesDatum(t)} · {terminPersonen(t, data)}
+            </span>
+          </span>
         </button>
       ))}
+      {weitere.length > 0 && (
+        <section className={`due-group${offen ? "" : " collapsed"}`}>
+          <button type="button" className="section-head" aria-expanded={offen} onClick={() => setOffen(!offen)}>
+            <span>Weitere</span>
+            <span className="mono muted">{weitere.length}</span>
+            <span className="rule" />
+            <i className="bi bi-chevron-down chevron" />
+          </button>
+          {offen &&
+            weitere.map((t) => (
+              <button key={t.id} type="button" className="gift-zeile" onClick={() => onEdit(t)}>
+                <b>{terminTag(t)}</b>
+                <span className="gift-title">{t.name}</span>
+                <span className="gift-wer">{terminPersonen(t, data)}</span>
+              </button>
+            ))}
+        </section>
+      )}
     </>
   );
 }

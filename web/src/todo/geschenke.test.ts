@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, terminIdeen, terminPersonen, terminTag, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
+import { givenIdeas, hiddenText, hideOptions, linkHost, openIdeas, personSummary, removeIdea, suggestedAnlass, terminGruppen, terminIdeen, terminPersonen, terminTag, upsertIdea, upsertPerson, verschenktText } from "./geschenke";
 import type { GiftData, GiftIdea, GiftPerson } from "./types";
 
 const idea = (id: string, extra: Partial<GiftIdea> = {}): GiftIdea => ({ id, name: id, link: "", notiz: "", created: `2026-01-0${id.length}`, verschenkt: null, ...extra });
@@ -73,5 +73,14 @@ describe("Anlässe", () => {
     expect(terminIdeen({ ...t, personen: ["p2"] }, zwei)).toBe("Noch keine Idee für Anton");
     expect(terminPersonen({ ...t, personen: [] }, zwei)).toBe("noch niemand");
     expect(terminIdeen({ ...t, personen: [] }, zwei)).toBe("Noch niemand eingetragen");
+  });
+
+  it("zeigt alle Anlässe bis 30 Tage nach dem nächsten", () => {
+    const t = (naechster: string) => ({ id: naechster, name: naechster, regel: "x", personen: [], naechster });
+    const g = terminGruppen(["2026-12-24", "2026-12-24", "2027-01-23", "2027-01-24"].map(t));
+    expect(g.erster?.id).toBe("2026-12-24");
+    expect(g.bald.map((x) => x.id)).toEqual(["2026-12-24", "2027-01-23"]);
+    expect(g.weitere.map((x) => x.id)).toEqual(["2027-01-24"]);
+    expect(terminGruppen([])).toEqual({ erster: undefined, bald: [], weitere: [] });
   });
 });
