@@ -41,7 +41,7 @@ export function WechselKarte({ wechsel, api, store }: { wechsel: Wechsel; api: T
 
 export function BauchSheet({ bauch, datum, api, store, onClose }: { bauch: Bauchtagebuch; datum: string; api: TodoApi; store: TodoStore; onClose: () => void }) {
   const phase = phaseAm(bauch.phasen, datum);
-  return <FragenSheet label="Bauchtagebuch" stand={bauch} datum={datum} felderFuer={(w) => sichtbar(w, phase)} onSave={async (w) => store.setBauch(await api.saveBauch(datum, w))} onClose={onClose} />;
+  return <FragenSheet label="Bauchtagebuch" szene="kugel" stand={bauch} datum={datum} felderFuer={(w) => sichtbar(w, phase)} onSave={async (w) => store.setBauch(await api.saveBauch(datum, w))} onClose={onClose} />;
 }
 
 function Balken({ label, q }: { label: string; q: Quote }) {

@@ -9,6 +9,8 @@ import { Ringe } from "./todo/Ringe";
 type Szene = (b: Buehne) => (t: number, dt: number) => void;
 
 const DAMPF = "#C9A9E6";
+/** Davids Opal und Judiths Rubin. */
+const [OPAL, RUBIN] = ["#CFFFF5", "#FF3D7F"];
 
 /** Gekocht: Der Topf brodelt, der Deckel fliegt weg, Funken schießen heraus. */
 const topf: Szene = (b) => {
@@ -135,9 +137,7 @@ const sonne: Szene = (b) => {
     g.globalAlpha = 1 - 0.75 * weg;
     g.fillStyle = himmel;
     g.fillRect(0, 0, w, horizont);
-    b.licht(() => {
-      for (let i = 0; i < 60; i++) b.punkt(i % 4 ? "#E6E0FF" : farben[2], (((i * 173) % 997) / 997) * w, (((i * 311) % 991) / 991) * h * 0.8, 3 + (i % 5) * 2, weg * (0.45 + 0.45 * Math.sin(t * 3 + i)));
-    });
+    b.sterne(t, weg);
     b.schein("#EC4FA8", cx, Math.min(y, horizont), 520 * m, 0.7 * (1 - 0.6 * weg));
 
     const glut = g.createLinearGradient(0, y - r, 0, y + r);
@@ -376,7 +376,6 @@ const ringe: Szene = (b) => {
   Object.assign(halter.style, { width: `${breite}px`, left: `${cx - breite / 2}px`, top: `${cy - einheit * 21.5}px` });
   b.ebene.append(halter);
   createRoot(halter).render(createElement(Ringe, { links: true, rechts: true }));
-  const [opal, rubin] = ["#CFFFF5", "#FF3D7F"];
   return (t, dt) => {
     const nah = anteil(t, 0, da) ** 1.6;
     const prall = t > da ? Math.exp(-6 * (t - da)) * Math.cos(18 * (t - da)) * 5 : 0;
@@ -386,21 +385,138 @@ const ringe: Szene = (b) => {
       teil.style.transform = `translateX(${i % 2 ? abstand : -abstand}px)`;
     });
     halter.querySelectorAll<SVGPathElement>("svg > path").forEach((schatten) => (schatten.style.opacity = abstand < 0.3 && t > da ? "1" : "0"));
-    for (const [seite, farbe] of [[-1, opal], [1, rubin]] as const) {
+    for (const [seite, farbe] of [[-1, OPAL], [1, RUBIN]] as const) {
       const x = cx + seite * (abstand + 14) * einheit;
       b.schein(farbe, x, cy, 300, 0.35);
       if (t < da) b.teil({ x, y: cy + zufall(-50, 50), vx: seite * 260, vy: 0, s: zufall(10, 24), farbe, dauer: 0.5 });
     }
     if (t >= da)
       b.einmal("da", () => {
-        b.funken(cx, cy, 80, 760, 80, { farbe: opal });
-        b.funken(cx, cy, 80, 760, 80, { farbe: rubin });
+        b.funken(cx, cy, 80, 760, 80, { farbe: OPAL });
+        b.funken(cx, cy, 80, 760, 80, { farbe: RUBIN });
         b.funken(cx, cy, 40, 560, 80, { farbe: "#FFD58A" });
       });
     b.welle(cx, cy, anteil(t, da, da + 0.6), w, "#FFD58A");
     b.teileZeichnen(dt);
     b.aufleuchten(t, da);
     b.wort(anteil(t, da + 0.25, da + 0.8), "60%");
+  };
+};
+
+/** Alle Dates geschafft: Zwei Kometen in Opal und Rubin umkreisen sich und verschmelzen. */
+const kometen: Szene = (b) => {
+  const { w, h, cx, farben } = b;
+  const [cy, da] = [h * 0.42, 1.3];
+  return (t, dt) => {
+    b.sterne(t, 0.7);
+    if (t < da) {
+      const q = t / da;
+      const radius = w * 0.62 * (1 - q ** 1.7);
+      for (const [versatz, farbe] of [[0, OPAL], [Math.PI, RUBIN]] as const) {
+        const a = q ** 1.5 * 13 + versatz;
+        const [x, y] = [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius * 1.15];
+        for (let i = 0; i < 4; i++) b.teil({ x: x + zufall(-4, 4), y: y + zufall(-4, 4), vx: zufall(-26, 26), vy: zufall(-26, 26), s: zufall(14, 34), waechst: -22, farbe, dauer: zufall(0.3, 0.75), deckung: 0.8, form: "punkt" });
+        b.schein(farbe, x, y, 90, 1);
+        b.schein("#FFFFFF", x, y, 30, 1);
+      }
+    } else {
+      b.einmal("da", () => {
+        b.funken(cx, cy, 90, 820, 40, { farbe: OPAL });
+        b.funken(cx, cy, 90, 820, 40, { farbe: RUBIN });
+        for (let i = 0; i < 26; i++) b.funken(cx, cy, 1, 560, 80, { fall: 140, bremse: 1, s: zufall(16, 40), farbe: i % 2 ? farben[0] : RUBIN, dauer: zufall(1, 1.8), form: "herz" });
+      });
+      b.schein(farben[1], cx, cy, 420, 0.55 * (1 - 0.5 * anteil(t, da, 3)));
+    }
+    b.welle(cx, cy, anteil(t, da, da + 0.6), w, OPAL);
+    b.welle(cx, cy, anteil(t, da + 0.12, da + 0.8), w, RUBIN);
+    b.teileZeichnen(dt);
+    b.aufleuchten(t, da, 0.3, 0.8);
+    b.wort(anteil(t, da + 0.15, da + 0.7), "40%");
+  };
+};
+
+/** Tagebuch ausgefüllt: Die Kurve von der Karte zieht über den Bildschirm und leuchtet auf. */
+const kurve: Szene = (b) => {
+  const { g, w, h, farben } = b;
+  const [mitte, da] = [h * 0.4, 1.15];
+  return (t, dt) => {
+    const q = anteil(t, 0.05, da);
+    const nach = t > da ? Math.exp(-3 * (t - da)) * Math.sin(9 * (t - da)) * 30 : 0;
+    const y = (u: number) => mitte + 40 - Math.sin(u * 9 + 0.6) * (44 + nach) - Math.sin(u * 4.3) * 34 - u * 40;
+    const pfad = () => {
+      for (let i = 0; i <= 70; i++) g.lineTo((i / 70) * q * w, y((i / 70) * q));
+    };
+    const tiefe = g.createLinearGradient(0, mitte - 90, 0, mitte + 260);
+    tiefe.addColorStop(0, `${farben[1]}${t > da ? "aa" : "55"}`);
+    tiefe.addColorStop(1, `${farben[1]}00`);
+    g.fillStyle = tiefe;
+    g.beginPath();
+    pfad();
+    g.lineTo(q * w, mitte + 260);
+    g.lineTo(0, mitte + 260);
+    g.fill();
+    b.neon(pfad, { breite: t > da ? 9 : 6, farbe: farben[2], fuellung: null, glanz: t > da ? 40 : 22 });
+    for (let i = 0; i < 5; i++) {
+      const u = 0.1 + i * 0.2;
+      if (q < u) continue;
+      b.einmal(`punkt${i}`, () => b.funken(w * u, y(u), 16, 260, 40));
+      const s = 1 + 0.9 * Math.exp(-7 * (t - 0.05 - u * (da - 0.05)));
+      b.schein("#FFFFFF", w * u, y(u), 44 * s, 1);
+      g.fillStyle = "#FFFFFF";
+      g.beginPath();
+      b.kreis(w * u, y(u), 6 * s);
+      g.fill();
+    }
+    if (t < da) {
+      b.schein(farben[0], q * w, y(q), 110, 1);
+      b.schein("#FFFFFF", q * w, y(q), 36, 1);
+      for (let i = 0; i < 3; i++) b.teil({ x: q * w, y: y(q), vx: zufall(-200, -20), vy: zufall(-90, 90), s: zufall(8, 20), farbe: farben[i], dauer: zufall(0.3, 0.7) });
+    } else
+      b.einmal("da", () => {
+        for (let i = 0; i < 130; i++) b.teil({ x: (i / 130) * w, y: y(i / 130), vx: zufall(-50, 50), vy: zufall(-620, -80), fall: 420, bremse: 0.9, s: zufall(8, 22), farbe: farben[i % 5], dauer: zufall(0.8, 1.7) });
+      });
+    b.teileZeichnen(dt);
+    b.aufleuchten(t, da, 0.25, 0.45);
+    b.wort(anteil(t, da + 0.1, da + 0.65), "58%");
+  };
+};
+
+/** Bauchtagebuch ausgefüllt: Die wabernde Kugel von der Karte kommt zur Ruhe. */
+const kugel: Szene = (b) => {
+  const { g, w, cx, cy, m, farben } = b;
+  const ruhe = 1.25;
+  return (t, dt) => {
+    const unruhe = (1 - anteil(t, 0.2, ruhe)) ** 1.3;
+    const r = Math.max(1, 86 * m * federn(anteil(t, 0, 0.35)) * (t > ruhe ? 1 + 0.14 * Math.exp(-4 * (t - ruhe)) * Math.cos(12 * (t - ruhe)) : 1));
+    const form = (groesse: number, versatz: number) => () => {
+      for (let i = 0; i <= 72; i++) {
+        const a = (i / 72) * TAU;
+        const d = r * groesse * (1 + unruhe * (0.17 * Math.sin(3 * a + t * 13 + versatz) + 0.13 * Math.sin(5 * a - t * 17) + 0.08 * Math.sin(8 * a + t * 25)));
+        g.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+      }
+      g.closePath();
+    };
+    b.schein(farben[1], cx, cy, 420 + Math.sin(t * 5) * 20, 0.55);
+    g.globalAlpha = 0.16;
+    g.fillStyle = farben[1];
+    for (const s of [1.5, 1.25]) {
+      g.beginPath();
+      form(s, s)();
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    const glanz = g.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.05, cx, cy, r * 1.15);
+    [farben[4], farben[1], farben[2]].forEach((f, i) => glanz.addColorStop([0, 0.35, 1][i], f));
+    b.neon(form(1, 0), { breite: 4, farbe: farben[0], fuellung: glanz, glanz: 34 });
+    if (Math.random() < unruhe) b.teil({ x: cx + zufall(-r, r), y: cy + zufall(-r, r), vx: zufall(-160, 160), vy: zufall(-160, 160), s: zufall(8, 20), farbe: farben[3], dauer: 0.6, form: "punkt" });
+    if (t >= ruhe) {
+      b.einmal("ruhe", () => b.funken(cx, cy, 110, 560, 60, { fall: 120 }));
+      b.bei(cx, cy, m * 0.85, 0, () => b.neon(() => b.haken(anteil(t, ruhe, ruhe + 0.25)), { breite: 15, farbe: "#FFFFFF", fuellung: null, glanz: 20 }));
+    }
+    for (let i = 0; i < 3; i++) b.welle(cx, cy, anteil(t, ruhe + i * 0.2, ruhe + 0.9 + i * 0.2), w * 0.8, farben[i % 2]);
+    b.teileZeichnen(dt);
+    b.aufleuchten(t, ruhe, 0.3, 0.35);
+    b.wort(anteil(t, ruhe + 0.15, ruhe + 0.7), "62%");
   };
 };
 
@@ -416,4 +532,7 @@ export const SZENEN = {
   paket: { szene: paket, farben: FARBEN.tuerkis },
   herz: { szene: herz, farben: FARBEN.pink },
   ringe: { szene: ringe, farben: FARBEN.tuerkis },
+  kometen: { szene: kometen, farben: FARBEN.pink },
+  kurve: { szene: kurve, farben: FARBEN.blau },
+  kugel: { szene: kugel, farben: FARBEN.tuerkis },
 };

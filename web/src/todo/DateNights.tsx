@@ -55,7 +55,9 @@ export function DateNights({ api, store }: { api: TodoApi; store: TodoStore }) {
     const erledigt = !data.punkte[punkt];
     if (!erledigt && !window.confirm("Date wieder offen?")) return;
     setMessage("");
-    keep({ ...data, punkte: { ...data.punkte, [punkt]: erledigt } });
+    const punkte = { ...data.punkte, [punkt]: erledigt };
+    keep({ ...data, punkte });
+    if (Object.values(punkte).every(Boolean)) feiern("kometen", monatName(data.heute), "Alle Dates geschafft");
     api.setDate(punkt, data.heute.slice(0, 7), erledigt).then(keep).catch(fail("Nicht gespeichert"));
   };
 
