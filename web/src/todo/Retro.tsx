@@ -136,16 +136,9 @@ export function Retro({ api, store }: { api: TodoApi; store: TodoStore }) {
 
 /** Wer schon ausgefüllt hat: je Person leuchtet ein Ring. */
 function Fortschritt({ personen }: { personen: RetroRunde["personen"] }) {
-  const namen = personen.map((p) => (
-    <b key={p.name} className={p.fertig ? "on" : ""}>
-      {p.name}
-    </b>
-  ));
   return (
     <div className="rx-fertig" role="img" aria-label={personen.map((p) => `${p.name} ${p.fertig ? "ist fertig" : "füllt noch aus"}`).join(", ")}>
-      {namen[0]}
       <Ringe links={!!personen[0]?.fertig} rechts={!!personen[1]?.fertig} />
-      {namen[1]}
     </div>
   );
 }
