@@ -192,17 +192,12 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 /* Arbeit: Karte leicht bläulich statt anderer Schriftfarbe */
 .row:has(> .row-main .kx-arbeit) { --card: #0E2240; --gr: linear-gradient(120deg,#38BDF8,#5B8CFF); --glow: #4FC3F7; }
 
-/* Deadline: bald (bis 2 Tage) leuchtet, überfällig ist gefüllt */
-.chip.hot, .todo .mono.overdue { background: var(--gr); color: #fff !important; border-color: transparent; border-radius: 999px; padding: 2px 9px; font-weight: 700; box-shadow: 0 0 16px -2px var(--glow); }
+/* Deadline: bald (bis 2 Tage) leuchtet, verpasst ist weiß */
+.chip.hot { background: var(--gr); color: #fff !important; border-color: transparent; border-radius: 999px; padding: 2px 9px; font-weight: 700; box-shadow: 0 0 16px -2px var(--glow); }
 
 /* Einkauf: kompakte Karten statt halbleerer Kacheln */
 .item-row { min-height: 52px; }
 
-/* Überfällig: die ganze Karte in der Bereichsfarbe getönt */
-.row:has(> .meta .chip.late, > .meta .overdue, > .row-main .chip.late, > .row-main .overdue) {
-  --card: color-mix(in srgb, var(--glow) 26%, #1B0B30);
-  box-shadow: 0 0 26px -6px var(--glow);
-}
 .chip.late { background: #fff; color: #1B0B30 !important; }
 
 /* Feinschliff 3 */
@@ -237,10 +232,13 @@ input, select, textarea { border-radius: var(--r-feld) !important; }
 .subtask.done { opacity: .6; }
 .todo .detail .note { margin: 0; padding: 4px 0 0 40px; border: 0; }
 /* Fortschritt der Unterschritte als Ring, füllt sich im Uhrzeigersinn; leere Meta-Zeile in offener Karte weg */
-.sub-ring { flex: none; align-self: center; width: 26px; height: 26px; border-radius: 50%; margin-left: 8px;
+.sub-ring { flex: none; align-self: center; width: 20px; height: 20px; border-radius: 50%; margin-left: 8px;
   background: conic-gradient(var(--glow) calc(var(--p) * 1%), rgba(255,255,255,.12) 0);
-  -webkit-mask: radial-gradient(circle, transparent 8px, #000 9px); mask: radial-gradient(circle, transparent 8px, #000 9px);
+  -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px);
   filter: drop-shadow(0 0 5px var(--glow)); }
+/* Mit „zuletzt …“ darunter: Ring mittig zur ganzen Karte statt zur Namenszeile */
+.row-main:has(> .last):has(.sub-ring) { position: relative; padding-right: 28px; }
+.row-main:has(> .last) .sub-ring { position: absolute; right: 0; top: calc(50% - 10px); }
 .row.open > .meta:empty { display: none; }
 /* Rückgängig-Leiste (To-Do + Einkauf): Neon-Karte mit Verlaufsrand, Haken links, leuchtender Umriss-Knopf */
 @media (max-width: 899px) { .toast { bottom: calc(env(safe-area-inset-bottom) + 96px) !important; } }
