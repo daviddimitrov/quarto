@@ -5,6 +5,7 @@ import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
 import { newId, type EinkaufStore } from "./offline";
 import { byName, cookedAgo, cleanUrl, groupRecipes, DEFAULT_PORTIONS, formatQty, hasAmounts, ingredientForms, missingPortions, nextSwipe, plannedCount, recipeFromForm, routeHash, scaleQty, stepsText, norm, storesFor, totalPortions, UNITS, urlHost, withPortions, type IngredientForm } from "./logic";
+import { gekochtFeiern } from "../erfolg";
 import { Dialog } from "../todo/dialogs";
 import { NameField, QuickAdd, StoreCards, type StoreCard } from "./parts";
 
@@ -692,9 +693,9 @@ export function CookView({ id, state, run, push, api }: { id: string; state: Sta
   const cooked = () => {
     writeChecks(id, []);
     writePortions(id, null);
-    // Sofort zurück, der Server zieht im Hintergrund nach
+    // Sofort feiern und zurück, der Server zieht im Hintergrund nach
     if (meals.length) void push({ type: "cooked", recipe: id, meals: meals.map((m) => m.id) });
-    go(routeHash({ view: "dinner" }));
+    gekochtFeiern(recipe.name, () => go(routeHash({ view: "dinner" })));
   };
 
   return (
