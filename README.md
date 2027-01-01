@@ -760,7 +760,7 @@ Inspiriert von Linear und Raycast: dunkler Hintergrund, dichte Zeilen, Zahlen in
 | Text | `#E7E8EB` |
 | gedämpft | `#9A9DA5`, `#82868F` (mind. 4,5:1 Kontrast), Kästchenrahmen `#666A73` |
 | Akzent, erledigt, Fortschritt | `#4ADE80` |
-| überfällig, Deadline bald | `#F08C5A` |
+| Deadline bald | `#F08C5A` |
 
 Alle Werte stehen als CSS-Variablen in `:root`.
 
@@ -781,7 +781,7 @@ Jeder Bereich hat seine eigene Akzentfarbe, passend zum Verlauf im Logo: To-Do b
 ### Ansichten
 
 - **Heute:** private und (werktags) Arbeitsaufgaben mit `today = 1` in einer Liste, Arbeit mit gedämpft blauem Text, darunter bzw. daneben Einmalig ebenso, ganz unten die Evergreen-Chips. Einen eigenen Tab Arbeit gibt es nicht mehr.
-- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt, gruppiert in Überfällig, Heute, Zukünftig (startet eingeklappt, enthält auch Aufgaben ohne Termin) und Pausiert. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
+- **Alle:** alle nicht langfristigen Aufgaben eines Kontexts mit Fälligkeit, Rhythmus, Dauer und Prioritätspunkt, gruppiert in Überfällig, Heute, Zukünftig (startet eingeklappt, enthält auch Aufgaben ohne Termin) und Pausiert. Überfälliges hat hier und in Heute nur ein farbiges Datum, die Karte bleibt wie alle anderen. Der Umschalter Privat/Arbeit wird gemerkt. Darunter folgt die Sektion Evergreens des gewählten Kontexts mit eigenem Eingabefeld. Menü: Heute, Bearbeiten, Löschen; ein Tipp auf den Namen öffnet Bearbeiten.
 - **Einstellungen:** in jedem Bereich eine kurze Liste mit dem aktuellen Wert je Zeile, jedes Thema auf eigener Unterseite (`#/todo/konto/zeit`). Bausteine in `web/src/Einstellungsliste.tsx`. Änderungen speichern sofort und der Reihe nach (`SofortSpeicher`), scheitert das Speichern, steht wieder der alte Wert da.
 
 Die Ansicht steht im URL-Hash (`#heute`, `#arbeit`, `#alle`, `#konto`), ein Reload bleibt also auf derselben Seite.
