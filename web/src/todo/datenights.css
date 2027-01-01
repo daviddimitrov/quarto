@@ -28,11 +28,7 @@
 .date-left { flex: none; padding: 4px 10px; border-radius: 999px; font-size: var(--fs-klein); font-weight: 600; color: var(--muted); background: rgba(255,255,255,.08); }
 .date-day { flex: none; width: 42px; margin-left: -6px; text-align: center; font-size: var(--fs-klein); line-height: 1.2; color: var(--glow); }
 .date-day b { display: block; font-size: var(--fs-gross); color: var(--text); }
-/* Dieser Monat: Karte im Bereichston hinterlegt */
-.date-ticket.now { background: color-mix(in srgb, var(--glow) 24%, var(--card)); }
-.date-ticket.now .gift-title { font-weight: 700; }
-.date-ticket.now .gift-sub { color: var(--glow); }
-.date-ticket.now::after { border-color: var(--glow); }
+/* Läuft oder diesen Monat: nur die Pille leuchtet */
 .date-ticket.now .date-left { background: var(--gr); color: var(--card); box-shadow: 0 0 16px -3px var(--glow); }
 .date-art { margin-bottom: 14px; }
 .date-old .date-ticket { opacity: .6; }
