@@ -1,5 +1,6 @@
 /** Fachlogik für Geschenke ohne React: Sortierung, Texte, Änderungen an der Liste. */
 
+import { addDays, isoDate, parseIso } from "./dates";
 import type { GiftData, GiftIdea, GiftPerson, GiftTermin } from "./types";
 
 /** Noch offene Ideen in der Reihenfolge, in der sie notiert wurden. */
@@ -112,6 +113,12 @@ export function terminIdeen(t: GiftTermin, data: GiftData): string {
   const n = people.reduce((sum, p) => sum + openIdeas(p).length, 0);
   const anzahl = n === 0 ? "Noch keine Idee" : n === 1 ? "1 Idee" : `${n} Ideen`;
   return `${anzahl} für ${new Intl.ListFormat("de").format(people.map((p) => p.name))}`;
+}
+
+/** Der nächste Anlass, alle bis 30 Tage nach ihm und der Rest. Erwartet nach Datum sortierte Termine. */
+export function terminGruppen([erster, ...danach]: GiftTermin[]): { erster?: GiftTermin; bald: GiftTermin[]; weitere: GiftTermin[] } {
+  const bis = erster ? isoDate(addDays(parseIso(erster.naechster), 30)) : "";
+  return { erster, bald: danach.filter((t) => t.naechster <= bis), weitere: danach.filter((t) => t.naechster > bis) };
 }
 
 export function upsertTermin(data: GiftData, t: GiftTermin): GiftData {

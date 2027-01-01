@@ -295,6 +295,9 @@ body.dragging .list.folded { display: flex; min-height: 44px; border: 1px dashed
 .gift-held .gift-name { font-size: var(--fs-gross); font-weight: 800; }
 .gift-tage { flex: none; min-width: 52px; text-align: center; font-weight: 700; }
 .gift-tage b { display: block; font-size: 46px; line-height: 1; font-weight: 800; }
+.gift-bald { margin-bottom: 8px; padding: 4px 20px; gap: 14px; }
+.gift-bald .gift-tage { font-size: var(--fs-klein); font-weight: 400; color: var(--muted); }
+.gift-bald .gift-tage b { font-size: var(--fs-gross); line-height: 1.1; color: var(--glow); }
 .gift-zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 4px; text-align: left; color: var(--text); }
 .gift-zeile b { flex: none; width: 52px; color: var(--glow); }
 .gift-wer { flex: 1; min-width: 72px; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-klein); color: var(--muted); }
