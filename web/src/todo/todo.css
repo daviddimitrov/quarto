@@ -8,7 +8,8 @@
 .todo .row-line { color: inherit; }
 .todo .row-line:disabled { opacity: 1; }
 .todo .meta { display: flex; align-items: center; gap: 10px; min-height: 44px; white-space: nowrap; }
-.todo .overdue { color: var(--overdue); }
+/* Überfällig: einziges Zeichen ist das Datum in der Farbe der Karte */
+.todo .overdue { color: color-mix(in srgb, var(--glow) 72%, #fff); font-weight: 700; }
 .todo .check.spontan { border-style: dashed; }
 
 .todo .detail { cursor: default; }
