@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { ApiError, OfflineError, type EinkaufApi, type ImportResult, type Recipe, type RecipeDraft, type State } from "./api";
 import { shrinkImage } from "./foto";
 import { GroupLogo } from "./icons";
-import { newId } from "./offline";
+import { newId, type EinkaufStore } from "./offline";
 import { byName, cookedAgo, cleanUrl, groupRecipes, DEFAULT_PORTIONS, formatQty, hasAmounts, ingredientForms, missingPortions, nextSwipe, plannedCount, recipeFromForm, routeHash, scaleQty, stepsText, norm, storesFor, totalPortions, UNITS, urlHost, withPortions, type IngredientForm } from "./logic";
 import { Dialog } from "../todo/dialogs";
 import { NameField, QuickAdd, StoreCards, type StoreCard } from "./parts";
@@ -647,7 +647,7 @@ function useSlide() {
 }
 
 /** Kochansicht: alle Zutaten groß zum Abhaken. Häkchen gelten nur für diesen Kochvorgang. */
-export function CookView({ id, state, run, api }: { id: string; state: State; run: Run; api: EinkaufApi }) {
+export function CookView({ id, state, run, push, api }: { id: string; state: State; run: Run; push: EinkaufStore["push"]; api: EinkaufApi }) {
   const recipe = state.recipes.find((r) => r.id === id);
   const [checks, setChecks] = useState<string[]>(() => readChecks(id));
   const [picked, setPicked] = useState<number | null>(() => readPortions(id));
@@ -692,11 +692,9 @@ export function CookView({ id, state, run, api }: { id: string; state: State; ru
   const cooked = () => {
     writeChecks(id, []);
     writePortions(id, null);
-    void (async () => {
-      if (meals.length) await run(() => api.recipeCooked(id));
-      for (const m of meals) await run(() => api.deactivateMeal(m.id));
-      go(routeHash({ view: "dinner" }));
-    })();
+    // Sofort zurück, der Server zieht im Hintergrund nach
+    if (meals.length) void push({ type: "cooked", recipe: id, meals: meals.map((m) => m.id) });
+    go(routeHash({ view: "dinner" }));
   };
 
   return (

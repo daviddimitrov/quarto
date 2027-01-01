@@ -17,7 +17,9 @@ export type Op =
   /** Menge einer Gruppe setzen, `qty` null entfernt sie. */
   | { type: "adjust"; ids: string[]; qty: number | null; unit: string }
   /** Läden eines Artikels, gilt überall. */
-  | { type: "stores"; name: string; stores: string[] };
+  | { type: "stores"; name: string; stores: string[] }
+  /** Essen gekocht: `meals` sind die Einplanungen, die damit weg sind. */
+  | { type: "cooked"; recipe: string; meals: string[] };
 
 const LABELS: Record<ListKind, string> = { haushalt: "Haushalt", lebensmittel: "Lebensmittel" };
 
@@ -96,6 +98,9 @@ export function applyOp(state: State, op: Op): State {
       const suggestions = known ? state.suggestions : [...state.suggestions, { name: op.name, unit: "", stores: op.stores }];
       return { ...state, list: set(state.list), suggestions: set(suggestions) };
     }
+    case "cooked":
+      // Noch offene Zutaten nimmt der Server von der Liste
+      return { ...state, meals: state.meals.filter((m) => !op.meals.includes(m.id)) };
     case "staple": {
       const staple = state.staples.find((s) => s.id === op.id);
       if (!staple || staple.open === op.open) return state;
@@ -114,7 +119,7 @@ export function applyOp(state: State, op: Op): State {
   }
 }
 
-function send(api: EinkaufApi, op: Op): Promise<State> {
+async function send(api: EinkaufApi, op: Op): Promise<State> {
   switch (op.type) {
     case "check":
       return api.checkLines(op.ids, op.done);
@@ -126,6 +131,11 @@ function send(api: EinkaufApi, op: Op): Promise<State> {
       return api.adjustLines(op.ids, op.qty, op.unit);
     case "stores":
       return api.saveItemStores([{ name: op.name, stores: op.stores }]);
+    case "cooked": {
+      let state = await api.recipeCooked(op.recipe);
+      for (const id of op.meals) state = await api.deactivateMeal(id);
+      return state;
+    }
     case "staple":
       return api.toggleStaple(op.id, op.open, op.line);
   }

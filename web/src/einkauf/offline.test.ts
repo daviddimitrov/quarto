@@ -159,6 +159,24 @@ describe("EinkaufStore", () => {
     expect(storage.getItem(QUEUE_KEY)).toBe("[]");
   });
 
+  it("shows a cooked meal as gone before the server answers and retries without network", async () => {
+    const meals = ["m1", "m2", "m3"].map((id) => ({ id, recipe: id === "m3" ? "dal" : "pizza", name: id, created: "" }));
+    const api = fakeApi({
+      state: vi.fn(async () => state([], { meals })),
+      recipeCooked: vi.fn(async () => state([], { meals })),
+      deactivateMeal: vi.fn().mockRejectedValueOnce(new OfflineError()).mockResolvedValueOnce(state([], { meals: meals.slice(1) })).mockResolvedValueOnce(state([], { meals: meals.slice(2) })),
+    });
+    const store = new EinkaufStore(api, new Memory());
+    await store.refresh();
+    const ids = () => store.getView().state?.meals.map((m) => m.id);
+    const sent = store.push({ type: "cooked", recipe: "pizza", meals: ["m1", "m2"] });
+    expect(ids()).toEqual(["m3"]);
+    await sent;
+    expect([ids(), store.getView().pending]).toEqual([["m3"], 1]);
+    await store.flush();
+    expect([ids(), store.getView().pending]).toEqual([["m3"], 0]);
+  });
+
   it("drops a change the server rejects and keeps going", async () => {
     const api = fakeApi({ checkLines: vi.fn(async () => Promise.reject(new ApiError("not found (404)", 404))) });
     const store = new EinkaufStore(api, new Memory());
