@@ -8,7 +8,6 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 import dates
 import push
-import retro
 from conftest import USER, add_task
 
 REAL_SEND = push.send
@@ -218,15 +217,10 @@ def test_abend_todos_zaehlen_erst_ab_abend(profile, db, monkeypatch):
     assert push.open_today_count([*items, {"SK": "PROFILE", "abend_ab": "13:00"}]) == 3
 
 
-def dates_und_retro_am_montag(monkeypatch):
-    """Beide melden sich auch um 18 Uhr und haben ihre eigene Uhr, sonst hängt der Test am echten Datum."""
-    for modul in (dates, retro):
-        monkeypatch.setattr(modul, "heute", lambda: date(2026, 11, 30))
-
-
 def test_lambda_handler_abendmitteilung(profile, db, no_network, monkeypatch):
     monkeypatch.setattr(push, "datetime", Monday1800)
-    dates_und_retro_am_montag(monkeypatch)
+    # Tag ohne Date-Erinnerung, die meldet sich auch um 18 Uhr
+    monkeypatch.setattr(dates, "heute", lambda: date(2026, 11, 3))
     push.save_subscription(USER, {"endpoint": "https://a", "keys": {"p256dh": "k", "auth": "a"}})
     push.lambda_handler({}, None)
     assert not no_network
@@ -247,7 +241,8 @@ def test_arbeit_morgens_nur_werktags_abends_nie(profile, db, monkeypatch):
 
 def test_todo_abgeschaltet(profile, db, no_network, monkeypatch):
     monkeypatch.setattr(push, "datetime", Monday1800)
-    dates_und_retro_am_montag(monkeypatch)
+    # Tag ohne Date-Erinnerung, die meldet sich auch um 18 Uhr
+    monkeypatch.setattr(dates, "heute", lambda: date(2026, 11, 3))
     db.update_item(
         Key={"PK": profile["PK"], "SK": "PROFILE"},
         UpdateExpression="SET push_todo = :f",
