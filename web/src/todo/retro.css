@@ -10,6 +10,10 @@
 .rx-ringe g:not(.on) [stroke] { stroke: #75668A; }
 .rx-ringe g:not(.on) [fill] { fill: #1B0B30; }
 .rx-ringe g:not(.on) .blitz, .rx-ringe .schein:not(.on) { display: none; }
+.rx-ringe .funkel { transform-box: fill-box; transform-origin: center; animation: rx-funkeln 2.4s ease-in-out infinite; }
+.rx-ringe .funkel:nth-last-child(2) { animation-delay: -1.6s; }
+.rx-ringe .funkel:nth-last-child(3) { animation-delay: -.8s; }
+@keyframes rx-funkeln { 0%, 40%, 100% { transform: scale(0); } 70% { transform: scale(1.5) rotate(20deg); } }
 .rx .rx-frueher { margin: 26px 0 10px; }
 .rx-alt { width: 100%; min-height: 64px; margin: 0 0 10px !important; padding: 8px 16px; text-align: left; }
 .rx-alt .gift-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -30,7 +34,7 @@
 .rx-kreis i:nth-child(2) { inset: 28px; }
 .rx-kreis i:nth-child(3) { inset: 58px; background: var(--gr); box-shadow: 0 0 70px -6px var(--glow); }
 .rx-kreis b { position: relative; font-size: var(--fs-zahl); color: #04201D; }
-@media (prefers-reduced-motion: reduce) { .rx-kreis i { transform: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rx-kreis i { transform: none; transition: none; } .rx-ringe .funkel { animation: none; } }
 .rx-leise { align-self: center; display: block; min-height: 44px; margin: 6px auto 0; padding: 0 16px; font-size: var(--fs-text); color: var(--muted); }
 
 .rx-naehe > div { position: relative; display: flex; justify-content: space-between; align-items: center; }
