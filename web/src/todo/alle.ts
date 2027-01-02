@@ -7,12 +7,12 @@ import { userGroups } from "../auth";
 import { darf, type Bereich } from "../rechte";
 import { FREIZEIT_VIEWS } from "../area";
 
-export type TodoView = "heute" | "alle" | "kino" | "dates" | "retro" | "kinder" | "geschenke" | "aufbruch" | "gluecksmomente" | "tagebuch" | "bauchtagebuch" | "tickets" | "changelog" | "konto" | "einstellungen";
+export type TodoView = "heute" | "alle" | "kino" | "dates" | "retro" | "fitness" | "kinder" | "geschenke" | "aufbruch" | "gluecksmomente" | "tagebuch" | "bauchtagebuch" | "tickets" | "changelog" | "konto" | "einstellungen";
 
-const VIEW_KEYS: TodoView[] = ["alle", "dates", "retro", "kino", "geschenke", "kinder", "aufbruch", "gluecksmomente", "tagebuch", "bauchtagebuch", "tickets", "changelog", "konto", "einstellungen"];
+const VIEW_KEYS: TodoView[] = ["alle", "dates", "retro", "kino", "geschenke", "fitness", "kinder", "aufbruch", "gluecksmomente", "tagebuch", "bauchtagebuch", "tickets", "changelog", "konto", "einstellungen"];
 
 /** Bereich aus rollen.json je Ansicht. Einstellungen (Sicherheit, Abmelden) hat jedes Konto. */
-const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", dates: "dates", retro: "retro", kinder: "kinder", geschenke: "geschenke", aufbruch: "aufbruch", gluecksmomente: "todo", tagebuch: "todo", bauchtagebuch: "todo", tickets: "todo", changelog: "todo", konto: null, einstellungen: "kinder" };
+const VIEW_RIGHTS: Record<TodoView, Bereich | null> = { heute: "todo", alle: "todo", kino: "kino", dates: "dates", retro: "retro", fitness: "fitness", kinder: "kinder", geschenke: "geschenke", aufbruch: "aufbruch", gluecksmomente: "todo", tagebuch: "todo", bauchtagebuch: "todo", tickets: "todo", changelog: "todo", konto: null, einstellungen: "kinder" };
 
 export function allowedViews(groups: string[] = userGroups()): TodoView[] {
   return (["heute", ...VIEW_KEYS] as TodoView[]).filter((v) => VIEW_RIGHTS[v] === null || darf(VIEW_RIGHTS[v], groups));

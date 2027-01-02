@@ -1,5 +1,5 @@
 /** Kleine gemeinsame Bausteine für alle Bereiche. */
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** Seitenkopf: am Mac über dem Inhalt, auf dem iPhone in der festen Kopfzeile (Plätze dafür in Shell.tsx). */
@@ -65,4 +65,27 @@ export function EmptyState({
       {children && <div className="empty-actions">{children}</div>}
     </div>
   );
+}
+
+/** Bildschirm bleibt an, solange Kochansicht oder Training offen sind. Nach dem Wechsel in eine andere App neu anfordern. */
+export function useWakeLock() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let active = true;
+    const request = async () => {
+      try {
+        if (active && document.visibilityState === "visible" && "wakeLock" in navigator) lock = await navigator.wakeLock.request("screen");
+      } catch {
+        /* Akku-Sparmodus oder nicht unterstützt */
+      }
+    };
+    void request();
+    const onVisible = () => void request();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      void lock?.release().catch(() => undefined);
+    };
+  }, []);
 }

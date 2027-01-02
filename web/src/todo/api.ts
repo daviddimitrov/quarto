@@ -5,6 +5,7 @@ import { AuthError, idToken, logout, storedIdToken, type AppConfig } from "../au
 import type { AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
 import type { Bauchtagebuch } from "./bauchtagebuch";
+import type { FitnessData, Training, Uebung } from "./fitness";
 import type { Tagebuch, Werte } from "./tagebuch";
 import type { Plan, Termine } from "./morgen";
 import type { Ticket } from "./tickets";
@@ -383,6 +384,26 @@ export class TodoApi {
 
   async deleteKontakt(id: string): Promise<void> {
     await this.request("DELETE", await this.userPath(`/kinder/kontakte/${safeId(id)}`));
+  }
+
+  // ---------- Fitness ----------
+
+  async fitness(): Promise<FitnessData> {
+    return this.request<FitnessData>("GET", await this.userPath("/fitness"));
+  }
+
+  /** Ganzer Plan in der gezeigten Reihenfolge. */
+  async saveFitnessPlan(uebungen: Uebung[]): Promise<FitnessData> {
+    return this.request<FitnessData>("PUT", await this.userPath("/fitness/plan"), { uebungen });
+  }
+
+  /** `start` ist der Beginn, noch einmal Schicken ändert nichts. Der Server rechnet danach die Gewichte fürs nächste Mal aus. */
+  async saveTraining(start: string, uebungen: Training["uebungen"]): Promise<FitnessData> {
+    return this.request<FitnessData>("PUT", await this.userPath(`/fitness/trainings/${safeId(start)}`), { uebungen });
+  }
+
+  async deleteTraining(start: string): Promise<FitnessData> {
+    return this.request<FitnessData>("DELETE", await this.userPath(`/fitness/trainings/${safeId(start)}`));
   }
 
   // ---------- Retro Romantico ----------

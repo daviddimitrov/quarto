@@ -56,6 +56,7 @@ def test_bereiche(monkeypatch):
         "geschenke",
         "dates",
         "retro",
+        "fitness",
         "kinder",
         "einkauf",
         "dinner",
@@ -80,6 +81,7 @@ def test_route_area():
     assert api.route_area("PUT /user/{userId}/dates/punkte/{punkt}") == "dates"
     assert api.route_area("PUT /user/{userId}/retro/antworten") == "retro"
     assert api.route_area("PUT /user/{userId}/kinder/{kindId}") == "kinder"
+    assert api.route_area("PUT /user/{userId}/fitness/plan") == "fitness"
 
 
 def test_profil_wird_beim_ersten_aufruf_angelegt(profile, db):
@@ -227,3 +229,12 @@ def test_geschenke_privat_nur_fuer_ersteller(profile):
     assert mama_d["privat"]
     assert as_judith(f"GET {base}", user_id=uid)[1]["personen"][0]["name"] == "David"
     assert len(as_judith(f"GET {base}", user_id=uid)[1]["personen"]) == 1
+
+
+def test_fitness_je_konto_getrennt_und_ohne_todo(profile, db):
+    uid = judith_id()
+    uebung = {"id": "a", "name": "Rudern", "einstellung": "", "saetze": 3, "wdh": 12, "kg": 20}
+    status, s = as_judith("PUT /user/{userId}/fitness/plan", {"uebungen": [uebung]}, user_id=uid)
+    assert (status, s["uebungen"]) == (200, [uebung])
+    assert call("GET /user/{userId}/fitness")[1]["uebungen"] == []
+    assert "Item" not in db.get_item(Key={"PK": f"USER#{uid}", "SK": "TASK#fitness"})
