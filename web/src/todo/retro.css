@@ -40,7 +40,7 @@
 .rx-naehe > div { position: relative; display: flex; justify-content: space-between; align-items: center; }
 .rx-naehe > div::before { content: ""; position: absolute; left: 20px; right: 20px; height: 2px; background: rgba(255, 255, 255, .18); }
 .rx-naehe :is(button, i) { position: relative; width: 48px; height: 48px; border-radius: 50%; background: #2C1546; border: 1.5px solid rgba(255, 255, 255, .28); }
-.rx-naehe i { width: 22px; height: 22px; }
+.rx-naehe i { width: 30px; height: 30px; }
 .rx-naehe .on { background: var(--gr); border-color: transparent; box-shadow: 0 0 24px -3px var(--glow); }
 .rx-naehe p { display: flex; justify-content: space-between; margin: 9px 0 0; font-size: var(--fs-klein); color: var(--muted); }
 
@@ -66,19 +66,14 @@
 .rx-still { margin: 0 0 14px; text-align: center; font-size: var(--fs-klein); color: var(--muted); }
 .rx-fehler { margin: 0 0 12px; text-align: center; font-size: var(--fs-text); color: #FFB4A8; }
 
-.rx-wer { margin: 44px 0 0; font-size: var(--fs-text); font-weight: 700; color: var(--glow); }
-.gm-sheet.rx-sheet .az-seite .rx-wer + h2 { margin-top: 14px; }
-.gm-sheet.rx-sheet .rx-zitat { font-size: var(--fs-zahl); line-height: 1.25; white-space: pre-line; }
-.rx-zu { margin: 0; font-size: var(--fs-gross); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: #E3D1F2; }
-.rx-karte { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; padding: 14px 16px; border-radius: var(--r-karte); font-size: var(--fs-text); line-height: 1.4; background: rgba(20, 8, 38, .66); }
-.rx-karte i { font-size: 24px; color: var(--glow); }
-.rx-karte b { display: block; font-size: var(--fs-klein); color: var(--glow); }
-.rx-person { margin-bottom: 14px; padding: 16px 18px; border-radius: var(--r-karte); background: rgba(20, 8, 38, .5); }
-.rx-person > b { font-size: var(--fs-text); }
-.rx-person > span { float: right; font-size: var(--fs-text); color: var(--glow); }
-.rx-person .rx-naehe { margin: 14px 0 10px; }
-.rx-person > p { margin: 6px 0 0; font-size: var(--fs-text); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
-.rx-person > .rx-dreiworte { font-weight: 600; }
+/* Gemeinsam: eine Sache pro Seite, in der Mitte */
+.rx-gross { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 28px 0 40px; }
+.rx-oben { margin: 0 0 16px; font-size: var(--fs-text); font-weight: 700; color: var(--glow); }
+.gm-sheet.rx-sheet .rx-gross h2 { margin: 0; font-size: 34px; line-height: 1.22; white-space: pre-line; text-wrap: balance; }
+.gm-sheet.rx-sheet .rx-gross h2.lang { font-size: var(--fs-gross); line-height: 1.5; text-wrap: wrap; }
+.rx-unten { margin: 26px 0 0; font-size: var(--fs-gross); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: #E3D1F2; }
+.rx-gross :is(.rx-naehe, .rx-feld, .rx-worte, .rx-wahl) { margin: 30px 0 0; }
+.gm-sheet.rx-sheet .rx-titel h2 { padding-bottom: 8px; font-size: min(60px, 15vw); line-height: 1.05; background: var(--gr); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 .rx-liste { margin: 0 0 24px; }
 .rx-panel .rx-liste { margin: 0; }

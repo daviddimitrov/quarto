@@ -48,39 +48,51 @@ describe("Still ausfüllen", () => {
 });
 
 describe("Gemeinsam durchgehen", () => {
-  it("führt der Reihe nach, wer beginnt, wechselt", () => {
-    const alle = seiten(runde(ohne, mit));
-    expect(alle.map((s) => s.art + ("wer" in s ? s.wer : ""))).toEqual([
-      "naehe", "danke0", "danke1", "moment1", "moment0", "gelungen",
-      "atemzug", "vorlesen1", "gehoert1", "ergaenzen1", "verstehen1", "schritt1",
-      "wunsch1", "wunsch0", "mitnehmen", "gefuehl", "ausatmen", "schluss",
+  const kurz = (alle: ReturnType<typeof seiten>) => alle.map((s) => (s.art === "titel" ? `# ${s.text}` : s.art === "text" ? `${s.oben}: ${s.text}` : s.art + ("wer" in s ? s.wer : "")));
+
+  it("vor jeder Kategorie ein Titel, dann erst Judith, dann David, je Seite eine Sache", () => {
+    expect(kurz(seiten(runde(ohne, mit)))).toEqual([
+      "# Wie geht es euch?", "naehe1", "Judiths Monat: müde", "naehe0", "Davids Monat: müde",
+      "# Danke", "Judith sagt Danke: Tee", "Judith sieht darin: Du siehst mich", "David sagt Danke: Tee", "David sieht darin: Du siehst mich",
+      "# Schönste Momente", "Judiths schönster Moment: See", "Davids schönster Moment: See",
+      "# Das lief gut", "Gut hinbekommen, findet Judith: Umzug", "Gut hinbekommen, findet David: Umzug",
+      "# Auf dem Herzen", "atemzug", "Judiths Thema: Abends", "Judith fühlt sich dabei: allein", "Judith braucht: Zeit", "Jemand, der euch beide mag, sieht: Beide müde",
+      "David wiederholt: „Ich habe gehört, dass du …“", "Judith ergänzt: Was fehlt noch, damit es stimmt?", "David sagt: „Ich kann verstehen, dass …“", "vorsatz1",
+      "# Wünsche", "Judith wünscht sich: Tanzen", "antwort1", "David wünscht sich: Frühstück", "antwort0",
+      "Erst Judith, dann David: „Ich gehe jetzt mit dem Gefühl …“", "schluss",
     ]);
-    expect(seiten(runde(ohne, mit, 2)).find((s) => s.art === "danke")).toMatchObject({ wer: 1 });
   });
 
   it("ohne Thema eine leichte Frage, ab dem zweiten Mal vorn der Rückblick", () => {
-    const arten = seiten(runde(ohne, ohne), letzte([false, false])).map((s) => s.art);
-    expect(arten[0]).toBe("rueckblick");
-    expect(arten).toContain("leicht");
-    expect(arten).not.toContain("vorlesen");
+    const frueher = letzte([false, false]);
+    const alle = kurz(seiten(runde(ohne, ohne), { ...frueher, gespraech: { ...frueher.gespraech, schritte: ["Erst reden", ""] } }));
+    expect(alle.slice(0, 5)).toEqual(["# Letztes Mal", "Euer Vorsatz: Erst reden", "Judiths Wunsch: Frühstück", "Davids Wunsch: Tanzen", "# Wie geht es euch?"]);
+    expect(alle).toContain("Diesmal liegt niemandem etwas auf dem Herzen: Was hat es euch leicht gemacht?");
+    expect(alle).not.toContain("atemzug");
+  });
+
+  it("freiwilliger Anteil und was dahintersteckt", () => {
+    const alle = seiten(runde(ohne, { ...mit, dahinter: "Viel los", herz: { ...mit.herz, anteil: "Handy" } }));
+    expect(kurz(alle)).toContain("Judiths Anteil: Handy");
+    expect(alle.flatMap((s) => (s.art === "text" && s.oben.endsWith("Monat") ? [s.unten] : []))).toEqual(["Viel los", "Was steckt dahinter?"]);
   });
 
   it("Direkt zu den Wünschen verschiebt nur, was noch offen ist", () => {
     const alle = seiten(runde(mit, mit));
-    const zweites = alle.findIndex((s) => s.art === "gehoert" && s.wer === 1);
+    const zweites = alle.findIndex((s) => s.thema === 0) + 3;
     const g = zuDenWuenschen(alle, { ...stand, seite: zweites, pause: 5 });
-    expect(g).toMatchObject({ pause: 0, verschoben: [false, true] });
-    expect(alle[g.seite].art).toBe("wunsch");
-    expect(zuDenWuenschen(alle, { ...stand, seite: alle.findIndex((s) => s.art === "vorlesen") }).verschoben).toEqual([true, true]);
+    expect(g).toMatchObject({ pause: 0, verschoben: [true, false] });
+    expect(alle[g.seite]).toMatchObject({ art: "titel", text: "Wünsche" });
+    expect(zuDenWuenschen(alle, { ...stand, seite: alle.findIndex((s) => s.thema === 1) }).verschoben).toEqual([true, true]);
     // Zurück überspringt das verschobene Thema
-    expect(alle[blaettern(alle, g.seite, -1, g.verschoben)]).toMatchObject({ art: "schritt", wer: 0 });
+    expect(alle[blaettern(alle, g.seite, -1, g.verschoben)]).toMatchObject({ art: "vorsatz", wer: 1 });
     expect([blaettern(alle, 0, -1, g.verschoben), blaettern(alle, alle.length - 1, 1, g.verschoben)]).toEqual([0, alle.length - 1]);
   });
 
   it("Mitnehmen und Texte", () => {
     const r = runde(ohne, mit);
     expect(mitgenommen(r.personen, { ...stand, schritte: ["", "Erst reden"], wuensche: ["ja", ""] })).toEqual([
-      { titel: "Euer Schritt", text: "Erst reden" },
+      { titel: "Euer Vorsatz", text: "Erst reden" },
       { titel: "Wunsch von David", text: "Frühstück", antwort: "Ja, gern" },
       { titel: "Wunsch von Judith", text: "Tanzen", antwort: undefined },
     ]);
