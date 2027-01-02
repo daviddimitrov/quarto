@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isThisWeek } from "./logic";
+import { gehoertAufHeute, isThisWeek } from "./logic";
 import type { Task } from "./types";
 
 // Mittwoch, 9. Dezember 2026, 21 Uhr
@@ -20,5 +20,18 @@ describe("Diese Woche", () => {
     expect(isThisWeek(task({}), NOW)).toBe(false);
     // ein altes due_date ohne spontan zählt nicht (wie in sortLong)
     expect(isThisWeek(task({ dueDate: "2026-12-10" }), NOW)).toBe(false);
+  });
+});
+
+describe("Gehört auf Heute", () => {
+  const samstag = new Date(2026, 11, 12, 12).getTime();
+  it("nimmt Termine heute und früher, Arbeit nur werktags", () => {
+    expect(gehoertAufHeute({ deadline: "2026-12-09" }, NOW)).toBe(true);
+    expect(gehoertAufHeute({ deadline: "2026-12-01" }, NOW)).toBe(true);
+    expect(gehoertAufHeute({ deadline: "2026-12-10" }, NOW)).toBe(false);
+    expect(gehoertAufHeute({ deadline: null }, NOW)).toBe(false);
+    expect(gehoertAufHeute({ deadline: "2026-12-09", kontext: "arbeit" }, NOW)).toBe(true);
+    expect(gehoertAufHeute({ deadline: "2026-12-12", kontext: "arbeit" }, samstag)).toBe(false);
+    expect(gehoertAufHeute({ deadline: "2026-12-12" }, samstag)).toBe(true);
   });
 });

@@ -854,7 +854,7 @@ Erledigt, Nicht heute, Morgen, Nächste Woche und Auf heute wirken sofort in der
 
 ### Einmalig: Diese Woche und Irgendwann
 
-Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächsten 7 Tagen (auch Überfälliges) und alles, was man von Hand dorthin zieht (Feld `woche` an der Aufgabe). „Irgendwann“ hat den Rest und ist eingeklappt; beim Ziehen klappt es als Ablage auf, nach der Schnelleingabe ebenfalls. Zurück nach Irgendwann ziehen setzt `woche` wieder auf false, eine Aufgabe mit nahem Termin bleibt aber in Diese Woche. Auf dem Mac sind beide Blöcke immer offen.
+Einmalig ist zweigeteilt. „Diese Woche“ zeigt alles mit Termin in den nächsten 7 Tagen (auch Überfälliges) und alles, was man von Hand dorthin zieht (Feld `woche` an der Aufgabe). „Irgendwann“ hat den Rest und ist eingeklappt; beim Ziehen klappt es als Ablage auf, nach der Schnelleingabe ebenfalls. Zurück nach Irgendwann ziehen setzt `woche` wieder auf false, eine Aufgabe mit nahem Termin bleibt aber in Diese Woche. Wer beim Anlegen oder über „Deadline“ einen Termin heute oder früher setzt, bekommt die Aufgabe sofort auf Heute, nicht erst mit dem Nachtlauf (`gehoertAufHeute`, auch über Siri; Arbeit nur werktags); das Feld sagt dann „Steht auf Heute“. Auf dem Mac sind beide Blöcke immer offen.
 
 ### Morgen planen
 

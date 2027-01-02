@@ -304,6 +304,7 @@ describe("TodoStore", () => {
     expect(store.find("l1")?.notiz).toBeNull();
     store.saveDetails("nope", "x", "y", null, false);
 
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
     store.setDeadline("l1", "2026-12-24");
     await vi.advanceTimersByTimeAsync(0);
     expect(api.putTask).toHaveBeenLastCalledWith("l1", { deadline: "2026-12-24" });
@@ -375,6 +376,7 @@ describe("TodoStore", () => {
 
   it("adds one-off tasks from the quick field", async () => {
     await store.load();
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
     store.quickAdd("  ");
     expect(api.createTask).not.toHaveBeenCalled();
     store.quickAdd("Steuer bis 24.12.2026, a: Folien");
@@ -385,7 +387,7 @@ describe("TodoStore", () => {
     ]);
     expect(created[0].id).toMatch(/^tmp-/);
     await vi.advanceTimersByTimeAsync(0);
-    expect(api.createTask).toHaveBeenCalledWith({ name: "Folien", spontan: false, longTerm: true, deadline: null, kontext: "arbeit", ordnung: 4000, op: expect.any(String) });
+    expect(api.createTask).toHaveBeenCalledWith({ name: "Folien", spontan: false, longTerm: true, deadline: null, kontext: "arbeit", today: 0, ordnung: 4000, op: expect.any(String) });
 
     api.createTask.mockRejectedValueOnce(new Error("500"));
     store.quickAdd("Keller");
@@ -394,6 +396,24 @@ describe("TodoStore", () => {
     const empty = new TodoStore(api, "u", null);
     empty.quickAdd("Erstes");
     expect(empty.getState().long?.[0].ordnung).toBe(1000);
+  });
+
+  it("puts one-off tasks due today or earlier straight on today", async () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    await store.load();
+    const long = ids(store.getState().long ?? []);
+    store.quickAdd("Paket bis heute, Keller bis morgen");
+    expect(store.getState().today?.at(-1)).toMatchObject({ name: "Paket", today: 1, deadline: "2026-12-03" });
+    expect(store.getState().long?.at(-1)).toMatchObject({ name: "Keller", today: 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.createTask).toHaveBeenCalledWith(expect.objectContaining({ name: "Paket", today: 1 }));
+
+    store.setDeadline("l1", "2026-12-01");
+    expect(long).toContain("l1");
+    expect(ids(store.getState().long ?? [])).not.toContain("l1");
+    expect(store.find("l1")).toMatchObject({ today: 1, deadline: "2026-12-01" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.putTask).toHaveBeenLastCalledWith("l1", { deadline: "2026-12-01", today: 1, ordnung: expect.any(Number) });
   });
 
   it("puts an evergreen copy on today", async () => {

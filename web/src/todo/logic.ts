@@ -84,6 +84,11 @@ export function isThisWeek(t: Task, now: number = Date.now()): boolean {
   return !!t.woche || (!!due && daysUntil(due, now) <= 7);
 }
 
+/** Einmaliges mit Termin heute oder früher gehört sofort auf Heute. Arbeit nur werktags, wie im Nachtlauf. */
+export function gehoertAufHeute(t: { deadline?: string | null; kontext?: string }, now: number = Date.now()): boolean {
+  return !!t.deadline && daysUntil(t.deadline, now) <= 0 && (!isWork(t) || ![0, 6].includes(startOfToday(now).getDay()));
+}
+
 /** Abend-To-dos warten bis zur eingestellten Uhrzeit (Standard 18 Uhr), auch ASAP. Ab 2 Uhr ist neuer Tag. */
 export function waitsForEvening(t: Task, now: Date = new Date(), from = "18:00"): boolean {
   const [h, m] = from.split(":").map(Number);

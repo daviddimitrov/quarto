@@ -96,3 +96,8 @@ def test_arbeit_nur_als_eigenes_wort(profile):
     key = make_key(profile)
     assert "Einmalig" in quick("Arbeitsvertrag lesen", key)[1]
     assert "Arbeit" in quick("arbeit, Folien bauen", key)[1]
+
+
+def test_einmalig_faellig_steht_sofort_auf_heute(profile, db):
+    assert quick("Paket abholen bis heute", make_key(profile)) == (201, "Paket abholen steht auf heute.")
+    assert all_tasks()[0]["today"] == 1
