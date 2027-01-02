@@ -42,6 +42,16 @@
 .quick > i { color: var(--glow); font-size: 19px; }
 .quick > span { flex: 1; }
 .quick:focus-within { border-color: var(--glow); }
+/* Eben angelegt: Name und Datum im Feld. Die Eingabe liegt unsichtbar darüber und behält den Fokus, man tippt einfach weiter. */
+.quick > .quick-neu:empty { position: absolute; }
+.quick.angelegt { border: 1.5px solid transparent; background: linear-gradient(#1B0B30, #1B0B30) padding-box, var(--gr) border-box; box-shadow: 0 0 26px -4px var(--glow); position: relative; }
+.quick.angelegt > i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--gr); color: #140826; font-size: 22px; box-shadow: 0 0 12px var(--glow); }
+.quick.angelegt > .quick-neu { display: grid; gap: 8px; min-width: 0; padding: 6px 0; line-height: 1.25; }
+.quick-neu b { display: block; color: var(--text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-neu > span { min-width: 0; }
+.quick-neu small { font-size: var(--fs-klein); }
+.quick.angelegt input { position: absolute; inset: 0; opacity: 0; }
+.quick.angelegt > :is(.key-hint, .info-btn) { display: none; }
 .einkauf .quick-wrap { margin-bottom: 14px; }
 .einkauf .quick-wrap .quick { margin: 0; }
 .dates .date-neu { margin-top: 20px; }
