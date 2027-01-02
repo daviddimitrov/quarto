@@ -21,7 +21,7 @@ import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
 import { formatDay, isoDate, langerTag, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
-import { altsText, aufbruchNext, evergreenChips, hasDue, isThisWeek, openStepsQuestion, parseQuick, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, evergreenChips, gehoertAufHeute, hasDue, isThisWeek, openStepsQuestion, parseQuick, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Retro } from "./Retro";
@@ -471,7 +471,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
         {angelegt.map((t, i) => (
           <span key={i}>
             <b>{t.name}</b>
-            <small>{t.deadline ? langerTag(t.deadline) : "Ohne Datum"}</small>
+            <small>{gehoertAufHeute(t) ? "Steht auf Heute" : t.deadline ? langerTag(t.deadline) : "Ohne Datum"}</small>
           </span>
         ))}
       </span>

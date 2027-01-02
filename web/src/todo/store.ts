@@ -10,7 +10,7 @@
 import { createBody, editBody, parseEvergreens, shiftedDue, type TaskForm, type TodoView } from "./alle";
 import { isoDate, startOfToday } from "./dates";
 import { ApiError, OfflineError, errorText, type TaskAction, type TodoApi } from "./api";
-import { linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortToday, toDoneItem, type AufbruchPlan } from "./logic";
+import { gehoertAufHeute, linesToSubtasks, neighborOrdnung, orderGroup, parseQuick, slotOrdnung, sortToday, toDoneItem, type AufbruchPlan } from "./logic";
 import type { Glueck } from "./gluecksmomente";
 import type { Bauchtagebuch } from "./bauchtagebuch";
 import type { Tagebuch } from "./tagebuch";
@@ -570,7 +570,15 @@ export class TodoStore {
 
   setDeadline(id: string, value: string): void {
     if (!this.update(id, (t) => ({ ...t, deadline: value || null }))) return;
-    this.save(id, { deadline: value || "" }, "Nicht gespeichert");
+    const task = this.state.long?.find((t) => String(t.id) === id);
+    if (!task || !gehoertAufHeute(task)) {
+      this.save(id, { deadline: value || "" }, "Nicht gespeichert");
+      return;
+    }
+    const today = this.state.today ?? [];
+    const ordnung = slotOrdnung(today, orderGroup(task));
+    this.set({ today: [...today, { ...task, today: 1, ordnung }], long: this.state.long?.filter((t) => t !== task) ?? null });
+    this.save(id, { deadline: value, today: 1, ordnung }, "Nicht gespeichert");
   }
 
   /** Serie ruhen lassen oder wieder einschalten. Ein abgelaufener Termin zählt dann ab heute, wie im Backend. */
@@ -594,27 +602,25 @@ export class TodoStore {
     return `tmp-${Date.now()}-${this.tmp}`;
   }
 
-  /** Schnelleingabe Einmalig. Neue To-dos erscheinen sofort, mit vorläufiger ID bis der Server antwortet. */
+  /** Schnelleingabe Einmalig, Fälliges gleich auf Heute. Neue To-dos erscheinen sofort, mit vorläufiger ID bis der Server antwortet. */
   quickAdd(input: string): void {
     const entries = parseQuick(input);
     if (!entries.length) return;
     const long = this.state.long ?? [];
     const maxOrder = long.reduce((m, t) => Math.max(m, t.ordnung ?? 0), 0);
-    const created: Task[] = entries.map((e, i) => ({
-      ...e,
-      id: this.tmpId(),
-      today: 0,
-      longTerm: true,
-      spontan: false,
-      dueDate: null,
-      ordnung: maxOrder + 1000 * (i + 1),
-    }));
-    this.set({ long: [...long, ...created] });
+    const today = [...(this.state.today ?? [])];
+    const created: Task[] = entries.map((e, i) => {
+      const heute = gehoertAufHeute(e);
+      const task = { ...e, id: this.tmpId(), today: heute ? 1 : 0, longTerm: true, spontan: false, dueDate: null, ordnung: heute ? slotOrdnung(today, 2) : maxOrder + 1000 * (i + 1) };
+      if (heute) today.push(task);
+      return task;
+    });
+    this.set({ today: this.state.today && today, long: [...long, ...created.filter((t) => !t.today)] });
     void this.enqueue(
       created.map((t) => ({
         op: newOp(),
         kind: "create",
-        body: { name: t.name, spontan: false, longTerm: true, deadline: t.deadline, kontext: t.kontext, ordnung: t.ordnung },
+        body: { name: t.name, spontan: false, longTerm: true, deadline: t.deadline, kontext: t.kontext, today: t.today, ordnung: t.ordnung },
         message: `${t.name} konnte nicht angelegt werden.`,
       })),
     );

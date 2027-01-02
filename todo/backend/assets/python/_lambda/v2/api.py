@@ -584,7 +584,12 @@ def quick_add(event):
     }
     if deadline:
         item["deadline"] = deadline.isoformat()
+        # Fälliges sofort auf Heute, wie in der App und im Nachtlauf
+        if deadline <= today() and visible_today(item):
+            item["today"] = 1
     table.put_item(Item=item)
+    if item["today"]:
+        return 201, f"{name} steht auf heute."
     where = "Arbeit" if kontext == "arbeit" else "Einmalig"
     when = f", bis {deadline.day}.{deadline.month}." if deadline else "."
     return 201, f"{name} steht unter {where}{when}"
