@@ -1,4 +1,4 @@
-/** Zwei verschlungene Eheringe, links Opal, rechts Rubin. Wer fertig ist, dessen Ring leuchtet.
+/** Zwei verschlungene Eheringe, links Opal, rechts Rubin mit Diamanten. Wer fertig ist, dessen Ring leuchtet.
  *  Die Pfade sind aus einem kleinen 3D-Modell berechnet, nicht von Hand ändern. */
 export function Ringe({ links, rechts }: { links: boolean; rechts: boolean }) {
   const opal = links ? "on" : "";
@@ -43,13 +43,38 @@ export function Ringe({ links, rechts }: { links: boolean; rechts: boolean }) {
         <path d="M14.00 -19.02L11.75 -10.68L13.77 -15.19L15.99 -23.58Z" fill="#9f774e" stroke="#FFD58A" strokeWidth="0.7" />
         <path d="M11.75 -10.68L28.99 -2.74L33.12 -6.19L13.77 -15.19Z" fill="#63433b" stroke="#FFD58A" strokeWidth="0.7" />
         <path d="M13.64 -8.40L26.61 -2.44L33.12 -6.19L13.77 -15.19Z" fill="#805c44" stroke="#FFD58A" strokeWidth="0.8" />
-        <path d="M30.54 -6.15L25.27 -4.25L26.74 -7.91L22.26 -5.64L22.91 -9.69L19.24 -7.03L19.06 -11.47L16.21 -8.42L15.18 -13.27" stroke="#FFF3D6" strokeWidth="0.6" />
+        <path d="M26.86 -2.79L13.85 -8.77L14.24 -14.48L32.20 -6.14Z" fill="#3A2A4E" stroke="#E6DEF5" strokeWidth=".45" />
+        <path d="M31.78 -5.99L24.79 -4.07L25.99 -8.67L20.56 -6.02L20.23 -11.35L16.29 -7.98L14.32 -14.09" stroke="#E6DEF5" strokeWidth="0.6" />
+        <path d="M26.66 -7.04L27.60 -7.26L28.44 -6.87L28.70 -6.10L28.22 -5.39L27.30 -5.17L26.46 -5.56L26.19 -6.33Z" fill="#DCEBFF" stroke="#FFFFFF" strokeWidth="0.35" />
+        <path d="M26.66 -7.04L27.60 -7.26L27.52 -6.76L27.04 -6.64Z" fill="#9CC4F2" stroke="none" className="blitz" />
+        <path d="M27.60 -7.26L28.44 -6.87L27.96 -6.56L27.52 -6.76Z" fill="#B9A8F0" stroke="none" className="blitz" />
+        <path d="M28.70 -6.10L28.22 -5.39L27.85 -5.79L28.10 -6.15Z" fill="#86B4EA" stroke="none" className="blitz" />
+        <path d="M27.30 -5.17L26.46 -5.56L26.93 -5.87L27.37 -5.67Z" fill="#F3C9E6" stroke="none" className="blitz" />
+        <path d="M26.46 -5.56L26.19 -6.33L26.79 -6.28L26.93 -5.87Z" fill="#8FD8F0" stroke="none" className="blitz" />
+        <path d="M27.04 -6.64L27.52 -6.76L27.96 -6.56L28.10 -6.15L27.85 -5.79L27.37 -5.67L26.93 -5.87L26.79 -6.28Z" fill="#FFFFFF" stroke="none" className="blitz" />
+        <path d="M21.43 -9.46L22.36 -9.69L23.22 -9.30L23.49 -8.51L23.03 -7.80L22.10 -7.57L21.26 -7.96L20.98 -8.74Z" fill="#DCEBFF" stroke="#FFFFFF" strokeWidth="0.35" />
+        <path d="M21.43 -9.46L22.36 -9.69L22.30 -9.18L21.82 -9.06Z" fill="#9CC4F2" stroke="none" className="blitz" />
+        <path d="M22.36 -9.69L23.22 -9.30L22.74 -8.97L22.30 -9.18Z" fill="#B9A8F0" stroke="none" className="blitz" />
+        <path d="M23.49 -8.51L23.03 -7.80L22.65 -8.19L22.89 -8.57Z" fill="#86B4EA" stroke="none" className="blitz" />
+        <path d="M22.10 -7.57L21.26 -7.96L21.72 -8.28L22.16 -8.08Z" fill="#F3C9E6" stroke="none" className="blitz" />
+        <path d="M21.26 -7.96L20.98 -8.74L21.58 -8.69L21.72 -8.28Z" fill="#8FD8F0" stroke="none" className="blitz" />
+        <path d="M21.82 -9.06L22.30 -9.18L22.74 -8.97L22.89 -8.57L22.65 -8.19L22.16 -8.08L21.72 -8.28L21.58 -8.69Z" fill="#FFFFFF" stroke="none" className="blitz" />
+        <path d="M16.15 -11.91L17.08 -12.14L17.94 -11.74L18.23 -10.94L17.78 -10.22L16.86 -9.99L16.01 -10.39L15.71 -11.18Z" fill="#DCEBFF" stroke="#FFFFFF" strokeWidth="0.35" />
+        <path d="M16.15 -11.91L17.08 -12.14L17.03 -11.62L16.55 -11.50Z" fill="#9CC4F2" stroke="none" className="blitz" />
+        <path d="M17.08 -12.14L17.94 -11.74L17.47 -11.41L17.03 -11.62Z" fill="#B9A8F0" stroke="none" className="blitz" />
+        <path d="M18.23 -10.94L17.78 -10.22L17.39 -10.62L17.62 -11.00Z" fill="#86B4EA" stroke="none" className="blitz" />
+        <path d="M16.86 -9.99L16.01 -10.39L16.47 -10.71L16.91 -10.50Z" fill="#F3C9E6" stroke="none" className="blitz" />
+        <path d="M16.01 -10.39L15.71 -11.18L16.31 -11.12L16.47 -10.71Z" fill="#8FD8F0" stroke="none" className="blitz" />
+        <path d="M16.55 -11.50L17.03 -11.62L17.47 -11.41L17.62 -11.00L17.39 -10.62L16.91 -10.50L16.47 -10.71L16.31 -11.12Z" fill="#FFFFFF" stroke="none" className="blitz" />
         <path d="M15.99 -23.58L13.77 -15.19L14.26 -15.90L16.47 -24.30Z" fill="#b08553" stroke="#FFD58A" strokeWidth="0.7" />
         <path d="M13.77 -15.19L33.12 -6.19L33.70 -6.85L14.26 -15.90Z" fill="#63433b" stroke="#FFD58A" strokeWidth="0.7" />
         <path d="M16.47 -24.30L14.26 -15.90L19.32 -18.19L20.36 -22.58Z" fill="#fd6b9c" stroke="#FF9DBD" strokeWidth="0.6" />
         <path d="M14.26 -15.90L33.70 -6.85L32.20 -12.14L19.32 -18.19Z" fill="#d23a75" stroke="#FF9DBD" strokeWidth="0.6" />
         <path d="M33.70 -6.85L34.98 -15.52L32.92 -16.62L32.20 -12.14Z" fill="#b21657" stroke="#FF9DBD" strokeWidth="0.6" />
         <path d="M32.92 -16.62L20.36 -22.58L19.32 -18.19L32.20 -12.14Z" fill="#db457d" stroke="#FFC2D6" strokeWidth="0.7" />
+        <path d="M27.45 -8.21L27.71 -6.47L29.45 -6.21L27.71 -5.95L27.45 -4.21L27.19 -5.95L25.45 -6.21L27.19 -6.47Z" fill="#FFFFFF" stroke="none" className="blitz funkel" />
+        <path d="M22.23 -11.83L22.65 -9.04L25.43 -8.63L22.65 -8.21L22.23 -5.43L21.82 -8.21L19.03 -8.63L21.82 -9.04Z" fill="#FFFFFF" stroke="none" className="blitz funkel" />
+        <path d="M16.97 -13.06L17.23 -11.32L18.97 -11.06L17.23 -10.80L16.97 -9.06L16.71 -10.80L14.97 -11.06L16.71 -11.32Z" fill="#FFFFFF" stroke="none" className="blitz funkel" />
       </g>
     </svg>
   );
