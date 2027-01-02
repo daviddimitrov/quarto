@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { errorText, type TodoApi } from "./api";
 import { Sheet } from "./Gluecksmomente";
-import { beantwortet, beide, beimThema, blaettern, datumText, entwurf, fragen, GEFUEHLE, mitgenommen, NAEHE, PAUSE_MINUTEN, pauseText, SCHRITT, seiten, tagText, WORTE, WUNSCH, zuDenWuenschen, type Seite } from "./retro";
+import { beantwortet, beide, blaettern, datumText, entwurf, fragen, GEFUEHLE, mitgenommen, NAEHE, PAUSE_MINUTEN, pauseText, SCHRITT, seiten, tagText, WORTE, WUNSCH, zuDenWuenschen, type Seite } from "./retro";
 import { Ringe } from "./Ringe";
 import type { TodoStore } from "./store";
 import type { RetroAntworten, RetroData, RetroFrueher, RetroGespraech, RetroHerz, RetroRunde } from "./types";
@@ -255,12 +255,11 @@ function Naehe({ wert, onChange }: { wert: number; onChange?: (wert: number) => 
 }
 
 const PHASEN = [
-  { text: "Ein", ms: 4000, groesse: 0.92 },
-  { text: "Noch etwas", ms: 1500, groesse: 1 },
-  { text: "Aus", ms: 5000, groesse: 0.55 },
+  { text: "Ein", ms: 3000, groesse: 1 },
+  { text: "Aus", ms: 4000, groesse: 0.55 },
 ];
 
-/** Leuchtender Kreis im Atemtakt: durch die Nase ein, ein Stück nach, lang aus. Sechsmal dauert etwa eine Minute. */
+/** Leuchtender Kreis im Atemtakt. Dreimal dauert gut 20 Sekunden. */
 function Atmen({ zuege, onFertig }: { zuege: number; onFertig: () => void }) {
   // -1 ist ein kurzer Moment zum Ankommen
   const [takt, setTakt] = useState(-1);
@@ -271,7 +270,7 @@ function Atmen({ zuege, onFertig }: { zuege: number; onFertig: () => void }) {
       fertig.current();
       return;
     }
-    const timer = setTimeout(() => setTakt(takt + 1), takt < 0 ? 2000 : PHASEN[takt % PHASEN.length].ms);
+    const timer = setTimeout(() => setTakt(takt + 1), takt < 0 ? 1000 : PHASEN[takt % PHASEN.length].ms);
     return () => clearTimeout(timer);
   }, [takt, zuege]);
   const phase = takt < 0 ? null : PHASEN[takt % PHASEN.length];
@@ -285,7 +284,7 @@ function Atmen({ zuege, onFertig }: { zuege: number; onFertig: () => void }) {
           <i />
           <b>{phase?.text ?? ""}</b>
         </div>
-        <p>Durch die Nase ein. Noch ein kleines Stück nach. Und lang durch den Mund aus.</p>
+        <p>Durch die Nase ein, lang durch den Mund aus.</p>
         <small>{rest === 1 ? "Ein Atemzug" : `Noch ${rest} Atemzüge`}</small>
       </div>
       <button type="button" className="rx-leise" onClick={onFertig}>
@@ -386,7 +385,7 @@ function Ausfuellen({ data, runde, du, api, keep, onClose }: { data: RetroData; 
   if (atmen)
     return (
       <Sheet label="Atemübung" className="rx-sheet" onClose={schliessen}>
-        <Atmen zuege={6} onFertig={() => setAtmen(false)} />
+        <Atmen zuege={3} onFertig={() => setAtmen(false)} />
       </Sheet>
     );
 
@@ -487,15 +486,14 @@ function Ausfuellen({ data, runde, du, api, keep, onClose }: { data: RetroData; 
 
 // ---------- Gemeinsam durchgehen ----------
 
-/** Moderation: wer gerade dran ist und was zu tun ist. */
-function Karte({ wer, children }: { wer: string; children: ReactNode }) {
+/** Eine Seite, eine Sache: klein, worum es geht, groß der Inhalt, leise die Frage dazu. */
+function Gross({ oben, text, unten, children }: { oben?: string; text: string; unten?: string; children?: ReactNode }) {
   return (
-    <div className="rx-karte">
-      <i className="bi bi-chat-heart" aria-hidden="true" />
-      <span>
-        <b>{wer}</b>
-        {children}
-      </span>
+    <div className="rx-gross">
+      {oben && <p className="rx-oben">{oben}</p>}
+      <h2 className={text.length > 110 ? "lang" : undefined}>{text}</h2>
+      {children}
+      {unten && <p className="rx-unten">{unten}</p>}
     </div>
   );
 }
@@ -507,7 +505,6 @@ function Gespraech({ runde, data, api, keep, onClose }: { runde: RetroRunde; dat
   const [busy, setBusy] = useState(false);
   const { fehler, speichern } = useSpeichern(keep);
   const seite = alle[Math.min(g.seite, alle.length - 1)];
-  const letzte = data.frueher[0];
 
   const setzen = (neu: RetroGespraech) => {
     setG(neu);
@@ -522,9 +519,6 @@ function Gespraech({ runde, data, api, keep, onClose }: { runde: RetroRunde; dat
     if (ok) feiern("ringe", "Retro Romantico", "Geschafft", onClose);
   };
 
-  const namen = runde.personen.map((p) => p.name);
-  const zusammen = beide(runde);
-
   let inhalt: ReactNode;
   let kopf = true;
   if (g.pause) {
@@ -532,26 +526,25 @@ function Gespraech({ runde, data, api, keep, onClose }: { runde: RetroRunde; dat
     inhalt = <Pause bis={g.pause} onWeiter={() => setzen({ ...g, pause: 0 })} onSpaeter={() => (setzen({ ...g, pause: 0 }), onClose())} onWuensche={() => setzen(zuDenWuenschen(alle, g))} />;
   } else if (atmen) {
     kopf = false;
-    inhalt = <Atmen zuege={6} onFertig={() => setAtmen(false)} />;
-  } else if (seite.art === "atemzug" || seite.art === "ausatmen") {
-    inhalt = <Atmen key={seite.art} zuege={1} onFertig={weiter} />;
+    inhalt = <Atmen zuege={3} onFertig={() => setAtmen(false)} />;
+  } else if (seite.art === "atemzug") {
+    inhalt = <Atmen key="atemzug" zuege={1} onFertig={weiter} />;
   } else {
     inhalt = (
       <div className="az-seite" key={g.seite}>
-        <Blatt seite={seite} runde={runde} letzte={letzte} namen={namen} zusammen={zusammen} g={g} setG={setG} wochen={data.wochen} />
+        <Blatt seite={seite} runde={runde} g={g} setG={setG} wochen={data.wochen} />
         <div className="az-unten">
-          <Moderation seite={seite} namen={namen} runde={runde} zusammen={zusammen} />
           <Fehler text={fehler} />
           {seite.art === "schluss" ? (
             <button type="button" className="tb-knopf" disabled={busy} onClick={() => void abschliessen()}>
               Retro abschließen
             </button>
           ) : (
-            <button type="button" className="tb-knopf" disabled={(seite.art === "wunsch" && !g.wuensche[seite.wer]) || (seite.art === "schritt" && !g.schritte[seite.wer].trim())} onClick={weiter}>
+            <button type="button" className="tb-knopf" disabled={(seite.art === "antwort" && !g.wuensche[seite.wer]) || (seite.art === "vorsatz" && !g.schritte[seite.wer].trim())} onClick={weiter}>
               Weiter
             </button>
           )}
-          {beimThema(seite) && (
+          {seite.thema !== undefined && (
             <button type="button" className="rx-leise" onClick={() => setzen({ ...g, pause: Date.now() + PAUSE_MINUTEN * 60_000 })}>
               Wir brauchen eine Pause
             </button>
@@ -569,127 +562,38 @@ function Gespraech({ runde, data, api, keep, onClose }: { runde: RetroRunde; dat
   );
 }
 
-/** Was groß auf der Seite steht. Beim Aufdecken immer nur eine Antwort, außer bei der Nähe. */
-function Blatt({ seite, runde, letzte, namen, zusammen, g, setG, wochen }: { seite: Seite; runde: RetroRunde; letzte?: RetroFrueher; namen: string[]; zusammen: string; g: RetroGespraech; setG: (g: RetroGespraech) => void; wochen: number }) {
-  const antworten = (wer: number) => runde.personen[wer].antworten as RetroAntworten;
-  const liest = (wer: number) => <p className="rx-wer">{namen[wer]} liest vor</p>;
+function Blatt({ seite, runde, g, setG, wochen }: { seite: Seite; runde: RetroRunde; g: RetroGespraech; setG: (g: RetroGespraech) => void; wochen: number }) {
   switch (seite.art) {
-    case "rueckblick":
+    case "titel":
       return (
-        <>
-          <h2>Was ist aus eurem Schritt und euren Wünschen geworden?</h2>
-          {letzte && <Mitgenommen retro={letzte} />}
-        </>
+        <div className="rx-gross rx-titel">
+          <p className="rx-oben">{g.seite ? "Jetzt kommt" : "Zuerst"}</p>
+          <h2>{seite.text}</h2>
+        </div>
       );
-    case "naehe":
+    case "text":
+      return <Gross oben={seite.oben} text={seite.text} unten={seite.unten} />;
+    case "naehe": {
+      const { name, antworten } = runde.personen[seite.wer];
+      const wert = (antworten as RetroAntworten).naehe;
       return (
-        <>
-          <h2>Wie geht es euch?</h2>
-          {runde.personen.map((p, i) => (
-            <div key={p.name} className="rx-person">
-              <b>{p.name}</b> <span>{NAEHE[antworten(i).naehe - 1]}</span>
-              <Naehe wert={antworten(i).naehe} />
-              <p className="rx-dreiworte">{antworten(i).worte.join(", ")}</p>
-              {antworten(i).dahinter && <p>{antworten(i).dahinter}</p>}
-            </div>
-          ))}
-        </>
-      );
-    case "danke": {
-      const d = antworten(seite.wer).danke[seite.nr];
-      return (
-        <>
-          {liest(seite.wer)}
-          <h2 className="rx-zitat">{d.was}</h2>
-          <p className="rx-zu">{d.zeigt}</p>
-        </>
+        // Ganz nah: näher geht nicht
+        <Gross oben={`So nah fühlt sich ${name}`} text={NAEHE[wert - 1]} unten={wert < NAEHE.length ? "Was hätte es gebraucht, um eine Stufe näher zu sein?" : undefined}>
+          <Naehe wert={wert} />
+        </Gross>
       );
     }
-    case "moment":
+    case "vorsatz":
       return (
-        <>
-          {liest(seite.wer)}
-          <h2 className="rx-zitat">{antworten(seite.wer).moment}</h2>
-        </>
+        <Gross oben={beide(runde)} text="Was nehmt ihr euch vor?">
+          <div className="rx-feld">
+            <textarea aria-label="Euer Vorsatz" rows={3} maxLength={300} value={g.schritte[seite.wer]} onChange={(e) => setG({ ...g, schritte: g.schritte.map((s, i) => (i === seite.wer ? e.target.value : s)) })} />
+          </div>
+        </Gross>
       );
-    case "gelungen":
+    case "antwort":
       return (
-        <>
-          <h2>Das habt ihr gut hinbekommen</h2>
-          {namen.map((name, i) => (
-            <div key={name} className="rx-person">
-              <b>{name}</b>
-              <p>{antworten(i).gelungen}</p>
-            </div>
-          ))}
-        </>
-      );
-    case "leicht":
-      return <h2>Was hat es euch diesen Monat leicht gemacht?</h2>;
-    case "vorlesen": {
-      const h = antworten(seite.wer).herz;
-      return (
-        <>
-          {liest(seite.wer)}
-          <h2 className="rx-zitat">{h.situation}</h2>
-          <dl className="rx-liste">
-            <div>
-              <dt>Ich fühle mich dabei</dt>
-              <dd>{h.gefuehle.join(", ")}</dd>
-            </div>
-            <div>
-              <dt>Ich brauche</dt>
-              <dd>{h.brauche}</dd>
-            </div>
-            <div>
-              <dt>Jemand, der uns beide mag, sieht</dt>
-              <dd>{h.blick}</dd>
-            </div>
-            {h.anteil && (
-              <div>
-                <dt>Mein Anteil</dt>
-                <dd>{h.anteil}</dd>
-              </div>
-            )}
-          </dl>
-        </>
-      );
-    }
-    case "gehoert":
-      return (
-        <>
-          <p className="rx-wer">{namen[1 - seite.wer]} wiederholt</p>
-          <h2 className="rx-zitat">„Ich habe gehört, dass du … Stimmt das so?“</h2>
-        </>
-      );
-    case "ergaenzen":
-      return (
-        <>
-          <p className="rx-wer">{namen[seite.wer]} ergänzt</p>
-          <h2 className="rx-zitat">Was fehlt noch, damit es stimmt?</h2>
-        </>
-      );
-    case "verstehen":
-      return (
-        <>
-          <p className="rx-wer">{namen[1 - seite.wer]} sagt</p>
-          <h2 className="rx-zitat">„Ich kann verstehen, dass …“</h2>
-        </>
-      );
-    case "schritt":
-      return (
-        <>
-          <p className="rx-wer">{zusammen}</p>
-          <h2>Was ist ein kleiner Schritt, den ihr ausprobiert?</h2>
-          <Feld label="Euer Schritt bis zum nächsten Mal" max={300} value={g.schritte[seite.wer]} onChange={(text) => setG({ ...g, schritte: g.schritte.map((s, i) => (i === seite.wer ? text : s)) })} />
-        </>
-      );
-    case "wunsch":
-      return (
-        <>
-          {liest(seite.wer)}
-          <h2 className="rx-zitat">{antworten(seite.wer).wunsch}</h2>
-          <h3>{namen[1 - seite.wer]}, wie ist das für dich?</h3>
+        <Gross oben={`${runde.personen[1 - seite.wer].name} antwortet`} text="Wie ist das für dich?">
           <div className="rx-worte" role="group" aria-label="Antwort auf den Wunsch">
             {WUNSCH.map((w) => (
               <button key={w.key} type="button" className={g.wuensche[seite.wer] === w.key ? "on" : ""} aria-pressed={g.wuensche[seite.wer] === w.key} onClick={() => setG({ ...g, wuensche: g.wuensche.map((x, i) => (i === seite.wer ? w.key : x)) })}>
@@ -697,67 +601,11 @@ function Blatt({ seite, runde, letzte, namen, zusammen, g, setG, wochen }: { sei
               </button>
             ))}
           </div>
-        </>
+        </Gross>
       );
-    case "mitnehmen":
-      return (
-        <>
-          <h2>Das nehmt ihr mit</h2>
-          <Mitgenommen retro={{ personen: runde.personen, gespraech: g }} />
-        </>
-      );
-    case "gefuehl":
-      return <h2 className="rx-zitat">„Ich gehe jetzt mit dem Gefühl …“</h2>;
     case "schluss":
-      return (
-        <>
-          <h2>Schön, dass ihr euch Zeit füreinander genommen habt</h2>
-          <p className="rx-zu">Die nächste Retro öffnet in {wochen === 1 ? "einer Woche" : `${wochen} Wochen`}.</p>
-        </>
-      );
-    default:
-      return null;
-  }
-}
-
-function Moderation({ seite, namen, runde, zusammen }: { seite: Seite; namen: string[]; runde: RetroRunde; zusammen: string }) {
-  switch (seite.art) {
-    case "rueckblick":
-      return <Karte wer={zusammen}>Erzählt einfach, ohne zu bewerten.</Karte>;
-    case "naehe":
-      return (
-        <Karte wer={zusammen}>
-          Was überrascht euch?
-          {/* Ganz nah: näher geht nicht */}
-          {runde.personen.some((p) => p.antworten?.naehe !== NAEHE.length) && " Was hätte es gebraucht, um eine Stufe näher zu sein?"}
-        </Karte>
-      );
-    case "danke":
-      return (
-        <>
-          <Karte wer={namen[seite.wer]}>Lies laut vor und schau {namen[1 - seite.wer]} dabei an.</Karte>
-          <Karte wer={namen[1 - seite.wer]}>Nimm es an. Ein Danke genügt. Wie fühlt es sich an, das zu hören?</Karte>
-        </>
-      );
-    case "moment":
-      return <Karte wer={namen[seite.wer]}>Was hast du in diesem Moment gefühlt?</Karte>;
-    case "gelungen":
-      return <Karte wer={zusammen}>Wie bekommt ihr mehr davon?</Karte>;
-    case "leicht":
-      return <Karte wer={zusammen}>Heute liegt niemandem etwas auf dem Herzen. Erzählt euch, warum.</Karte>;
-    case "vorlesen":
-      return <Karte wer={namen[1 - seite.wer]}>Hör nur zu. Du musst nichts lösen.</Karte>;
-    case "gehoert":
-      return <Karte wer={namen[1 - seite.wer]}>Mit deinen Worten, ohne zu antworten.</Karte>;
-    case "ergaenzen":
-      return <Karte wer={namen[1 - seite.wer]}>Wiederhole, was dazukommt, bis {namen[seite.wer]} sagt: Ja, genau.</Karte>;
-    case "verstehen":
-      return <Karte wer={namen[1 - seite.wer]}>Verstehen heißt nicht zustimmen.</Karte>;
-    case "wunsch":
-      return <Karte wer={namen[1 - seite.wer]}>Antworte ehrlich. Alle drei Antworten sind in Ordnung.</Karte>;
-    case "gefuehl":
-      return <Karte wer={zusammen}>Beendet den Satz nacheinander, laut.</Karte>;
-    default:
+      return <Gross oben="Geschafft" text="Schön, dass ihr euch Zeit genommen habt." unten={`Die nächste Retro öffnet in ${wochen === 1 ? "einer Woche" : `${wochen}\u00a0Wochen`}.`} />;
+    case "atemzug":
       return null;
   }
 }
@@ -771,33 +619,32 @@ function Pause({ bis, onWeiter, onSpaeter, onWuensche }: { bis: number; onWeiter
     const timer = setInterval(() => setJetzt(Date.now()), 5000);
     return () => clearInterval(timer);
   }, []);
-  if (atmen) return <Atmen zuege={6} onFertig={() => setAtmen(false)} />;
+  if (atmen) return <Atmen zuege={3} onFertig={() => setAtmen(false)} />;
   if (vorbei || jetzt >= bis)
     return (
       <div className="az-seite">
-        <h2>Wie möchtet ihr weitermachen?</h2>
-        <div className="az-unten rx-wahl">
+        <Gross oben="Pause vorbei" text="Wie möchtet ihr weitermachen?">
+          <div className="rx-wahl">
+            <button type="button" className="rx-nichts" onClick={onSpaeter}>
+              An einem anderen Tag
+              <small>Ihr macht genau hier weiter.</small>
+            </button>
+            <button type="button" className="rx-nichts" onClick={onWuensche}>
+              Direkt zu den Wünschen
+              <small>Das Thema liegt nächstes Mal bereit.</small>
+            </button>
+          </div>
+        </Gross>
+        <div className="az-unten">
           <button type="button" className="tb-knopf" onClick={onWeiter}>
             Weitersprechen
-          </button>
-          <button type="button" className="rx-nichts" onClick={onSpaeter}>
-            An einem anderen Tag
-            <small>Die Retro bleibt offen, ihr macht genau hier weiter.</small>
-          </button>
-          <button type="button" className="rx-nichts" onClick={onWuensche}>
-            Direkt zu den Wünschen
-            <small>Das Thema liegt beim nächsten Mal wieder bereit.</small>
           </button>
         </div>
       </div>
     );
   return (
     <div className="az-seite">
-      <p className="rx-wer" role="timer">
-        {pauseText(bis, jetzt)}
-      </p>
-      <h2>Gut, dass ihr stoppt</h2>
-      <p className="rx-zu">Geht für 20 Minuten auseinander. Mach etwas, das dir guttut. Überleg dir keine Gegenargumente.</p>
+      <Gross oben={pauseText(bis, jetzt)} text="Gut, dass ihr stoppt." unten="Geht kurz auseinander und macht etwas, das euch guttut." />
       <div className="az-unten">
         <button type="button" className="tb-knopf" onClick={() => setAtmen(true)}>
           Erst einmal atmen

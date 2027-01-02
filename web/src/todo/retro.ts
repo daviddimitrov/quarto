@@ -77,55 +77,90 @@ export function entwurf(data: RetroData): RetroAntworten {
 
 // ---------- Gemeinsam durchgehen ----------
 
-/** `wer` ist die Person, um deren Antwort es geht, als Platz in `personen`. */
-export type Seite =
-  | { art: "rueckblick" | "naehe" | "gelungen" | "leicht" | "atemzug" | "mitnehmen" | "gefuehl" | "ausatmen" | "schluss"; schritt: number }
-  | { art: "danke"; schritt: number; wer: number; nr: number }
-  | { art: "moment" | "vorlesen" | "gehoert" | "ergaenzen" | "verstehen" | "schritt" | "wunsch"; schritt: number; wer: number };
+/** Auf jeder Seite steht nur eine Sache: `oben` klein, `text` groß, `unten` leise. `wer` ist der Platz in `personen`. */
+export type Seite = { schritt: number; /** Gehört zum Thema dieser Person */ thema?: number } & (
+  | { art: "titel"; text: string }
+  | { art: "text"; oben: string; text: string; unten?: string }
+  | { art: "naehe" | "vorsatz" | "antwort"; wer: number }
+  | { art: "atemzug" | "schluss" }
+);
 
-const HERZ = ["vorlesen", "gehoert", "ergaenzen", "verstehen", "schritt"] as const;
+/** Judith beginnt, dann David (Davids Wunsch). Plätze in `personen`, die nach Namen sortiert sind. */
+const REIHE = [1, 0];
 
 /** Alle Seiten der Reihe nach. Hängt nur an den Antworten, damit der gemerkte Platz gültig bleibt. */
 export function seiten(runde: RetroRunde, letzte?: RetroFrueher): Seite[] {
-  // Wer beginnt, wechselt mit jedem Schritt
-  const reihe = (schritt: number) => ((runde.nr + schritt) % 2 ? [1, 0] : [0, 1]);
+  const name = (wer: number) => runde.personen[wer].name;
   const antworten = (wer: number) => runde.personen[wer].antworten as RetroAntworten;
-  const themen = reihe(3).filter((wer) => !antworten(wer).herz.nichts);
+  const titel = (schritt: number, text: string): Seite => ({ art: "titel", schritt, text });
+  const text = (schritt: number, oben: string, text: string, unten?: string): Seite => ({ art: "text", schritt, oben, text, unten });
+  const jeder = (seitenVon: (wer: number) => Seite[]) => REIHE.flatMap(seitenVon);
+
+  const thema = (wer: number): Seite[] => {
+    const h = antworten(wer).herz;
+    if (h.nichts) return [];
+    const [ich, du] = [name(wer), name(1 - wer)];
+    return [
+      text(3, `${ich}s Thema`, h.situation, `${du}, hör nur zu. Du musst nichts lösen.`),
+      text(3, `${ich} fühlt sich dabei`, h.gefuehle.join(", ")),
+      text(3, `${ich} braucht`, h.brauche),
+      text(3, "Jemand, der euch beide mag, sieht", h.blick),
+      ...(h.anteil ? [text(3, `${ich}s Anteil`, h.anteil)] : []),
+      text(3, `${du} wiederholt`, "„Ich habe gehört, dass du …“", `${ich}, stimmt das so?`),
+      text(3, `${ich} ergänzt`, "Was fehlt noch, damit es stimmt?", `${du} wiederholt, bis ${ich} sagt: Ja, genau.`),
+      text(3, `${du} sagt`, "„Ich kann verstehen, dass …“", "Verstehen heißt nicht zustimmen."),
+      { art: "vorsatz", schritt: 3, wer } as Seite,
+    ].map((s) => ({ ...s, thema: wer }));
+  };
+  const themen = jeder(thema);
+
   return [
-    ...(letzte ? [{ art: "rueckblick", schritt: 0 } as const] : []),
-    { art: "naehe", schritt: 0 },
-    ...reihe(1).flatMap((wer) => antworten(wer).danke.map((_, nr) => ({ art: "danke", schritt: 1, wer, nr }) as const)),
-    ...reihe(2).map((wer) => ({ art: "moment", schritt: 2, wer }) as const),
-    { art: "gelungen", schritt: 2 },
-    ...(themen.length ? [{ art: "atemzug", schritt: 3 } as const] : [{ art: "leicht", schritt: 3 } as const]),
-    ...themen.flatMap((wer) => HERZ.map((art) => ({ art, schritt: 3, wer }) as const)),
-    ...reihe(4).map((wer) => ({ art: "wunsch", schritt: 4, wer }) as const),
-    { art: "mitnehmen", schritt: 5 },
-    { art: "gefuehl", schritt: 5 },
-    { art: "ausatmen", schritt: 5 },
+    ...(letzte
+      ? [
+          titel(0, "Letztes Mal"),
+          ...letzte.gespraech.schritte.filter(Boolean).map((s) => text(0, "Euer Vorsatz", s, "Was ist daraus geworden?")),
+          ...jeder((wer) => [text(0, `${letzte.personen[wer].name}s Wunsch`, letzte.personen[wer].antworten.wunsch, "Was ist daraus geworden?")]),
+        ]
+      : []),
+    titel(0, "Wie geht es euch?"),
+    ...jeder((wer) => [{ art: "naehe", schritt: 0, wer }, text(0, `${name(wer)}s Monat`, antworten(wer).worte.join(", "), antworten(wer).dahinter || "Was steckt dahinter?")]),
+    titel(1, "Danke"),
+    ...jeder((wer) =>
+      antworten(wer).danke.flatMap((d) => [
+        text(1, `${name(wer)} sagt Danke`, d.was, `Lies es ${name(1 - wer)} laut vor.`),
+        text(1, `${name(wer)} sieht darin`, d.zeigt, `${name(1 - wer)}, wie fühlt es sich an, das zu hören?`),
+      ]),
+    ),
+    titel(2, "Schönste Momente"),
+    ...jeder((wer) => [text(2, `${name(wer)}s schönster Moment`, antworten(wer).moment, "Was hast du dabei gefühlt?")]),
+    titel(2, "Das lief gut"),
+    ...jeder((wer) => [text(2, `Gut hinbekommen, findet ${name(wer)}`, antworten(wer).gelungen, "Wie bekommt ihr mehr davon?")]),
+    titel(3, "Auf dem Herzen"),
+    ...(themen.length ? [{ art: "atemzug", schritt: 3 } as const, ...themen] : [text(3, "Diesmal liegt niemandem etwas auf dem Herzen", "Was hat es euch leicht gemacht?")]),
+    titel(4, "Wünsche"),
+    ...jeder((wer) => [text(4, `${name(wer)} wünscht sich`, antworten(wer).wunsch), { art: "antwort", schritt: 4, wer }]),
+    text(5, `Erst ${name(1)}, dann ${name(0)}`, "„Ich gehe jetzt mit dem Gefühl …“"),
     { art: "schluss", schritt: 5 },
   ];
 }
 
-export const beimThema = (s: Seite) => (HERZ as readonly string[]).includes(s.art);
-
 /** Nächste oder vorige Seite, ein verschobenes Thema wird übersprungen. */
 export function blaettern(alle: Seite[], von: number, richtung: 1 | -1, verschoben: boolean[]): number {
   let i = von + richtung;
-  while (alle[i] && beimThema(alle[i]) && "wer" in alle[i] && verschoben[(alle[i] as { wer: number }).wer]) i += richtung;
+  while (alle[i]?.thema !== undefined && verschoben[alle[i].thema as number]) i += richtung;
   return Math.min(alle.length - 1, Math.max(0, i));
 }
 
 /** „Direkt zu den Wünschen“: alles, was noch nicht besprochen ist, liegt beim nächsten Mal wieder bereit. */
 export function zuDenWuenschen(alle: Seite[], g: RetroGespraech): RetroGespraech {
-  const offen = alle.slice(g.seite).flatMap((s) => (beimThema(s) && "wer" in s ? [s.wer] : []));
-  return { ...g, pause: 0, verschoben: g.verschoben.map((v, wer) => v || offen.includes(wer)), seite: alle.findIndex((s) => s.art === "wunsch") };
+  const offen = alle.slice(g.seite).map((s) => s.thema);
+  return { ...g, pause: 0, verschoben: g.verschoben.map((v, wer) => v || offen.includes(wer)), seite: alle.findIndex((s) => s.schritt === 4) };
 }
 
-/** Was ihr mitnehmt: kleine Schritte und Wünsche samt Antwort. */
+/** Was ihr mitnehmt: Vorsätze und Wünsche samt Antwort. */
 export function mitgenommen(personen: { name: string; antworten: RetroAntworten | null }[], g: RetroGespraech): { titel: string; text: string; antwort?: string }[] {
   return [
-    ...g.schritte.filter(Boolean).map((text) => ({ titel: "Euer Schritt", text })),
+    ...g.schritte.filter(Boolean).map((text) => ({ titel: "Euer Vorsatz", text })),
     ...personen.map((p, i) => ({ titel: `Wunsch von ${p.name}`, text: p.antworten?.wunsch ?? "", antwort: WUNSCH.find((w) => w.key === g.wuensche[i])?.text })),
   ];
 }
