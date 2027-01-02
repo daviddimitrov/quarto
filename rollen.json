@@ -7,6 +7,7 @@
     "geschenke": "Geschenkideen",
     "dates": "Date Nights",
     "retro": "Retro Romantico",
+    "fitness": "Fitness: Trainingsplan, Training, Leistung",
     "kinder": "Kinder",
     "einkauf": "Einkaufsliste",
     "dinner": "Family Dinner, Rezepte, Kochansicht",
@@ -16,7 +17,7 @@
   "rollen": {
     "familie": {
       "name": "Familie",
-      "bereiche": ["kino", "geschenke", "dates", "retro", "kinder", "einkauf", "dinner", "vorrat"]
+      "bereiche": ["kino", "geschenke", "dates", "retro", "fitness", "kinder", "einkauf", "dinner", "vorrat"]
     }
   }
 }

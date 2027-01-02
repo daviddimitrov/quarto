@@ -15,6 +15,7 @@ import aufbruch
 import bauchtagebuch
 import bestellungen
 import dates
+import fitness
 import geschenke
 import gluecksmomente
 import kalender
@@ -1019,6 +1020,8 @@ def route_area(route_key):
         return "kinder"
     if "/retro" in path:
         return "retro"
+    if "/fitness" in path:
+        return "fitness"
     return "todo"
 
 
@@ -1353,6 +1356,36 @@ def event_delete(p, body):
     return 200, {"message": "Gelöscht"}
 
 
+def fitness_get(p, body):
+    return 200, fitness.load(p["userId"])
+
+
+def fitness_plan(p, body):
+    try:
+        fitness.save_plan(p["userId"], body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    # Ohne To-Do-Recht gibt es keine Liste, auf der es stehen könnte
+    if not p["eingeschraenkt"]:
+        fitness.todo_anlegen(p["userId"], today())
+    return fitness_get(p, None)
+
+
+def fitness_training(p, body):
+    try:
+        neu = fitness.save_training(p["userId"], p["start"], body)
+    except ValueError as e:
+        return 400, {"message": str(e)}
+    if neu and fitness.todo_offen(p["userId"], today()):
+        set_done({**p, "taskId": fitness.TODO_ID}, {})
+    return fitness_get(p, None)
+
+
+def fitness_delete(p, body):
+    fitness.delete_training(p["userId"], p["start"])
+    return fitness_get(p, None)
+
+
 def retro_get(p, body):
     return 200, retro.load(p["userId"])
 
@@ -1561,6 +1594,10 @@ ROUTES = {
     "POST /user/{userId}/dates/events": event_save,
     "PUT /user/{userId}/dates/events/{eventId}": event_save,
     "DELETE /user/{userId}/dates/events/{eventId}": event_delete,
+    "GET /user/{userId}/fitness": fitness_get,
+    "PUT /user/{userId}/fitness/plan": fitness_plan,
+    "PUT /user/{userId}/fitness/trainings/{start}": fitness_training,
+    "DELETE /user/{userId}/fitness/trainings/{start}": fitness_delete,
     "GET /user/{userId}/retro": retro_get,
     "PUT /user/{userId}/retro": retro_wochen,
     "PUT /user/{userId}/retro/antworten": retro_antworten,

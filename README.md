@@ -234,7 +234,7 @@ Nach `cdk deploy` gibt der Stack `ApiUrl`, `UserPoolId` und `UserPoolClientId` a
 Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
 
 - **Hauptkonto ohne Rolle** (David): darf alles, Finanzen zusätzlich nur mit Eintrag in `FINANZEN_USERS`. Braucht einen Cognito-User (Konsole oder `aws cognito-idp admin-create-user` und `admin-set-user-password --permanent`) und ein Profil in DynamoDB mit `PK = USER#<id>`, `SK = PROFILE` und `name` gleich dem Cognito-Benutzernamen.
-- **Konto mit Rolle**: Die Rolle ist eine Cognito-Gruppe, ihre Bereiche stehen in [`rollen.json`](rollen.json) im Repo-Root. Bereiche sind `todo` (Heute, Alle, Benachrichtigungen, Siri, Planta), `aufbruch`, `kino`, `geschenke`, `dates` (Date Nights), `retro` (Retro Romantico), `kinder` (Kinder), `einkauf` (Einkaufsliste), `dinner` (Family Dinner, Rezepte, Kochansicht), `vorrat` (Haushalt, Lebensmittel) und `finanzen`. Bisher gibt es die Rolle `familie` mit Date Nights, Retro Romantico, Kino & TV, Geschenke, Kinder, Einkaufsliste, Family Dinner sowie Haushalt und Lebensmittel.
+- **Konto mit Rolle**: Die Rolle ist eine Cognito-Gruppe, ihre Bereiche stehen in [`rollen.json`](rollen.json) im Repo-Root. Bereiche sind `todo` (Heute, Alle, Benachrichtigungen, Siri, Planta), `aufbruch`, `kino`, `geschenke`, `dates` (Date Nights), `retro` (Retro Romantico), `fitness` (Fitness), `kinder` (Kinder), `einkauf` (Einkaufsliste), `dinner` (Family Dinner, Rezepte, Kochansicht), `vorrat` (Haushalt, Lebensmittel) und `finanzen`. Bisher gibt es die Rolle `familie` mit Date Nights, Retro Romantico, Kino & TV, Geschenke, Fitness, Kinder, Einkaufsliste, Family Dinner sowie Haushalt und Lebensmittel.
 
 **Konto mit Rolle anlegen:** Im Repo unter Settings → Secrets and variables → Actions das Secret `QUARTO_KONTEN` anlegen bzw. ergänzen, Format `name:rolle:mail`, mehrere mit Komma (etwa `judith:familie:judith@example.org`). Dann die Pipeline von Hand starten (Actions → Pipeline → Run workflow). Der To-Do-Stack legt den Cognito-User mit Gruppe an, Cognito schickt die Einladung mit vorläufigem Passwort an die Mail (7 Tage gültig). Beim ersten Login vergibt die Person ein eigenes Passwort (`NEW_PASSWORD_REQUIRED`), danach richtet sie die Authenticator-App ein. Das Profil in DynamoDB legt die To-Do-API beim ersten Aufruf selbst an (`name` mit großem Anfangsbuchstaben, `rolle`). Die Mail steht nur im Secret, nicht im öffentlichen Repo. Ist das vorläufige Passwort abgelaufen: `EINLADUNG` in `todo/backend/lib/eleven-minutes-stack.ts` hochzählen und deployen, dann bekommen alle noch nicht angemeldeten Konten eine neue Einladung.
 
@@ -243,7 +243,7 @@ Selbstregistrierung ist aus. Es gibt zwei Arten von Konten:
 
 **Wie gesperrt wird:** Die Gruppen stehen im Token (`cognito:groups`, im HTTP-API als Text `[familie]`). Beide APIs lesen `rollen.json` beim Deploy als Umgebungsvariable `ROLLEN` (`rechte.py` in To-Do und Einkauf). Ein Konto ohne Gruppe darf alles, eine Gruppe, die es in `rollen.json` nicht gibt, darf nichts.
 
-- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch`, `geschenke`, `dates`, `retro` oder `kinder` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Bei Geschenken sehen Konten mit Rolle keine `mitglieder` und keine `hiddenFrom`-Listen und können die Sichtbarkeit nicht ändern (`person_body`), vor ihnen verborgene Personen fehlen wie bei allen. „Privat“ (`privat`) an einer Person: Nur `owner` (wer sie angelegt hat) sieht sie, das gilt für jedes Konto. Alte Personen ohne `owner` darf nur ein Konto ohne Rolle privat schalten. Kino & TV: Jedes Konto hat seine eigene Liste, dazu gibt es die gemeinsame Liste (`PK = KINO`).
+- To-Do-API: Jede Route gehört zu einem Bereich (`route_area` in `api.py`). Was nicht ausdrücklich `kino`, `aufbruch`, `geschenke`, `dates`, `retro`, `fitness` oder `kinder` ist, zählt als `todo`, neue Routen sind für Rollen also erst einmal gesperrt. Nur `GET /user` ist für jedes Konto offen. Bei Geschenken sehen Konten mit Rolle keine `mitglieder` und keine `hiddenFrom`-Listen und können die Sichtbarkeit nicht ändern (`person_body`), vor ihnen verborgene Personen fehlen wie bei allen. „Privat“ (`privat`) an einer Person: Nur `owner` (wer sie angelegt hat) sieht sie, das gilt für jedes Konto. Alte Personen ohne `owner` darf nur ein Konto ohne Rolle privat schalten. Kino & TV: Jedes Konto hat seine eigene Liste, dazu gibt es die gemeinsame Liste (`PK = KINO`).
 - Einkauf-API: Jede Route nennt ihren Bereich in `@route`. `GET /state` und alle Antworten mit dem Stand leeren Felder ohne Recht (`staples` ohne `vorrat`, `recipes` und `meals` ohne `dinner`, `list` ohne `einkauf`).
 - Finanzen: wie bisher nur `FINANZEN_USERS`.
 - App (`web/src/rechte.ts`): Navigation nach denselben Regeln. Ohne `todo` fehlt der To-Do-Bereich, die App startet in der Einkaufsliste, und die Einstellungen zeigen in Einkauf und Freizeit nur Mitteilungen und Anmeldung. Gesperrt wird trotzdem auf dem Server.
@@ -368,6 +368,12 @@ Haushaltsweit unter `PK = GESCHENKE`, alle Konten sehen dieselbe Liste.
 
 Bei den Events stehen auch alle ungeschauten Kinofilme aus Kino & TV mit bekanntem Termin (`filme` in der Antwort, `media.offene_filme`), keine Serien und nichts, was schon im Streaming läuft (`where` = `kino`). Sie kommen aus der gemeinsamen Liste und aus den eigenen Listen aller Konten, jede Zeile nennt, wer den Film vorgemerkt hat. Gespeichert wird dafür nichts, gepflegt werden die Filme nur in Kino & TV.
 
+### Fitness
+
+`PK = FITNESS#<Nutzer-ID>`, jedes Konto hat seinen eigenen Stand (`fitness.py`). `SK = PLAN`: `uebungen` in der Reihenfolge des Plans, je Übung `id`, `name`, `einstellung` (am Gerät), `saetze`, `wdh` und `kg` (Gewicht fürs nächste Training), dazu `todo`, sobald das Wochen-To-do angelegt ist. `SK = TRAINING#YYYY-MM-DDTHHMM` (Beginn): `uebungen` mit `id`, `name` und `saetze` (`kg`, `wdh`).
+
+Das laufende Training liegt bis zum Speichern nur auf dem Gerät (`web/src/todo/fitness.ts`), im Studio fehlt oft der Empfang. Dasselbe Training noch einmal zu schicken ändert nichts. Nach dem Speichern rechnet der Server das nächste Gewicht aus: alle geplanten Sätze mit allen Wiederholungen geschafft heißt 2,5 kg mehr, sonst bleibt das Gewicht des letzten Satzes. Mit dem ersten Plan entsteht für Konten ohne Rolle einmal die Serie „Training“ (`TASK#fitness`, alle 7 Tage). Ein Tipp darauf in Heute öffnet Fitness, ein gespeichertes Training hakt sie ab, ändern und löschen geht in Alle.
+
 ### Retro Romantico
 
 `PK = RETRO`, für den ganzen Haushalt (`retro.py`). `SK = RUNDE#0001`: `start` (Tag, an dem sie aufging), `todo` (Schritt, dessen To-do angelegt ist), je Person `antworten#<Nutzer-ID>`, `fertig#<Nutzer-ID>` und `gemeldet#<Nutzer-ID>` (Mitteilung an den anderen ist raus), `gespraech` (Stand des gemeinsamen Teils: `seite`, `pause`, `schritte`, `wuensche`, `verschoben`, Listen in der Reihenfolge der Namen) und nach dem Abschluss `datum`. `SK = EINSTELLUNG`: `wochen` (Abstand, Standard 4).
@@ -475,6 +481,10 @@ Basis-URL: `https://vs7ubni3p3.execute-api.eu-central-1.amazonaws.com/`. Alle Ro
 | `PATCH /user/{userId}/task/{taskId}/next-week` | `shift(7)` | fällig in 7 Tagen, runter von heute |
 | `GET /user/{userId}/dates` | `dates_get` | Date Nights: Punkte des laufenden Monats, wer mit der Idee dran ist, Events und Gutscheine |
 | `PUT /user/{userId}/dates/punkte/{punkt}` | `dates_put` | Punkt abhaken oder zurücknehmen (`erledigt`, `monat`) |
+| `GET /user/{userId}/fitness` | `fitness_get` | Fitness: Plan und alle Trainings |
+| `PUT /user/{userId}/fitness/plan` | `fitness_plan` | ganzen Plan ersetzen (`uebungen`) |
+| `PUT /user/{userId}/fitness/trainings/{start}` | `fitness_training` | Training speichern, steigert die Gewichte und hakt das Wochen-To-do ab |
+| `DELETE /user/{userId}/fitness/trainings/{start}` | `fitness_delete` | Training löschen |
 | `GET /user/{userId}/retro` | `retro_get` | Retro Romantico: laufende Runde, nächster Termin, frühere Runden |
 | `PUT /user/{userId}/retro` | `retro_wochen` | Abstand in `wochen` (1 bis 12) |
 | `PUT /user/{userId}/retro/antworten` | `retro_antworten` | eigene Antworten speichern (`nr`, `antworten`, `fertig`) |

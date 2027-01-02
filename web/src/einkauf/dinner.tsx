@@ -7,6 +7,7 @@ import { newId, type EinkaufStore } from "./offline";
 import { byName, cookedAgo, cleanUrl, groupRecipes, DEFAULT_PORTIONS, formatQty, hasAmounts, ingredientForms, missingPortions, nextSwipe, plannedCount, recipeFromForm, routeHash, scaleQty, stepsText, norm, storesFor, totalPortions, UNITS, urlHost, withPortions, type IngredientForm } from "./logic";
 import { feiern } from "../erfolg";
 import { Dialog } from "../todo/dialogs";
+import { useWakeLock } from "../ui";
 import { NameField, QuickAdd, StoreCards, type StoreCard } from "./parts";
 
 type Run = (call: () => Promise<State>) => Promise<void>;
@@ -601,29 +602,6 @@ function writeChecks(id: string, checks: string[]): void {
   } catch {
     /* ohne Speicher gelten die Häkchen nur, solange die Seite offen ist */
   }
-}
-
-/** Bildschirm bleibt an, solange die Kochansicht offen ist. Nach dem Wechsel in eine andere App neu anfordern. */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    let active = true;
-    const request = async () => {
-      try {
-        if (active && document.visibilityState === "visible" && "wakeLock" in navigator) lock = await navigator.wakeLock.request("screen");
-      } catch {
-        /* Akku-Sparmodus oder nicht unterstützt */
-      }
-    };
-    void request();
-    const onVisible = () => void request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", onVisible);
-      void lock?.release().catch(() => undefined);
-    };
-  }, []);
 }
 
 /** Abgehakte Zutaten gleiten an ihren neuen Platz (FLIP): Position vor und nach dem Umsortieren vergleichen. */

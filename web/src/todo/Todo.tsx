@@ -25,6 +25,7 @@ import { altsText, aufbruchNext, evergreenChips, hasDue, isThisWeek, openStepsQu
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Retro } from "./Retro";
+import { Fitness } from "./Fitness";
 import { Geschenke } from "./Geschenke";
 import { Kinder, KinderEinstellungen } from "./Kinder";
 import { Kino } from "./Kino";
@@ -61,6 +62,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
   { view: "retro", label: "Retro Romantico", icon: "bi-chat-heart" },
   { view: "kino", label: "Kino & TV", icon: "bi-film" },
   { view: "geschenke", label: "Geschenke", icon: "bi-gift" },
+  { view: "fitness", label: "Fitness", icon: "bi-activity" },
   { view: "kinder", label: "Kinder", icon: "bi-balloon-heart" },
   { view: "aufbruch", label: "Aufbruch", icon: "bi-alarm" },
   { view: "gluecksmomente", label: "Glücksmomente", icon: "bi-emoji-smile" },
@@ -72,7 +74,7 @@ const ALL_VIEWS: { view: TodoView; label: string; icon: string }[] = [
 const SETTINGS = { view: "konto" as TodoView, label: "Einstellungen", icon: "bi-gear" };
 const KINDER_SETTINGS = { ...SETTINGS, view: "einstellungen" as TodoView };
 
-const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", retro: "Retro Romantico", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", bauchtagebuch: "Bauchtagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
+const TITLES: Record<TodoView, string> = { heute: "Heute", alle: "Alle", kino: "Kino & TV", dates: "Date Nights", retro: "Retro Romantico", fitness: "Fitness", kinder: "Kinder", geschenke: "Geschenke", aufbruch: "Aufbruch", gluecksmomente: "Glücksmomente", tagebuch: "Tagebuch", bauchtagebuch: "Bauchtagebuch", tickets: "Backlog", changelog: "Changelog", konto: "Einstellungen", einstellungen: "Einstellungen" };
 
 /** Ansicht steht im Hash (`#/todo`, `#/todo/alle`, `#/todo/kino` …). */
 function useView(): TodoView {
@@ -396,7 +398,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
       if (next.stufe > 1) komboEinschlag(next.stufe);
     },
     onSubtask: (id, sub) => store.toggleSubtask(id, sub),
-    onOpen: (id) => setDialog({ kind: view === "alle" ? "edit" : "details", id }),
+    onOpen: (id) => {
+      // Das Wochen-To-do führt gleich zum Training (fitness.py legt es an)
+      if (view === "heute" && id === "fitness" && allowedViews().includes("fitness")) window.location.hash = viewHash("fitness");
+      else setDialog({ kind: view === "alle" ? "edit" : "details", id });
+    },
     onMenu: (next) => setMenu((m) => (m?.id === next.id ? null : next)),
     // In Alle schaltet der Kreis um, in Planen holt er auf Heute
     onSwipeToday: (id) => store.run(view === "alle" && store.find(id)?.today === 1 ? "not-today" : "to-today", [id]),
@@ -518,8 +524,8 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
             </>
           )}
 
-          {/* Einstellungen haben je Unterseite einen eigenen Titel */}
-          {view !== "konto" && view !== "einstellungen" && (
+          {/* Einstellungen und Fitness setzen ihren Titel selbst */}
+          {view !== "fitness" && view !== "konto" && view !== "einstellungen" && (
             <PageHead title={TITLES[view]} meta={heute && <>{kombo && <KomboBlitz kombo={kombo} />}{formatDay(startOfToday())}</>} />
           )}
 
@@ -550,6 +556,7 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
           {view === "kino" && <Kino api={api} store={store} />}
           {view === "dates" && <DateNights api={api} store={store} />}
           {view === "retro" && <Retro api={api} store={store} />}
+          {view === "fitness" && <Fitness api={api} store={store} />}
           {view === "kinder" && <Kinder api={api} store={store} />}
           {view === "einstellungen" && <KinderEinstellungen api={api} store={store} />}
           {view === "geschenke" && <Geschenke api={api} store={store} />}

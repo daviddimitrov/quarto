@@ -1,0 +1,74 @@
+/* Fitness: Plan, Training (eine Übung groß) und Leistung */
+.fit .seg-small { margin-bottom: 14px; }
+.fit-plan { min-height: 62px; }
+.fit-plan > b { flex: none; color: var(--glow); font-size: var(--fs-text); }
+.fit-griff { flex: none; padding: 12px 4px; font-size: 20px; color: var(--muted); cursor: grab; touch-action: none; }
+.fit .fit-los { margin-top: 22px; }
+
+/* Zahl mit − und + */
+:is(.fit-zeile, .fit-wahl) button { border: 1.5px solid rgba(255,255,255,.2); border-radius: 50%; display: grid; place-items: center; color: var(--glow); }
+:is(.fit-zeile, .fit-wahl) button:disabled { opacity: .35; }
+:is(.fit-zeile, .fit-wahl) input { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: center; font-weight: 800; }
+.fit-zahlen { padding: 2px 16px; border-radius: var(--r-karte); margin: 0 0 20px; }
+.fit-zeile { display: grid; grid-template-columns: 1fr 44px 66px 44px; align-items: center; min-height: 62px; font-size: var(--fs-text); }
+.fit-zeile + .fit-zeile { border-top: 1px solid rgba(255,255,255,.08); }
+.fit-zeile button { width: 44px; height: 44px; }
+.fit-zeile input { font-size: var(--fs-gross); }
+
+/* Training */
+.fit-lauf { display: flex; flex-direction: column; align-items: stretch; min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 190px); text-align: center; }
+.fit-lauf h2 { margin: 14px 0 4px; font-size: var(--fs-zahl); overflow-wrap: anywhere; }
+.fit-lauf > p { margin: 0; font-size: var(--fs-text); color: var(--muted); }
+.fit-balken { display: flex; gap: 6px; }
+.fit-balken button { flex: 1; min-width: 0; height: 36px; padding: 0; display: grid; align-items: center; }
+.fit-balken i { height: 5px; border-radius: 999px; background: rgba(255,255,255,.14); }
+.fit-balken .voll i { background: var(--gr); }
+.fit-balken [aria-current="true"] i { background: rgba(255,255,255,.7); }
+.fit-wahl { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; margin-top: 22px; }
+.fit-wahl button { width: 64px; height: 64px; background: var(--card); font-size: 24px; }
+.fit-wahl input { height: 68px; font-size: 62px; letter-spacing: -.03em; }
+.fit-wahl span { grid-column: 2; font-size: var(--fs-klein); color: var(--muted); }
+.fit em { font-style: normal; font-size: var(--fs-klein); font-weight: 700; }
+:is(.fit-wahl, .fit-gross) em { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--glow) 22%, transparent); color: var(--glow); }
+.fit-wahl em { margin-left: 4px; }
+.fit-uhr { width: min(250px, 72vw, 29dvh); aspect-ratio: 1; margin: 20px auto 0; border-radius: 50%; display: grid; place-content: center; background: radial-gradient(closest-side, var(--card) 88%, transparent 89%), conic-gradient(var(--glow) var(--anteil), rgba(255,255,255,.1) 0); box-shadow: 0 0 60px -14px var(--glow); }
+.fit-uhr b { font-size: min(64px, 8dvh); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fit-uhr span { margin-top: 8px; color: var(--muted); font-size: var(--fs-text); }
+.fit-uhr.los { background: var(--gr); animation: fit-los 1s ease-in-out infinite alternate; }
+.fit-uhr.los :is(b, span) { color: var(--card); }
+@keyframes fit-los { to { box-shadow: 0 0 90px 0 var(--glow); } }
+.fit-pause { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+.fit-pause .btn { min-height: 44px; min-width: 84px; }
+.fit-saetze { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0; }
+.fit-saetze button { width: 78px; min-height: 58px; border: 1.5px solid rgba(255,255,255,.08); border-radius: var(--r-karte); background: var(--card); color: var(--muted); font-size: var(--fs-klein); }
+.fit-saetze b { display: block; font-size: var(--fs-text); color: var(--muted); }
+.fit-saetze .voll { border-color: var(--glow); }
+.fit-saetze .voll b { color: var(--glow); }
+.fit-saetze .dran { border-color: #fff; }
+.fit-unten { margin-top: auto; }
+.fit-unten .btn.primary { min-height: 68px; margin: 0; font-size: var(--fs-gross); }
+.fit-ende { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 20px; color: var(--muted); font-size: var(--fs-text); }
+.fit-fuss { display: flex; gap: 10px; }
+.fit-fuss .btn { flex: 1; min-height: 52px; }
+
+/* Leistung */
+.fit-lz { min-height: 72px; padding-right: 16px; }
+.fit-lz .gift-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fit-wert { flex: none; min-width: 78px; text-align: right; font-size: var(--fs-gross); font-weight: 700; }
+.fit-wert small { display: block; font-size: var(--fs-klein); font-weight: 400; color: var(--glow); }
+.fit-kurve { flex: none; }
+.fit-kurve polyline { fill: none; stroke: var(--glow); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fit-kurve circle { fill: var(--glow); stroke: var(--card); stroke-width: 2; }
+.fit-kurve line { stroke: rgba(255,255,255,.1); }
+.fit-kurve text { font-size: 13px; fill: var(--muted); }
+.fit-gross { padding: 16px; border-radius: var(--r-karte); margin: 0 0 14px; }
+.fit-gross > b { font-size: var(--fs-zahl); margin-right: 10px; }
+.fit-gross p { margin: 2px 0 12px; font-size: var(--fs-klein); color: var(--muted); }
+.fit-gross em { font-style: normal; font-size: var(--fs-klein); font-weight: 700; vertical-align: 6px; }
+.fit-gross svg { display: block; width: 100%; margin-top: 12px; }
+.fit-tage { list-style: none; margin: 0; padding: 0; }
+.fit-tage li { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 52px; font-size: var(--fs-text); text-align: right; }
+.fit-tage li + li { border-top: 1px solid rgba(255,255,255,.08); }
+.fit-tage span { margin-right: auto; font-size: var(--fs-klein); color: var(--muted); white-space: nowrap; }
+.fit-tage .icon-btn { flex: none; border: 0; background: none; color: var(--faint); }
+@media (max-height: 700px) { .fit-uhr { width: 22dvh; margin-top: 12px; } .fit-uhr b { font-size: 42px; } .fit-saetze { margin: 12px 0; } .fit-saetze button { min-height: 50px; } .fit-wahl { margin-top: 12px; } .fit-unten .btn.primary { min-height: 54px; } .fit-pause { margin-top: 10px; } }
