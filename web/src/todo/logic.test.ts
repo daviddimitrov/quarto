@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, agoText, daysUntil, formatDay, isoDate, parseIso, shortDays, startOfToday } from "./dates";
+import { addDays, agoText, daysUntil, formatDay, isoDate, langerTag, parseIso, shortDays, startOfToday } from "./dates";
 import {
   frei,
   hasDetail,
@@ -26,6 +26,12 @@ const NOW = new Date(2026, 11, 3, 10).getTime();
 const task = (extra: Partial<Task> = {}): Task => ({ id: "1", name: "Küche", ...extra });
 
 describe("dates", () => {
+  it("langerTag schreibt aus, das Jahr nur wenn es ein anderes ist", () => {
+    const now = new Date(2027, 0, 2, 12).getTime();
+    expect(langerTag("2027-01-08", now)).toBe("Freitag, 8. Januar");
+    expect(langerTag("2028-01-01", now)).toBe("Samstag, 1. Januar 2028");
+  });
+
   it("lets the day end at 2 am", () => {
     expect(isoDate(startOfToday(NOW))).toBe("2026-12-03");
     expect(isoDate(startOfToday(new Date(2026, 11, 4, 1, 30).getTime()))).toBe("2026-12-03");

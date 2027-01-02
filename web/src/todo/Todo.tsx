@@ -18,10 +18,10 @@ import { BAUCH_ID, bauchDone, bauchTasks, bauchWechsel, phaseAm, phaseText, wech
 import { TagebuchSeite, TagebuchSheet } from "./Tagebuch";
 import { Tickets } from "./Tickets";
 import { allowedViews, todoView, viewHash, type TodoView } from "./alle";
-import { formatDay, isoDate, startOfToday } from "./dates";
+import { formatDay, isoDate, langerTag, startOfToday } from "./dates";
 import { DeadlineDialog, DeleteDialog, DetailsDialog, TaskDialog } from "./dialogs";
 import { ART_ICON, auszeitText, auszeitVon } from "./auszeit";
-import { altsText, aufbruchNext, evergreenChips, hasDue, isThisWeek, openStepsQuestion, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
+import { altsText, aufbruchNext, evergreenChips, hasDue, isThisWeek, openStepsQuestion, parseQuick, waitsForEvening, sortLong, sortToday, type MenuAction } from "./logic";
 import { DoneRow, RowMenu, TaskRow, type MenuState, type RowHandlers } from "./rows";
 import { DateNights } from "./DateNights";
 import { Retro } from "./Retro";
@@ -295,6 +295,13 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const [confetti, setConfetti] = useState(false);
   const endConfetti = useCallback(() => setConfetti(false), []);
   const [quick, setQuick] = useState("");
+  // Eben Angelegtes steht kurz mit Name und Datum im Feld, bis man weitertippt
+  const [angelegt, setAngelegt] = useState<ReturnType<typeof parseQuick>>([]);
+  useEffect(() => {
+    if (!angelegt.length) return;
+    const timer = setTimeout(() => setAngelegt([]), 4000);
+    return () => clearTimeout(timer);
+  }, [angelegt]);
   const [info, setInfo] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   // Menü zu, sobald eine Ansicht gewählt ist
@@ -448,17 +455,26 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
   const quickForm = (ref?: React.RefObject<HTMLInputElement>) => (
     <>
     <form
-      className="quick dashed"
+      className={`quick dashed${angelegt.length ? " angelegt" : ""}`}
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
         store.quickAdd(quick);
+        setAngelegt(parseQuick(quick));
         setQuick("");
         // Ohne Termin landet es in Ohne Datum, also aufklappen, damit man es sieht
         setNoDateOpen(true);
       }}
     >
-      <i className="bi bi-plus-lg" />
+      <i className={`bi ${angelegt.length ? "bi-check" : "bi-plus-lg"}`} />
+      <span className="quick-neu" role="status">
+        {angelegt.map((t, i) => (
+          <span key={i}>
+            <b>{t.name}</b>
+            <small>{t.deadline ? langerTag(t.deadline) : "Ohne Datum"}</small>
+          </span>
+        ))}
+      </span>
       <input
         ref={ref}
         type="text"
@@ -466,7 +482,11 @@ export function Todo({ store, api, nav, brand, area = "todo" }: { store: TodoSto
         placeholder="Einmalig: Steuer bis 31.7."
         enterKeyHint="done"
         value={quick}
-        onChange={(e) => setQuick(e.target.value)}
+        onClick={() => setAngelegt([])}
+        onChange={(e) => {
+          setAngelegt([]);
+          setQuick(e.target.value);
+        }}
       />
       <kbd className="key-hint">N</kbd>
       <button type="button" className="info-btn" aria-label="Hilfe" onClick={() => setInfo(!info)}>

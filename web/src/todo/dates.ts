@@ -59,6 +59,13 @@ export function formatDay(date: Date): string {
   return dayFormat.format(date);
 }
 
+/** „Freitag, 8. Januar“, in einem anderen Jahr mit Jahreszahl. */
+export function langerTag(iso: string, now: number = Date.now()): string {
+  const d = parseIso(iso);
+  const jahr = d.getFullYear() === startOfToday(now).getFullYear() ? undefined : "numeric";
+  return d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: jahr });
+}
+
 export function parseIso(iso: string): Date {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
   return new Date(y, m - 1, d);
